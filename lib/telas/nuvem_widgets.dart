@@ -1,0 +1,342 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../dados/cofre_fotos.dart';
+import '../dados/sincronizacao.dart';
+import '../tema.dart';
+
+/// Peças de tela do envio para a nuvem: selo da vistoria, painel com o resumo
+/// da fila e a foto que aparece mesmo quando ainda está só no servidor.
+
+/// Cor e ícone do estado (verde = tudo lá; laranja = erro; azul = enviando).
+({Color cor, IconData icone}) _visual(EstadoNuvem e) {
+  if (!e.logado) return (cor: CoresRenova.apagado, icone: Icons.cloud_off_outlined);
+  if (e.completo) return (cor: CoresRenova.ok, icone: Icons.cloud_done_outlined);
+  if (e.erros > 0) return (cor: CoresRenova.laranja, icone: Icons.cloud_off_outlined);
+  return (cor: CoresRenova.azul, icone: Icons.cloud_upload_outlined);
+}
+
+String _textoSelo(EstadoNuvem e) {
+  if (!e.logado) return 'Entre para enviar';
+  if (e.total == 0) return e.completo ? 'Na nuvem' : 'Enviando…';
+  return 'Na nuvem ${e.confirmadas}/${e.total}';
+}
+
+/// Selo "Na nuvem 38/40" da vistoria: gira enquanto envia, verde com tudo
+/// confirmado, laranja com erro. Tocar mostra o motivo e "Tentar agora".
+class SeloNuvem extends StatelessWidget {
+  final String vistoriaId;
+
+  const SeloNuvem(this.vistoriaId, {super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<EstadoNuvem>(
+        valueListenable: Sincronizacao.instancia.estadoDa(vistoriaId),
+        builder: (context, e, _) {
+          if (e.logado && !e.registrada) return const SizedBox.shrink();
+          final v = _visual(e);
+          return Material(
+            color: v.cor.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => _mostrarDetalhes(context, e),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (e.logado && e.enviando > 0)
+                    SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(strokeWidth: 1.8, color: v.cor),
+                    )
+                  else
+                    Icon(v.icone, size: 14, color: v.cor),
+                  const SizedBox(width: 5),
+                  Text(
+                    _textoSelo(e),
+                    style: TextStyle(color: v.cor, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.3),
+                  ),
+                ]),
+              ),
+            ),
+          );
+        },
+      );
+
+  void _mostrarDetalhes(BuildContext context, EstadoNuvem e) {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: ValueListenableBuilder<EstadoNuvem>(
+            valueListenable: Sincronizacao.instancia.estadoDa(vistoriaId),
+            builder: (context, atual, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Envio desta vistoria',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: CoresRenova.tinta)),
+                const SizedBox(height: 12),
+                _ResumoEstado(atual),
+                const SizedBox(height: 16),
+                if (atual.logado && !atual.completo)
+                  FilledButton.icon(
+                    onPressed: () => Sincronizacao.instancia.tentarAgora(),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Tentar agora'),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Barra de progresso + frase + motivos dos erros.
+class _ResumoEstado extends StatelessWidget {
+  final EstadoNuvem e;
+
+  const _ResumoEstado(this.e);
+
+  @override
+  Widget build(BuildContext context) {
+    final v = _visual(e);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Icon(v.icone, color: v.cor, size: 28),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            e.mensagem.isEmpty ? 'Nada para enviar' : e.mensagem,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: CoresRenova.tinta),
+          ),
+        ),
+      ]),
+      if (e.total > 0) ...[
+        const SizedBox(height: 12),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: e.fracao,
+            minHeight: 8,
+            color: v.cor,
+            backgroundColor: CoresRenova.linha,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${e.confirmadas} de ${e.total} fotos e vídeos confirmados no servidor',
+          style: TextStyle(fontSize: 13, color: CoresRenova.apagado),
+        ),
+      ],
+      for (final m in e.motivos.take(4))
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.error_outline, size: 18, color: CoresRenova.laranja),
+            const SizedBox(width: 6),
+            Expanded(child: Text(m, style: TextStyle(fontSize: 13, color: CoresRenova.tinta))),
+          ]),
+        ),
+      if (e.logado && !e.completo)
+        Padding(
+          padding: EdgeInsets.only(top: 10),
+          child: Text(
+            'Nenhuma foto se perde: tudo fica guardado no celular e o envio recomeça sozinho de onde parou.',
+            style: TextStyle(fontSize: 12, color: CoresRenova.apagado),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// Resumo da fila do celular inteiro, "Tentar agora" e a escolha Wi-Fi/4G.
+class PainelNuvem extends StatefulWidget {
+  const PainelNuvem({super.key});
+
+  @override
+  State<PainelNuvem> createState() => _PainelNuvemState();
+}
+
+class _PainelNuvemState extends State<PainelNuvem> {
+  bool _tentando = false;
+
+  Future<void> _tentar() async {
+    setState(() => _tentando = true);
+    try {
+      await Sincronizacao.instancia.tentarAgora();
+    } finally {
+      if (mounted) setState(() => _tentando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Sincronizacao.instancia;
+    return ValueListenableBuilder<EstadoNuvem>(
+      valueListenable: s.estado,
+      builder: (context, e, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: CoresRenova.painel, borderRadius: BorderRadius.circular(20)),
+            child: _ResumoEstado(e),
+          ),
+          if (e.logado && e.pendentes > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Faltam ${e.pendentes} ${e.pendentes == 1 ? 'item' : 'itens'} na fila'
+              '${e.erros > 0 ? ' (${e.erros} com erro)' : ''}.',
+              style: TextStyle(fontSize: 13, color: CoresRenova.apagado),
+            ),
+          ],
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _tentando || !e.logado ? null : _tentar,
+            icon: _tentando
+                ? const SizedBox(
+                    width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                : const Icon(Icons.refresh),
+            label: Text(e.logado ? 'Tentar agora' : 'Entre para enviar'),
+          ),
+          const SizedBox(height: 12),
+          // Material (e não Container com cor) para o SwitchListTile pintar o toque.
+          Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            child: StatefulBuilder(
+              builder: (context, atualizar) => SwitchListTile(
+                value: s.soWifi,
+                onChanged: (v) {
+                  s.soWifi = v;
+                  atualizar(() {});
+                },
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                title: Text('Enviar fotos só no Wi-Fi',
+                    style: TextStyle(fontWeight: FontWeight.w600, color: CoresRenova.tinta)),
+                subtitle: Text(
+                  s.soWifi
+                      ? 'Fotos e vídeos esperam o Wi-Fi. O texto da vistoria sobe sempre.'
+                      : 'Usa Wi-Fi e 4G (recomendado: as fotos ficam seguras mais cedo).',
+                  style: TextStyle(fontSize: 12, color: CoresRenova.apagado),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'As fotos viajam criptografadas (HTTPS) e ficam guardadas criptografadas no servidor da Renova. '
+            'Com o app fechado o envio continua por um tempo; ao abrir o app, recomeça de onde parou.',
+            style: TextStyle(fontSize: 12, color: CoresRenova.apagado),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tela cheia com o [PainelNuvem].
+Future<void> abrirTelaNuvem(BuildContext context) => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('Envio para a nuvem')),
+          body: const SafeArea(
+            child: SingleChildScrollView(padding: EdgeInsets.fromLTRB(16, 8, 16, 24), child: PainelNuvem()),
+          ),
+        ),
+      ),
+    );
+
+/// Foto (ou miniatura) que está no celular ou só no servidor (vistoria baixada
+/// de outro celular): mostra na hora se está aqui; senão baixa e mostra.
+class ImagemFoto extends StatefulWidget {
+  final FotoSalva foto;
+  final bool miniatura;
+  final BoxFit fit;
+  final double? width;
+  final double? height;
+
+  const ImagemFoto(this.foto, {super.key, this.miniatura = false, this.fit = BoxFit.cover, this.width, this.height});
+
+  @override
+  State<ImagemFoto> createState() => _ImagemFotoState();
+}
+
+class _ImagemFotoState extends State<ImagemFoto> {
+  Future<File?>? _arquivo;
+
+  @override
+  void initState() {
+    super.initState();
+    _carregar();
+  }
+
+  @override
+  void didUpdateWidget(ImagemFoto antigo) {
+    super.didUpdateWidget(antigo);
+    if (antigo.foto.id != widget.foto.id || antigo.miniatura != widget.miniatura) _carregar();
+  }
+
+  void _carregar() {
+    _arquivo = widget.foto.ehVideo ? null : Sincronizacao.instancia.garantirArquivo(widget.foto, miniatura: widget.miniatura);
+  }
+
+  Widget _caixa(Widget filho) => Container(
+        width: widget.width,
+        height: widget.height,
+        color: CoresRenova.fundo,
+        alignment: Alignment.center,
+        child: filho,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.foto.ehVideo) {
+      return _caixa(Icon(Icons.play_circle_outline, color: CoresRenova.apagado, size: 32));
+    }
+    return FutureBuilder<File?>(
+      future: _arquivo,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return _caixa(SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2, color: CoresRenova.linha),
+          ));
+        }
+        final f = snap.data;
+        if (f == null) return _erro();
+        return Image.file(
+          f,
+          fit: widget.fit,
+          width: widget.width,
+          height: widget.height,
+          cacheWidth: widget.miniatura ? ladoMiniatura * 2 : null,
+          gaplessPlayback: true,
+          errorBuilder: (context, _, _) => _erro(),
+        );
+      },
+    );
+  }
+
+  Widget _erro() => _caixa(
+        InkWell(
+          onTap: () => setState(_carregar),
+          child: Padding(
+            padding: EdgeInsets.all(6),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.cloud_off_outlined, color: CoresRenova.apagado, size: 22),
+              SizedBox(height: 2),
+              Text('Toque para tentar',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 10, color: CoresRenova.apagado)),
+            ]),
+          ),
+        ),
+      );
+}

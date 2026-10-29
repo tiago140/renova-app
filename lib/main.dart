@@ -1,0 +1,103 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'dados/banco.dart';
+import 'dados/cofre_fotos.dart';
+import 'dados/desempenho.dart';
+import 'dados/limpeza_local.dart';
+import 'dados/preferencias.dart';
+import 'dados/rastreio.dart';
+import 'dados/relatorio_erros.dart';
+import 'dados/sessao.dart';
+import 'dados/sincronizacao.dart';
+import 'dominio/fichas.dart';
+import 'dominio/modelos_painel.dart';
+import 'telas/agenda_page.dart';
+import 'telas/preparar_celular_page.dart';
+import 'tema.dart';
+
+/// O que as telas usam: banco local, cofre das fotos, modelos do painel e
+/// fichas (checklist por tipo de item).
+class Servicos {
+  final Banco banco;
+  final CofreFotos cofre;
+  final ModelosPainel modelos;
+  final Fichas fichas;
+
+  const Servicos(this.banco, this.cofre, this.modelos, this.fichas);
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Erros e travamentos sobem sozinhos para o painel (tabela app_erros).
+  await RelatorioErros.instancia.iniciar();
+  await Preferencias.instancia.carregar();
+  // App sempre em pé: a câmera grava a foto na posição real do celular (sensor).
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  final banco = await Banco.abrir();
+  await Desempenho.instancia.carregar();
+  // Login do painel (e-mail + código). Sem internet o app segue normal.
+  await Sessao.iniciar();
+  // Pasta interna do app (não aparece na galeria e não é apagada pelo sistema).
+  final raiz = await getApplicationSupportDirectory();
+  final cofre = CofreFotos(raiz: Directory(raiz.path), registro: banco);
+  // Itens e subitens por ambiente: padrão do app até o painel enviar o da Renova.
+  final modelos = ModelosPainel.deJson(await rootBundle.loadString('assets/modelos_painel.json'));
+  final fichas = Fichas.deJson(await rootBundle.loadString(caminhoFichas));
+  // Fotos e vistorias sobem sozinhas para a nuvem (retoma de onde parou).
+  unawaited(Sincronizacao.instancia.iniciar(banco: banco));
+  // Espaço: fotos confirmadas na nuvem saem do celular sozinhas (nunca as não confirmadas).
+  LimpezaLocal.iniciar(banco: banco, raiz: cofre.raiz);
+  // Expediente: check-ins e posição para o escritório (só com vistoria em andamento ou entre as do dia).
+  Rastreio.instancia.iniciar(banco);
+  runApp(RenovaApp(servicos: Servicos(banco, cofre, modelos, fichas)));
+}
+
+class RenovaApp extends StatelessWidget {
+  final Servicos servicos;
+
+  const RenovaApp({super.key, required this.servicos});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'Renova Vistoria',
+        debugShowCheckedModeBanner: false,
+        // Claro ou escuro conforme o celular (a câmera é sempre escura).
+        theme: temaRenova(),
+        darkTheme: temaRenova(Brightness.dark),
+        themeMode: ThemeMode.system,
+        // Troca na hora: as cores das telas (CoresRenova) mudam junto com o tema.
+        themeAnimationDuration: Duration.zero,
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        // Na primeira abertura, a tela "Preparar o celular" aparece por cima da agenda.
+        // Letras maiores e alto contraste (escolhidos no Perfil) valem no app inteiro.
+        builder: (context, filho) => ListenableBuilder(
+          listenable: Aparencia.instancia,
+          builder: (context, _) {
+            final a = Aparencia.instancia;
+            final mq = MediaQuery.of(context);
+            final brilho = mq.platformBrightness;
+            // Celular mudou entre claro e escuro com o app aberto: redesenha tudo
+            // (mantém a tela e o que foi digitado).
+            if (CoresRenova.usar(brilho)) WidgetsBinding.instance.addPostFrameCallback((_) => redesenharTudo());
+            Widget tela = MediaQuery(
+              data: mq.copyWith(textScaler: TextScaler.linear(a.escala), boldText: a.altoContraste || mq.boldText),
+              child: filho!,
+            );
+            if (a.altoContraste) {
+              tela = ColorFiltered(
+                  colorFilter: ColorFilter.matrix(matrizContraste(1.25, escuro: brilho == Brightness.dark)), child: tela);
+            }
+            return tela;
+          },
+        ),
+        home: PreparoNaPrimeiraVez(child: AgendaPage(servicos: servicos)),
+      );
+}

@@ -1,0 +1,896 @@
+part of 'ambiente_item_page.dart';
+
+// Peças da tela do item: cabeçalho com bolinhas, caixa de texto que cresce,
+// fotos, confira, subitens e renomear.
+
+extension _ItemWidgets on _AmbienteItemPageState {
+  Future<void> _novoSubitem() async {
+    final pai = _item!;
+    final existentes = _itens.where((i) => i.paiId == pai.id).map((i) => i.nome).toSet();
+    final escolha = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Subitem de ${pai.nome}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              Text(
+                'Ex.: Paredes › Planejados · Piso › Vaso sanitário, Sofá',
+                style: TextStyle(fontSize: 12, color: CoresRenova.apagado),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final o in widget.servicos.modelos.subitensPara(widget.ambiente.nome))
+                    ActionChip(
+                      label: Text(existentes.contains(o) ? '$o ✓' : o),
+                      onPressed: () => Navigator.pop(ctx, o),
+                    ),
+                  ActionChip(
+                    avatar: const Icon(Icons.add, size: 18),
+                    label: const Text('Outro…'),
+                    onPressed: () => Navigator.pop(ctx, ''),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (escolha == null || !mounted) return;
+    var nome = escolha;
+    if (nome.isEmpty) {
+      final c = TextEditingController();
+      nome =
+          await showDialog<String>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: Text('Subitem de ${pai.nome}'),
+              content: TextField(controller: c, autofocus: true, textCapitalization: TextCapitalization.sentences),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Adicionar')),
+              ],
+            ),
+          ) ??
+          '';
+      c.dispose();
+    }
+    if (nome.isEmpty) return;
+    await _salvar();
+    final novo = await widget.servicos.banco.adicionarItem(widget.ambiente.id, nome, paiId: pai.id);
+    await _carregar(novo.id);
+  }
+
+  Future<void> _renomear() async {
+    final c = TextEditingController(text: _item!.nome);
+    final nome = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Nome do item'),
+        content: TextField(controller: c, autofocus: true, textCapitalization: TextCapitalization.sentences),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Salvar')),
+        ],
+      ),
+    );
+    c.dispose();
+    if (nome == null || nome.isEmpty) return;
+    // Nome novo na memória e gravado na fila (sem reler o ambiente do banco).
+    _atualizar(() => _guardarNaMemoria(_doFormulario().copyWith(nome: nome)));
+    await _salvar();
+  }
+
+  /// [camera] = "Fotografar": abre a câmera direto e volta para o item.
+  /// Sem [camera] (toque nas miniaturas): abre a grade para ver, editar e marcar.
+  Future<void> _abrirFotos({bool camera = false}) async {
+    await _pararDitado();
+    await _salvar();
+    if (!mounted) return;
+    final item = _item!;
+    final temProximo = _indice < _itens.length - 1;
+    final alvo = AlvoFotos(
+      vistoriaId: widget.vistoria.id,
+      ambienteNome: widget.ambiente.titulo,
+      itemId: item.id,
+      itemNome: item.nome,
+      texto: item.descricao,
+      exigeCantos: item.cantos,
+    );
+    // "Fotografar": a câmera abre numa rota só, sem animação, e volta direto ao item.
+    final r = camera
+        ? await abrirCameraDireto(context,
+            servicos: widget.servicos,
+            alvo: alvo,
+            temProximo: temProximo,
+            // Fotos que ainda estavam sendo gravadas quando a câmera fechou: atualiza as miniaturas.
+            aoGuardarPendentes: () {
+              if (mounted) _preencher();
+            })
+        : await Navigator.push<String>(context,
+            MaterialPageRoute(builder: (_) => FotosItemPage(servicos: widget.servicos, temProximo: temProximo, alvo: alvo)));
+    if (!mounted) return;
+    if (r == 'proximo' && temProximo) {
+      _irPara(_indice + 1);
+    } else {
+      _preencher();
+    }
+  }
+
+  // ---------- Tela ----------
+
+  /// Topo: item, ambiente, posição, setas e bolinhas de progresso (tocar vai ao item).
+  Widget _cabecalho(Item item, Color cor) {
+    final pai = item.paiId == null ? null : _itensDoAmbiente.where((i) => i.id == item.paiId).firstOrNull;
+    bool pronto(Item i) => _saida ? i.verificado : i.temTexto;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => Navigator.maybePop(context),
+                  icon: const Icon(Icons.arrow_back_rounded)),
+              Expanded(
+                child: GestureDetector(
+                  onLongPress: _renomear,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        pai != null ? '${pai.nome} › ${item.nome}' : item.nome,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: CoresRenova.tinta, height: 1.2),
+                      ),
+                      Text(
+                        '${_numeroAmbiente > 0 ? '${numeracaoDoAmbiente(_numeroAmbiente, _itensDoAmbiente)[item.id]} · ' : ''}'
+                        '${widget.ambiente.titulo} · ${widget.ajustes != null ? 'ajuste ' : ''}${_indice + 1} de ${_itens.length}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: cor, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              IconButton.filledTonal(
+                visualDensity: VisualDensity.compact,
+                onPressed: _indice > 0 ? () => _irPara(_indice - 1) : null,
+                icon: const Icon(Icons.chevron_left_rounded),
+              ),
+              IconButton.filledTonal(
+                visualDensity: VisualDensity.compact,
+                onPressed: _indice < _itens.length - 1 ? () => _irPara(_indice + 1) : null,
+                icon: const Icon(Icons.chevron_right_rounded),
+              ),
+              PopupMenuButton<String>(
+                padding: EdgeInsets.zero,
+                onSelected: (v) {
+                  if (v == 'renomear') _renomear();
+                  if (v == 'favoritas') _favoritas();
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 'favoritas', child: Text('Frases favoritas')),
+                  PopupMenuItem(value: 'renomear', child: Text('Renomear item')),
+                ],
+              ),
+            ],
+          ),
+          SizedBox(
+            height: 14,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              children: [
+                for (var i = 0; i < _itens.length; i++)
+                  GestureDetector(
+                    onTap: () => _irPara(i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 3.5),
+                      width: i == _indice ? 22 : (_itens[i].paiId != null ? 7 : 10),
+                      decoration: BoxDecoration(
+                        color: i == _indice ? cor : (pronto(_itens[i]) ? CoresRenova.ok : CoresRenova.linha),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Vistoria em ajuste: o que o escritório pediu para refazer neste item.
+  Widget _faixaAjuste(String motivo) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      decoration: BoxDecoration(
+        color: CoresRenova.pendenteSuave,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: CoresRenova.pendente.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.replay_rounded, size: 20, color: CoresRenova.pendente),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'REFAZER · PEDIDO DO ESCRITÓRIO',
+                  style: TextStyle(
+                    fontSize: 11,
+                    letterSpacing: 0.6,
+                    fontWeight: FontWeight.w800,
+                    color: CoresRenova.pendente,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  motivo.isEmpty ? 'Refaça o texto e as fotos deste item.' : motivo,
+                  style: TextStyle(fontSize: 13.5, height: 1.3, color: CoresRenova.tinta),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  /// Caixa de texto que cresce com o texto até ~55% da tela (cabe texto
+  /// grande; na saída ~30%, porque a entrada fica à vista em cima); passou
+  /// disso, rola dentro e aparece o botão de tela cheia.
+  Widget _caixaTexto(Item item, {required String dica, required bool escuro}) {
+    final alturaMax = _alturaUtil * (_saida ? 0.3 : 0.55);
+    final longo = _descricao.text.length > 320;
+    return Stack(
+      children: [
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: alturaMax),
+          child: TextField(
+            controller: _descricao,
+            focusNode: _focoDescricao,
+            minLines: 2,
+            maxLines: null,
+            textCapitalization: TextCapitalization.sentences,
+            style: TextStyle(
+              color: escuro ? Colors.white : CoresRenova.tinta,
+              fontSize: 14,
+              height: 1.4,
+              fontWeight: FontWeight.w500,
+            ),
+            cursorColor: CoresRenova.laranja,
+            decoration: InputDecoration(
+              filled: false,
+              isDense: true,
+              contentPadding: EdgeInsets.fromLTRB(0, 4, longo ? 32 : 6, 4),
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              hintText: dica,
+              hintStyle: TextStyle(color: escuro ? const Color(0x99FFFFFF) : CoresRenova.apagado),
+              prefixText: _descricao.text.isEmpty || _saida ? null : '${item.nome}: ',
+              prefixStyle: const TextStyle(color: Color(0xFFFFB27F), fontWeight: FontWeight.w700, fontSize: 14),
+            ),
+          ),
+        ),
+        if (longo)
+          Positioned(
+            top: 0,
+            right: 0,
+            child: IconButton(
+              tooltip: 'Tela cheia',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _telaCheia(item),
+              icon: Icon(Icons.open_in_full_rounded, size: 18, color: escuro ? Colors.white70 : CoresRenova.apagado),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Altura que sobra para a tela (sem teclado, barra de status e navegação).
+  double get _alturaUtil {
+    final mq = MediaQuery.of(context);
+    return mq.size.height - mq.viewInsets.bottom - mq.padding.vertical;
+  }
+
+  Future<void> _telaCheia(Item item) => Navigator.push(
+    context,
+    MaterialPageRoute(
+      fullscreenDialog: true,
+      builder: (ctx) => Scaffold(
+        appBar: AppBar(
+          title: Text(item.nome),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Pronto'))],
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            controller: _descricao,
+            expands: true,
+            maxLines: null,
+            autofocus: true,
+            textAlignVertical: TextAlignVertical.top,
+            textCapitalization: TextCapitalization.sentences,
+            style: const TextStyle(fontSize: 17, height: 1.5),
+            decoration: const InputDecoration(border: InputBorder.none, filled: false),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  /// Microfone: toque liga, toque desliga. Ouvindo = vermelho pulsando e o aviso claro.
+  /// Filho direto de uma Row. Ouvindo, o aviso é maior: encolhe em vez de vazar em tela pequena.
+  Widget _botaoDitar({bool escuro = true}) {
+    final botao = _BotaoDitar(ouvindo: _ouvindo, escuro: escuro, aoTocar: _alternarDitado);
+    return Flexible(flex: _ouvindo ? 3 : 1, child: botao);
+  }
+
+  BoxDecoration get _fundoEscuro => BoxDecoration(
+    gradient: const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [CoresRenova.marinho, CoresRenova.marinho2],
+    ),
+    borderRadius: BorderRadius.circular(18),
+    border: Border.all(color: _ouvindo ? _vermelhoDitado : Colors.transparent, width: 2),
+    boxShadow: const [BoxShadow(color: Color(0x1F0B1650), blurRadius: 8, offset: Offset(0, 3))],
+  );
+
+  /// Botão pequeno (ícone + rótulo) da linha de ações do cartão escuro.
+  /// Filho direto de uma Row: encolhe (rótulo com reticências) em vez de vazar.
+  Widget _pilula(IconData icone, String rotulo, VoidCallback? aoTocar, {Color? corIcone, String? dica}) => Flexible(
+        child: Tooltip(
+          message: dica ?? rotulo,
+          child: Material(
+            color: const Color(0x1FFFFFFF),
+            shape: const StadiumBorder(),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: aoTocar,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(icone, color: corIcone ?? Colors.white, size: 16),
+                  const SizedBox(width: 5),
+                  Flexible(
+                    child: Text(rotulo,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  /// Entrada: a frase no padrão Renova e, numa linha só, Ditar · Detalhes ·
+  /// Nova (e Refazer / favoritas quando fazem sentido).
+  Widget _cartaoFrase(Item item) => AnimatedContainer(
+    duration: const Duration(milliseconds: 200),
+    decoration: _fundoEscuro,
+    padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _caixaTexto(item, dica: 'Dite, escreva ou toque em Detalhes', escuro: true),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            _botaoDitar(),
+            const SizedBox(width: 6),
+            // Contagem da Nova esperando: o ícone fica laranja e ganha o ponto.
+            _pilula(Icons.tune_rounded, _contagemIa.isNotEmpty ? 'Detalhes •' : 'Detalhes', _abrirDetalhes,
+                corIcone: _contagemIa.isNotEmpty ? const Color(0xFFFFB27F) : null,
+                dica: 'Detalhes: campos, componentes e dicas'),
+            const SizedBox(width: 6),
+            _botaoIa(aoTocar: _menuIa),
+            // Texto mexido à mão: volta a frase montada pelos campos.
+            if (!_auto) ...[
+              const SizedBox(width: 6),
+              _pilula(Icons.refresh_rounded, 'Refazer', () => _atualizar(() {
+                    _auto = true;
+                    _trocarTexto(_fraseDosCampos(_doFormulario().copyWith(descricao: '')));
+                  }),
+                  dica: 'Refazer pelos detalhes'),
+            ],
+            // A estrela só aparece depois da primeira frase guardada (menu ⋮ › Frases favoritas).
+            if (Preferencias.instancia.lerLista('favoritas.${_ficha.id}').isNotEmpty)
+              IconButton(
+                tooltip: 'Frases favoritas',
+                visualDensity: VisualDensity.compact,
+                onPressed: _favoritas,
+                icon: const Icon(Icons.star_rounded, size: 20, color: Color(0xFFFFD166)),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  /// Avisos (fotos × texto, cantos, IA): uma linha só, e só quando há o que conferir.
+  List<Widget> _linhaConfira(Item item) {
+    final c = conferir(
+      texto: _descricao.text,
+      marcacoes: [for (final f in _fotos.where((f) => !f.ehVideo)) f.marcacao],
+      exigeCantos: item.cantos && !_saida,
+    );
+    final linhas = <(IconData, Color, String)>[
+      if (c.exigeCantos && !c.cantosCompletos)
+        (Icons.crop_free_rounded, CoresRenova.aviso, 'Fotos em X: ${c.cantosFeitos} de $cantosPorItem cantos'),
+      if (!_saida)
+        for (final f in c.faltamFotos)
+          (Icons.photo_camera_rounded, CoresRenova.pendente, 'O texto cita "${nomeCitado(f)}": falta foto'),
+      if (!_saida)
+        for (final f in c.faltaNoTexto)
+          (Icons.edit_note_rounded, CoresRenova.pendente, 'Foto de "${nomeCitado(f)}": descreva no texto'),
+      if (_saida && item.alterado && _fotos.isEmpty)
+        (Icons.photo_camera_rounded, CoresRenova.pendente, 'Alteração sem foto: fotografe o que mudou'),
+      for (final a in _avisosIa) (Icons.auto_awesome_rounded, CoresRenova.aviso, a),
+    ];
+    if (linhas.isEmpty) return const [];
+    return [
+      const SizedBox(height: 10),
+      Material(
+        color: CoresRenova.avisoSuave,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => showModalBottomSheet<void>(
+            context: context,
+            builder: (ctx) => SafeArea(
+              child: ListView(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                children: [
+                  const Text('Confira', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  for (final (icone, cor, texto) in linhas)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(icone, size: 20, color: cor),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(texto, style: const TextStyle(fontSize: 14))),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline_rounded, size: 18, color: CoresRenova.aviso),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    linhas.length == 1 ? linhas.first.$3 : '${linhas.first.$3}  ·  +${linhas.length - 1}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                ),
+                Icon(Icons.chevron_right_rounded, size: 18, color: CoresRenova.aviso),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  /// Fotos do item numa linha só, com o atalho para fotografar.
+  Widget _cartaoFotos() {
+    final visiveis = _fotos.where((f) => !f.repetidaEscondida).toList();
+    return Cartao(
+      aoTocar: _abrirFotos,
+      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: visiveis.isEmpty
+                ? Row(
+                    children: [
+                      Container(
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: CoresRenova.laranjaSuave,
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: const Icon(Icons.photo_camera_rounded, size: 17, color: CoresRenova.laranja),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          _saida ? 'Fotos da saída · 0' : 'Fotos · nenhuma ainda',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+                        ),
+                      ),
+                    ],
+                  )
+                : SizedBox(
+                    height: 52,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: visiveis.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 6),
+                      itemBuilder: (_, i) {
+                        final f = visiveis[i];
+                        return ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: f.ehVideo
+                              ? Container(
+                                  width: 52,
+                                  color: CoresRenova.marinho,
+                                  child: const Icon(Icons.play_arrow_rounded, color: Colors.white),
+                                )
+                              : Image.file(
+                                  File(f.miniatura),
+                                  width: 52,
+                                  height: 52,
+                                  fit: BoxFit.cover,
+                                  cacheWidth: 160,
+                                  gaplessPlayback: true,
+                                  errorBuilder: (_, _, _) => ImagemFoto(f, miniatura: true, width: 52, height: 52),
+                                ),
+                        );
+                      },
+                    ),
+                  ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: () => _abrirFotos(camera: true),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(color: CoresRenova.laranja, shape: BoxShape.circle),
+              child: const Icon(Icons.add_a_photo_rounded, color: Colors.white, size: 19),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Subitens em linha curta (Planejados, Ar-condicionado…) com o ＋.
+  Widget _linhaSubitens(Item item, Color cor) {
+    final filhos = [
+      for (var i = 0; i < _itens.length; i++)
+        if (_itens[i].paiId == item.id) i,
+    ];
+    bool pronto(Item i) => _saida ? i.verificado : i.temTexto;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          Icon(Icons.subdirectory_arrow_right_rounded, size: 18, color: CoresRenova.apagado),
+          const SizedBox(width: 6),
+          for (final i in filhos)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ActionChip(
+                avatar: Icon(
+                  pronto(_itens[i]) ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                  size: 18,
+                  color: pronto(_itens[i]) ? CoresRenova.ok : CoresRenova.apagado,
+                ),
+                label: Text(_itens[i].nome),
+                onPressed: () => _irPara(i),
+              ),
+            ),
+          ActionChip(
+            avatar: Icon(Icons.add_rounded, size: 18, color: cor),
+            label: Text(
+              filhos.isEmpty ? 'Subitem' : 'Outro',
+              style: TextStyle(color: cor, fontWeight: FontWeight.w600),
+            ),
+            onPressed: _novoSubitem,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Resumo do ambiente no pé da tela: cada item numa linha (número, nome,
+  /// começo do texto, fotos), o atual destacado; tocar vai direto ao item.
+  /// Leve: só texto, nenhuma imagem.
+  Widget _resumoAmbiente(Item atual, Color cor) {
+    final numeros = _numeroAmbiente > 0 ? numeracaoDoAmbiente(_numeroAmbiente, _itensDoAmbiente) : const {};
+    final navegaveis = {for (var i = 0; i < _itens.length; i++) _itens[i].id: i};
+    return Container(
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: CoresRenova.linha)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+          child: Text('Ambiente: ${widget.ambiente.titulo}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cor)),
+        ),
+        for (var n = 0; n < _itensDoAmbiente.length; n++)
+          _linhaResumo(_itensDoAmbiente[n], numeros[_itensDoAmbiente[n].id] ?? '${n + 1}',
+              atual: _itensDoAmbiente[n].id == atual.id, indice: navegaveis[_itensDoAmbiente[n].id], cor: cor),
+      ]),
+    );
+  }
+
+  Widget _linhaResumo(Item i, String numero, {required bool atual, required int? indice, required Color cor}) {
+    // O item na tela mostra o que está escrito agora (mesmo antes de gravar).
+    final r = resumoDoItem(atual ? _doFormulario() : i, saida: _saida);
+    final fotos = atual ? _fotos.length : (_contagemFotos[i.id] ?? 0);
+    final apagado = indice == null; // ajuste: item que não foi pedido para refazer
+    return Material(
+      color: atual ? cor.withValues(alpha: 0.10) : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: indice == null || atual ? null : () => _irPara(indice),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(i.paiId == null ? 6 : 18, 5, 6, 5),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(
+              width: 34,
+              child: Text(numero,
+                  style: TextStyle(fontSize: 11, color: CoresRenova.apagado, fontFamily: fonteMono, height: 1.5)),
+            ),
+            Expanded(
+              child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(
+                      text: '${i.nome}  ',
+                      style: TextStyle(fontWeight: atual ? FontWeight.w800 : FontWeight.w600, color: CoresRenova.tinta)),
+                  TextSpan(
+                      text: r.texto,
+                      style: TextStyle(
+                        color: r.pendente ? CoresRenova.pendente : CoresRenova.apagado,
+                        fontWeight: r.pendente ? FontWeight.w600 : FontWeight.w400,
+                        fontStyle: r.pendente ? FontStyle.italic : FontStyle.normal,
+                      )),
+                ]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: apagado ? CoresRenova.apagado : null),
+              ),
+            ),
+            if (fotos > 0) ...[
+              const SizedBox(width: 6),
+              Icon(Icons.photo_camera_outlined, size: 13, color: CoresRenova.apagado),
+              const SizedBox(width: 2),
+              Text('$fotos', style: TextStyle(fontSize: 11, color: CoresRenova.apagado)),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Frases favoritas do vistoriador para este tipo de item (ficha): um toque
+  /// coloca a frase; "Guardar" salva o texto atual para usar de novo.
+  Future<void> _favoritas() async {
+    final chave = 'favoritas.${_ficha.id}';
+    var lista = Preferencias.instancia.lerLista(chave);
+    final escolha = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, set) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+            children: [
+              Text(
+                'Frases favoritas · ${_ficha.nome}',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Toque para usar. Segure para apagar.',
+                style: TextStyle(fontSize: 12, color: CoresRenova.apagado),
+              ),
+              const SizedBox(height: 10),
+              if (lista.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text('Nenhuma ainda. Escreva ou dite a frase e toque em "Guardar texto atual".'),
+                ),
+              for (final f in lista)
+                Card(
+                  elevation: 0,
+                  color: CoresRenova.fundo,
+                  child: ListTile(
+                    title: Text(f, style: const TextStyle(fontSize: 14, height: 1.35)),
+                    onTap: () => Navigator.pop(ctx, f),
+                    onLongPress: () {
+                      lista = [...lista]..remove(f);
+                      Preferencias.instancia.gravarLista(chave, lista);
+                      set(() {});
+                    },
+                  ),
+                ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _descricao.text.trim().length < 5
+                    ? null
+                    : () {
+                        final t = _descricao.text.trim();
+                        lista = [t, ...lista.where((x) => x != t)].take(12).toList();
+                        Preferencias.instancia.gravarLista(chave, lista);
+                        set(() {});
+                      },
+                icon: const Icon(Icons.star_border_rounded),
+                label: const Text('Guardar texto atual'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (escolha == null) return _atualizar(() {}); // pode ter guardado a primeira: mostra a estrela
+    final atual = _descricao.text.trim();
+    _atualizar(() {
+      _auto = false;
+      _trocarTexto(atual.isEmpty ? escolha : '${atual.replaceFirst(RegExp(r'[.\s]+$'), '')}; $escolha');
+    });
+    _salvar();
+  }
+}
+
+const _vermelhoDitado = Color(0xFFE5322D);
+
+class _BotaoDitar extends StatefulWidget {
+  final bool ouvindo;
+  final bool escuro;
+  final VoidCallback aoTocar;
+
+  const _BotaoDitar({required this.ouvindo, required this.escuro, required this.aoTocar});
+
+  @override
+  State<_BotaoDitar> createState() => _BotaoDitarState();
+}
+
+class _BotaoDitarState extends State<_BotaoDitar> with SingleTickerProviderStateMixin {
+  late final _pulso = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.ouvindo) _pulso.repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(_BotaoDitar antigo) {
+    super.didUpdateWidget(antigo);
+    if (widget.ouvindo && !_pulso.isAnimating) {
+      _pulso.repeat(reverse: true);
+    } else if (!widget.ouvindo && _pulso.isAnimating) {
+      _pulso
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulso.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ouvindo = widget.ouvindo;
+    final corTexto = widget.escuro || ouvindo ? Colors.white : CoresRenova.realce;
+    return Semantics(
+      button: true,
+      label: ouvindo ? 'Parar o ditado' : 'Ditar por voz',
+      child: Material(
+        color: ouvindo ? _vermelhoDitado : (widget.escuro ? const Color(0x1FFFFFFF) : CoresRenova.azulSuave),
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: widget.aoTocar,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 10, vertical: ouvindo ? 2 : 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (ouvindo)
+                  AnimatedBuilder(
+                    animation: _pulso,
+                    // Tamanho fixo: o círculo pulsa por trás sem empurrar o resto da linha.
+                    builder: (_, filho) => SizedBox.square(
+                      dimension: 26,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Container(
+                            width: 18 + 8 * _pulso.value,
+                            height: 18 + 8 * _pulso.value,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.35 - 0.2 * _pulso.value),
+                            ),
+                          ),
+                          filho!,
+                        ],
+                      ),
+                    ),
+                    child: const Icon(Icons.mic_rounded, color: Colors.white, size: 17),
+                  )
+                else
+                  Icon(Icons.mic_rounded, color: corTexto, size: 16),
+                const SizedBox(width: 5),
+                if (ouvindo)
+                  const Flexible(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Ouvindo…',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5, height: 1.1),
+                        ),
+                        Text(
+                          'toque para parar',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: Colors.white, fontSize: 10.5, height: 1.1),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Flexible(
+                    child: Text(
+                      'Ditar',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: corTexto, fontWeight: FontWeight.w600, fontSize: 12.5),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

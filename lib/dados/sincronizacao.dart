@@ -1,0 +1,1205 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' show max;
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
+import 'package:flutter/widgets.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:workmanager/workmanager.dart';
+
+import 'banco.dart';
+import 'cofre_fotos.dart';
+import 'equipe_vistoria.dart';
+import 'fila_envio.dart';
+import 'novidades_agenda.dart';
+import 'preferencias.dart';
+import 'rastreio.dart';
+import 'relatorio_erros.dart';
+import 'retorno_camera.dart' show Aparelho;
+import 'sessao.dart';
+import 'snapshot_vistoria.dart';
+
+/// Envio para a nuvem: as fotos sobem sozinhas (com o app aberto e, no
+/// Android, também com o app fechado), recomeçando de onde parou; e baixa a
+/// vistoria feita em outro celular (montar a saída a partir da entrada).
+///
+/// Uso nas telas:
+/// - `Sincronizacao.instancia.estado` / `estadoDa(vistoriaId)`: progresso;
+/// - foto guardada pelo cofre entra na fila e começa a subir na hora (`fotoNova`);
+///   `enfileirarTudo()` varre tudo (roda sozinho a cada minuto);
+/// - `buscarEntradas` + `baixarVistoria` para trazer a entrada de outro vistoriador;
+///   `buscarVistorias` (tipos à escolha) para a saída que vira revistoria.
+
+/// Preferência "enviar só no Wi-Fi" (padrão: Wi-Fi e 4G).
+const chaveSoWifi = 'nuvem.so_wifi';
+
+const _tarefaPeriodica = 'renova-nuvem-periodica';
+const _tarefaAgora = 'renova-nuvem-agora';
+const _tarefaContinuar = 'renova-nuvem-continuar';
+const _tarefaUrgente = 'renova-nuvem-urgente';
+const _nomeTarefa = 'enviarFila';
+const _tarefaAgenda = 'renova-agenda-periodica';
+const _nomeAgenda = 'conferirAgenda';
+
+/// Situação do envio (de uma vistoria ou do celular inteiro).
+@immutable
+class EstadoNuvem {
+  /// Há login salvo (sem login nada sobe).
+  final bool logado;
+
+  /// Já entrou alguma coisa na fila (vistoria começada).
+  final bool registrada;
+
+  /// Fotos e vídeos: quantos existem e quantos o servidor já confirmou.
+  final int total;
+  final int confirmadas;
+
+  /// Itens ainda não confirmados (fotos, miniaturas e dados).
+  final int pendentes;
+  final int enviando;
+  final int erros;
+
+  /// Frase pronta para mostrar ("Enviando… 38 de 40", "Tudo na nuvem"…).
+  final String mensagem;
+
+  /// Motivos dos erros (sem repetição).
+  final List<String> motivos;
+
+  const EstadoNuvem({
+    this.logado = false,
+    this.registrada = false,
+    this.total = 0,
+    this.confirmadas = 0,
+    this.pendentes = 0,
+    this.enviando = 0,
+    this.erros = 0,
+    this.mensagem = '',
+    this.motivos = const [],
+  });
+
+  static const vazio = EstadoNuvem();
+
+  /// Tudo confirmado no servidor.
+  bool get completo => registrada && pendentes == 0;
+
+  /// 0 a 1 (fotos confirmadas).
+  double get fracao => total == 0 ? (completo ? 1 : 0) : confirmadas / total;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EstadoNuvem &&
+      other.logado == logado &&
+      other.registrada == registrada &&
+      other.total == total &&
+      other.confirmadas == confirmadas &&
+      other.pendentes == pendentes &&
+      other.enviando == enviando &&
+      other.erros == erros &&
+      other.mensagem == mensagem &&
+      listEquals(other.motivos, motivos);
+
+  @override
+  int get hashCode => Object.hash(logado, registrada, total, confirmadas, pendentes, enviando, erros, mensagem,
+      Object.hashAll(motivos));
+
+  @override
+  String toString() => 'EstadoNuvem($confirmadas/$total, pendentes $pendentes, erros $erros, "$mensagem")';
+}
+
+/// Puro (testável): resume a fila por vistoria. [contagens] = linhas
+/// (vistoria_id, tipo, estado, n); [erros] = linhas (vistoria_id, estado, erro).
+/// A chave '' traz o resumo do celular inteiro.
+Map<String, EstadoNuvem> resumirFila(
+  List<Map<String, Object?>> contagens,
+  List<Map<String, Object?>> erros, {
+  required bool logado,
+  bool soWifi = false,
+  String? progresso,
+}) {
+  final grupos = <String, List<Map<String, Object?>>>{};
+  for (final c in contagens) {
+    grupos.putIfAbsent(c['vistoria_id'] as String, () => []).add(c);
+    grupos.putIfAbsent('', () => []).add(c);
+  }
+  final motivosPor = <String, List<String>>{};
+  final avisosPor = <String, List<String>>{};
+  for (final e in erros) {
+    final msg = e['erro'] as String?;
+    if (msg == null || msg.isEmpty) continue;
+    final destino = e['estado'] == EstadoFila.erro ? motivosPor : avisosPor;
+    for (final k in [e['vistoria_id'] as String, '']) {
+      final l = destino.putIfAbsent(k, () => []);
+      if (!l.contains(msg)) l.add(msg);
+    }
+  }
+  EstadoNuvem montar(String chave, List<Map<String, Object?>> linhas) {
+    var total = 0, confirmadas = 0, pendentes = 0, enviando = 0, nErros = 0, pendFotos = 0;
+    for (final l in linhas) {
+      final n = (l['n'] as num).toInt();
+      final estado = l['estado'];
+      final foto = l['tipo'] == TipoFila.foto;
+      if (foto) total += n;
+      if (estado == EstadoFila.confirmado) {
+        if (foto) confirmadas += n;
+      } else {
+        pendentes += n;
+        if (l['tipo'] != TipoFila.dados) pendFotos += n;
+      }
+      if (estado == EstadoFila.enviando) enviando += n;
+      if (estado == EstadoFila.erro) nErros += n;
+    }
+    final motivos = motivosPor[chave] ?? const <String>[];
+    final avisos = avisosPor[chave] ?? const <String>[];
+    final String mensagem;
+    if (!logado) {
+      mensagem = 'Entre para enviar';
+    } else if (pendentes == 0) {
+      mensagem = total > 0 ? 'Tudo na nuvem' : 'Dados na nuvem';
+    } else if (enviando > 0) {
+      mensagem = progresso ?? 'Enviando… $confirmadas de $total';
+    } else if (nErros > 0 && motivos.isNotEmpty) {
+      mensagem = motivos.first;
+    } else if (soWifi && pendFotos > 0) {
+      mensagem = 'Aguardando Wi-Fi para enviar as fotos';
+    } else if (avisos.isNotEmpty) {
+      mensagem = avisos.first;
+    } else {
+      mensagem = 'Na fila: $confirmadas de $total';
+    }
+    return EstadoNuvem(
+      logado: logado,
+      registrada: true,
+      total: total,
+      confirmadas: confirmadas,
+      pendentes: pendentes,
+      enviando: enviando,
+      erros: nErros,
+      mensagem: mensagem,
+      motivos: List.unmodifiable(motivos),
+    );
+  }
+
+  return {for (final g in grupos.entries) g.key: montar(g.key, g.value)};
+}
+
+/// Entrada (ou constatação) guardada no servidor, para montar a saída; ou a
+/// saída, para montar a revistoria.
+@immutable
+class EntradaRemota {
+  final String id;
+  final String tipo; // entrada | constatacao | saida ('' = não veio)
+  final String endereco;
+  final DateTime? data;
+  final String vistoriador;
+  final int ambientes;
+
+  const EntradaRemota({
+    required this.id,
+    this.tipo = '',
+    required this.endereco,
+    this.data,
+    this.vistoriador = '',
+    this.ambientes = 0,
+  });
+
+  factory EntradaRemota.deJson(Map<String, Object?> j) => EntradaRemota(
+        id: j['id'] as String,
+        tipo: (j['tipo'] as String?) ?? '',
+        endereco: (j['endereco'] as String?) ?? '',
+        data: j['data'] == null ? null : DateTime.tryParse(j['data'] as String)?.toLocal(),
+        vistoriador: (j['vistoriador'] as String?) ?? '',
+        ambientes: (j['ambientes'] as num?)?.toInt() ?? 0,
+      );
+}
+
+/// Puro (testável): token de acesso da sessão salva pelo Supabase no aparelho,
+/// se ainda vale por pelo menos 1 minuto. A tarefa de segundo plano nunca
+/// renova o login (renovar em dois lugares ao mesmo tempo derrubaria a sessão
+/// do app); quem renova é o app aberto, inclusive ao ir para o fundo.
+String? tokenDaSessaoSalva(String? json, DateTime agora) {
+  if (json == null || json.isEmpty) return null;
+  try {
+    final j = jsonDecode(json);
+    if (j is! Map) return null;
+    final token = j['access_token'];
+    final expira = j['expires_at'];
+    if (token is! String || token.isEmpty || expira is! num) return null;
+    final fim = DateTime.fromMillisecondsSinceEpoch(expira.toInt() * 1000, isUtc: true);
+    return fim.difference(agora.toUtc()) > const Duration(minutes: 1) ? token : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Chave onde o supabase_flutter guarda a sessão (`sb-<projeto>-auth-token`).
+String chaveSessaoSupabase(String url) => 'sb-${Uri.parse(url).host.split('.').first}-auth-token';
+
+/// Token lido direto do aparelho (para a tarefa de segundo plano).
+Future<String?> tokenSalvoNoAparelho() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    return tokenDaSessaoSalva(prefs.getString(chaveSessaoSupabase(Sessao.url)), DateTime.now());
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Puro (testável): texto do aviso do envio em segundo plano.
+String textoEnviando(int fotos) => fotos == 1 ? 'Enviando 1 foto…' : 'Enviando $fotos fotos…';
+
+/// Põe na fila a foto/vídeo recém-guardado (e a miniatura, se for foto).
+/// Idempotente; a mesma coisa que a varredura faria, só que na hora.
+Future<void> enfileirarFotoNova(FilaEnvio fila, FotoSalva foto, {DateTime? agora}) async {
+  final t = agora ?? DateTime.now();
+  final id = idFila(TipoFila.foto, foto.id);
+  final atual = await fila.item(id);
+  if (atual == null) {
+    await fila.garantir(TipoFila.foto, foto.id, foto.vistoriaId, agora: t);
+  } else if (atual.estado == EstadoFila.confirmado) {
+    // Foto refeita com o mesmo id (ex.: editor): sobe de novo.
+    await fila.reabrir(id, agora: t);
+  }
+  if (!foto.ehVideo) {
+    final mini = idFila(TipoFila.miniatura, foto.id);
+    final m = await fila.item(mini);
+    if (m == null) {
+      await fila.garantir(TipoFila.miniatura, foto.id, foto.vistoriaId, agora: t);
+    } else if (m.estado == EstadoFila.confirmado) {
+      await fila.reabrir(mini, agora: t);
+    }
+  }
+}
+
+const _canalAparelho = MethodChannel('br.com.renovavistoria/retorno_camera');
+
+/// Rede atual sem limite de dados (Wi-Fi)? Nulo = não sabe (fora do Android,
+/// segundo plano, aparelho sem a informação).
+Future<bool?> redeSemLimite() async {
+  if (kIsWeb || !Platform.isAndroid) return null;
+  try {
+    final r = await _canalAparelho.invokeMethod<String>('rede');
+    return switch (r) { 'semLimite' => true, 'movel' => false, _ => null };
+  } catch (_) {
+    return null;
+  }
+}
+
+String _mb(int bytes) => (bytes / (1024 * 1024)).toStringAsFixed(1).replaceAll('.', ',');
+
+/// Quem envia de fato: pega os itens vencidos da fila e manda um por vez.
+/// Igual com o app aberto e na tarefa de segundo plano.
+class MotorEnvio {
+  final Banco banco;
+  final FilaEnvio fila;
+  final ServidorNuvem servidor;
+
+  /// Avisado a cada passo (para atualizar o progresso na tela).
+  VoidCallback? aoMudar;
+
+  /// Texto do envio em andamento ("Enviando vídeo 12,0 de 80,0 MB").
+  String? progresso;
+
+  int _falhasRede = 0;
+  DateTime? _pausaRedeAte;
+
+  /// Versão (tabela vistoria_versao) de cada vistoria já conferida e em dia no servidor.
+  final _versaoConferida = <String, int>{};
+
+  MotorEnvio({required this.banco, required this.fila, required this.servidor, this.aoMudar});
+
+  /// Quanto falta da pausa de rede (nulo = sem pausa). Para os testes.
+  @visibleForTesting
+  Duration? get debugPausaRede => _pausaRedeAte?.difference(DateTime.now());
+
+  /// Sem internet há pouco: espera antes de tentar de novo (não gasta bateria).
+  bool get emPausaDeRede => _pausaRedeAte != null && DateTime.now().isBefore(_pausaRedeAte!);
+
+  /// Põe na fila toda foto/vídeo ainda sem confirmação e o snapshot de cada
+  /// vistoria que mudou desde o último envio. Pode chamar sempre (idempotente).
+  Future<void> enfileirarTudo() async {
+    final db = banco.db;
+    final agora = DateTime.now();
+    // Vistoria em equipe: fotos na subpasta do membro (caminhoNoServidor).
+    await EquipeVistoria.carregarPastas(db);
+    final vistorias = await db.rawQuery('SELECT v.id, COALESCE(x.versao, 0) AS versao FROM vistoria v '
+        'LEFT JOIN vistoria_versao x ON x.vistoria_id = v.id WHERE v.inicio IS NOT NULL '
+        'AND v.id NOT IN (SELECT vistoria_id FROM vistoria_remota)');
+    for (final v in vistorias) {
+      final id = v['id'] as String;
+      final versao = v['versao'] as int;
+      // Nada mudou desde a última conferência: não exporta nem calcula o hash de novo.
+      if (_versaoConferida[id] == versao) continue;
+      final hash = hashSnapshot(await exportarVistoria(banco, id));
+      final atual = await fila.item(idFila(TipoFila.dados, id));
+      if (atual == null) {
+        await fila.garantir(TipoFila.dados, id, id, agora: agora);
+      } else if (atual.estado == EstadoFila.confirmado && atual.hash != hash) {
+        await fila.reabrir(atual.id, agora: agora);
+      } else if (atual.estado == EstadoFila.confirmado) {
+        // Enviada e igual ao que está no servidor: só volta a conferir quando mudar.
+        _versaoConferida[id] = versao;
+      }
+    }
+    final fotos = await db.rawQuery('''
+      SELECT f.id, f.vistoria_id, f.midia, q.estado AS estado_fila FROM foto f
+      LEFT JOIN fila_envio q ON q.id = 'foto:' || f.id
+      WHERE f.enviada_em IS NULL AND f.id NOT IN (SELECT foto_id FROM foto_remota)''');
+    for (final f in fotos) {
+      final id = f['id'] as String;
+      final vid = f['vistoria_id'] as String;
+      final estado = f['estado_fila'] as String?;
+      if (estado == null) {
+        await fila.garantir(TipoFila.foto, id, vid, agora: agora);
+        if (f['midia'] != 'video') await fila.garantir(TipoFila.miniatura, id, vid, agora: agora);
+      } else if (estado == EstadoFila.confirmado) {
+        // O celular diz que não subiu (foto refeita com o mesmo id): manda de novo.
+        await fila.reabrir(idFila(TipoFila.foto, id), agora: agora);
+      }
+    }
+  }
+
+  /// Processa a fila por até [limite]. [incluirArquivos] falso = só os dados
+  /// (modo "só Wi-Fi" sem Wi-Fi garantido). Devolve falso se parou por falta de login.
+  ///
+  /// Os dados (retrato da vistoria) sobem um por vez e em ordem, antes das
+  /// fotos; fotos, vídeos e miniaturas sobem [paralelos] ao mesmo tempo (ver
+  /// [enviosSimultaneos]). Cada item é reservado na fila antes de enviar
+  /// (nunca dois envios do mesmo item) e uma falha de rede pausa todos.
+  Future<bool> processar({
+    Duration limite = const Duration(minutes: 2),
+    bool incluirArquivos = true,
+    int paralelos = 3,
+  }) async {
+    final fim = DateTime.now().add(limite);
+    _semLogin = false;
+    bool podeSeguir() => !_semLogin && !emPausaDeRede && DateTime.now().isBefore(fim);
+    while (podeSeguir()) {
+      final fezDados = await _lote(const {TipoFila.dados}, 1, podeSeguir);
+      // A cada leva de arquivos volta aos dados (vistoria alterada sobe logo).
+      final fezArquivos = incluirArquivos && podeSeguir()
+          ? await _lote(const {TipoFila.foto, TipoFila.miniatura}, max(1, paralelos), podeSeguir)
+          : false;
+      if (!fezDados && !fezArquivos) break;
+    }
+    return !_semLogin;
+  }
+
+  /// Faltou login no meio da rodada: todos param.
+  bool _semLogin = false;
+
+  /// Quando começou a pausa de rede em curso (uma queda conta uma vez só,
+  /// mesmo com vários envios caindo juntos).
+  DateTime? _pausaRedeDesde;
+
+  /// Qual envio está escrevendo em [progresso] (vídeo grande).
+  String? _progressoDe;
+
+  /// Uma leva de até [teto] itens dos [tipos], com [trabalhadores] envios ao
+  /// mesmo tempo. Devolve se enviou (ou tentou) algum.
+  Future<bool> _lote(Set<String> tipos, int trabalhadores, bool Function() podeSeguir, {int teto = 24}) async {
+    final aFazer = <ItemFila>[];
+    final vistos = <String>{}; // cada item no máximo uma vez por leva
+    var acabou = false;
+    var iniciados = 0;
+    var algum = false;
+    Future<void>? buscando;
+
+    Future<ItemFila?> proximo() async {
+      while (true) {
+        if (!podeSeguir() || iniciados >= teto) return null;
+        if (aFazer.isNotEmpty) return aFazer.removeAt(0);
+        if (acabou) return null;
+        // Um busca na fila por vez; os outros esperam a mesma busca.
+        final b = buscando ??= () async {
+          final l = await fila.devidos(DateTime.now(), tipos: tipos, limite: 20);
+          final novos = [for (final i in l) if (vistos.add(i.id)) i];
+          aFazer.addAll(novos);
+          if (novos.isEmpty) acabou = true;
+        }();
+        try {
+          await b;
+        } finally {
+          if (identical(buscando, b)) buscando = null;
+        }
+      }
+    }
+
+    Future<void> trabalhador() async {
+      for (var it = await proximo(); it != null; it = await proximo()) {
+        if (!await fila.reservar(it.id, DateTime.now())) continue; // outro processo pegou
+        iniciados++;
+        algum = true;
+        await _tentar(it);
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < trabalhadores; i++) trabalhador()]);
+    return algum;
+  }
+
+  /// Envia um item já reservado e trata a falha (nunca lança).
+  Future<void> _tentar(ItemFila it) async {
+    final inicio = DateTime.now();
+    aoMudar?.call();
+    try {
+      await _processar(it);
+      // Só limpa a pausa se ela é de antes deste envio começar (senão é uma
+      // queda que outro envio acabou de ver).
+      final desde = _pausaRedeDesde;
+      if (desde == null || desde.isBefore(inicio)) {
+        _falhasRede = 0;
+        _pausaRedeAte = null;
+        _pausaRedeDesde = null;
+      }
+    } on ErroEnvio catch (e) {
+      await fila.falhar(it.id, DateTime.now(), e.mensagem, permanente: e.permanente, contar: !e.semLogin);
+      if (e.semLogin) _semLogin = true;
+    } catch (e, pilha) {
+      if (erroDeRede(e)) {
+        final desde = _pausaRedeDesde;
+        if (desde == null || desde.isBefore(inicio)) {
+          _falhasRede++;
+          _pausaRedeDesde = DateTime.now();
+          _pausaRedeAte = _pausaRedeDesde!.add(esperaBackoff(_falhasRede));
+        }
+        await fila.falhar(it.id, DateTime.now(), 'Sem internet agora; tenta de novo sozinho.', contar: false);
+      } else {
+        RelatorioErros.instancia.registrar(e, pilha, origem: 'nuvem');
+        await fila.falhar(it.id, DateTime.now(), 'Erro inesperado ao enviar; tentando de novo.');
+      }
+    } finally {
+      if (_progressoDe == it.id) {
+        progresso = null;
+        _progressoDe = null;
+      }
+    }
+    aoMudar?.call();
+  }
+
+  Future<void> _processar(ItemFila it) => switch (it.tipo) {
+        TipoFila.dados => _enviarDados(it),
+        TipoFila.foto => _enviarFoto(it),
+        TipoFila.miniatura => _enviarMiniatura(it),
+        _ => fila.remover(it.id),
+      };
+
+  Future<void> _enviarDados(ItemFila it) async {
+    final existe = await banco.db.query('vistoria', columns: ['id'], where: 'id = ?', whereArgs: [it.refId]);
+    if (existe.isEmpty) return fila.remover(it.id);
+    final snap = await exportarVistoria(banco, it.refId);
+    final hash = hashSnapshot(snap);
+    // Vistoria em equipe: sobe a PARTE deste membro; o servidor junta as partes.
+    if (await EquipeVistoria.enviarParteSeEquipe(banco, servidor, it.refId, snap, hash)) {
+      return fila.confirmar(it.id, DateTime.now(), hash: hash);
+    }
+    final v = snap['vistoria'] as Map<String, Object?>;
+    await servidor.gravar('app_vistorias', [
+      {
+        'id': it.refId,
+        'tipo': v['tipo'] ?? 'entrada',
+        'status': v['status'] ?? '',
+        'endereco': v['endereco'] ?? '',
+        'agenda_id': v['agenda_id'],
+        'entrada_id': v['entrada_id'],
+        'snapshot': snap,
+        'snapshot_hash': hash,
+        'total_fotos': (snap['fotos'] as List).length,
+        'atualizado_em': DateTime.now().toUtc().toIso8601String(),
+      }
+    ]);
+    await fila.confirmar(it.id, DateTime.now(), hash: hash);
+  }
+
+  Future<Map<String, Object?>?> _foto(String id) async {
+    final l = await banco.db.query('foto', where: 'id = ?', whereArgs: [id]);
+    return l.isEmpty ? null : l.first;
+  }
+
+  Future<void> _enviarFoto(ItemFila it) async {
+    final f = await _foto(it.refId);
+    if (f == null) return fila.remover(it.id); // apagada no celular
+    final agora = DateTime.now();
+    if (f['enviada_em'] != null) return fila.confirmar(it.id, agora);
+    final vid = f['vistoria_id'] as String;
+    final video = f['midia'] == 'video';
+    final destino = caminhoNoServidor(vid, it.refId, video: video);
+    final tipoConteudo = video ? 'video/mp4' : 'image/jpeg';
+    final arquivo = File(f['caminho'] as String);
+    if (!await arquivo.exists()) {
+      throw ErroEnvio(video ? 'O vídeo não está mais no celular.' : 'A foto não está mais no celular.', permanente: true);
+    }
+    final tamanho = await arquivo.length();
+
+    // Repetição depois de falha: talvez já tenha chegado inteira (só faltou confirmar).
+    var jaNoServidor = false;
+    if (it.tentativas > 0 && it.urlUpload == null) {
+      jaNoServidor = await servidor.tamanhoNoServidor(destino) == tamanho;
+    }
+    // Confere o arquivo com o hash da captura (qualquer tamanho, lendo aos
+    // pedaços) e calcula o MD5 que o servidor usa para conferir o que recebeu.
+    // Roda num isolate: a tela não sente (vídeos de dezenas de MB).
+    final (shaAtual, md5Arquivo) = await compute(hashesDoArquivo, arquivo.path);
+    if (shaAtual != f['sha256']) {
+      // Sobe mesmo assim (melhor que perder) e avisa o painel.
+      RelatorioErros.instancia.registrar(
+          StateError('Foto ${it.refId} diferente do hash gravado na captura'), StackTrace.current, origem: 'nuvem');
+    }
+    if (!jaNoServidor) {
+      final simples = tamanho <= limiteEnvioSimples;
+      if (simples) {
+        await servidor.enviarSimples(destino, await arquivo.readAsBytes(), tipoConteudo);
+      } else {
+        final raf = await arquivo.open();
+        try {
+          await servidor.tus().enviar(
+                bucket: ServidorNuvem.bucket,
+                objeto: destino,
+                tamanho: tamanho,
+                tipoConteudo: tipoConteudo,
+                urlSalva: it.urlUpload,
+                ler: (inicio, fim) async {
+                  await raf.setPosition(inicio);
+                  return raf.read(fim - inicio);
+                },
+                aoAvancar: (url, offset) async {
+                  await fila.salvarProgresso(it.id, url, offset, DateTime.now());
+                  _progressoDe = it.id;
+                  progresso = 'Enviando ${video ? 'vídeo' : 'foto'} ${_mb(offset)} de ${_mb(tamanho)} MB';
+                  aoMudar?.call();
+                },
+              );
+        } finally {
+          await raf.close();
+        }
+      }
+      // Só confirma quando o servidor diz que o arquivo inteiro está lá. No
+      // envio simples de primeira, quem confere é o próprio servidor ao gravar
+      // a linha (gatilho rv_app_fotos_conferir: arquivo ausente, tamanho ou
+      // MD5 diferente → recusa e o app reenvia), então a pergunta extra só
+      // fica para o vídeo/arquivo grande (TUS) e para as repetições.
+      if (precisaConferirTamanho(simples: simples, tentativas: it.tentativas)) {
+        final noServidor = await servidor.tamanhoNoServidor(destino);
+        if (noServidor != tamanho) {
+          await fila.salvarProgresso(it.id, null, 0, DateTime.now());
+          throw const ErroEnvio('O servidor ainda não confirmou o arquivo; enviando de novo.');
+        }
+      }
+    }
+    final confirmadaEm = DateTime.now().toUtc().toIso8601String();
+    final linha = {
+        'id': it.refId,
+        'vistoria_id': vid,
+        'item_id': f['item_id'],
+        'storage_path': destino,
+        'sha256': f['sha256'],
+        'bytes': tamanho,
+        'midia': f['midia'] ?? 'foto',
+        'marcacao': f['marcacao'],
+        'origem': f['origem'],
+        'capturada_em': f['capturada_em'],
+        'confirmada': true,
+        'confirmada_em': confirmadaEm,
+        'md5': md5Arquivo,
+    };
+    try {
+      await servidor.gravar('app_fotos', [linha]);
+    } catch (e) {
+      // O servidor conferiu o arquivo e ele não bate com o do celular (ou não
+      // chegou): envia de novo do zero, em vez de confirmar uma foto errada.
+      if ('$e'.contains('foto_divergente') || '$e'.contains('foto_ausente')) {
+        await fila.salvarProgresso(it.id, null, 0, DateTime.now());
+        throw const ErroEnvio('O servidor recebeu a foto diferente da do celular; enviando de novo.');
+      }
+      rethrow;
+    }
+    await banco.db.update('foto', {'enviada_em': confirmadaEm}, where: 'id = ?', whereArgs: [it.refId]);
+    await fila.confirmar(it.id, DateTime.now());
+  }
+
+  Future<void> _enviarMiniatura(ItemFila it) async {
+    final f = await _foto(it.refId);
+    if (f == null) return fila.remover(it.id);
+    final caminho = f['caminho'] as String;
+    if (f['midia'] == 'video' || !await File(caminho).exists()) return fila.confirmar(it.id, DateTime.now());
+    final mini = File(nomeMiniatura(caminho));
+    if (!await mini.exists()) await CofreFotos.gerarMiniatura(caminho);
+    // Miniatura é só conforto (pode ser refeita da foto): sem ela, segue.
+    if (!await mini.exists()) return fila.confirmar(it.id, DateTime.now());
+    final destino = miniaturaNoServidor(caminhoNoServidor(f['vistoria_id'] as String, it.refId));
+    await servidor.enviarSimples(destino, await mini.readAsBytes(), 'image/jpeg');
+    await fila.confirmar(it.id, DateTime.now());
+  }
+}
+
+/// Envio para a nuvem com o app aberto (laço) + agendamento do segundo plano.
+class Sincronizacao with WidgetsBindingObserver {
+  Sincronizacao._();
+  static final instancia = Sincronizacao._();
+
+  final _estado = ValueNotifier<EstadoNuvem>(EstadoNuvem.vazio);
+  final _porVistoria = <String, ValueNotifier<EstadoNuvem>>{};
+  final _baixando = <String, Future<File?>>{};
+
+  Banco? _banco;
+  MotorEnvio? _motor;
+  ServidorNuvem? _servidorCache;
+  http.Client? _cliente;
+  Timer? _laco;
+  StreamSubscription<AuthState>? _login;
+  bool _rodando = false;
+
+  /// Pedido de rodada enquanto outra rodava (ex.: foto nova): roda de novo no fim.
+  bool _deNovo = false;
+  bool _iniciada = false;
+  DateTime _ultimoEnfileirar = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _ultimoEstado = DateTime.fromMillisecondsSinceEpoch(0);
+  Timer? _estadoAtrasado;
+
+  /// Progresso do celular inteiro.
+  ValueListenable<EstadoNuvem> get estado => _estado;
+
+  /// Progresso de uma vistoria.
+  ValueListenable<EstadoNuvem> estadoDa(String vistoriaId) {
+    final n = _porVistoria.putIfAbsent(vistoriaId, () => ValueNotifier(EstadoNuvem(logado: Sessao.logado)));
+    _pedirEstado();
+    return n;
+  }
+
+  /// Enviar fotos só no Wi-Fi (padrão: Wi-Fi e 4G). Os dados (texto) sobem sempre.
+  bool get soWifi => Preferencias.instancia.lerBool(chaveSoWifi);
+
+  set soWifi(bool valor) {
+    Preferencias.instancia.gravarBool(chaveSoWifi, valor);
+    unawaited(_registrarSegundoPlano(trocouRede: true));
+    unawaited(_rodada(forcarFila: false));
+  }
+
+  ServidorNuvem get _servidor => _servidorCache ??= ServidorNuvem(
+        cliente: _cliente ??= http.Client(),
+        url: Sessao.url,
+        chaveAnon: Sessao.chaveAnon,
+        token: Sessao.tokenValido,
+      );
+
+  Future<Banco> get _bancoPronto async => _banco ??= await Banco.abrir();
+
+  /// Chamar no main(), depois de Sessao.iniciar(). Não trava a abertura do app.
+  Future<void> iniciar({Banco? banco}) async {
+    if (_iniciada) return;
+    _iniciada = true;
+    try {
+      _banco = banco ?? await Banco.abrir();
+      await FilaEnvio.preparar(_banco!.db);
+      await prepararTabelasRemotas(_banco!.db);
+      await Preferencias.instancia.carregar();
+      _motor = MotorEnvio(banco: _banco!, fila: FilaEnvio(_banco!.db), servidor: _servidor, aoMudar: _pedirEstado);
+      CofreFotos.aoGuardar = fotoNova;
+      WidgetsBinding.instance.addObserver(this);
+      _login = Sessao.mudancas.listen((_) => unawaited(_rodada(forcarFila: true)), onError: (_) {});
+      _laco = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(_rodada()));
+      unawaited(_registrarSegundoPlano());
+      unawaited(_rodada(forcarFila: true));
+    } catch (e, pilha) {
+      RelatorioErros.instancia.registrar(e, pilha, origem: 'nuvem');
+    }
+  }
+
+  /// Procura fotos e vistorias novas/alteradas e começa a enviar já.
+  Future<void> enfileirarTudo() => _rodada(forcarFila: true);
+
+  /// Foto/vídeo acabou de ser guardado no celular: entra na fila na hora (sem
+  /// esperar a varredura de 1 min) e o envio começa já. Barato: só a foto.
+  void fotoNova(FotoSalva foto) {
+    final b = _banco;
+    if (b == null || _motor == null) return;
+    unawaited(() async {
+      try {
+        await enfileirarFotoNova(FilaEnvio(b.db), foto);
+        _pedirEstado();
+        await _rodada();
+      } catch (e, pilha) {
+        // A varredura de 1 min põe na fila de qualquer jeito.
+        RelatorioErros.instancia.registrar(e, pilha, origem: 'nuvem');
+      }
+    }());
+  }
+
+  /// "Tentar agora": esquece as esperas (inclusive dos erros) e envia já.
+  Future<void> tentarAgora() async {
+    final b = await _bancoPronto;
+    await FilaEnvio.preparar(b.db);
+    await FilaEnvio(b.db).tentarTodosAgora();
+    if (soWifi) unawaited(_agendarAgora());
+    await _rodada(forcarFila: true);
+  }
+
+  Future<void> _rodada({bool forcarFila = false}) async {
+    final motor = _motor;
+    if (motor == null) return;
+    if (_rodando) {
+      // Já está enviando: roda de novo no fim (pega o que entrou agora).
+      _deNovo = true;
+      return;
+    }
+    _rodando = true;
+    _deNovo = false;
+    try {
+      final agora = DateTime.now();
+      if (forcarFila || agora.difference(_ultimoEnfileirar) > const Duration(minutes: 1)) {
+        await motor.enfileirarTudo();
+        _ultimoEnfileirar = agora;
+        if (soWifi) unawaited(_agendarAgora());
+      }
+      await _atualizarEstado();
+      if (Sessao.logado && !motor.emPausaDeRede) {
+        final wifi = await redeSemLimite();
+        // "Só Wi-Fi": com o Wi-Fi confirmado agora, as fotos sobem já (sem esperar o segundo plano).
+        await motor.processar(incluirArquivos: !soWifi || wifi == true, paralelos: enviosSimultaneos(wifi: wifi));
+      }
+    } catch (e, pilha) {
+      if (!erroDeRede(e)) RelatorioErros.instancia.registrar(e, pilha, origem: 'nuvem');
+    } finally {
+      _rodando = false;
+      await _atualizarEstado();
+      if (_deNovo && !(motor.emPausaDeRede)) {
+        _deNovo = false;
+        unawaited(_rodada());
+      }
+    }
+  }
+
+  /// Atualiza o progresso no máximo 3 vezes por segundo.
+  void _pedirEstado() {
+    final espera = const Duration(milliseconds: 300) - DateTime.now().difference(_ultimoEstado);
+    if (espera.isNegative) {
+      unawaited(_atualizarEstado());
+    } else {
+      _estadoAtrasado ??= Timer(espera, () {
+        _estadoAtrasado = null;
+        unawaited(_atualizarEstado());
+      });
+    }
+  }
+
+  Future<void> _atualizarEstado() async {
+    final b = _banco;
+    if (b == null) return;
+    _ultimoEstado = DateTime.now();
+    try {
+      final contagens = await b.db.rawQuery(
+          'SELECT vistoria_id, tipo, estado, COUNT(*) AS n FROM fila_envio GROUP BY vistoria_id, tipo, estado');
+      final erros = await b.db.rawQuery(
+          "SELECT vistoria_id, estado, erro FROM fila_envio WHERE erro IS NOT NULL AND estado != 'confirmado' "
+          'GROUP BY vistoria_id, estado, erro LIMIT 200');
+      final r = resumirFila(contagens, erros, logado: Sessao.logado, soWifi: soWifi, progresso: _motor?.progresso);
+      _estado.value = r[''] ?? EstadoNuvem(logado: Sessao.logado, mensagem: Sessao.logado ? 'Nada para enviar' : 'Entre para enviar');
+      for (final e in _porVistoria.entries) {
+        e.value.value = r[e.key] ?? EstadoNuvem(logado: Sessao.logado, mensagem: Sessao.logado ? '' : 'Entre para enviar');
+      }
+    } catch (_) {
+      // Tabela ainda não criada (primeira abertura): fica o estado anterior.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused) {
+      unawaited(_aoIrParaOFundo());
+    } else if (state == AppLifecycleState.resumed) {
+      unawaited(_rodada(forcarFila: true));
+    }
+  }
+
+  /// App indo para o fundo: renova o login (a tarefa de segundo plano usa o
+  /// token salvo, que vale ~1 h) e agenda a continuação do envio.
+  Future<void> _aoIrParaOFundo() async {
+    try {
+      if (Sessao.iniciada && Sessao.logado) {
+        final auth = Supabase.instance.client.auth;
+        final expira = auth.currentSession?.expiresAt;
+        final resta = expira == null
+            ? Duration.zero
+            : DateTime.fromMillisecondsSinceEpoch(expira * 1000).difference(DateTime.now());
+        if (resta < const Duration(minutes: 40)) {
+          await auth.refreshSession().timeout(const Duration(seconds: 15));
+        }
+      }
+    } catch (_) {
+      // Sem internet: a tarefa tenta com o token que houver.
+    }
+    final b = _banco;
+    if (b == null) return;
+    final fila = FilaEnvio(b.db);
+    final falta = await fila.proximaEspera(DateTime.now());
+    if (falta != null) await _agendarAgora(atraso: falta);
+    // Fotos prontas para subir: continua já em segundo plano, com o aviso
+    // "Enviando N fotos…" (o Android não fecha o envio no meio).
+    if (Sessao.logado && falta == Duration.zero) {
+      final n = await fila.arquivosPendentes();
+      if (n > 0) await _agendarUrgente(n);
+    }
+  }
+
+  /// Tarefa única, já (com prioridade), que continua o envio com o app no
+  /// fundo, mostrando "Enviando N fotos…" enquanto roda. Se o Android não
+  /// deixar (cota esgotada, aparelho antigo), vira uma tarefa comum: o envio
+  /// segue igual, só sem a prioridade. Dura no máximo [_limiteUrgente].
+  Future<void> _agendarUrgente(int fotos) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      // "Com prioridade" só no Android 12+: antes disso o WorkManager exige do
+      // plugin uma informação que ele não dá (a tarefa falharia).
+      final sdk = ((await Aparelho.info())?['sdk'] as num?)?.toInt() ?? 0;
+      await Workmanager().registerOneOffTask(
+        _tarefaUrgente,
+        _nomeTarefa,
+        constraints: _restricoes(),
+        inputData: {'soWifi': soWifi, 'urgente': true},
+        existingWorkPolicy: ExistingWorkPolicy.keep,
+        expedited: sdk >= 31,
+        outOfQuotaPolicy: OutOfQuotaPolicy.runAsNonExpeditedWorkRequest,
+        foregroundServiceConfig: ForegroundServiceConfig(
+          notificationTitle: 'Renova Vistoria',
+          notificationText: textoEnviando(fotos),
+          notificationChannelId: 'renova_envio',
+          notificationChannelName: 'Envio das fotos',
+          notificationId: 7420,
+          foregroundServiceType: ForegroundServiceType.shortService,
+        ),
+      );
+    } catch (e) {
+      debugPrint('Sincronizacao: não agendou o envio em segundo plano: $e');
+    }
+  }
+
+  Constraints _restricoes() => Constraints(networkType: soWifi ? NetworkType.unmetered : NetworkType.connected);
+
+  /// Tarefa periódica (a cada 15 min, com rede) que envia com o app fechado.
+  Future<void> _registrarSegundoPlano({bool trocouRede = false}) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await Workmanager().initialize(despachanteNuvem);
+      await Workmanager().registerPeriodicTask(
+        _tarefaPeriodica,
+        _nomeTarefa,
+        frequency: const Duration(minutes: 15),
+        constraints: _restricoes(),
+        inputData: {'soWifi': soWifi},
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
+      );
+      // "Nova vistoria": a agenda é conferida com qualquer rede (4G também), mesmo com "enviar só no Wi-Fi",
+      // que vale só para as fotos.
+      await Workmanager().registerPeriodicTask(
+        _tarefaAgenda,
+        _nomeAgenda,
+        frequency: const Duration(minutes: 15),
+        constraints: Constraints(networkType: NetworkType.connected),
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
+      );
+      if (trocouRede) await _agendarAgora(substituir: true);
+    } catch (e) {
+      debugPrint('Sincronizacao: segundo plano indisponível: $e');
+    }
+  }
+
+  /// Tarefa única (assim que houver rede adequada).
+  Future<void> _agendarAgora({Duration atraso = Duration.zero, bool substituir = false}) async {
+    if (kIsWeb || !Platform.isAndroid) return;
+    try {
+      await Workmanager().registerOneOffTask(
+        _tarefaAgora,
+        _nomeTarefa,
+        initialDelay: atraso < const Duration(seconds: 5) ? const Duration(seconds: 5) : atraso,
+        constraints: _restricoes(),
+        inputData: {'soWifi': soWifi},
+        existingWorkPolicy: substituir ? ExistingWorkPolicy.replace : ExistingWorkPolicy.keep,
+      );
+    } catch (e) {
+      debugPrint('Sincronizacao: não agendou o envio: $e');
+    }
+  }
+
+  // ---------- Vistoria de outro celular ----------
+
+  /// Entradas/constatações do servidor cujo endereço contém [busca] (sem
+  /// acento nem maiúsculas), mais recentes primeiro. Lança [ErroEnvio] com a
+  /// mensagem pronta (sem internet, sem login…).
+  Future<List<EntradaRemota>> buscarEntradas(String busca) async {
+    try {
+      final r = await _servidor.rpc('app_buscar_entradas', {'busca': busca.trim()});
+      if (r is! List) return const [];
+      return [for (final l in r) EntradaRemota.deJson((l as Map).cast<String, Object?>())];
+    } catch (e) {
+      throw _traduzir(e);
+    }
+  }
+
+  /// Como [buscarEntradas], mas dos [tipos] pedidos (entrada, constatacao,
+  /// saida): a revistoria procura a saída feita em outro celular.
+  Future<List<EntradaRemota>> buscarVistorias(String busca, List<String> tipos) async {
+    try {
+      final r = await _servidor.rpc('app_buscar_vistorias', {'busca': busca.trim(), 'tipos': tipos});
+      if (r is! List) return const [];
+      return [for (final l in r) EntradaRemota.deJson((l as Map).cast<String, Object?>())];
+    } catch (e) {
+      throw _traduzir(e);
+    }
+  }
+
+  /// Baixa a vistoria [idRemoto] (dados; as fotos vêm quando forem abertas) e
+  /// devolve o id dela neste celular. Se ela foi feita neste celular, só devolve o id.
+  Future<String> baixarVistoria(String idRemoto) async {
+    final b = await _bancoPronto;
+    await prepararTabelasRemotas(b.db);
+    final local = await b.db.query('vistoria', columns: ['id'], where: 'id = ?', whereArgs: [idRemoto]);
+    final remota = await b.db.query('vistoria_remota', where: 'vistoria_id = ?', whereArgs: [idRemoto]);
+    if (local.isNotEmpty && remota.isEmpty) return idRemoto;
+    try {
+      final snap = await _servidor.rpc('app_baixar_vistoria', {'p_id': idRemoto});
+      if (snap is! Map) {
+        throw const ErroEnvio('Vistoria não encontrada no servidor (ou sem permissão para ver).', permanente: true);
+      }
+      final pasta = (await getApplicationSupportDirectory()).path;
+      final id = await importarVistoria(b, snap.cast<String, Object?>(), pastaFotos: pasta);
+      unawaited(_preBaixarMiniaturas(id));
+      return id;
+    } catch (e) {
+      throw _traduzir(e);
+    }
+  }
+
+  ErroEnvio _traduzir(Object e) {
+    if (e is ErroEnvio) return e;
+    if (e is FormatException) return ErroEnvio(e.message, permanente: true);
+    if (erroDeRede(e)) return const ErroEnvio('Sem internet. Conecte-se e tente de novo.');
+    return ErroEnvio('Não foi possível falar com o servidor agora ($e).');
+  }
+
+  /// Miniaturas da vistoria baixada, para as grades abrirem rápido.
+  Future<void> _preBaixarMiniaturas(String vistoriaId) async {
+    try {
+      final b = await _bancoPronto;
+      final l = await b.db.query('foto', where: "vistoria_id = ? AND oculta = 0 AND midia = 'foto'", whereArgs: [vistoriaId]);
+      for (final f in l) {
+        await garantirArquivo(fotoDeLinha(f), miniatura: true);
+      }
+    } catch (_) {
+      // Sem pressa: cada foto baixa quando for aberta.
+    }
+  }
+
+  /// O arquivo da foto neste celular; se não está (vistoria baixada de outro
+  /// celular), baixa do servidor e guarda. Nulo = não deu (sem internet etc.).
+  /// [miniatura]: só a miniatura (cai para a foto inteira se não houver).
+  Future<File?> garantirArquivo(FotoSalva foto, {bool miniatura = false}) {
+    final querMini = miniatura && !foto.ehVideo;
+    final destino = querMini ? nomeMiniatura(foto.caminho) : foto.caminho;
+    if (File(destino).existsSync()) return Future.value(File(destino));
+    if (querMini && File(foto.caminho).existsSync()) return Future.value(File(foto.caminho));
+    return _baixando.putIfAbsent(
+        destino, () => _baixar(foto, destino, querMini).whenComplete(() => _baixando.remove(destino)));
+  }
+
+  Future<File?> _baixar(FotoSalva foto, String destino, bool miniatura) async {
+    try {
+      final b = await _bancoPronto;
+      await prepararTabelasRemotas(b.db);
+      final r = await b.db.query('foto_remota', where: 'foto_id = ?', whereArgs: [foto.id]);
+      final noServidor = r.isNotEmpty
+          ? r.first['storage_path'] as String
+          : caminhoNoServidor(foto.vistoriaId, foto.id, video: foto.ehVideo);
+      final dados = await _servidor.baixar(miniatura ? miniaturaNoServidor(noServidor) : noServidor);
+      if (dados == null) return miniatura ? await garantirArquivo(foto) : null;
+      final arquivo = File(destino);
+      await arquivo.parent.create(recursive: true);
+      final temporario = File('$destino.parcial');
+      await temporario.writeAsBytes(dados, flush: true);
+      await temporario.rename(destino);
+      return arquivo;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ---------- Conferências ----------
+
+  /// Tudo da vistoria confirmado no servidor (fotos, vídeos e dados atuais).
+  Future<bool> vistoriaTodaNaNuvem(String vistoriaId) async {
+    final b = await _bancoPronto;
+    await FilaEnvio.preparar(b.db);
+    await prepararTabelasRemotas(b.db);
+    final remota = await b.db.query('vistoria_remota', where: 'vistoria_id = ?', whereArgs: [vistoriaId]);
+    if (remota.isNotEmpty) return true;
+    final faltam = await b.db.rawQuery(
+        'SELECT COUNT(*) AS n FROM foto WHERE vistoria_id = ? AND enviada_em IS NULL', [vistoriaId]);
+    if ((faltam.first['n'] as int) > 0) return false;
+    final dados = await FilaEnvio(b.db).item(idFila(TipoFila.dados, vistoriaId));
+    if (dados == null || dados.estado != EstadoFila.confirmado) return false;
+    return dados.hash == hashSnapshot(await exportarVistoria(b, vistoriaId));
+  }
+
+  /// Pode liberar espaço apagando a vistoria do celular: 100% confirmada há
+  /// mais de 7 dias. O app nunca apaga nada sozinho; isto só informa.
+  Future<bool> podeApagarLocal(String vistoriaId) async {
+    if (!await vistoriaTodaNaNuvem(vistoriaId)) return false;
+    final b = await _bancoPronto;
+    final l = await b.db.rawQuery(
+        'SELECT MAX(atualizado_em) AS u FROM fila_envio WHERE vistoria_id = ? '
+        'UNION ALL SELECT baixada_em FROM vistoria_remota WHERE vistoria_id = ?',
+        [vistoriaId, vistoriaId]);
+    final datas = [for (final r in l) if (r['u'] != null) DateTime.parse(r['u'] as String)];
+    if (datas.isEmpty) return false;
+    final ultima = datas.reduce((a, b) => a.isAfter(b) ? a : b);
+    return DateTime.now().toUtc().difference(ultima) > const Duration(days: 7);
+  }
+
+  /// Para os testes / ao sair do app.
+  @visibleForTesting
+  void parar() {
+    _laco?.cancel();
+    _login?.cancel();
+    _estadoAtrasado?.cancel();
+    if (_iniciada) WidgetsBinding.instance.removeObserver(this);
+    _iniciada = false;
+  }
+}
+
+/// Monta o registro da foto a partir da linha crua do banco.
+FotoSalva fotoDeLinha(Map<String, Object?> l) => FotoSalva(
+      id: l['id'] as String,
+      vistoriaId: l['vistoria_id'] as String,
+      ambiente: (l['ambiente'] as String?) ?? '',
+      item: (l['item'] as String?) ?? '',
+      itemId: (l['item_id'] as String?) ?? '',
+      caminho: l['caminho'] as String,
+      sha256: (l['sha256'] as String?) ?? '',
+      bytes: (l['bytes'] as int?) ?? 0,
+      capturadaEm: DateTime.tryParse((l['capturada_em'] as String?) ?? '')?.toLocal() ?? DateTime.now(),
+      lente: (l['lente'] as String?) ?? '',
+      origem: (l['origem'] as String?) ?? 'app',
+      origemId: l['origem_id'] as String?,
+      marcacao: l['marcacao'] as String?,
+      midia: (l['midia'] as String?) ?? 'foto',
+      duracaoMs: l['duracao_ms'] as int?,
+      assinatura: l['assinatura'] as int?,
+      nitidez: (l['nitidez'] as num?)?.toDouble(),
+      grupoId: l['grupo_id'] as String?,
+      oculta: ((l['oculta'] as int?) ?? 0) == 1,
+    );
+
+// ---------- Segundo plano (Android, app fechado) ----------
+
+/// Ponto de entrada da tarefa de segundo plano (WorkManager do Android).
+@pragma('vm:entry-point')
+void despachanteNuvem() {
+  Workmanager().executeTask((tarefa, dados) async {
+    try {
+      if (tarefa == _nomeAgenda) {
+        await conferirAgendaEmSegundoPlano();
+        return true;
+      }
+      await processarEmSegundoPlano(soWifiAoAgendar: dados?['soWifi'] == true, urgente: dados?['urgente'] == true);
+    } catch (e, pilha) {
+      RelatorioErros.instancia.registrar(e, pilha, origem: 'segundo_plano');
+      await RelatorioErros.instancia.enviar();
+    }
+    // Sempre "deu certo": quem decide a próxima tentativa é a nossa fila.
+    return true;
+  });
+}
+
+/// Tempo da tarefa "urgente" (serviço curto do Android, que dá ~3 min): para
+/// de pegar fotos novas antes disso; o que faltar segue na continuação.
+const _limiteUrgente = Duration(seconds: 100);
+
+/// Envia o que der em até 8 minutos (o Android dá 10 por tarefa; a urgente,
+/// [_limiteUrgente]) e, se ainda faltar, agenda a continuação para quando o
+/// próximo item vencer.
+Future<void> processarEmSegundoPlano({bool soWifiAoAgendar = false, bool urgente = false}) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Preferencias.instancia.carregar();
+  // O banco fica aberto: no Android a conexão é compartilhada com o app.
+  final banco = await Banco.abrir();
+  await FilaEnvio.preparar(banco.db);
+  await prepararTabelasRemotas(banco.db);
+  final cliente = http.Client();
+  try {
+    // Expediente com o app fechado: manda a última posição conhecida (se recente).
+    await posicaoEmSegundoPlano(banco, cliente: cliente, token: tokenSalvoNoAparelho);
+    // "Nova vistoria": o sistema mandou algo novo para este vistoriador → notificação local.
+    await NovidadesAgenda.conferir(cliente: cliente, token: tokenSalvoNoAparelho, forcar: true);
+    final fila = FilaEnvio(banco.db);
+    final motor = MotorEnvio(
+      banco: banco,
+      fila: fila,
+      servidor: ServidorNuvem(cliente: cliente, url: Sessao.url, chaveAnon: Sessao.chaveAnon, token: tokenSalvoNoAparelho),
+    );
+    await motor.enfileirarTudo();
+    final soWifi = Preferencias.instancia.lerBool(chaveSoWifi);
+    // Tarefa agendada "com qualquer rede" mas o vistoriador mudou para só Wi-Fi: só os dados.
+    final arquivos = !soWifi || soWifiAoAgendar;
+    final comLogin = await motor.processar(
+        limite: urgente ? _limiteUrgente : const Duration(minutes: 8),
+        incluirArquivos: arquivos,
+        paralelos: enviosSimultaneos());
+    if (!comLogin) return; // espera o app ser aberto (login renovado)
+    final falta = await fila.proximaEspera(DateTime.now(), tipos: arquivos ? null : {TipoFila.dados});
+    if (falta != null) {
+      await Workmanager().registerOneOffTask(
+        _tarefaContinuar,
+        _nomeTarefa,
+        initialDelay: falta < const Duration(seconds: 30) ? const Duration(seconds: 30) : falta,
+        constraints: Constraints(networkType: soWifi ? NetworkType.unmetered : NetworkType.connected),
+        inputData: {'soWifi': soWifi},
+        // Encadeia depois desta tarefa (substituir cancelaria a que está rodando).
+        existingWorkPolicy: ExistingWorkPolicy.update,
+      );
+    }
+  } finally {
+    cliente.close();
+  }
+}
+
+/// Só a agenda ("Nova vistoria" → notificação local), com qualquer rede: leve, sem abrir a fila de envio.
+Future<void> conferirAgendaEmSegundoPlano() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Preferencias.instancia.carregar();
+  final cliente = http.Client();
+  try {
+    await NovidadesAgenda.conferir(cliente: cliente, token: tokenSalvoNoAparelho, forcar: true);
+  } finally {
+    cliente.close();
+  }
+}
+
+/// SHA-256 e MD5 do arquivo, lidos aos pedaços (sem carregar vídeo inteiro
+/// na memória). Top-level: roda num isolate (compute), fora da thread de UI.
+Future<(String, String)> hashesDoArquivo(String caminho) async {
+  final sha = _Coletor();
+  final md = _Coletor();
+  final entradaSha = sha256.startChunkedConversion(sha);
+  final entradaMd5 = md5.startChunkedConversion(md);
+  await for (final pedaco in File(caminho).openRead()) {
+    entradaSha.add(pedaco);
+    entradaMd5.add(pedaco);
+  }
+  entradaSha.close();
+  entradaMd5.close();
+  return (sha.valor.toString(), md.valor.toString());
+}
+
+/// Recebe o resultado de um hash calculado aos pedaços.
+class _Coletor implements Sink<Digest> {
+  late Digest valor;
+  @override
+  void add(Digest d) => valor = d;
+  @override
+  void close() {}
+}

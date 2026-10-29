@@ -1,0 +1,257 @@
+part of 'vistoria_page.dart';
+
+// Organização da vistoria: próximo pendente, tela única de pendências,
+// duplicar e reordenar ambientes, histórico do imóvel.
+
+/// Uma linha da tela de pendências: o que falta e onde resolver.
+class _LinhaPendencia {
+  final String grupo;
+  final IconData icone;
+  final Color cor;
+  final String texto;
+  final Future<void> Function() resolver;
+
+  const _LinhaPendencia(this.grupo, this.icone, this.cor, this.texto, this.resolver);
+}
+
+extension _VistoriaOrganizar on _VistoriaPageState {
+  List<(Ambiente, Item)> get _itensPendentes => itensPendentes(_ambientes, _itens, _marcacoes, saida: _saida);
+
+  /// Barra compacta no topo da lista: "Próximo pendente · 7" e "Pendências".
+  Widget _barraPendentes() {
+    final faltam = _itensPendentes.length;
+    final total = _linhasPendencias().length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(children: [
+        Expanded(
+          flex: 3,
+          child: faltam == 0
+              ? Container(
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: CoresRenova.okSuave, borderRadius: BorderRadius.circular(14)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.check_circle_rounded, color: CoresRenova.ok, size: 18),
+                    SizedBox(width: 6),
+                    Text('Itens prontos', style: TextStyle(color: CoresRenova.ok, fontWeight: FontWeight.w600)),
+                  ]),
+                )
+              : FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                  onPressed: _abrirProximoPendente,
+                  icon: const Icon(Icons.skip_next_rounded, size: 20),
+                  label: FittedBox(fit: BoxFit.scaleDown, child: Text('Próximo pendente · $faltam', maxLines: 1)),
+                ),
+        ),
+        const SizedBox(width: 8),
+        // Lista completa do que falta: só o ícone, para não competir com o número do Próximo pendente.
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(52, 44), padding: EdgeInsets.zero),
+          onPressed: _abrirPendencias,
+          child: Badge(
+            isLabelVisible: total > 0,
+            smallSize: 8,
+            child: const Icon(Icons.checklist_rounded, size: 22, semanticLabel: 'Pendências'),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  /// Abre direto o primeiro item que falta, na ordem dos ambientes.
+  Future<void> _abrirProximoPendente() async {
+    final proximo = _itensPendentes.firstOrNull;
+    if (proximo == null) {
+      _avisar('Nenhum item pendente.');
+      return;
+    }
+    _abertos.add(proximo.$1.id);
+    await _abrirItem(proximo.$1, proximo.$2);
+  }
+
+  /// Tudo o que falta (itens, fotos, cantos, medidores, chaves, faxina), por grupo.
+  List<_LinhaPendencia> _linhasPendencias() {
+    final v = _vistoria;
+    if (v == null) return const [];
+    final linhas = <_LinhaPendencia>[];
+    Future<void> irParaGeral() async => _atualizar(() => _abaGeral = true);
+    for (final m in _medidores) {
+      final n = _marcacoes[m.itemId]?.length ?? 0;
+      if (!m.naoPossui && n < 2) {
+        linhas.add(_LinhaPendencia('Medidores', Icons.speed_rounded, CoresRenova.pendente,
+            'Medidor de ${rotuloMedidor(m.tipo).toLowerCase()}: $n de 2 fotos', irParaGeral));
+      }
+    }
+    final itens = _saida ? pendenciasSaida(_ambientes, _itens, _marcacoes) : pendencias(_ambientes, _itens, _marcacoes);
+    for (final a in _ambientes) {
+      for (final p in itens.where((p) => p.ambiente.id == a.id)) {
+        final i = p.item;
+        linhas.add(_LinhaPendencia(
+          a.titulo,
+          switch (p.falta) {
+            Falta.foto || Falta.alteracaoSemFoto || Falta.fotoDoTexto => Icons.photo_camera_rounded,
+            Falta.cantos => Icons.crop_free_rounded,
+            Falta.itens => Icons.add_rounded,
+            _ => Icons.edit_note_rounded,
+          },
+          p.importante ? CoresRenova.pendente : CoresRenova.aviso,
+          p.descricao.replaceFirst('${a.titulo} › ', '').replaceFirst('${a.titulo}: ', ''),
+          i == null
+              ? () => _adicionarItem(a)
+              : p.falta == Falta.cantos
+                  ? () => _abrirFotos(a, i)
+                  : () => _abrirItem(a, i),
+        ));
+      }
+      if (_saida && a.faxina == null) {
+        linhas.add(_LinhaPendencia(a.titulo, Icons.cleaning_services_rounded, CoresRenova.aviso,
+            'Faxina: marcar se precisa', () async => _irParaAmbientes(() => _abertos.add(a.id))));
+      }
+    }
+    if (v.comChaves == null && (_marcacoes[v.itemChaves]?.isEmpty ?? true)) {
+      linhas.add(_LinhaPendencia('Chaves', Icons.key_rounded, CoresRenova.aviso, 'Chaves: sem foto (pedidas ao concluir)',
+          () async {
+        await _fotografarChaves(v);
+        _carregar();
+      }));
+    }
+    return linhas;
+  }
+
+  /// Tela única de pendências: cada linha abre o ponto exato.
+  Future<void> _abrirPendencias() async {
+    final linhas = _linhasPendencias();
+    final escolhida = await showModalBottomSheet<_LinhaPendencia>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        builder: (_, rolagem) => ListView(controller: rolagem, padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
+          Text(linhas.isEmpty ? 'Nada pendente' : 'Pendências · ${linhas.length}',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          Text(linhas.isEmpty ? 'Pode concluir no fim da aba Geral.' : 'Toque numa linha para resolver. Nada aqui impede de concluir.',
+              style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
+          const SizedBox(height: 8),
+          for (final (n, l) in linhas.indexed) ...[
+            if (n == 0 || linhas[n - 1].grupo != l.grupo)
+              Padding(padding: const EdgeInsets.only(top: 10), child: Rotulo(l.grupo)),
+            ListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              leading: Icon(l.icone, color: l.cor, size: 22),
+              title: Text(l.texto, style: const TextStyle(fontSize: 14)),
+              trailing: Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
+              onTap: () => Navigator.pop(ctx, l),
+            ),
+          ],
+        ]),
+      ),
+    );
+    if (escolhida != null && mounted) await escolhida.resolver();
+  }
+
+  /// Duplicar: só a estrutura (itens em branco) ou com os textos para ajustar.
+  Future<void> _duplicarAmbiente(Ambiente a) async {
+    final comTextos = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            title: Text('Duplicar ${a.titulo}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('Mesmos itens e subitens. Fotos não são copiadas.'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.crop_square_rounded),
+            title: const Text('Só a estrutura'),
+            subtitle: const Text('Itens em branco'),
+            onTap: () => Navigator.pop(ctx, false),
+          ),
+          ListTile(
+            leading: const Icon(Icons.edit_note_rounded),
+            title: const Text('Com os textos para ajustar'),
+            subtitle: const Text('Descrição, campos e ficha vêm junto'),
+            onTap: () => Navigator.pop(ctx, true),
+          ),
+        ]),
+      ),
+    );
+    if (comTextos == null) return;
+    final novo = await widget.servicos.banco.duplicarAmbiente(a.id, comTextos: comTextos);
+    _abertos.add(novo.id);
+    _avisar(comTextos ? '${novo.nome} criado com os textos: confira cada item e tire as fotos.' : '${novo.nome} criado.');
+    _carregar();
+  }
+
+  /// Reordenar arrastando. A Sugestão de reparos continua sempre por último.
+  Future<void> _reordenarAmbientes() async {
+    final ordem = [..._ambientes];
+    final salvar = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('Reordenar ambientes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            Text('Segure e arraste. A Sugestão de reparos fica sempre por último.',
+                style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
+            const SizedBox(height: 8),
+            Flexible(
+              child: ReorderableListView(
+                shrinkWrap: true,
+                buildDefaultDragHandles: false,
+                onReorderItem: (de, para) => setLocal(() => ordem.insert(para, ordem.removeAt(de))),
+                children: [
+                  for (final (n, a) in ordem.indexed)
+                    ReorderableDelayedDragStartListener(
+                      key: ValueKey(a.id),
+                      index: n,
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          radius: 14,
+                          backgroundColor: CoresRenova.secao(a.ordem).withValues(alpha: 0.15),
+                          child: Text('${n + 1}',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: CoresRenova.secao(a.ordem))),
+                        ),
+                        title: Text(a.titulo, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        trailing: ReorderableDragStartListener(
+                            index: n, child: Icon(Icons.drag_handle_rounded, color: CoresRenova.apagado)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            ListTile(
+              enabled: false,
+              leading: const Icon(Icons.build_rounded, color: CoresRenova.laranja),
+              title: Text('${ordem.length + 1}. Sugestão de reparos'),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Salvar ordem')),
+          ]),
+        ),
+      ),
+    );
+    if (salvar != true) return;
+    await widget.servicos.banco.reordenarAmbientes([for (final a in ordem) a.id]);
+    _carregar();
+  }
+
+  /// Saída ainda sem entrada: pode usar uma entrada/constatação do histórico.
+  bool get _saidaSemEntrada => _saida && _resumo == null && _ambientes.isEmpty;
+
+  Widget _historico(Vistoria v) => HistoricoImovel(
+        key: ValueKey('hist-${v.id}'),
+        vistoria: v,
+        aoUsarComoEntrada: _saidaSemEntrada
+            ? (id) async {
+                await _montarComEntradaRemota(id);
+                _irParaAmbientes();
+              }
+            : null,
+      );
+}

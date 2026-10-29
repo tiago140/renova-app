@@ -1,0 +1,228 @@
+part of 'ambiente_item_page.dart';
+
+// IA do item: menu, chamadas (escrever/corrigir), proposta e contagem.
+
+extension _ItemIa on _AmbienteItemPageState {
+  /// IA minimizada: corrige o texto (com as fotos, se houver) ou escreve a partir das fotos.
+  Future<void> _menuIa() async {
+    final temTexto = _descricao.text.trim().isNotEmpty;
+    final escolha = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const ListTile(
+            title: Text('Nova', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text('Sua assistente no padrão Renova. Você confere antes de usar.'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.auto_fix_high_rounded, color: CoresRenova.laranja),
+            title: const Text('Corrigir com a Nova'),
+            subtitle: Text(!IaRemota.configurada
+                ? 'Nova não configurada neste aparelho'
+                : temTexto
+                    ? 'Revisa o seu texto comparando com as fotos (internet)'
+                    : 'Escreva ou dite o texto primeiro'),
+            enabled: IaRemota.configurada && temTexto,
+            onTap: () => Navigator.pop(ctx, 'ia'),
+          ),
+          ListTile(
+            leading: Icon(Icons.auto_awesome_rounded, color: CoresRenova.azul),
+            title: const Text('Nova lê as fotos e escreve'),
+            subtitle: Text(IaRemota.configurada
+                ? 'Usa até ${IaRemota.maxFotosDescrever} fotos deste item (internet)'
+                : 'Nova não configurada neste aparelho'),
+            enabled: IaRemota.configurada,
+            onTap: () => Navigator.pop(ctx, 'fotos'),
+          ),
+          ListTile(
+            leading: Icon(Icons.spellcheck_rounded, color: CoresRenova.apagado),
+            title: const Text('Corrigir português e termos'),
+            subtitle: const Text('Rápido, sem internet'),
+            onTap: () => Navigator.pop(ctx, 'local'),
+          ),
+        ]),
+      ),
+    );
+    if (escolha == 'local') {
+      final antes = _descricao.text.trim();
+      final r = _AmbienteItemPageState._redator.escrever(_doFormulario());
+      if (r.texto.isEmpty) {
+        _avisar('Toque nos campos ou dite algo primeiro.');
+        return;
+      }
+      _mostrarProposta(PropostaIa(
+        antes: antes,
+        texto: r.texto,
+        alteracoes: [for (final x in r.alteracoes) Alteracao(de: '', para: x, motivo: 'termo oficial')],
+        avisos: r.avisos,
+      ));
+    } else if (escolha == 'fotos') {
+      await _chamarIa(corrigir: false);
+    } else if (escolha == 'ia') {
+      await _chamarIa(corrigir: true);
+    }
+  }
+
+  /// Fotos para a IA: as marcadas primeiro (cantos, componentes, defeitos).
+  /// Descrever lê 4 fotos; corrigir confere com 3 (o servidor ignora as demais,
+  /// então não vale a pena enviar mais) — painel/CUSTO_IA.md.
+  List<FotoSalva> _fotosParaIa({required bool corrigir}) {
+    final fotos = _fotos.where((f) => !f.ehVideo && !f.repetidaEscondida).toList()
+      ..sort((a, b) => (b.marcacao != null ? 1 : 0) - (a.marcacao != null ? 1 : 0));
+    return fotos.take(corrigir ? IaRemota.maxFotosCorrigir : IaRemota.maxFotosDescrever).toList();
+  }
+
+  /// Rótulos dos campos que a ficha do item espera (a IA avisa o que faltou).
+  List<String> get _camposEsperados => [
+        for (final c in _ficha.campos)
+          if (!ehCampoDeComponentes(_ficha, c)) c.rotulo,
+        'Componentes com quantidade, material e estado',
+      ];
+
+  Future<void> _chamarIa({required bool corrigir}) async {
+    final item = _doFormulario();
+    final fotos = _fotosParaIa(corrigir: corrigir);
+    if (!corrigir && fotos.isEmpty) {
+      _avisar('Tire as fotos do item primeiro: a Nova escreve a partir delas.');
+      return;
+    }
+    final antes = _descricao.text.trim();
+    _atualizar(() => _iaTrabalhando = true);
+    try {
+      // Fotos grandes já liberadas do celular voltam da nuvem para a Nova ler.
+      final caminhos = <String>[];
+      final legendas = <String>[];
+      for (final f in fotos) {
+        final arq = await Sincronizacao.instancia.garantirArquivo(f);
+        if (arq == null) continue;
+        caminhos.add(arq.path);
+        legendas.add(f.marcacao ?? '');
+      }
+      final r = corrigir
+          ? await IaRemota.corrigir(
+              texto: antes,
+              item: item.nome,
+              ambiente: widget.ambiente.titulo,
+              tipoVistoria: widget.vistoria.tipo.name,
+              ficha: _respostas.isEmpty ? null : _respostas,
+              fichaId: _ficha.id,
+              camposEsperados: _camposEsperados,
+              fotos: caminhos,
+              legendas: legendas,
+            )
+          : await IaRemota.descrever(
+              tipoVistoria: widget.vistoria.tipo.name,
+              ambiente: widget.ambiente.titulo,
+              item: item.nome,
+              quantidade: item.quantidade,
+              material: item.material,
+              pintura: item.pintura,
+              cor: item.cor,
+              estado: item.estado,
+              textoAtual: antes,
+              ficha: _respostas.isEmpty ? null : _respostas,
+              fichaId: _ficha.id,
+              camposEsperados: _camposEsperados,
+              fotos: caminhos,
+              legendas: legendas,
+            );
+      // Mesmo vindo da IA, passa pelo corretor de termos oficiais.
+      final rev = _AmbienteItemPageState._redator.corrigir(r.texto);
+      if (!mounted) return;
+      _atualizar(() {
+        _contagemIa = [for (final c in r.contagem) if (c.quantidade > 0) c];
+        _avisosIa = [...r.avisos, ...rev.avisos];
+      });
+      final fatos = r.alteracoes.where((a) => a.ehFato).toList();
+      // Meio-termo: correção só de escrita entra sozinha (com "Desfazer");
+      // texto novo pelas fotos ou mudança de fato pergunta antes.
+      if (corrigir && fatos.isEmpty) {
+        _aplicarTexto(rev.texto, r.defeitos, desfazerPara: antes);
+        return;
+      }
+      _mostrarProposta(PropostaIa(
+        antes: antes,
+        texto: rev.texto,
+        alteracoes: [
+          ...fatos,
+          ...r.alteracoes.where((a) => !a.ehFato),
+          for (final x in rev.alteracoes) Alteracao(de: '', para: x, motivo: 'termo oficial'),
+        ],
+        avisos: _avisosIa,
+        defeitos: r.defeitos,
+        fotosLidas: fotos.length,
+      ));
+    } on ErroIa catch (e) {
+      _avisar(e.toString());
+    } finally {
+      if (mounted) _atualizar(() => _iaTrabalhando = false);
+    }
+  }
+
+  /// Usa o texto da IA e guarda os defeitos dela para a Sugestão de reparos.
+  void _aplicarTexto(String texto, List<DefeitoIa> defeitos, {String? desfazerPara}) {
+    final antesRespostas = _respostas;
+    _atualizar(() {
+      _auto = false;
+      _trocarTexto(texto);
+      if (defeitos.isNotEmpty) {
+        _respostas = guardarDefeitosIa(_respostas, [for (final d in defeitos) (descricao: d.descricao, reparo: d.reparo)]);
+      }
+    });
+    _salvar();
+    if (desfazerPara == null) return;
+    final mudou = desfazerPara != texto;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 6),
+      content: Text(mudou ? 'Texto corrigido no padrão Renova.' : 'O texto já estava certo.'),
+      action: mudou
+          ? SnackBarAction(
+              label: 'Desfazer',
+              onPressed: () {
+                _atualizar(() {
+                  _trocarTexto(desfazerPara);
+                  _respostas = antesRespostas;
+                });
+                _salvar();
+              },
+            )
+          : null,
+    ));
+  }
+
+  Future<void> _mostrarProposta(PropostaIa p) async {
+    final texto = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => CorrecaoSheet(proposta: p),
+    );
+    if (texto != null && mounted) _aplicarTexto(texto, p.defeitos);
+  }
+
+  /// A contagem da IA vira componentes (substitui os do mesmo nome).
+  void _usarContagem() {
+    final novos = [
+      for (final c in _contagemIa)
+        Componente(nome: c.componente, quantidade: c.quantidade, material: c.material, estado: c.estado, obs: c.observacao),
+    ];
+    final nomes = {for (final c in novos) c.nome.toLowerCase()};
+    _mudar(() {
+      _respostas = comComponentes(_respostas, [
+        ..._componentes.where((c) => !nomes.contains(c.nome.toLowerCase())),
+        ...novos,
+      ]);
+      _contagemIa = [];
+    });
+    _salvar();
+  }
+
+  /// Nova na linha de ações (pílula pequena); trabalhando, mostra o giro.
+  Widget _botaoIa({required VoidCallback aoTocar}) => _iaTrabalhando
+      ? const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)))
+      : _pilula(Icons.auto_awesome_rounded, 'Nova', aoTocar,
+          corIcone: const Color(0xFFFFB27F), dica: 'Nova (opcional)');
+}

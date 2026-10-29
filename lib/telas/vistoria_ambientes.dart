@@ -1,0 +1,899 @@
+part of 'vistoria_page.dart';
+
+// Aba Ambientes: lista, cartão do ambiente, prévia, linha do item, faxina
+// e montar a saída (pela entrada) ou a revistoria (pela saída).
+
+extension _VistoriaAmbientes on _VistoriaPageState {
+  Future<void> _adicionarAmbiente() async {
+    if (_travadoNoAjuste()) return;
+    // Medidores primeiro (etapa obrigatória ao abrir a vistoria).
+    if (_etapaMedidores) return _irParaAmbientes();
+    final novo = await showModalBottomSheet<NovoAmbiente>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => AdicionarAmbienteSheet(tipos: widget.servicos.modelos.tiposDeAmbiente),
+    );
+    if (novo == null) return;
+    final a = await widget.servicos.banco.adicionarAmbiente(
+      vistoriaId: widget.vistoriaId,
+      tipo: novo.tipo,
+      itens: widget.servicos.modelos.itensIniciais(tipoDoModelo(novo.tipo), novo.modelo),
+      complemento: novo.complemento,
+      observacao: novo.observacao,
+    );
+    _irParaAmbientes(() => _abertos.add(a.id));
+    _carregar();
+    // Equipe: quem cria o ambiente já fica com ele.
+    unawaited(_aoCriarAmbienteEquipe(a.id));
+  }
+
+  Future<String?> _pedirNome(String titulo) {
+    final c = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(titulo),
+        content: TextField(controller: c, autofocus: true, textCapitalization: TextCapitalization.sentences),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Adicionar')),
+        ],
+      ),
+    ).whenComplete(c.dispose);
+  }
+
+  Future<void> _adicionarItem(Ambiente a) async {
+    if (_travadoNoAjuste() || _bloqueioEquipe(a)) return;
+    final nome = await _pedirNome('Novo item em ${a.titulo}');
+    if (nome == null || nome.isEmpty) return;
+    await widget.servicos.banco.adicionarItem(a.id, nome);
+    _carregar();
+  }
+
+  /// Subitem pendurado no item principal (o vistoriador escolhe onde).
+  Future<void> _adicionarSubitem(Ambiente a, Item principal) async {
+    final existentes = (_itens[a.id] ?? const <Item>[]).where((i) => i.paiId == principal.id).map((i) => i.nome).toSet();
+    final escolha = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Subitem de ${principal.nome}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            Text(a.titulo, style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final o in widget.servicos.modelos.subitensPara(a.nome))
+                ActionChip(label: Text(existentes.contains(o) ? '$o ✓' : o), onPressed: () => Navigator.pop(ctx, o)),
+              ActionChip(avatar: const Icon(Icons.add, size: 18), label: const Text('Outro…'), onPressed: () => Navigator.pop(ctx, '')),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    if (escolha == null) return;
+    final nome = escolha.isEmpty ? await _pedirNome('Subitem de ${principal.nome}') : escolha;
+    if (nome == null || nome.isEmpty) return;
+    await widget.servicos.banco.adicionarItem(a.id, nome, paiId: principal.id);
+    _carregar();
+  }
+
+  Future<void> _abrirItem(Ambiente a, Item i) async {
+    if (_travadoNoAjuste(i) || _bloqueioEquipe(a)) return;
+    await Navigator.push(context, MaterialPageRoute(
+        builder: (_) => AmbienteItemPage(
+            servicos: widget.servicos,
+            vistoria: _vistoria!,
+            ambiente: a,
+            itemIdInicial: i.id,
+            // Em ajuste o item abre sozinho (com os outros liberados do ambiente), sem acrescentar subitens.
+            ajustes: _emAjuste ? _liberados : null)));
+    _carregar();
+  }
+
+  Future<void> _abrirFotos(Ambiente a, Item i) async {
+    if (_bloqueioEquipe(a)) return;
+    await Navigator.push(context, MaterialPageRoute(
+      builder: (_) => FotosItemPage(
+        servicos: widget.servicos,
+        alvo: AlvoFotos(
+          vistoriaId: widget.vistoriaId,
+          ambienteNome: a.titulo,
+          itemId: i.id,
+          itemNome: i.nome,
+          texto: i.descricao,
+          exigeCantos: i.cantos,
+        ),
+      ),
+    ));
+    _carregar();
+  }
+
+  Future<void> _opcoesItem(Ambiente a, Item i) async {
+    if (_travadoNoAjuste() || _bloqueioEquipe(a)) return;
+    final principal = i.paiId == null ? i : (_itens[a.id] ?? const <Item>[]).where((x) => x.id == i.paiId).firstOrNull ?? i;
+    final acao = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(title: Text(i.nome, style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text(a.titulo)),
+          ListTile(leading: const Icon(Icons.subdirectory_arrow_right_rounded), title: Text('Subitem de ${principal.nome}'),
+              onTap: () => Navigator.pop(ctx, 'subitem')),
+          ListTile(leading: const Icon(Icons.photo_camera_rounded), title: const Text('Fotos'),
+              onTap: () => Navigator.pop(ctx, 'foto')),
+          ListTile(leading: Icon(Icons.delete_outline_rounded, color: CoresRenova.pendente),
+              title: Text('Excluir', style: TextStyle(color: CoresRenova.pendente)),
+              onTap: () => Navigator.pop(ctx, 'excluir')),
+        ]),
+      ),
+    );
+    switch (acao) {
+      case 'subitem':
+        _adicionarSubitem(a, principal);
+      case 'foto':
+        _abrirFotos(a, i);
+      case 'excluir':
+        if (await _confirmar('Excluir ${i.nome}${i.paiId == null ? ', os subitens' : ''} e as fotos?')) {
+          await widget.servicos.banco.excluirItem(i.id, cofre: widget.servicos.cofre);
+          _carregar();
+        }
+    }
+  }
+
+  Future<void> _opcoesAmbiente(Ambiente a) async {
+    if (_travadoNoAjuste() || _bloqueioEquipe(a)) return;
+    final acao = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(title: Text(a.titulo, style: const TextStyle(fontWeight: FontWeight.w700))),
+          ListTile(leading: const Icon(Icons.add_rounded), title: const Text('Adicionar item'),
+              onTap: () => Navigator.pop(ctx, 'item')),
+          ListTile(leading: const Icon(Icons.copy_all_rounded), title: const Text('Duplicar ambiente'),
+              subtitle: const Text('Para outro parecido (Dormitório 2…)'),
+              onTap: () => Navigator.pop(ctx, 'duplicar')),
+          if (_ambientes.length > 1)
+            ListTile(leading: const Icon(Icons.swap_vert_rounded), title: const Text('Reordenar ambientes'),
+                onTap: () => Navigator.pop(ctx, 'reordenar')),
+          ListTile(leading: Icon(Icons.delete_outline_rounded, color: CoresRenova.pendente),
+              title: Text('Excluir ambiente', style: TextStyle(color: CoresRenova.pendente)),
+              onTap: () => Navigator.pop(ctx, 'excluir')),
+        ]),
+      ),
+    );
+    switch (acao) {
+      case 'item':
+        _adicionarItem(a);
+      case 'duplicar':
+        _duplicarAmbiente(a);
+      case 'reordenar':
+        _reordenarAmbientes();
+      case 'excluir':
+        if (await _confirmar('Excluir ${a.titulo} e todas as fotos?')) {
+          await widget.servicos.banco.excluirAmbiente(a.id, cofre: widget.servicos.cofre);
+          _carregar();
+        }
+    }
+  }
+
+  Widget _listaAmbientes() {
+    if (_saida && _ambientes.isEmpty && _resumo == null) return _montarSaida();
+    if (_ambientes.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.add_home_work_rounded, size: 56, color: CoresRenova.azul),
+            const SizedBox(height: 12),
+            const Text('Comece pelos ambientes', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text('Cada ambiente já vem com os itens Up to Down.',
+                textAlign: TextAlign.center, style: TextStyle(color: CoresRenova.apagado)),
+            const SizedBox(height: 16),
+            FilledButton.icon(onPressed: _adicionarAmbiente, icon: const Icon(Icons.add_rounded), label: const Text('Adicionar ambiente')),
+          ]),
+        ),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+      children: [
+        if (_busca.isEmpty && _vistoria?.status == StatusVistoria.emAndamento && !_medidoresOk) _lembreteMedidores(),
+        if (_busca.isEmpty && _equipe != null) _faixaEquipe(),
+        if (_busca.isEmpty && _vistoria?.status == StatusVistoria.emAndamento) _barraPendentes(),
+        if (_busca.isEmpty && _emAjuste) _cartaoAjuste(),
+        for (final a in _ambientes)
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: _cartaoAmbiente(a)),
+        if (_busca.isEmpty && !_emAjuste) _cartaoReparos(),
+      ],
+    );
+  }
+
+  /// Saída (ou revistoria) nova: escolher de onde vem a origem — a indicada pelo
+  /// painel, deste celular, do servidor ou de um laudo em PDF.
+  Widget _montarSaida() => FutureBuilder<List<Vistoria>>(
+        future: widget.servicos.banco.vistorias(),
+        builder: (_, snap) {
+          final v = _vistoria!;
+          // Revistoria nasce da saída (só o que foi apontado); a saída nasce da entrada.
+          final rev = v.tipo == TipoVistoria.revistoria;
+          final indicada = _origemIndicada(v);
+          String chave(String e) => e.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+          final entradas = [
+            for (final e in snap.data ?? const <Vistoria>[])
+              if (e.id != v.id &&
+                  (rev ? e.tipo == TipoVistoria.saida : e.tipo == TipoVistoria.entrada || e.tipo == TipoVistoria.constatacao))
+                e,
+          ]..sort((a, b) {
+              // Mesmo endereço primeiro, depois as mais recentes.
+              final ma = chave(a.endereco).contains(chave(v.endereco).substring(0, chave(v.endereco).length.clamp(0, 12)));
+              final mb = chave(b.endereco).contains(chave(v.endereco).substring(0, chave(v.endereco).length.clamp(0, 12)));
+              if (ma != mb) return ma ? -1 : 1;
+              return b.agendadaPara.compareTo(a.agendadaPara);
+            });
+          return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
+            if (indicada != null) ...[_cartaoIndicada(indicada, rev), const SizedBox(height: 14)],
+            Cartao(
+              cor: Color.alphaBlend(CoresRenova.pendente.withValues(alpha: 0.07), CoresRenova.painel),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(Icons.compare_rounded, color: CoresRenova.pendente),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(rev ? 'Montar a revistoria pela saída' : 'Montar a saída pela entrada',
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                  ),
+                ]),
+                const SizedBox(height: 6),
+                Text(
+                    rev
+                        ? 'A revistoria nasce só com os itens apontados na saída e as faxinas, para aprovar ou reprovar cada reparo.'
+                        : 'A saída nasce com todos os ambientes e itens da entrada, com o texto e as fotos para comparar.',
+                    style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            Rotulo(rev ? 'Saídas neste celular' : 'Entradas neste celular'),
+            if (entradas.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(rev ? 'Nenhuma saída neste celular.' : 'Nenhuma entrada neste celular.',
+                    style: TextStyle(color: CoresRenova.apagado)),
+              ),
+            for (final e in entradas.take(8))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Cartao(
+                  aoTocar: () => rev ? _usarSaida(e) : _usarEntrada(e),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                  child: Row(children: [
+                    Selo(rotuloTipo(e.tipo).toUpperCase(), cor: corDoTipo(e.tipo)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(e.endereco, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(formatarData(e.inicio ?? e.agendadaPara),
+                            style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
+                      ]),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
+                  ]),
+                ),
+              ),
+            const SizedBox(height: 10),
+            const Rotulo('Outras origens'),
+            for (final (icone, titulo, sub, acao) in [
+              if (rev) ...[
+                (Icons.cloud_download_rounded, 'Buscar no servidor', 'Saída feita em outro celular', _buscarEntradaRemota),
+                (Icons.picture_as_pdf_rounded, 'Ler laudo da saída em PDF', 'A Nova lê os apontamentos e as faxinas', _lerLaudoPdf),
+              ] else ...[
+                (Icons.cloud_download_rounded, 'Buscar no servidor', 'Entrada feita em outro celular', _buscarEntradaRemota),
+                (Icons.picture_as_pdf_rounded, 'Ler laudo em PDF', 'Guess ou outra empresa: a Nova monta a entrada', _lerLaudoPdf),
+              ],
+              (Icons.edit_note_rounded, rev ? 'Começar sem saída' : 'Começar sem entrada', 'Descrever tudo do zero', _semEntrada),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Cartao(
+                  aoTocar: acao,
+                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                  child: Row(children: [
+                    Icon(icone, color: CoresRenova.azul),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(sub, style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
+                      ]),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
+                  ]),
+                ),
+              ),
+          ]);
+        },
+      );
+
+  Future<void> _usarEntrada(Vistoria entrada) async {
+    await widget.servicos.banco.montarSaidaDaEntrada(_vistoria!.id, entrada.id);
+    _avisar('Saída montada com os ambientes e itens da entrada.');
+    _carregar();
+  }
+
+  Future<void> _usarSaida(Vistoria saida) async {
+    await widget.servicos.banco.montarRevistoriaDaSaida(_vistoria!.id, saida.id);
+    _avisar('Revistoria montada com os itens apontados na saída.');
+    _carregar();
+  }
+
+  Future<void> _semEntrada() async {
+    await widget.servicos.banco.montarSaidaDeEstrutura(_vistoria!.id, const [], const ResumoEntrada(origem: 'nenhuma'));
+    _carregar();
+  }
+
+  /// Origem que o painel indicou (agenda), se for do tipo certo: entrada ou
+  /// constatação para a saída, saída para a revistoria.
+  OrigemIndicada? _origemIndicada(Vistoria v) {
+    final o = OrigemIndicada.ler(v.origemRemota);
+    if (o == null || o.id == v.id) return null;
+    final tipos = v.tipo == TipoVistoria.revistoria ? const ['saida'] : const ['entrada', 'constatacao'];
+    return tipos.contains(o.tipo) ? o : null;
+  }
+
+  Widget _cartaoIndicada(OrigemIndicada o, bool rev) => Cartao(
+        cor: CoresRenova.laranjaSuave,
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.assistant_photo_rounded, color: CoresRenova.laranjaEscuro, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('Indicada pelo painel',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: CoresRenova.laranjaEscuro)),
+            ),
+            Selo(rotuloTipo(o.tipoVistoria).toUpperCase(), cor: corDoTipo(o.tipoVistoria)),
+          ]),
+          const SizedBox(height: 6),
+          Text(o.rotulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          if (o.endereco.isNotEmpty)
+            Text(o.endereco, maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: () => rev ? _montarComSaidaRemota(o.id) : _montarComEntradaRemota(o.id),
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: const Text('Usar esta'),
+            ),
+          ),
+        ]),
+      );
+
+  /// Feita em outro celular: busca no servidor pelo endereço, baixa e monta
+  /// (saída ← entrada/constatação; revistoria ← saída).
+  Future<void> _buscarEntradaRemota() async {
+    final v = _vistoria!;
+    final rev = v.tipo == TipoVistoria.revistoria;
+    final escolhida = await showModalBottomSheet<EntradaRemota>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => rev
+          ? _BuscaEntradas(
+              enderecoInicial: v.endereco,
+              tipos: const ['saida'],
+              titulo: 'Saídas no servidor',
+              nenhuma: 'Nenhuma saída encontrada com esse endereço.',
+            )
+          : _BuscaEntradas(enderecoInicial: v.endereco),
+    );
+    if (escolhida == null || !mounted) return;
+    await (rev ? _montarComSaidaRemota(escolhida.id) : _montarComEntradaRemota(escolhida.id));
+  }
+
+  /// Baixa a entrada [idRemoto] do servidor e monta a saída com ela.
+  Future<void> _montarComEntradaRemota(String idRemoto) => _baixarEMontar(
+        idRemoto,
+        espera: 'Baixando a entrada…',
+        montar: (idLocal) => widget.servicos.banco.montarSaidaDaEntrada(_vistoria!.id, idLocal),
+        pronto: 'Saída montada com a entrada do servidor. As fotos aparecem conforme baixam.',
+        falha: 'Não foi possível baixar a entrada agora. Confira a internet e tente de novo.',
+      );
+
+  /// Baixa a saída [idRemoto] do servidor e monta a revistoria com ela.
+  Future<void> _montarComSaidaRemota(String idRemoto) => _baixarEMontar(
+        idRemoto,
+        espera: 'Baixando a saída…',
+        montar: (idLocal) => widget.servicos.banco.montarRevistoriaDaSaida(_vistoria!.id, idLocal),
+        pronto: 'Revistoria montada com os itens apontados na saída do servidor.',
+        falha: 'Não foi possível baixar a saída agora. Confira a internet e tente de novo.',
+      );
+
+  Future<void> _baixarEMontar(
+    String idRemoto, {
+    required String espera,
+    required Future<void> Function(String idLocal) montar,
+    required String pronto,
+    required String falha,
+  }) async {
+    final aviso = _mostrarEspera(espera);
+    String mensagem;
+    try {
+      final idLocal = await Sincronizacao.instancia.baixarVistoria(idRemoto);
+      await montar(idLocal);
+      mensagem = pronto;
+    } on ErroEnvio catch (e) {
+      mensagem = e.mensagem;
+    } catch (e, pilha) {
+      RelatorioErros.instancia.registrar(e, pilha, origem: 'baixar origem');
+      mensagem = falha;
+    }
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    unawaited(aviso);
+    _avisar(mensagem);
+    _carregar();
+  }
+
+  /// Janela de espera (sem fechar por toque) enquanto baixa ou a IA lê.
+  Future<void> _mostrarEspera(String texto) => showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => AlertDialog(
+          content: Row(children: [
+            const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+            const SizedBox(width: 16),
+            Expanded(child: Text(texto)),
+          ]),
+        ),
+      );
+
+  /// Laudo em PDF: na saída, a entrada (Guess ou outra empresa) com todos os
+  /// ambientes e itens; na revistoria, a saída, só com os apontamentos e as faxinas.
+  Future<void> _lerLaudoPdf() async {
+    final rev = _vistoria!.tipo == TipoVistoria.revistoria;
+    final arquivo = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
+    if (arquivo == null || !mounted) return;
+    final bytes = await arquivo.xFile.readAsBytes();
+    if (!mounted) return;
+    final aviso = _mostrarEspera('A Nova está lendo o laudo… pode levar até 2 minutos.');
+    try {
+      final laudo = await LeitorLaudo.ler(pdf: bytes, nomeArquivo: arquivo.name);
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pop();
+      final confira = laudo.avisos.isEmpty ? '' : ' Confira: ${laudo.avisos.first}';
+      if (rev) {
+        final estrutura = estruturaRevistoriaDoLaudo(laudo);
+        final n = estrutura.fold<int>(0, (t, a) => t + a.itens.length);
+        if (n == 0) {
+          _avisar('O laudo não tem apontamentos nem faxinas para a revistoria. Confira se é o laudo da saída.');
+        } else {
+          await widget.servicos.banco.montarSaidaDeEstrutura(_vistoria!.id, estrutura, resumoRevistoriaDoLaudo(laudo));
+          final outroTipo = laudo.tipo != 'saida' && laudo.tipo != 'outro' ? ' Atenção: o laudo parece ser de ${laudo.tipo}.' : '';
+          _avisar('Saída lida: $n ${n == 1 ? 'item' : 'itens'} para conferir em ${estrutura.length} '
+              '${estrutura.length == 1 ? 'ambiente' : 'ambientes'}.$outroTipo$confira');
+        }
+      } else {
+        await widget.servicos.banco.montarSaidaDeEstrutura(_vistoria!.id, estruturaDoLaudo(laudo), resumoDoLaudo(laudo));
+        _avisar('Entrada lida: ${laudo.ambientes.length} ambientes, ${laudo.totalItens} itens.$confira');
+      }
+    } on ErroLeitor catch (e) {
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+      _avisar(e.mensagem);
+    } catch (e, pilha) {
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+      RelatorioErros.instancia.registrar(e, pilha, origem: 'ler laudo');
+      _avisar('Não foi possível ler o laudo agora. Tente de novo.');
+    }
+    unawaited(aviso);
+    _carregar();
+  }
+
+  /// Saída: faxina do ambiente (caixa + texto padrão editável).
+  Widget _linhaFaxina(Ambiente a) => Padding(
+        padding: const EdgeInsets.fromLTRB(8, 2, 12, 6),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: a.faxina == true,
+            title: const Text('Faxina necessária', style: TextStyle(fontWeight: FontWeight.w600)),
+            onChanged: (v) async {
+              await widget.servicos.banco.salvarFaxina(a.id, v, a.faxinaTexto);
+              _carregar();
+            },
+          ),
+          if (a.faxina == true)
+            InkWell(
+              onTap: () => _editarFaxina(a),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 12, bottom: 4),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(a.faxinaTexto.isEmpty ? textoFaxinaPadrao : a.faxinaTexto,
+                        style: TextStyle(fontSize: 13, color: CoresRenova.laranjaEscuro)),
+                  ),
+                  Icon(Icons.edit_outlined, size: 16, color: CoresRenova.apagado),
+                ]),
+              ),
+            ),
+        ]),
+      );
+
+  Future<void> _editarFaxina(Ambiente a) async {
+    final c = TextEditingController(text: a.faxinaTexto.isEmpty ? textoFaxinaPadrao : a.faxinaTexto);
+    final t = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Faxina · ${a.titulo}'),
+        content: TextField(controller: c, maxLines: 4, minLines: 2, autofocus: true),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Salvar')),
+        ],
+      ),
+    );
+    c.dispose();
+    if (t == null) return;
+    await widget.servicos.banco.salvarFaxina(a.id, true, t == textoFaxinaPadrao ? '' : t);
+    _carregar();
+  }
+
+  /// Saída: marca faxina em todos os ambientes de uma vez.
+  Future<void> _faxinaGeral() async {
+    for (final a in _ambientes) {
+      await widget.servicos.banco.salvarFaxina(a.id, true, a.faxinaTexto);
+    }
+    _avisar('Faxina marcada em todos os ambientes.');
+    _carregar();
+  }
+
+  Widget _cartaoAmbiente(Ambiente a) {
+    final cor = CoresRenova.secao(a.ordem);
+    final todos = _itens[a.id] ?? const <Item>[];
+    final itens = _busca.isEmpty ? todos : todos.where((i) => i.nome.toLowerCase().contains(_busca)).toList();
+    if (_busca.isNotEmpty && itens.isEmpty) return const SizedBox.shrink();
+    final aberto = _abertos.contains(a.id) || _busca.isNotEmpty;
+    final prontos = todos.where(_pronto).length;
+    final fotos = todos.fold<int>(0, (s, i) => s + (_marcacoes[i.id]?.length ?? 0));
+    return Cartao(
+      padding: EdgeInsets.zero,
+      child: Column(children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => _atualizar(() => aberto ? _abertos.remove(a.id) : _abertos.add(a.id)),
+          onLongPress: _emAjuste ? null : () => _opcoesAmbiente(a),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+            child: Row(children: [
+              AnelProgresso(
+                valor: todos.isEmpty ? 0 : prontos / todos.length,
+                cor: cor,
+                centro: Text('$prontos', style: TextStyle(fontWeight: FontWeight.w800, color: cor, fontSize: 13)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(a.titulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Text('$prontos de ${todos.length} ${_saida ? 'verificados' : 'itens prontos'} · $fotos fotos',
+                      style: TextStyle(color: CoresRenova.apagado, fontSize: 12)),
+                  ?_legendaDono(a),
+                ]),
+              ),
+              if (_equipe != null && !_emAjuste) _donoAmbiente(a),
+              if (!_emAjuste && !_travadoPelaEquipe(a))
+                IconButton(
+                  tooltip: 'Opções do ambiente',
+                  onPressed: () => _opcoesAmbiente(a),
+                  icon: Icon(Icons.more_horiz_rounded, color: CoresRenova.apagado),
+                ),
+              Icon(aberto ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: CoresRenova.apagado),
+              const SizedBox(width: 8),
+            ]),
+          ),
+        ),
+        if (!aberto && todos.any((i) => i.temTexto || i.situacao.isNotEmpty)) _previa(a, todos),
+        if (aberto) ...[
+          Divider(height: 1, color: CoresRenova.linha),
+          if (_saida) IgnorePointer(ignoring: _emAjuste, child: _linhaFaxina(a)),
+          for (final i in itens) _comTravaEquipe(a, _linhaItem(a, i, cor)),
+          if (!_emAjuste && !_travadoPelaEquipe(a))
+            InkWell(
+            onTap: () => _adicionarItem(a),
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(Icons.add_rounded, size: 18, color: CoresRenova.azul),
+                SizedBox(width: 4),
+                Text('Item', style: TextStyle(color: CoresRenova.azul, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  void _verTexto(Ambiente a, Item i) => showModalBottomSheet<void>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${a.titulo} › ${i.nome}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+              if (_saida && i.entradaTexto.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text('ENTRADA', style: TextStyle(fontSize: 11, letterSpacing: 1, color: CoresRenova.apagado)),
+                Text(i.entradaTexto, style: const TextStyle(fontSize: 14, height: 1.4)),
+              ],
+              const SizedBox(height: 10),
+              if (_saida) Text('SAÍDA', style: TextStyle(fontSize: 11, letterSpacing: 1, color: CoresRenova.pendente)),
+              Text(i.descricao, style: const TextStyle(fontSize: 15, height: 1.45)),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _abrirItem(a, i);
+                  },
+                  child: const Text('Abrir o item'),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+
+  /// Ambiente fechado: o que já foi escrito, item por item, numa olhada.
+  Widget _previa(Ambiente a, List<Item> itens) => InkWell(
+        onTap: () => _atualizar(() => _abertos.add(a.id)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final i in itens.take(6))
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(
+                        text: '${i.paiId != null ? '↳ ' : ''}${i.nome}: ',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700, color: _pronto(i) ? CoresRenova.tinta : CoresRenova.apagado)),
+                    TextSpan(
+                      text: _saida
+                          ? (i.situacao == 'igual'
+                              ? 'sem alteração'
+                              : (i.alterado ? (i.temTexto ? i.descricao : 'com alteração (descrever)') : '—'))
+                          : (i.temTexto ? i.descricao : '—'),
+                      style: TextStyle(color: _saida && i.alterado ? CoresRenova.pendente : CoresRenova.apagado),
+                    ),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+              ),
+            if (itens.length > 6)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text('+ ${itens.length - 6} itens', style: TextStyle(fontSize: 12, color: CoresRenova.azul)),
+              ),
+            if (_saida && a.faxina == true)
+              Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Text('🧽 Faxina necessária', style: TextStyle(fontSize: 12.5, color: CoresRenova.laranjaEscuro)),
+              ),
+          ]),
+        ),
+      );
+
+  Widget _linhaItem(Ambiente a, Item i, Color cor) {
+    final marcacoes = _marcacoes[i.id] ?? const <String?>[];
+    final conf = conferir(texto: i.descricao, marcacoes: marcacoes, exigeCantos: i.cantos && !_saida);
+    final alerta = _saida ? (i.alterado && marcacoes.isEmpty) : (i.temTexto && marcacoes.isNotEmpty && !conf.bate);
+    final pronto = _pronto(i) && !alerta;
+    // Revistoria usa Aprovado / Reprovado no lugar de Sem / Com alteração.
+    final texto = _saida
+        ? (i.situacao == 'igual'
+            ? 'Sem alteração'
+            : i.situacao == 'aprovado'
+                ? 'Aprovado'
+                : i.reprovado
+                    ? (i.temTexto ? i.descricao : 'Reprovado: descreva o que falta')
+                    : (i.alterado ? (i.temTexto ? i.descricao : 'Com alteração: descreva') : 'Toque para verificar'))
+        : (i.temTexto ? i.descricao : 'Toque para descrever');
+    final corTexto = _saida
+        ? (i.situacao == 'igual' || i.situacao == 'aprovado'
+            ? CoresRenova.ok
+            : (i.alterado || i.reprovado ? CoresRenova.pendente : CoresRenova.laranjaEscuro))
+        : (i.temTexto ? CoresRenova.tinta.withValues(alpha: 0.75) : CoresRenova.laranjaEscuro);
+    // Em ajuste: o item pedido aparece marcado com o motivo; os outros, apagados e travados.
+    final motivoAjuste = _emAjuste ? _liberados[i.id] : null;
+    final travado = _emAjuste && motivoAjuste == null;
+    final linha = InkWell(
+      onTap: () => _abrirItem(a, i),
+      onLongPress: _emAjuste ? null : () => _opcoesItem(a, i),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(i.paiId != null ? 40 : 16, 10, 4, 10),
+        child: Row(children: [
+          Icon(
+            pronto
+                ? Icons.check_circle_rounded
+                : (alerta ? Icons.error_outline_rounded : (i.paiId != null ? Icons.subdirectory_arrow_right_rounded : Icons.radio_button_unchecked)),
+            color: pronto ? CoresRenova.ok : (alerta ? CoresRenova.aviso : cor.withValues(alpha: 0.7)),
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(i.nome, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+              if (_saida && i.entradaTexto.isNotEmpty && i.alterado)
+                Text('Entrada: ${i.entradaTexto}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: CoresRenova.apagado)),
+              // O que foi escrito, em até 2 linhas (segurar mostra inteiro).
+              GestureDetector(
+                onLongPress: i.temTexto ? () => _verTexto(a, i) : null,
+                child: Text(
+                  texto,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, height: 1.35, color: corTexto),
+                ),
+              ),
+              if (alerta)
+                Text(_saida ? 'Alteração sem foto' : 'Fotos e texto não batem',
+                    style: TextStyle(fontSize: 11, color: CoresRenova.aviso, fontWeight: FontWeight.w600)),
+              if (motivoAjuste != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(motivoAjuste.isEmpty ? 'Refazer' : 'Refazer: $motivoAjuste',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 11.5, color: CoresRenova.pendente, fontWeight: FontWeight.w700)),
+                ),
+            ]),
+          ),
+          const SizedBox(width: 6),
+          Selo(
+            '${marcacoes.length}${i.cantos ? ' · X ${conf.cantosFeitos}/$cantosPorItem' : ''}',
+            cor: marcacoes.isEmpty ? CoresRenova.pendente : CoresRenova.azul,
+            icone: Icons.photo_camera_rounded,
+          ),
+          if (_emAjuste)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Icon(travado ? Icons.lock_outline_rounded : Icons.edit_rounded,
+                  size: 20, color: travado ? CoresRenova.apagado : CoresRenova.pendente),
+            )
+          else
+            IconButton(
+              tooltip: 'Opções do item',
+              onPressed: () => _opcoesItem(a, i),
+              icon: Icon(Icons.more_vert_rounded, size: 20, color: CoresRenova.apagado),
+            ),
+        ]),
+      ),
+    );
+    if (travado) return Opacity(opacity: 0.45, child: linha);
+    if (motivoAjuste != null) return ColoredBox(color: CoresRenova.pendenteSuave.withValues(alpha: 0.6), child: linha);
+    return linha;
+  }
+}
+
+
+/// Busca no servidor por endereço: entradas/constatações (padrão) ou os [tipos] pedidos.
+class _BuscaEntradas extends StatefulWidget {
+  final String enderecoInicial;
+  final List<String>? tipos; // null = app_buscar_entradas (entrada e constatação)
+  final String titulo;
+  final String nenhuma;
+
+  const _BuscaEntradas({
+    required this.enderecoInicial,
+    this.tipos,
+    this.titulo = 'Entradas no servidor',
+    this.nenhuma = 'Nenhuma entrada encontrada com esse endereço.',
+  });
+
+  @override
+  State<_BuscaEntradas> createState() => _BuscaEntradasState();
+}
+
+class _BuscaEntradasState extends State<_BuscaEntradas> {
+  late final _busca = TextEditingController(text: _sugestao(widget.enderecoInicial));
+  List<EntradaRemota> _achadas = const [];
+  bool _buscando = false;
+  String? _erro;
+
+  /// "Rua das Acácias, 214 · Ap 32" → "Rua das Acácias, 214" (o começo do endereço acha mais).
+  static String _sugestao(String e) => e.split(RegExp(r'[·\-–]')).first.trim();
+
+  @override
+  void initState() {
+    super.initState();
+    _procurar();
+  }
+
+  @override
+  void dispose() {
+    _busca.dispose();
+    super.dispose();
+  }
+
+  Future<void> _procurar() async {
+    setState(() => (_buscando = true, _erro = null));
+    try {
+      final busca = _busca.text.trim();
+      final tipos = widget.tipos;
+      final r = tipos == null
+          ? await Sincronizacao.instancia.buscarEntradas(busca)
+          : await Sincronizacao.instancia.buscarVistorias(busca, tipos);
+      if (mounted) setState(() => _achadas = r);
+    } on ErroEnvio catch (e) {
+      if (mounted) setState(() => _erro = e.mensagem);
+    } catch (_) {
+      if (mounted) setState(() => _erro = 'Sem conexão com o servidor agora.');
+    } finally {
+      if (mounted) setState(() => _buscando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.75,
+          builder: (_, rolagem) => ListView(controller: rolagem, padding: const EdgeInsets.fromLTRB(20, 4, 20, 20), children: [
+            Text(widget.titulo, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _busca,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _procurar(),
+              decoration: InputDecoration(
+                hintText: 'Endereço',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: IconButton(onPressed: _procurar, icon: const Icon(Icons.arrow_forward_rounded)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_buscando) const LinearProgressIndicator(color: CoresRenova.laranja),
+            if (_erro != null) Text(_erro!, style: TextStyle(color: CoresRenova.pendente)),
+            if (!_buscando && _erro == null && _achadas.isEmpty)
+              Text(widget.nenhuma, style: TextStyle(color: CoresRenova.apagado)),
+            for (final e in _achadas)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Cartao(
+                  aoTocar: () => Navigator.pop(context, e),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+                  child: Row(children: [
+                    Icon(Icons.cloud_rounded, color: CoresRenova.azul),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(e.endereco, style: const TextStyle(fontWeight: FontWeight.w700)),
+                        Text(
+                            [
+                              if (e.data != null) formatarData(e.data!),
+                              if (e.vistoriador.isNotEmpty) e.vistoriador,
+                              '${e.ambientes} ambientes',
+                            ].join(' · '),
+                            style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
+                      ]),
+                    ),
+                    Icon(Icons.download_rounded, color: CoresRenova.apagado),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+      );
+}

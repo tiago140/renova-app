@@ -1,0 +1,228 @@
+import 'catalogo.dart';
+import 'modelos.dart';
+
+/// Resultado do assistente de texto: o texto proposto, o que mudou e o que
+/// o vistoriador precisa conferir.
+class RevisaoTexto {
+  final String texto;
+  final List<String> alteracoes;
+  final List<String> avisos;
+
+  const RevisaoTexto(this.texto, {this.alteracoes = const [], this.avisos = const []});
+}
+
+/// "Escrever com IA" — versão que roda no celular, sem internet.
+///
+/// Monta a descrição no padrão Renova (elemento → material → pintura → cor →
+/// estado → observações) e corrige português e termos não oficiais
+/// (docs/PADRAO_IA_v1.md). Quando o servidor estiver ligado, a revisão completa
+/// passa a ser feita lá, e esta continua valendo como reserva offline.
+class Redator {
+  const Redator();
+
+  RevisaoTexto escrever(Item item) {
+    final base = compor(item);
+    final livre = item.descricao.trim();
+    String texto;
+    if (livre.isEmpty) {
+      texto = base;
+    } else if (base.isEmpty || _normal(livre).startsWith(_normal(base))) {
+      texto = livre;
+    } else {
+      texto = '$base, ${_minusculaInicial(livre)}';
+    }
+    return corrigir(texto);
+  }
+
+  /// Frase a partir dos campos Material, Pintura, Cor e Estado.
+  String compor(Item item) {
+    final feminino = _feminino(item.nome);
+    final plural = item.quantidade > 1;
+    final partes = <String>[];
+    var cabeca = item.material.trim();
+    if (plural && !_incontavel(item.nome)) {
+      final nome = _pluralizar(item.nome.toLowerCase());
+      cabeca = '${porExtenso(item.quantidade, feminino: feminino)} $nome${cabeca.isEmpty ? '' : ' $cabeca'}';
+    }
+    if (cabeca.isNotEmpty) partes.add(cabeca);
+    if (item.pintura.isNotEmpty) partes.add('com pintura ${item.pintura}');
+    if (item.cor.isNotEmpty) partes.add('na cor ${item.cor}');
+    var frase = partes.join(' ');
+    if (item.estado.isNotEmpty && item.estado != item.pintura) {
+      final estado = _concordar(item.estado, feminino: feminino, plural: plural);
+      frase = frase.isEmpty ? estado : '$frase, $estado';
+    }
+    return frase;
+  }
+
+  static const _trocas = <(String, String)>[
+    (r'pintura usada', 'pintura em bom estado'),
+    (r'em (perfeito|ótimo|otimo|excelente) estado( de uso)?( e (de )?funcionamento)?', 'em bom estado'),
+    (r'em ordem', 'em bom estado'),
+    // "não está ok" é o contrário: fica como foi dito (o revisor decide o termo).
+    (r'(?<!não )(?<!não está )(está )?ok', 'em bom estado'),
+    (r'funcionando (perfeitamente|bem|normalmente|corretamente)( suas funções)?', 'funcionando'),
+    (r'não há vazamento', 'sem vazamento'),
+    // "na cor branco" › "na cor branca" (a cor concorda com "cor"); "branco gelo" é nome.
+    (r'na cor (branc|pret|amarel|vermelh)o(?! (gelo|neve))', r'na cor $1a'),
+    (r'eletroest[aá]tic([oa])', r'eletrostátic$1'),
+    (r'machas', 'manchas'),
+    (r'led(s?)', r'LED$1'),
+    (r'mdf', 'MDF'),
+    (r'mdp', 'MDP'),
+    (r'pvc', 'PVC'),
+    (r'não funcionando', 'não funciona'),
+    (r'(sem testar|não testad[oa])', 'sem teste'),
+    (r'lugad([oa])', r'ligad$1'),
+    (r'levez', 'leves'),
+    (r'fazer limpeza', 'fazer faxina'),
+    (r'nao', 'não'),
+    (r'tambem', 'também'),
+    (r'agua', 'água'),
+    (r'eletric([oa]s?)', r'elétric$1'),
+    (r'ceramica', 'cerâmica'),
+    (r'aluminio', 'alumínio'),
+    (r'lampada(s?)', r'lâmpada$1'),
+    (r'luminaria(s?)', r'luminária$1'),
+    (r'marmore', 'mármore'),
+    (r'macaneta(s?)', r'maçaneta$1'),
+    (r'sanitario', 'sanitário'),
+    (r'armario(s?)', r'armário$1'),
+    (r'rodape(s?)', r'rodapé$1'),
+    (r'latex', 'látex'),
+    (r'acrilic([oa])', r'acrílic$1'),
+    (r'eletrostatica', 'eletrostática'),
+    (r'plastic([oa]s?)', r'plástic$1'),
+    (r'infiltracao', 'infiltração'),
+    (r'vazamento(s?)', r'vazamento$1'),
+    (r'porcelanto', 'porcelanato'),
+    (r'tomda(s?)', r'tomada$1'),
+    (r'interru?o?tor(es)?', r'interruptor$1'),
+    (r'disjuntor(es)?', r'disjuntor$1'),
+    (r'otimo', 'em bom estado'),
+  ];
+
+  static const _naoOficiais = ['regular', 'ruim', 'péssimo', 'pessimo', 'razoável', 'mais ou menos'];
+
+  /// Corrige português e termos, sem inventar conteúdo.
+  RevisaoTexto corrigir(String original) {
+    final alteracoes = <String>[];
+    var t = original.replaceAll(RegExp(r'\s+'), ' ').trim();
+
+    for (final (de, para) in _trocas) {
+      final re = RegExp('\\b$de\\b', caseSensitive: false, unicode: true);
+      t = t.replaceAllMapped(re, (m) {
+        var novo = para;
+        for (var g = 1; g <= m.groupCount; g++) {
+          novo = novo.replaceAll('\$$g', m.group(g) ?? '');
+        }
+        final velho = m.group(0)!;
+        if (velho.isNotEmpty && velho[0] != velho[0].toLowerCase() && novo != novo.toUpperCase()) {
+          novo = _maiusculaInicial(novo);
+        }
+        if (velho != novo) alteracoes.add('"$velho" › "$novo"');
+        return novo;
+      });
+    }
+
+    // Quantidade por extenso até dez: "2 tomadas" › "duas tomadas".
+    t = t.replaceAllMapped(RegExp(r'(?<![\d,.])\b(10|[1-9]) ([a-zà-ú]{3,})', caseSensitive: false, unicode: true), (m) {
+      final n = int.parse(m.group(1)!);
+      final palavra = m.group(2)!;
+      final novo = '${porExtenso(n, feminino: _feminino(palavra))} $palavra';
+      alteracoes.add('"${m.group(0)}" › "$novo"');
+      return novo;
+    });
+
+    // Pontuação e espaços.
+    t = t
+        .replaceAllMapped(RegExp(r'\s+([,.;:])'), (m) => m.group(1)!)
+        .replaceAllMapped(RegExp(r'([,;:])(?=[^\s\d])'), (m) => '${m.group(1)} ')
+        .replaceAll(RegExp(r'\.{2,}'), '.')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    t = t.replaceAllMapped(RegExp(r'([.!?] )([a-zà-ú])', unicode: true), (m) => '${m.group(1)}${m.group(2)!.toUpperCase()}');
+    if (t.isNotEmpty) {
+      t = _maiusculaInicial(t);
+      if (!RegExp(r'[.!?]$').hasMatch(t)) t = '$t.';
+    }
+
+    return RevisaoTexto(t, alteracoes: alteracoes, avisos: avisos(t));
+  }
+
+  /// O que a IA não corrige sozinha, mas o vistoriador precisa ver.
+  List<String> avisos(String texto) {
+    final avisos = <String>[];
+    final palavras = RegExp(r'[a-zà-ú]+', caseSensitive: false, unicode: true)
+        .allMatches(texto)
+        .map((m) => m.group(0)!.toLowerCase());
+    for (final p in palavras) {
+      final semVogal = p.length >= 4 && !RegExp(r'[aeiouyáéíóúâêôãõà]').hasMatch(p);
+      final repetida = RegExp(r'(..)\1\1').hasMatch(p);
+      if (semVogal || repetida) {
+        avisos.add('Palavra sem sentido: "$p"');
+      }
+    }
+    for (final termo in _naoOficiais) {
+      if (RegExp('\\b$termo\\b', caseSensitive: false, unicode: true).hasMatch(texto)) {
+        avisos.add('"$termo" não é termo oficial — use novo, em bom estado, com desgastes ou danificado');
+      }
+    }
+    return avisos;
+  }
+}
+
+String porExtenso(int n, {bool feminino = false}) {
+  const m = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez'];
+  if (n < 0 || n > 10) return '$n';
+  if (feminino && n == 1) return 'uma';
+  if (feminino && n == 2) return 'duas';
+  return m[n];
+}
+
+bool _feminino(String palavra) {
+  final p = palavra.trim().toLowerCase().split(' ').first;
+  if (p.endsWith('ão') || p.endsWith('ões')) return false;
+  return p.endsWith('a') || p.endsWith('as') || p.endsWith('ade') || p.endsWith('ades');
+}
+
+bool _incontavel(String item) {
+  final n = item.toLowerCase();
+  return const ['teto', 'parede', 'piso', 'cobertura', 'muro', 'calçada', 'gramado', 'piscina']
+          .any(n.startsWith) ||
+      n.contains(' e ');
+}
+
+String _pluralizar(String s) {
+  final palavras = s.split(' ');
+  final p = palavras.first;
+  String plural;
+  if (p.endsWith('s')) {
+    plural = p;
+  } else if (p.endsWith('ão')) {
+    plural = '${p.substring(0, p.length - 2)}ões';
+  } else if (p.endsWith('l')) {
+    plural = '${p.substring(0, p.length - 1)}is';
+  } else if (p.endsWith('r') || p.endsWith('z')) {
+    plural = '${p}es';
+  } else {
+    plural = '${p}s';
+  }
+  return [plural, ...palavras.skip(1)].join(' ');
+}
+
+String _concordar(String estado, {required bool feminino, required bool plural}) {
+  if (!estadosConservacao.contains(estado) && !estadosFuncionamento.contains(estado)) return estado;
+  if (estado == 'novo' || estado == 'danificado') {
+    var e = feminino ? '${estado.substring(0, estado.length - 1)}a' : estado;
+    if (plural) e = '${e}s';
+    return e;
+  }
+  return estado;
+}
+
+String _normal(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-zà-ú0-9]', unicode: true), '');
+
+String _maiusculaInicial(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+String _minusculaInicial(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);

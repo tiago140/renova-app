@@ -1,0 +1,151 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../dominio/lentes.dart';
+
+const _canal = MethodChannel('br.com.renovavistoria/retorno_camera');
+
+bool get _android => !kIsWeb && Platform.isAndroid;
+
+Future<T?> _invocar<T>(String metodo, [Map<String, Object?>? args]) async {
+  if (!_android) return null;
+  try {
+    return await _canal.invokeMethod<T>(metodo, args);
+  } on PlatformException {
+    // Falha nativa não deve travar a vistoria.
+    return null;
+  } on MissingPluginException {
+    // Engine sem o canal (ex.: testes).
+    return null;
+  }
+}
+
+/// Bolha "Voltar ao Renova" sobre a câmera do celular (só Android).
+///
+/// Um serviço nativo mostra a bolha por cima da câmera e uma notificação com
+/// a ação "Voltar ao Renova" (funciona mesmo se o celular bloquear a bolha).
+/// As duas mostram quantas fotos novas já foram tiradas. NUNCA volta sozinho:
+/// o vistoriador tira quantas fotos quiser e volta quando terminar. Quando o
+/// app volta para a frente, o serviço é parado aqui mesmo.
+class RetornoCamera {
+  RetornoCamera._();
+
+  static AppLifecycleListener? _vigia;
+  static bool _saiu = false;
+
+  static Future<bool> temPermissao() async => await _invocar<bool>('temPermissao') ?? false;
+
+  /// Abre a tela do sistema "Sobrepor a outros apps" para este app.
+  static Future<void> pedirPermissao() => _invocar<void>('pedirPermissao');
+
+  /// Chamar ANTES de abrir a câmera (o Android só deixa iniciar o serviço
+  /// com o app em primeiro plano). Sem permissão de sobreposição fica só a
+  /// notificação.
+  static Future<void> iniciar() async {
+    if (!_android) return;
+    _saiu = false;
+    // Na volta do app (bolha, notificação ou "voltar" do sistema) a bolha some.
+    _vigia ??= AppLifecycleListener(
+      onHide: () => _saiu = true,
+      onPause: () => _saiu = true,
+      onResume: () {
+        if (!_saiu) return;
+        _saiu = false;
+        parar();
+      },
+    );
+    await _invocar<void>('iniciar');
+  }
+
+  static Future<void> parar() async {
+    _vigia?.dispose();
+    _vigia = null;
+    await _invocar<void>('parar');
+  }
+}
+
+/// Dados do aparelho vindos do Android: memória, núcleos, câmeras traseiras e
+/// o estado das liberações da tela "Preparar o celular".
+class Aparelho {
+  Aparelho._();
+
+  /// Memória total (bytes), núcleos, fabricante, modelo… (nulo fora do Android).
+  static Future<Map<String, Object?>?> info() async {
+    final m = await _invocar<Map<Object?, Object?>>('infoAparelho');
+    return m?.map((k, v) => MapEntry('$k', v));
+  }
+
+  /// Xiaomi / Redmi / POCO (têm liberações extras no MIUI/HyperOS).
+  static Future<bool> ehXiaomi() async => (await info())?['xiaomi'] == true;
+
+  /// Estado das liberações verificáveis: chave → liberada (mais 'xiaomi').
+  static Future<Map<String, bool>> estadoLiberacoes() async {
+    final m = await _invocar<Map<Object?, Object?>>('estadoLiberacoes');
+    return {for (final e in (m ?? const {}).entries) '${e.key}': e.value == true};
+  }
+
+  /// Pede uma liberação. Resposta: 'liberada', 'negada', 'bloqueada'
+  /// (só nas configurações do app), 'aberta' (tela do sistema aberta) ou 'falhou'.
+  static Future<String> pedirLiberacao(String chave) async =>
+      await _invocar<String>('pedirLiberacao', {'chave': chave}) ?? 'falhou';
+
+  /// Tela de detalhes do app nas configurações (Permissões, Bateria…).
+  static Future<bool> abrirDetalhesApp() async => await _invocar<bool>('abrirDetalhesApp') ?? false;
+
+  // ---------- Grande-angular (0,5 / 0,6) ----------
+
+  static Future<GrandeAngular>? _grande;
+
+  /// Se a câmera traseira libera a grande-angular para apps. Detectado uma vez
+  /// e guardado (aparelho.json); as próximas consultas são instantâneas.
+  static Future<GrandeAngular> grandeAngular() => _grande ??= _carregarGrande();
+
+  static Future<File?> _arquivo() async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      return File('${dir.path}/aparelho.json');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<GrandeAngular> _carregarGrande() async {
+    if (!_android) return GrandeAngular.nenhuma;
+    final arq = await _arquivo();
+    try {
+      if (arq != null && await arq.exists()) {
+        final mapa = jsonDecode(await arq.readAsString()) as Map;
+        final g = mapa['grandeAngular'];
+        if (g is Map) return GrandeAngular.deMapa(g);
+      }
+    } catch (_) {
+      // Arquivo estragado: detecta de novo.
+    }
+    final lista = await _invocar<List<Object?>>('camerasTraseiras');
+    if (lista == null) return GrandeAngular.nenhuma; // não guarda: tenta de novo na próxima
+    final g = avaliarGrandeAngular([
+      for (final c in lista)
+        if (c is Map) CameraTraseira.deMapa(c),
+    ]);
+    await _guardar(arq, g);
+    return g;
+  }
+
+  static Future<void> _guardar(File? arq, GrandeAngular g) async {
+    try {
+      await arq?.writeAsString(jsonEncode({'grandeAngular': g.paraMapa()}));
+    } catch (_) {}
+  }
+
+  /// A câmera do app não conseguiu usar a grande-angular detectada: daqui em
+  /// diante o 0,6× vai direto para a câmera do celular.
+  static Future<void> marcarSemGrandeAngular() async {
+    _grande = Future.value(GrandeAngular.nenhuma);
+    await _guardar(await _arquivo(), GrandeAngular.nenhuma);
+  }
+}

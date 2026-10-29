@@ -1,0 +1,309 @@
+/// Entidades da vistoria, na mesma estrutura do app atual:
+/// Vistoria → Ambientes → Itens (com subitens) → Fotos.
+library;
+
+enum TipoVistoria { entrada, saida, constatacao, revistoria }
+
+String rotuloTipo(TipoVistoria t) => switch (t) {
+      TipoVistoria.entrada => 'Entrada',
+      TipoVistoria.saida => 'Saída',
+      TipoVistoria.constatacao => 'Constatação',
+      TipoVistoria.revistoria => 'Revistoria',
+    };
+
+/// Tipo vindo do painel (ENTRADA, SAIDA, CONSTATACAO, REVISTORIA).
+TipoVistoria tipoDoPainel(String? t) => switch ((t ?? '').toUpperCase()) {
+      'SAIDA' || 'SAÍDA' => TipoVistoria.saida,
+      'CONSTATACAO' || 'CONSTATAÇÃO' => TipoVistoria.constatacao,
+      'REVISTORIA' => TipoVistoria.revistoria,
+      _ => TipoVistoria.entrada,
+    };
+
+enum StatusVistoria { agendada, emAndamento, finalizadaAguardandoEnvio, enviada }
+
+String rotuloStatus(StatusVistoria s) => switch (s) {
+      StatusVistoria.agendada => 'AGENDADA',
+      StatusVistoria.emAndamento => 'EM ANDAMENTO',
+      StatusVistoria.finalizadaAguardandoEnvio => 'FINALIZADO AGUARDANDO ENVIO',
+      StatusVistoria.enviada => 'ENVIADO',
+    };
+
+class Vistoria {
+  final String id;
+  final String endereco;
+  final TipoVistoria tipo;
+  final DateTime agendadaPara;
+  final String solicitante;
+  final String vistoriador;
+
+  /// Local do imóvel para a trava de conclusão (geofence). Nulo = sem coordenadas.
+  final double? latitude;
+  final double? longitude;
+  final int raioMetros;
+
+  /// Exceção liberada pelo gestor no painel: permite concluir fora do raio.
+  final bool excecaoLocal;
+  final DateTime? inicio;
+  final DateTime? fim;
+  final StatusVistoria status;
+
+  /// Descritivo do imóvel no cabeçalho do laudo.
+  final String tipoImovel;
+  final double? metragem;
+
+  /// Faxinado para a vistoria? Nulo = não informado.
+  final bool? faxinado;
+
+  /// Chaves (obrigatório ao concluir): com chaves (quantidade + descrição + fotos)
+  /// ou sem chaves com o motivo (fechadura com senha, portaria…). Nulo = não informado.
+  final bool? comChaves;
+  final int quantidadeChaves;
+  final String descricaoChaves;
+  final String motivoSemChaves;
+
+  /// Distância do imóvel quando foi concluída fora do endereço (registro, não trava).
+  final double? distanciaConclusao;
+
+  /// Agendamento do painel que originou a vistoria, e as observações dele.
+  final String? agendaId;
+  final String observacoes;
+
+  /// Vistoria de origem (no servidor) indicada pelo painel para montar a saída
+  /// ou a revistoria: JSON de OrigemIndicada (dados/entrada_saida.dart). Nulo = nenhuma.
+  final String? origemRemota;
+
+  /// Código da vistoria no painel Renova ("RV-2026-00042"), vindo da agenda. Nulo = sem código.
+  final String? codigoRv;
+
+  const Vistoria({
+    required this.id,
+    required this.endereco,
+    required this.tipo,
+    required this.agendadaPara,
+    this.solicitante = '',
+    this.vistoriador = '',
+    this.latitude,
+    this.longitude,
+    this.raioMetros = 300,
+    this.excecaoLocal = false,
+    this.inicio,
+    this.fim,
+    this.status = StatusVistoria.agendada,
+    this.tipoImovel = '',
+    this.metragem,
+    this.faxinado,
+    this.comChaves,
+    this.quantidadeChaves = 0,
+    this.descricaoChaves = '',
+    this.motivoSemChaves = '',
+    this.distanciaConclusao,
+    this.agendaId,
+    this.observacoes = '',
+    this.origemRemota,
+    this.codigoRv,
+  });
+
+  bool get chavesInformadas => comChaves != null;
+
+  /// Itens "de sistema" para as fotos das chaves (mesmo cofre das fotos).
+  String get itemChaves => 'chaves:$id';
+
+  bool get temLocal => latitude != null && longitude != null;
+}
+
+class Ambiente {
+  final String id;
+  final String vistoriaId;
+  final String nome;
+  final String complemento;
+  final String observacao;
+  final int ordem;
+
+  /// Saída: faxina necessária no ambiente (nulo = não informado) e o texto dela.
+  final bool? faxina;
+  final String faxinaTexto;
+
+  const Ambiente({
+    required this.id,
+    required this.vistoriaId,
+    required this.nome,
+    this.complemento = '',
+    this.observacao = '',
+    required this.ordem,
+    this.faxina,
+    this.faxinaTexto = '',
+  });
+
+  String get titulo => complemento.isEmpty ? nome : '$nome – $complemento';
+}
+
+class Item {
+  final String id;
+  final String ambienteId;
+  final String nome;
+  final int quantidade;
+  final String material;
+  final String pintura;
+  final String cor;
+  final String estado;
+  final String descricao;
+  final int ordem;
+
+  /// Subitem (pia e gabinete, box…): fica separado do texto de Paredes.
+  final bool subitem;
+
+  /// Pede as 4 fotos dos cantos (fotos em X), conforme o modelo do painel.
+  final bool cantos;
+
+  /// Item principal a que o subitem pertence (Paredes → Planejados; Piso → Vaso).
+  final String? paiId;
+
+  /// Respostas da ficha do item (JSON): material, pintura, cor, tinta, defeitos…
+  final String ficha;
+
+  /// Saída: o item da entrada e o texto dele (para comparar).
+  final String? entradaItemId;
+  final String entradaTexto;
+
+  /// Saída: '' (não verificado), 'igual' (sem alteração), 'alterado' ou 'novo'.
+  /// Revistoria: 'aprovado' ou 'reprovado' (o reparo pedido na saída foi feito?).
+  final String situacao;
+
+  /// Saída: dano, desgaste, alteracao, manutencao ou faxina (ver [Classificacao]).
+  final String classificacao;
+
+  /// Saída: reparo pedido ("Fazer pintura"…).
+  final String reparo;
+
+  const Item({
+    required this.id,
+    required this.ambienteId,
+    required this.nome,
+    this.quantidade = 1,
+    this.material = '',
+    this.pintura = '',
+    this.cor = '',
+    this.estado = '',
+    this.descricao = '',
+    required this.ordem,
+    this.subitem = false,
+    this.cantos = false,
+    this.paiId,
+    this.ficha = '',
+    this.entradaItemId,
+    this.entradaTexto = '',
+    this.situacao = '',
+    this.classificacao = '',
+    this.reparo = '',
+  });
+
+  bool get temTexto => descricao.trim().isNotEmpty;
+
+  bool get alterado => situacao == 'alterado' || situacao == 'novo';
+
+  /// Saída: item já verificado (sem alteração, ou alteração descrita).
+  bool get verificado =>
+      situacao == 'igual' || situacao == 'aprovado' || ((alterado || reprovado) && temTexto);
+
+  bool get reprovado => situacao == 'reprovado';
+
+  Item copyWith({
+    String? nome,
+    int? quantidade,
+    String? material,
+    String? pintura,
+    String? cor,
+    String? estado,
+    String? descricao,
+    String? ficha,
+    String? situacao,
+    String? classificacao,
+    String? reparo,
+  }) =>
+      Item(
+        id: id,
+        ambienteId: ambienteId,
+        nome: nome ?? this.nome,
+        quantidade: quantidade ?? this.quantidade,
+        material: material ?? this.material,
+        pintura: pintura ?? this.pintura,
+        cor: cor ?? this.cor,
+        estado: estado ?? this.estado,
+        descricao: descricao ?? this.descricao,
+        ordem: ordem,
+        subitem: subitem,
+        cantos: cantos,
+        paiId: paiId,
+        ficha: ficha ?? this.ficha,
+        entradaItemId: entradaItemId,
+        entradaTexto: entradaTexto,
+        situacao: situacao ?? this.situacao,
+        classificacao: classificacao ?? this.classificacao,
+        reparo: reparo ?? this.reparo,
+      );
+}
+
+/// Classificação de cada alteração na saída (base do parecer comparativo).
+enum Classificacao {
+  dano('Dano · cobrar', 'Lei 8.245/91, art. 23, III'),
+  desgaste('Desgaste natural', 'Lei 8.245/91, art. 23, III'),
+  alteracao('Alteração do locatário · verificar', 'Lei 8.245/91, art. 23, VI; art. 36'),
+  // Só estrutura, infiltração, umidade e problemas da construção (avaliado pelo vistoriador).
+  manutencao('Estrutura · locador', 'Lei 8.245/91, art. 22, I e IV'),
+  faxina('Faxina', 'Lei 8.245/91, art. 23, III');
+
+  final String rotulo;
+  final String artigo;
+  const Classificacao(this.rotulo, this.artigo);
+
+  static Classificacao? de(String? nome) => Classificacao.values.asNameMap()[nome];
+}
+
+enum TipoMedidor { energia, agua, gas }
+
+String rotuloMedidor(TipoMedidor t) => switch (t) {
+      TipoMedidor.energia => 'Energia',
+      TipoMedidor.agua => 'Água',
+      TipoMedidor.gas => 'Gás',
+    };
+
+class Medidor {
+  final String vistoriaId;
+  final TipoMedidor tipo;
+
+  /// Ligado/Desligado em botão (sem digitar). Nulo = ainda não informado.
+  final bool? ligado;
+  final String numero;
+  final String leitura;
+
+  /// O imóvel não tem este medidor (comum no gás): dispensa as fotos.
+  final bool naoPossui;
+
+  const Medidor({
+    required this.vistoriaId,
+    required this.tipo,
+    this.ligado,
+    this.numero = '',
+    this.leitura = '',
+    this.naoPossui = false,
+  });
+
+  /// Chave usada para ligar as fotos do medidor (mesmo cofre das fotos dos itens).
+  String get itemId => 'medidor:$vistoriaId:${tipo.name}';
+}
+
+/// Fotos mínimas de cada medidor para a vistoria poder ser enviada.
+const fotosMinimasMedidor = 2;
+
+/// O que falta nos medidores para enviar a vistoria (vazio = pode enviar).
+/// "Não possui" dispensa as fotos. Sem nenhum medidor cadastrado, falta tudo.
+/// [fotos] = quantas fotos cada medidor tem, pela chave [Medidor.itemId].
+List<String> faltasMedidores(List<Medidor> medidores, int Function(String itemId) fotos) {
+  if (medidores.isEmpty) return const ['Medidores de energia, água e gás: nenhum informado'];
+  return [
+    for (final m in medidores)
+      if (!m.naoPossui && fotos(m.itemId) < fotosMinimasMedidor)
+        'Medidor de ${rotuloMedidor(m.tipo).toLowerCase()}: ${fotos(m.itemId)} de $fotosMinimasMedidor fotos '
+            '(ou marque "Não possui")',
+  ];
+}

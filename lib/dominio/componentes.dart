@@ -1,0 +1,330 @@
+import 'fichas.dart';
+import 'redator.dart' show porExtenso;
+
+/// Itens na composição do item (tomadas, interruptores, luminárias, ralo…),
+/// cada um com quantidade, material e até três estados (conservação, completo?
+/// e funcionamento) — "duas tomadas de plástico em bom estado, completas,
+/// funcionando". Ficam guardados nas respostas da ficha, na chave [chaveComponentes].
+const chaveComponentes = '_componentes';
+
+/// Defeitos guardados no item (vindos da IA), para a Sugestão de reparos.
+const chaveDefeitos = '_defeitos';
+
+/// Ajustes do vistoriador na Sugestão de reparos: reparo trocado ou removido
+/// (`{chave: {reparo, removido}}`) e reparos acrescentados à mão.
+const chaveAjustesReparo = '_reparos';
+const chaveReparosManuais = '_reparos_manuais';
+
+class Componente {
+  final String nome;
+  final int quantidade;
+  final String material;
+
+  /// Conservação: '' | novo | em bom estado | com desgastes | danificado.
+  /// (Dados antigos podiam trazer aqui o funcionamento — ver [conservacao].)
+  final String estado;
+
+  /// '' | completo | incompleto | faltando peça.
+  final String completude;
+
+  /// '' | funcionando | não funciona | sem teste.
+  final String funcionamento;
+  final String obs;
+
+  const Componente({
+    required this.nome,
+    this.quantidade = 1,
+    this.material = '',
+    this.estado = '',
+    this.completude = '',
+    this.funcionamento = '',
+    this.obs = '',
+  });
+
+  factory Componente.deJson(Map<String, Object?> j) => Componente(
+    nome: '${j['nome'] ?? ''}'.trim(),
+    quantidade: (j['quantidade'] as num?)?.toInt() ?? 1,
+    material: '${j['material'] ?? ''}'.trim(),
+    estado: '${j['estado'] ?? ''}'.trim(),
+    completude: '${j['completude'] ?? ''}'.trim(),
+    funcionamento: '${j['funcionamento'] ?? ''}'.trim(),
+    obs: '${j['obs'] ?? ''}'.trim(),
+  ).normalizado;
+
+  /// Conservação de fato: o [estado] sem os valores de funcionamento que os
+  /// dados antigos (e a contagem da IA) guardavam no mesmo campo.
+  String get conservacao => funcionamentoComponente.contains(estado) ? '' : estado;
+
+  /// Funcionamento de fato: o campo próprio ou, em dado antigo, o que veio no [estado].
+  String get funcionamentoEfetivo =>
+      funcionamento.isNotEmpty ? funcionamento : (funcionamentoComponente.contains(estado) ? estado : '');
+
+  /// Cópia com o funcionamento antigo tirado do [estado] e posto no lugar certo.
+  Componente get normalizado => conservacao == estado && funcionamentoEfetivo == funcionamento
+      ? this
+      : Componente(
+          nome: nome,
+          quantidade: quantidade,
+          material: material,
+          estado: conservacao,
+          completude: completude,
+          funcionamento: funcionamentoEfetivo,
+          obs: obs,
+        );
+
+  Map<String, Object?> paraJson() {
+    final n = normalizado;
+    return {
+      'nome': n.nome,
+      'quantidade': n.quantidade,
+      if (n.material.isNotEmpty) 'material': n.material,
+      if (n.estado.isNotEmpty) 'estado': n.estado,
+      if (n.completude.isNotEmpty) 'completude': n.completude,
+      if (n.funcionamento.isNotEmpty) 'funcionamento': n.funcionamento,
+      if (n.obs.isNotEmpty) 'obs': n.obs,
+    };
+  }
+
+  Componente copiar({
+    String? nome,
+    int? quantidade,
+    String? material,
+    String? estado,
+    String? completude,
+    String? funcionamento,
+    String? obs,
+  }) {
+    final n = normalizado;
+    return Componente(
+      nome: nome ?? n.nome,
+      quantidade: quantidade ?? n.quantidade,
+      material: material ?? n.material,
+      estado: estado ?? n.estado,
+      completude: completude ?? n.completude,
+      funcionamento: funcionamento ?? n.funcionamento,
+      obs: obs ?? n.obs,
+    ).normalizado;
+  }
+
+  bool get temDefeito =>
+      estadosComDefeito.contains(conservacao) ||
+      estadosComDefeito.contains(completude) ||
+      estadosComDefeito.contains(funcionamentoEfetivo);
+
+  /// Qualificadores já concordados, na ordem conservação, completude,
+  /// funcionamento: ["em bom estado", "completas", "funcionando"].
+  /// Com [soDefeitos], só os que indicam problema.
+  List<String> qualificadores({bool soDefeitos = false}) => [
+    for (final v in [conservacao, completude, funcionamentoEfetivo])
+      if (v.isNotEmpty && (!soDefeitos || estadosComDefeito.contains(v))) _concordarEstado(v, nome, quantidade),
+  ];
+
+  /// "2 tomadas · plástico · em bom estado · completas · funcionando"
+  String get resumo => [
+    '$quantidade ${quantidade > 1 ? pluralizar(nome) : nome}',
+    if (material.isNotEmpty) material,
+    ...qualificadores(),
+    if (obs.isNotEmpty) obs,
+  ].join(' · ');
+}
+
+const materiaisComponente = [
+  'plástico',
+  'acrílico',
+  'louça',
+  'metal',
+  'alumínio',
+  'inox',
+  'cromado',
+  'vidro',
+  'madeira',
+  'MDF',
+  'gesso',
+  'cerâmica',
+  'granito',
+  'PVC',
+];
+
+/// Conservação (um só).
+const conservacaoComponente = ['novo', 'em bom estado', 'com desgastes', 'danificado'];
+
+/// Completo? (opcional, um só).
+const completudeComponente = ['completo', 'incompleto', 'faltando peça'];
+
+/// Funcionamento (opcional, um só).
+const funcionamentoComponente = ['funcionando', 'não funciona', 'sem teste'];
+
+/// Todos os valores possíveis, nos três grupos (mantido para quem já usava).
+const estadosComponente = [...conservacaoComponente, ...completudeComponente, ...funcionamentoComponente];
+
+const estadosComDefeito = {'danificado', 'incompleto', 'faltando peça', 'não funciona'};
+
+/// Ids dos campos de contagem da ficha que viram a lista de componentes.
+const _camposDeComponentes = {'componentes', 'acessorios', 'luminarias', 'lampadas'};
+
+bool ehCampoDeComponentes(Ficha ficha, Campo c) =>
+    c.tipo == TipoCampo.contagem && (_camposDeComponentes.contains(c.id) || ficha.id == 'acessorios_banheiro');
+
+/// Sugestões de componentes do item: as da ficha + as mais comuns.
+List<String> sugestoesComponentes(Ficha ficha, Ficha generica) {
+  final lista = <String>[
+    for (final c in ficha.campos)
+      if (ehCampoDeComponentes(ficha, c)) ...c.opcoes.map((o) => o.valor),
+  ];
+  if (lista.isEmpty) {
+    for (final c in generica.campos) {
+      if (ehCampoDeComponentes(generica, c)) lista.addAll(c.opcoes.map((o) => o.valor));
+    }
+  }
+  return [
+    ...{...lista},
+  ];
+}
+
+List<Componente> componentesDe(Map<String, Object?> respostas) {
+  final v = respostas[chaveComponentes];
+  if (v is! List) return [];
+  return [
+    for (final e in v)
+      if (e is Map) Componente.deJson(e.cast<String, Object?>()),
+  ].where((c) => c.nome.isNotEmpty && c.quantidade > 0).toList();
+}
+
+Map<String, Object?> comComponentes(Map<String, Object?> respostas, List<Componente> lista) => {
+  ...respostas,
+  chaveComponentes: [for (final c in lista) c.paraJson()],
+}..removeWhere((k, v) => k == chaveComponentes && (v as List).isEmpty);
+
+bool _feminino(String palavra) {
+  final p = palavra.trim().toLowerCase().split(RegExp(r'[\s-]')).first;
+  if (p.endsWith('ão') || p == 'sofá') return false;
+  return p.endsWith('a') || p.endsWith('ade') || p.endsWith('agem');
+}
+
+String _concordarEstado(String estado, String nome, int quantidade) {
+  final plural = quantidade > 1;
+  if (estado == 'não funciona') {
+    if (nome.toLowerCase().startsWith('lâmpada')) return plural ? 'que não acendem' : 'que não acende';
+    return plural ? 'que não funcionam' : 'que não funciona';
+  }
+  // Gerúndio não varia: "funcionando".
+  if (estado.endsWith('ndo')) return estado;
+  return concordar(estado, feminino: _feminino(nome), plural: plural);
+}
+
+/// Junta linhas iguais em tudo (nome, material, conservação, completude,
+/// funcionamento e observação) somando a quantidade.
+List<Componente> agrupar(List<Componente> lista) {
+  final mapa = <String, Componente>{};
+  for (final bruto in lista) {
+    final c = bruto.normalizado;
+    final k = '${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.obs}';
+    final atual = mapa[k];
+    mapa[k] = atual == null ? c : atual.copiar(quantidade: atual.quantidade + c.quantidade);
+  }
+  return mapa.values.toList();
+}
+
+/// Frase dos componentes no padrão Renova: quantidade, nome, "completo",
+/// material, conservação e, depois da vírgula, funcionamento —
+/// "duas tomadas completas de plástico em bom estado, funcionando".
+///
+/// Nomes diferentes com tudo igual saem juntos, como nos laudos ("cinco
+/// interruptores e duas tomadas de plástico em bom estado, funcionando").
+/// Grupos diferentes: "a, b e c"; se algum grupo já tem vírgula, separados
+/// por ponto e vírgula, para não misturar os estados.
+String fraseComponentes(List<Componente> lista) {
+  // Mesmo componente que só muda no funcionamento sai numa frase só:
+  // "seis tomadas em bom estado, quatro funcionando e duas que não funcionam".
+  final mesmos = <String, List<Componente>>{};
+  for (final c in agrupar(lista)) {
+    mesmos.putIfAbsent('${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.obs}', () => []).add(c);
+  }
+  final partes = <String>[];
+  final grupos = <String, List<Componente>>{};
+  final posGrupo = <String, int>{};
+  for (final m in mesmos.values) {
+    if (m.length > 1 && m.every((c) => c.funcionamentoEfetivo.isNotEmpty)) {
+      partes.add(_frasePorFuncionamento(m));
+      continue;
+    }
+    for (final c in m) {
+      final k = '${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.obs}';
+      if (!grupos.containsKey(k)) {
+        posGrupo[k] = partes.length;
+        partes.add('');
+      }
+      grupos.putIfAbsent(k, () => []).add(c);
+    }
+  }
+  for (final e in grupos.entries) {
+    partes[posGrupo[e.key]!] = _fraseGrupo(e.value);
+  }
+  if (partes.any((p) => p.contains(','))) return partes.join('; ');
+  return juntarLista(partes);
+}
+
+String _frasePorFuncionamento(List<Componente> m) {
+  final c = m.first;
+  final total = m.fold<int>(0, (s, x) => s + x.quantidade);
+  final fem = _feminino(c.nome);
+  final base = _fraseGrupo([c.copiar(quantidade: total, funcionamento: '')]);
+  final cada = [
+    for (final x in m)
+      '${porExtenso(x.quantidade, feminino: fem)} ${_concordarEstado(x.funcionamentoEfetivo, c.nome, x.quantidade)}',
+  ];
+  return '$base, ${juntarLista(cada)}';
+}
+
+
+String _fraseGrupo(List<Componente> g) {
+  final c = g.first;
+  final total = g.fold<int>(0, (s, x) => s + x.quantidade);
+  // Mistura de gêneros concorda no masculino ("interruptores e tomadas completos").
+  final nomeConcorda = g.every((x) => _feminino(x.nome)) ? g.first.nome : 'item';
+  final soLampadas = g.every((x) => x.nome.toLowerCase().startsWith('lâmpada'));
+  String q(String v) => _concordarEstado(v, soLampadas ? 'lâmpada' : nomeConcorda, total);
+  final antes = <String>[
+    juntarLista([for (final x in g) quantificar(x.quantidade, x.nome)]),
+    if (c.completude == 'completo') q('completo'),
+    if (c.material.isNotEmpty) _material(c.material, nomeConcorda, total),
+    if (c.conservacao.isNotEmpty) q(c.conservacao),
+  ];
+  final depois = <String>[
+    if (c.completude.isNotEmpty && c.completude != 'completo') q(c.completude),
+    if (c.funcionamentoEfetivo.isNotEmpty) q(c.funcionamentoEfetivo),
+  ];
+  // Sem nenhum qualificador antes, o primeiro vem sem vírgula: "uma lâmpada que não acende".
+  final inicio = antes.length == 1 && depois.isNotEmpty ? '${antes.first} ${depois.removeAt(0)}' : antes.join(' ');
+  return [inicio, ...depois].join(', ') + (c.obs.isEmpty ? '' : ' (${c.obs})');
+}
+
+/// Material que é adjetivo concorda ("torneiras cromadas"); os outros levam "de".
+String _material(String m, String nome, int quantidade) {
+  final l = m.toLowerCase();
+  if (l == 'cromado' || l == 'cromada') return concordar('cromado', feminino: _feminino(nome), plural: quantidade > 1);
+  return 'de $m';
+}
+
+/// ["danificada", "que não funciona"] → "danificada, que não funciona".
+String _juntarQualificadores(List<String> q) => q.join(', ');
+
+/// Acrescenta os componentes à frase do item, depois de ponto e vírgula e sem
+/// "com", como nos laudos: "Alvenaria com pintura nova na cor branca; duas
+/// tomadas em bom estado, funcionando."
+String juntarFraseEComponentes(String frase, List<Componente> lista) {
+  if (lista.isEmpty) return frase;
+  final comp = fraseComponentes(lista);
+  final base = frase.trim().replaceFirst(RegExp(r'[.;,\s]+$'), '');
+  if (base.isEmpty) return '${comp[0].toUpperCase()}${comp.substring(1)}.';
+  return '$base; $comp.';
+}
+
+/// Defeitos dos componentes (só o que é problema): "tomada danificada",
+/// "lâmpada que não acende", "2 tomadas incompletas, que não funcionam".
+List<String> defeitosDosComponentes(List<Componente> lista) => [
+  for (final c in agrupar(lista))
+    if (c.temDefeito)
+      '${c.quantidade > 1 ? '${c.quantidade} ' : ''}${c.quantidade > 1 ? pluralizar(c.nome) : c.nome} '
+          '${_juntarQualificadores(c.qualificadores(soDefeitos: true))}${c.obs.isEmpty ? '' : ' (${c.obs})'}',
+];

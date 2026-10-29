@@ -1,0 +1,326 @@
+package br.com.renovavistoria.renova_vistoria
+
+import android.Manifest
+import android.app.ActivityManager
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import kotlin.math.sqrt
+
+class MainActivity : FlutterActivity() {
+
+    companion object {
+        private const val PEDIDO_PERMISSOES = 7301
+    }
+
+    // Pedido de permissão em andamento (a resposta chega em onRequestPermissionsResult).
+    private var resultadoPendente: MethodChannel.Result? = null
+    private var permissaoPrincipalPendente: String = ""
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+
+        // Bolha "Voltar ao Renova", dados do aparelho e tela "Preparar o celular".
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "br.com.renovavistoria/retorno_camera")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "temPermissao" -> result.success(podeSobrepor())
+                        "pedirPermissao" -> {
+                            abrirSobreposicao()
+                            result.success(null)
+                        }
+                        "iniciar" -> {
+                            // Sem volta automática: o vistoriador volta quando quiser.
+                            val intent = Intent(this, RetornoCameraService::class.java)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                startForegroundService(intent)
+                            } else {
+                                startService(intent)
+                            }
+                            result.success(null)
+                        }
+                        "parar" -> {
+                            stopService(Intent(this, RetornoCameraService::class.java))
+                            result.success(null)
+                        }
+                        "infoAparelho" -> result.success(infoAparelho())
+                        "camerasTraseiras" -> result.success(camerasTraseiras())
+                        "estadoLiberacoes" -> result.success(estadoLiberacoes())
+                        "pedirLiberacao" -> pedirLiberacao(call.argument<String>("chave") ?: "", result)
+                        "abrirDetalhesApp" -> result.success(abrirDetalhesApp())
+                        "rede" -> result.success(redeAtual())
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("retorno_camera", e.message, null)
+                }
+            }
+    }
+
+    // ---------- Aparelho ----------
+
+    private fun ehXiaomi(): Boolean {
+        val nomes = listOf(Build.MANUFACTURER ?: "", Build.BRAND ?: "").map { it.lowercase() }
+        return nomes.any { it.contains("xiaomi") || it.contains("redmi") || it.contains("poco") }
+    }
+
+    /** Rede atual: "semLimite" (Wi-Fi), "movel" (dados móveis/limitada) ou "nenhuma". */
+    private fun redeAtual(): String {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val rede = cm.activeNetwork ?: return "nenhuma"
+        val cap = cm.getNetworkCapabilities(rede) ?: return "nenhuma"
+        return if (cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) "semLimite" else "movel"
+    }
+
+    /** Memória total e núcleos: classificam o celular já na primeira abertura. */
+    private fun infoAparelho(): Map<String, Any> {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val memoria = ActivityManager.MemoryInfo()
+        am.getMemoryInfo(memoria)
+        return hashMapOf<String, Any>(
+            "fabricante" to (Build.MANUFACTURER ?: ""),
+            "marca" to (Build.BRAND ?: ""),
+            "modelo" to (Build.MODEL ?: ""),
+            "sdk" to Build.VERSION.SDK_INT,
+            "memoriaTotal" to memoria.totalMem,
+            "nucleos" to Runtime.getRuntime().availableProcessors(),
+            "poucaMemoria" to am.isLowRamDevice,
+            "xiaomi" to ehXiaomi()
+        )
+    }
+
+    /**
+     * Câmeras traseiras que o Android mostra aos apps (Camera2), com o zoom
+     * mínimo (abaixo de 1 = grande-angular por zoom) e a distância focal
+     * equivalente a 35 mm (menor = mais aberta). Quem decide é o Dart.
+     */
+    private fun camerasTraseiras(): List<Map<String, Any>> {
+        val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val lista = ArrayList<Map<String, Any>>()
+        for (id in cm.cameraIdList) {
+            try {
+                val c = cm.getCameraCharacteristics(id)
+                if (c.get(CameraCharacteristics.LENS_FACING) != CameraCharacteristics.LENS_FACING_BACK) continue
+                var zoomMinimo = 1.0
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val faixa = c.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)
+                    if (faixa != null) zoomMinimo = faixa.lower.toDouble()
+                }
+                val fisicas = ArrayList<Double>()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    for (idFisica in c.physicalCameraIds) {
+                        try {
+                            val eq = focalEquivalente(cm.getCameraCharacteristics(idFisica))
+                            if (eq > 0.0) fisicas.add(eq)
+                        } catch (e: Exception) {
+                        }
+                    }
+                }
+                lista.add(
+                    hashMapOf<String, Any>(
+                        "id" to id,
+                        "zoomMinimo" to zoomMinimo,
+                        "focalEq" to focalEquivalente(c),
+                        "fisicas" to fisicas
+                    )
+                )
+            } catch (e: Exception) {
+                // Câmera que não responde: ignora e segue para a próxima.
+            }
+        }
+        return lista
+    }
+
+    private fun focalEquivalente(c: CameraCharacteristics): Double {
+        val focais = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS) ?: return 0.0
+        val sensor = c.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE) ?: return 0.0
+        if (focais.isEmpty()) return 0.0
+        val largura = sensor.width.toDouble()
+        val altura = sensor.height.toDouble()
+        val diagonal = sqrt(largura * largura + altura * altura)
+        if (diagonal <= 0.0) return 0.0
+        // 43,27 mm = diagonal do quadro de 35 mm.
+        return focais[0].toDouble() * 43.27 / diagonal
+    }
+
+    // ---------- Liberações (tela "Preparar o celular") ----------
+
+    private fun concedida(permissao: String): Boolean =
+        checkSelfPermission(permissao) == PackageManager.PERMISSION_GRANTED
+
+    private fun podeSobrepor(): Boolean = Settings.canDrawOverlays(this)
+
+    private fun semEconomiaDeBateria(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        return pm.isIgnoringBatteryOptimizations(packageName)
+    }
+
+    private fun notificacoesLigadas(): Boolean {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return nm.areNotificationsEnabled()
+    }
+
+    private fun permissaoDasFotos(): String =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    /** Permissões pedidas em cada item; a primeira decide se está liberado. */
+    private fun permissoesDe(chave: String): Array<String> = when (chave) {
+        "camera" -> arrayOf(Manifest.permission.CAMERA)
+        "microfone" -> arrayOf(Manifest.permission.RECORD_AUDIO)
+        "localizacao" -> arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+        "fotos" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        } else {
+            arrayOf(permissaoDasFotos())
+        }
+        "notificacoes" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            emptyArray()
+        }
+        else -> emptyArray()
+    }
+
+    private fun estadoLiberacoes(): Map<String, Any> = hashMapOf<String, Any>(
+        "camera" to concedida(Manifest.permission.CAMERA),
+        "microfone" to concedida(Manifest.permission.RECORD_AUDIO),
+        "localizacao" to concedida(Manifest.permission.ACCESS_FINE_LOCATION),
+        "fotos" to concedida(permissaoDasFotos()),
+        "notificacoes" to notificacoesLigadas(),
+        "sobreposicao" to podeSobrepor(),
+        "bateria" to semEconomiaDeBateria(),
+        "xiaomi" to ehXiaomi()
+    )
+
+    /**
+     * Pede um item. Permissões comuns respondem "liberada", "negada" ou
+     * "bloqueada" (negada com "não perguntar de novo": só nas configurações).
+     * Telas do sistema respondem "aberta" (o Dart confere na volta) ou "falhou".
+     */
+    private fun pedirLiberacao(chave: String, result: MethodChannel.Result) {
+        when (chave) {
+            "camera", "microfone", "localizacao", "fotos" -> pedirEmTempoDeExecucao(permissoesDe(chave), result)
+            "notificacoes" -> {
+                val lista = permissoesDe(chave)
+                if (lista.isNotEmpty() && !concedida(lista[0])) {
+                    pedirEmTempoDeExecucao(lista, result)
+                } else {
+                    result.success(if (abrirNotificacoes()) "aberta" else "falhou")
+                }
+            }
+            "sobreposicao" -> result.success(if (abrirSobreposicao()) "aberta" else "falhou")
+            "bateria" -> result.success(if (abrirBateria()) "aberta" else "falhou")
+            "inicioAutomatico" -> result.success(if (abrirInicioAutomatico()) "aberta" else "falhou")
+            "janelasSegundoPlano" -> result.success(if (abrirOutrasPermissoesXiaomi()) "aberta" else "falhou")
+            else -> result.success("falhou")
+        }
+    }
+
+    private fun pedirEmTempoDeExecucao(lista: Array<String>, result: MethodChannel.Result) {
+        if (lista.isEmpty() || concedida(lista[0])) {
+            result.success("liberada")
+            return
+        }
+        // Um pedido por vez: o anterior (se houver) fica como negado.
+        resultadoPendente?.success("negada")
+        resultadoPendente = result
+        permissaoPrincipalPendente = lista[0]
+        requestPermissions(lista, PEDIDO_PERMISSOES)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != PEDIDO_PERMISSOES) return
+        val resultado = resultadoPendente ?: return
+        resultadoPendente = null
+        val principal = permissaoPrincipalPendente
+        val status = when {
+            principal.isEmpty() || concedida(principal) -> "liberada"
+            !shouldShowRequestPermissionRationale(principal) -> "bloqueada"
+            else -> "negada"
+        }
+        try {
+            resultado.success(status)
+        } catch (e: Exception) {
+        }
+    }
+
+    // ---------- Telas do sistema ----------
+
+    /** Tenta cada tela em ordem; verdadeiro se alguma abriu. */
+    private fun tentarAbrir(vararg intents: Intent): Boolean {
+        for (intent in intents) {
+            try {
+                startActivity(intent)
+                return true
+            } catch (e: Exception) {
+                // ActivityNotFoundException / SecurityException: tenta a próxima.
+            }
+        }
+        return false
+    }
+
+    private fun detalhesDoApp(): Intent =
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+
+    private fun abrirDetalhesApp(): Boolean = tentarAbrir(detalhesDoApp())
+
+    private fun abrirSobreposicao(): Boolean = tentarAbrir(
+        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),
+        Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
+        detalhesDoApp()
+    )
+
+    private fun abrirBateria(): Boolean = tentarAbrir(
+        Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")),
+        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+        detalhesDoApp()
+    )
+
+    private fun abrirNotificacoes(): Boolean {
+        val intents = ArrayList<Intent>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            intents.add(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            )
+        }
+        intents.add(detalhesDoApp())
+        return tentarAbrir(*intents.toTypedArray())
+    }
+
+    /** Xiaomi/Redmi/POCO: "Início automático" na Segurança do MIUI/HyperOS. */
+    private fun abrirInicioAutomatico(): Boolean = tentarAbrir(
+        Intent().setComponent(
+            ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")
+        ),
+        Intent("miui.intent.action.OP_AUTO_START").addCategory(Intent.CATEGORY_DEFAULT),
+        detalhesDoApp()
+    )
+
+    /** Xiaomi: "Outras permissões" (janelas em segundo plano, tela de bloqueio…). */
+    private fun abrirOutrasPermissoesXiaomi(): Boolean = tentarAbrir(
+        Intent("miui.intent.action.APP_PERM_EDITOR")
+            .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.PermissionsEditorActivity")
+            .putExtra("extra_pkgname", packageName),
+        Intent("miui.intent.action.APP_PERM_EDITOR")
+            .setClassName("com.miui.securitycenter", "com.miui.permcenter.permissions.AppPermissionsEditorActivity")
+            .putExtra("extra_pkgname", packageName),
+        Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", packageName),
+        detalhesDoApp()
+    )
+}

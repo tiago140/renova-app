@@ -1,0 +1,135 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+
+import 'sessao.dart';
+
+/// Relatório automático de erros: todo travamento ou erro inesperado do app
+/// fica guardado no celular e sobe para o servidor (tabela app_erros) quando
+/// houver internet. Assim o gestor vê o problema sem depender de print.
+class RelatorioErros {
+  RelatorioErros._();
+  static final instancia = RelatorioErros._();
+
+  /// Versão do APK (o CI passa o número da compilação).
+  static const versao = String.fromEnvironment('VERSAO', defaultValue: 'dev');
+
+  static const _maxGuardados = 200;
+  static const _timeout = Duration(seconds: 15);
+
+  File? _arquivo;
+  final _pendentes = <Map<String, Object?>>[];
+  bool _enviando = false;
+  Timer? _espera;
+
+  /// Última tela/ação, para ajudar a entender o erro.
+  String contexto = '';
+
+  /// Liga a captura. Chamar logo no começo do main.
+  Future<void> iniciar() async {
+    final anterior = FlutterError.onError;
+    FlutterError.onError = (detalhes) {
+      anterior?.call(detalhes);
+      registrar(detalhes.exception, detalhes.stack, origem: 'flutter');
+    };
+    PlatformDispatcher.instance.onError = (erro, pilha) {
+      registrar(erro, pilha, origem: 'plataforma');
+      return true; // não derruba o app
+    };
+    try {
+      final dir = await getApplicationSupportDirectory();
+      _arquivo = File('${dir.path}/erros_pendentes.json');
+      if (await _arquivo!.exists()) {
+        final lista = jsonDecode(await _arquivo!.readAsString());
+        if (lista is List) _pendentes.addAll(lista.whereType<Map>().map((m) => m.cast<String, Object?>()));
+      }
+    } catch (_) {
+      // Sem arquivo: segue só com a memória.
+    }
+    _agendarEnvio();
+  }
+
+  /// Registra um erro (também pode ser chamado à mão num catch importante).
+  void registrar(Object erro, StackTrace? pilha, {String origem = 'app'}) {
+    final registro = montarRegistro(
+      erro: erro,
+      pilha: pilha,
+      origem: origem,
+      email: Sessao.email,
+      contexto: contexto,
+      quando: DateTime.now(),
+    );
+    // Não repete o mesmo erro em sequência (ex.: erro de desenho a cada quadro).
+    if (_pendentes.isNotEmpty && _pendentes.last['erro'] == registro['erro']) return;
+    _pendentes.add(registro);
+    while (_pendentes.length > _maxGuardados) {
+      _pendentes.removeAt(0);
+    }
+    _gravar();
+    _agendarEnvio();
+  }
+
+  void _gravar() => _arquivo?.writeAsString(jsonEncode(_pendentes)).ignore();
+
+  void _agendarEnvio() {
+    _espera?.cancel();
+    _espera = Timer(const Duration(seconds: 5), enviar);
+  }
+
+  /// Sobe o que estiver guardado; o que falhar fica para a próxima.
+  Future<void> enviar() async {
+    if (_enviando || _pendentes.isEmpty) return;
+    _enviando = true;
+    try {
+      final lote = List.of(_pendentes.take(20));
+      final token = await Sessao.tokenValido();
+      final resp = await http
+          .post(
+            Uri.parse('${Sessao.url}/rest/v1/app_erros'),
+            headers: {
+              'Content-Type': 'application/json',
+              'apikey': Sessao.chaveAnon,
+              'Authorization': 'Bearer ${token ?? Sessao.chaveAnon}',
+              'Prefer': 'return=minimal',
+            },
+            body: jsonEncode(lote),
+          )
+          .timeout(_timeout);
+      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+        _pendentes.removeRange(0, lote.length);
+        _gravar();
+        if (_pendentes.isNotEmpty) _agendarEnvio();
+      }
+    } catch (_) {
+      // Sem internet: tenta de novo no próximo erro ou na próxima abertura.
+    } finally {
+      _enviando = false;
+    }
+  }
+}
+
+/// Puro (testável): linha da tabela app_erros, com textos cortados nos limites do servidor.
+Map<String, Object?> montarRegistro({
+  required Object erro,
+  required StackTrace? pilha,
+  required String origem,
+  required String? email,
+  required String contexto,
+  required DateTime quando,
+}) {
+  String cortar(String s, int max) => s.length <= max ? s : s.substring(0, max);
+  return {
+    'ocorrido_em': quando.toUtc().toIso8601String(),
+    'email': email,
+    'versao': RelatorioErros.versao,
+    'plataforma': kIsWeb ? 'web' : '${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
+    'aparelho': kIsWeb ? '' : Platform.localHostname,
+    'erro': cortar('$erro', 4000),
+    'pilha': pilha == null ? null : cortar('$pilha', 12000),
+    'contexto': {'origem': origem, if (contexto.isNotEmpty) 'tela': contexto},
+  };
+}

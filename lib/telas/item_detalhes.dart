@@ -1,0 +1,305 @@
+part of 'ambiente_item_page.dart';
+
+// Folha Detalhes do item: campos da ficha, componentes e dicas.
+
+/// Cores com bolinha para tocar (nome oficial → amostra).
+const _amostras = <String, Color>{
+  'branca': Color(0xFFFFFFFF),
+  'branco gelo': Color(0xFFF2F4F3),
+  'off-white': Color(0xFFF4EFE6),
+  'bege': Color(0xFFD9C3A5),
+  'palha': Color(0xFFE8DCB5),
+  'cinza': Color(0xFF9CA3AF),
+  'cinza claro': Color(0xFFD1D5DB),
+  'grafite': Color(0xFF4B5563),
+  'preta': Color(0xFF111827),
+  'marrom': Color(0xFF7C4A2D),
+  'amadeirada': Color(0xFFB07B4F),
+  'azul': Color(0xFF3B6FD8),
+  'verde': Color(0xFF4F9D69),
+  'amarela': Color(0xFFF2C94C),
+};
+
+extension _ItemDetalhes on _AmbienteItemPageState {
+  List<Componente> get _componentes => componentesDe(_respostas);
+
+  List<String> get _sugestoesComponentes =>
+      sugestoesComponentes(_ficha, widget.servicos.fichas.generica);
+
+  Future<void> _editarComponente([int? indice]) async {
+    final lista = _componentes;
+    final r = await showModalBottomSheet<RespostaComponente>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => ComponenteSheet(
+        inicial: indice == null ? null : lista[indice],
+        sugestoes: _sugestoesComponentes,
+      ),
+    );
+    if (r == null || !mounted) return;
+    final nova = [...lista];
+    if (r.excluir && indice != null) {
+      nova.removeAt(indice);
+    } else if (r.componente != null) {
+      indice == null ? nova.add(r.componente!) : nova[indice] = r.componente!;
+    }
+    _mudar(() => _respostas = comComponentes(_respostas, nova));
+    _salvar();
+  }
+
+  /// Detalhes: Campos, Componentes e Dicas numa folha que sobe de baixo.
+  Future<void> _abrirDetalhes() async {
+    final item = _item;
+    if (item == null) return;
+    final temDicas = _ficha.dicas.isNotEmpty;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => DefaultTabController(
+        length: temDicas ? 3 : 2,
+        initialIndex: _contagemIa.isNotEmpty ? 1 : 0,
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.75,
+          maxChildSize: 0.95,
+          builder: (_, rolagem) => ValueListenableBuilder(
+            valueListenable: _versao,
+            builder: (_, _, _) {
+              final comps = _componentes;
+              return Column(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 12, 0),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text('Detalhes · ${item.nome}',
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    ),
+                    _quantidadePilula(),
+                  ]),
+                ),
+                TabBar(tabs: [
+                  const Tab(text: 'Campos'),
+                  Tab(text: comps.isEmpty ? 'Componentes' : 'Componentes · ${comps.length}'),
+                  if (temDicas) const Tab(text: 'Dicas'),
+                ]),
+                Expanded(
+                  child: TabBarView(children: [
+                    ListView(controller: rolagem, padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
+                      _usaFicha
+                          ? FichaCampos(
+                              ficha: _ficha,
+                              paletas: widget.servicos.fichas.paletas,
+                              respostas: _respostas,
+                              aoMudar: (r) => _mudar(() => _respostas = r),
+                              embutido: true,
+                            )
+                          : _cartaoCampos(item),
+                    ]),
+                    ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [_conteudoComponentes()]),
+                    if (temDicas)
+                      ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 30), children: [
+                        for (final d in _ficha.dicas)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Icon(Icons.lightbulb_rounded, size: 18, color: CoresRenova.aviso),
+                              const SizedBox(width: 8),
+                              Expanded(child: Text(d, style: const TextStyle(fontSize: 14, height: 1.4))),
+                            ]),
+                          ),
+                      ]),
+                  ]),
+                ),
+              ]);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _conteudoComponentes() {
+    final lista = _componentes;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (_contagemIa.isNotEmpty)
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: CoresRenova.azulSuave, borderRadius: BorderRadius.circular(14)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(Icons.auto_awesome_rounded, size: 16, color: CoresRenova.azul),
+              SizedBox(width: 6),
+              Text('Contagem da Nova pelas fotos', style: TextStyle(fontWeight: FontWeight.w700, color: CoresRenova.azul)),
+            ]),
+            const SizedBox(height: 6),
+            for (final c in _contagemIa)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text(
+                    '${Componente(nome: c.componente, quantidade: c.quantidade, material: c.material, estado: c.estado).resumo}'
+                    '${c.certeza == 'alta' ? '' : ' (confira)'}',
+                    style: const TextStyle(fontSize: 13)),
+              ),
+            const SizedBox(height: 6),
+            Row(children: [
+              TextButton(
+                  onPressed: () => _atualizar(() {
+                        _contagemIa = [];
+                        _versao.value++;
+                      }),
+                  child: const Text('Ignorar')),
+              const Spacer(),
+              FilledButton.icon(
+                onPressed: _usarContagem,
+                icon: const Icon(Icons.check_rounded, size: 18),
+                label: const Text('Usar contagem'),
+              ),
+            ]),
+          ]),
+        ),
+      if (lista.isEmpty)
+        Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text('Tomadas, interruptores, luminárias, ralo… com quantidade, material e estado.',
+              style: TextStyle(color: CoresRenova.apagado)),
+        ),
+      for (final (n, c) in lista.indexed)
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _editarComponente(n),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(children: [
+              Icon(c.temDefeito ? Icons.warning_amber_rounded : Icons.check_circle_outline_rounded,
+                  size: 20, color: c.temDefeito ? CoresRenova.pendente : CoresRenova.ok),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(c.resumo,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: c.temDefeito ? CoresRenova.pendente : CoresRenova.tinta)),
+              ),
+              Icon(Icons.edit_outlined, size: 18, color: CoresRenova.apagado),
+            ]),
+          ),
+        ),
+      const SizedBox(height: 6),
+      OutlinedButton.icon(
+        onPressed: _editarComponente,
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Adicionar componente'),
+      ),
+    ]);
+  }
+
+  Widget _cartaoCampos(Item item) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Rotulo('Material'),
+          _chipsRolagem(
+            [...{...materiaisPara(item.nome), if (_material.isNotEmpty) _material}],
+            _material,
+            (v) => _mudar(() => _material = v),
+            outro: true,
+          ),
+          const SizedBox(height: 14),
+          const Rotulo('Pintura'),
+          _chipsRolagem(estadosPintura, _pintura, (v) => _mudar(() => _pintura = v)),
+          const SizedBox(height: 14),
+          const Rotulo('Cor'),
+          _amostrasCor(),
+          const SizedBox(height: 14),
+          const Rotulo('Estado'),
+          _chipsRolagem([...estadosConservacao, ...estadosFuncionamento.skip(1)], _estado, (v) => _mudar(() => _estado = v)),
+        ]);
+
+  Widget _quantidadePilula() => Container(
+        decoration: BoxDecoration(color: CoresRenova.fundo, borderRadius: BorderRadius.circular(999)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: _quantidade > 1 ? () => _mudar(() => _quantidade--) : null,
+            icon: const Icon(Icons.remove_rounded, size: 18),
+          ),
+          Text('Qtd $_quantidade', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _mudar(() => _quantidade++),
+            icon: const Icon(Icons.add_rounded, size: 18),
+          ),
+        ]),
+      );
+
+  /// Chips de toque único; tocar de novo no escolhido desmarca.
+  Widget _chipsRolagem(List<String> opcoes, String valor, ValueChanged<String> aoMudar, {bool outro = false}) =>
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (final o in opcoes)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(o),
+                selected: o == valor,
+                showCheckmark: false,
+                onSelected: (_) => aoMudar(o == valor ? '' : o),
+              ),
+            ),
+          if (outro)
+            ActionChip(
+              avatar: const Icon(Icons.add, size: 16),
+              label: const Text('Outro'),
+              onPressed: () async {
+                final c = TextEditingController();
+                final v = await showDialog<String>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Material'),
+                    content: TextField(controller: c, autofocus: true),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+                      FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Usar')),
+                    ],
+                  ),
+                );
+                c.dispose();
+                if (v != null && v.isNotEmpty) aoMudar(v);
+              },
+            ),
+        ]),
+      );
+
+  Widget _amostrasCor() => SizedBox(
+        height: 66,
+        child: ListView(scrollDirection: Axis.horizontal, children: [
+          for (final e in _amostras.entries)
+            GestureDetector(
+              onTap: () => _mudar(() => _cor = _cor == e.key ? '' : e.key),
+              child: Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: Column(children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: e.value,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                          color: _cor == e.key ? CoresRenova.laranja : CoresRenova.linha, width: _cor == e.key ? 3 : 1),
+                    ),
+                    child: _cor == e.key
+                        ? Icon(Icons.check_rounded,
+                            size: 18, color: e.value.computeLuminance() > 0.5 ? CoresRenova.tinta : Colors.white)
+                        : null,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(e.key, style: TextStyle(fontSize: 10, color: CoresRenova.apagado)),
+                ]),
+              ),
+            ),
+        ]),
+      );
+}

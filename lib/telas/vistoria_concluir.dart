@@ -1,0 +1,445 @@
+part of 'vistoria_page.dart';
+
+// Concluir a vistoria: medidores, chaves, pendências e GPS.
+
+extension _VistoriaConcluir on _VistoriaPageState {
+  /// Medidores prontos: 2 fotos de cada, ou "não possui" (comum no gás).
+  bool get _medidoresOk =>
+      // Equipe: medidores são do líder; os outros membros não dependem deles.
+      (_equipe?.souAjudante ?? false) || _faltasMedidores.isEmpty;
+
+  List<String> get _faltasMedidores => faltasMedidores(_medidores, (id) => _marcacoes[id]?.length ?? 0);
+
+  /// Etapa obrigatória ao abrir (regra de 27/10): enquanto faltarem os medidores,
+  /// a vistoria em andamento fica na aba Geral e os ambientes esperam.
+  bool get _etapaMedidores => _vistoria?.status == StatusVistoria.emAndamento && !_emAjuste && !_medidoresOk;
+
+  /// Vai para os ambientes, salvo na etapa dos medidores (aí avisa e fica na Geral).
+  void _irParaAmbientes([VoidCallback? junto]) {
+    if (_etapaMedidores) {
+      _atualizar(() => _abaGeral = true);
+      _avisar('Primeiro os medidores: 2 fotos de cada (ou "Não possui"). Depois os ambientes abrem.');
+      return;
+    }
+    _atualizar(() {
+      _abaGeral = false;
+      junto?.call();
+    });
+  }
+
+  /// Trava do envio: sem as fotos dos medidores a vistoria não é concluída
+  /// (e por isso não é enviada). Todo o resto da vistoria continua liberado.
+  Future<void> _avisarFaltaMedidores(List<String> faltas) async {
+    final irAosMedidores = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.speed_rounded, color: CoresRenova.aviso, size: 40),
+        title: const Text('Faltam as fotos dos medidores'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('A vistoria fica salva, mas só pode ser enviada com os medidores. Falta:'),
+          const SizedBox(height: 10),
+          for (final f in faltas)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('•  '),
+                Expanded(child: Text(f, style: const TextStyle(fontWeight: FontWeight.w600))),
+              ]),
+            ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ir aos medidores')),
+        ],
+      ),
+    );
+    if (irAosMedidores == true && mounted) _atualizar(() => _abaGeral = true);
+  }
+
+  Future<int> _fotografarChaves(Vistoria v) async {
+    await Navigator.push(context, MaterialPageRoute(
+      builder: (_) => FotosItemPage(
+        servicos: widget.servicos,
+        alvo: AlvoFotos(vistoriaId: v.id, ambienteNome: 'Chaves', itemId: v.itemChaves, itemNome: 'Chaves'),
+      ),
+    ));
+    return (await widget.servicos.banco.fotosDoItem(v.itemChaves)).length;
+  }
+
+  /// Só os medidores travam (sem eles a vistoria não é enviada). Chaves,
+  /// pendências, sugestões da Nova e endereço são avisos com "Concluir assim
+  /// mesmo" (o que faltou fica registrado e a revisão no painel confere).
+  Future<void> _concluir() async {
+    final v = _vistoria;
+    if (v == null || _concluindo) return;
+    // Equipe: só o líder conclui a vistoria inteira; os outros entregam a parte deles.
+    if (_equipe?.souAjudante ?? false) return _concluirMinhaParte();
+    if (v.status != StatusVistoria.emAndamento) {
+      _avisar('Esta vistoria já foi concluída.');
+      return;
+    }
+    final faltas = _faltasMedidores;
+    if (faltas.isNotEmpty) return _avisarFaltaMedidores(faltas);
+    final lista = [
+      ...(_saida ? pendenciasSaida(_ambientes, _itens, _marcacoes) : pendencias(_ambientes, _itens, _marcacoes)),
+    ];
+    // Revisão geral do copiloto antes de concluir (opcional, precisa de internet).
+    if (IaRemota.configurada) {
+      final achados = await _revisaoCopiloto();
+      if (!mounted) return;
+      lista.addAll(achados);
+    }
+    if (lista.isNotEmpty && !await _mostrarPendencias(lista)) return;
+    if (!mounted) return;
+
+    // Chaves: pedidas sempre, mas dá para seguir sem foto ou pular (fica como pendência).
+    final fotosChaves = (await widget.servicos.banco.fotosDoItem(v.itemChaves)).length;
+    if (!mounted) return;
+    final chaves = await showModalBottomSheet<RespostaChaves>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      builder: (_) => ChavesSheet(
+        comChaves: v.comChaves,
+        quantidade: v.quantidadeChaves,
+        descricao: v.descricaoChaves,
+        motivo: v.motivoSemChaves,
+        fotos: fotosChaves,
+        abrirFotos: () => _fotografarChaves(v),
+      ),
+    );
+    if (chaves == null) return;
+    if (!chaves.pulada) {
+      await widget.servicos.banco.salvarChaves(v.id,
+          comChaves: chaves.comChaves, quantidade: chaves.quantidade, descricao: chaves.descricao, motivo: chaves.motivo);
+    }
+    // Saída: chaves a menos que na entrada viram pendência (só aviso).
+    final naEntrada = _resumo?.quantidadeChaves;
+    if (_saida && !chaves.pulada && naEntrada != null && (!chaves.comChaves || chaves.quantidade < naEntrada) && mounted) {
+      final seguir = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: Icon(Icons.key_off_rounded, color: CoresRenova.aviso, size: 40),
+          title: const Text('Chaves a menos'),
+          content: Text('Entrada: $naEntrada chaves · Saída: ${chaves.comChaves ? chaves.quantidade : 0}.\n\n'
+              'Fica registrado como pendência no laudo.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Concluir assim mesmo')),
+          ],
+        ),
+      );
+      if (seguir != true) return;
+    }
+
+    _atualizar(() => _concluindo = true);
+    try {
+      double? distancia;
+      String local;
+      Posicao? gps;
+      try {
+        final p = gps = await posicaoAtual();
+        final r = verificarLocal(v, latitude: p.latitude, longitude: p.longitude, precisao: p.precisao);
+        local = r.mensagem;
+        if (!r.permitido) {
+          distancia = r.distancia;
+          if (!mounted) return;
+          final seguir = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              icon: Icon(Icons.location_off_rounded, color: CoresRenova.aviso, size: 40),
+              title: const Text('Fora do endereço'),
+              content: Text('${r.mensagem}\n\nPode concluir assim mesmo: a distância fica registrada no laudo e no painel.'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
+                FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Concluir assim mesmo')),
+              ],
+            ),
+          );
+          if (seguir != true) return;
+        }
+      } catch (_) {
+        local = 'Localização indisponível no momento.';
+      }
+      await widget.servicos.banco.concluir(v.id, distancia: distancia);
+      final fim = await widget.servicos.banco.vistoria(v.id);
+      // Check-in de conclusão (mesmo GPS da trava de endereço), sem esperar a internet.
+      unawaited(Rastreio.instancia.checkin(fim, 'fim', posicao: gps));
+      if (!mounted) return;
+      final tempo = Cronometro.formatar(Cronometro(inicio: fim.inicio!, fim: fim.fim).decorrido());
+      _avisar('Vistoria ${fim.codigoRv == null ? '' : '${fim.codigoRv} '}concluída em $tempo. $local');
+      Navigator.pop(context);
+    } finally {
+      if (mounted) _atualizar(() => _concluindo = false);
+    }
+  }
+
+  /// Verdadeiro = seguir. Tudo é aviso: o vistoriador decide.
+  Future<bool> _mostrarPendencias(List<Pendencia> lista) async {
+    final r = await showModalBottomSheet<Object>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.6,
+        builder: (_, rolagem) => Column(children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text('Confira antes de concluir (${lista.length})',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            child: Text('Nada aqui impede de concluir. Toque num ponto para ajustar agora, '
+                'ou conclua assim — fica anotado para a revisão.',
+                style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
+          ),
+          Expanded(
+            child: ListView(controller: rolagem, children: [
+              for (final p in lista)
+                ListTile(
+                  dense: true,
+                  leading: Icon(p.importante ? Icons.error_outline_rounded : Icons.info_outline_rounded,
+                      color: p.importante ? CoresRenova.pendente : CoresRenova.aviso),
+                  title: Text(p.descricao),
+                  trailing: p.item == null ? null : const Icon(Icons.chevron_right_rounded),
+                  onTap: p.item == null ? null : () => Navigator.pop(ctx, p),
+                ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Row(children: [
+              Expanded(
+                child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar e ajustar')),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Concluir assim mesmo')),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+    if (r is Pendencia && r.item != null) {
+      _abrirItem(r.ambiente, r.item!);
+      return false;
+    }
+    return r == true;
+  }
+
+  Future<void> _abrirMapa(Vistoria v) async {
+    final destino = v.temLocal ? '${v.latitude},${v.longitude}' : v.endereco;
+    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(destino)}');
+    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) _avisar('Não foi possível abrir o mapa.');
+  }
+
+  /// Revisão do copiloto: compara entrada × saída item a item (os que têm foto
+  /// de saída) e devolve o que pode ter faltado descrever. Nunca trava.
+  /// Na entrada, confere texto × fotos de cada item descrito (o que ficou sem
+  /// descrever, divergências e possíveis erros de ditado).
+  Future<List<Pendencia>> _revisaoCopiloto() async {
+    final alvos = [
+      for (final a in _ambientes)
+        for (final i in _itens[a.id] ?? const <Item>[])
+          if ((_marcacoes[i.id] ?? const []).isNotEmpty && (_saida || i.temTexto)) (a, i),
+    ];
+    if (alvos.isEmpty) return [];
+    final rodar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.auto_awesome_rounded, color: CoresRenova.laranja, size: 36),
+        title: const Text('Revisão da Nova'),
+        content: Text('${_saida ? 'A Nova compara as fotos da entrada com as da saída' : 'A Nova confere o texto com as fotos'} '
+            'em ${alvos.length} itens e aponta o que pode ter ficado sem descrever. '
+            'Leva cerca de ${(alvos.length * 8 / 60).ceil()} min com internet.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Pular')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Revisar')),
+        ],
+      ),
+    );
+    if (rodar != true || !mounted) return [];
+    final progresso = ValueNotifier(0);
+    unawaited(showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AlertDialog(
+        content: ValueListenableBuilder(
+          valueListenable: progresso,
+          builder: (_, n, _) => Row(children: [
+            const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+            const SizedBox(width: 16),
+            Expanded(child: Text('Revisando item $n de ${alvos.length}…')),
+          ]),
+        ),
+      ),
+    ));
+    final achados = <Pendencia>[];
+    final falhas = <(Ambiente, Item)>[];
+    for (final (a, i) in alvos) {
+      progresso.value++;
+      try {
+        if (!_saida) {
+          achados.addAll(await _revisarItemEntrada(a, i));
+          continue;
+        }
+        achados.addAll(await _revisarItemSaida(a, i));
+      } catch (e, pilha) {
+        // Sem internet ou erro num item: segue para o próximo, mas conta a falha
+        // (antes ela sumia e a tela dizia "nada encontrado" sem ter revisado).
+        falhas.add((a, i));
+        RelatorioErros.instancia.registrar(e, pilha, origem: 'nova');
+      }
+    }
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    progresso.dispose();
+    if (falhas.isNotEmpty) {
+      final (a, i) = falhas.first;
+      final nomes = [for (final (a, i) in falhas.take(3)) '${a.titulo} › ${i.nome}'].join('; ');
+      final resto = falhas.length > 3 ? ' e mais ${falhas.length - 3}' : '';
+      achados.insert(
+          0,
+          Pendencia(a, i, Falta.livre,
+              'A Nova não conseguiu revisar ${falhas.length} de ${alvos.length} itens (sem internet ou falha no servidor): '
+              '$nomes$resto. Tente de novo com internet ou conclua assim mesmo.'));
+    }
+    return achados;
+  }
+
+  /// Saída: compara entrada × saída com as regras de custo (copiloto_regras.dart):
+  /// item igual ao já comparado (mesmo hash) → reaproveita sem chamar a IA; "sem
+  /// alteração" com o mesmo texto → não chama (o painel confere as fotos no nível 2,
+  /// barato); senão 2 + 2 fotos a ~768 px (crítico: 4 + 4 a 1024 px) e o hash vai como
+  /// chave para o cache do servidor. O painel reaproveita esta comparação.
+  Future<List<Pendencia>> _revisarItemSaida(Ambiente a, Item i) async {
+    final banco = widget.servicos.banco;
+    final decisao = decidirCopiloto(
+      nomeItem: i.nome,
+      situacao: i.situacao,
+      textoEntrada: i.entradaTexto,
+      textoSaida: i.descricao,
+      reparo: i.reparo,
+      classificacao: i.classificacao,
+    );
+    final comFotos = !decisao.semAlteracao;
+    final todasSaida = (await banco.fotosDoItem(i.id)).where((f) => !f.ehVideo).toList();
+    final todasEntrada = (await banco.fotosDaEntrada(i)).where((f) => !f.ehVideo).toList();
+    final fotosIa = comFotos ? selecionarFotosComparar(todasSaida, critico: decisao.critico) : const <FotoSalva>[];
+    final entradaIa = comFotos ? selecionarFotosComparar(todasEntrada, critico: decisao.critico) : const <FotoSalva>[];
+    final hash = hashRevisaoItem(
+      textoEntrada: i.entradaTexto,
+      textoSaida: i.descricao,
+      situacao: i.situacao,
+      reparo: i.reparo,
+      classificacao: i.classificacao,
+      fotosSaida: [for (final f in fotosIa) f.id],
+      fotosEntrada: [for (final f in entradaIa) f.id],
+      comFotos: comFotos,
+    );
+    final anterior = await banco.copiloto(i.id);
+    RespostaComparacao r;
+    String reaproveitado;
+    if (revisaoReaproveitavel(anterior, hash)) {
+      // Nada mudou desde a última comparação: nem chama.
+      r = RespostaComparacao(pendencias: pendenciasDoRegistro(anterior));
+      reaproveitado = 'cache';
+    } else if (!comFotos) {
+      r = const RespostaComparacao();
+      reaproveitado = 'sem_alteracao';
+    } else {
+      // Fotos da entrada podem estar só na nuvem (entrada feita em outro celular).
+      final entrada = <String>[];
+      for (final f in entradaIa) {
+        final arq = await Sincronizacao.instancia.garantirArquivo(f);
+        if (arq != null) entrada.add(arq.path);
+      }
+      r = await IaRemota.comparar(
+        ambiente: a.titulo,
+        item: i.nome,
+        textoEntrada: i.entradaTexto,
+        textoSaida: i.descricao,
+        situacao: i.situacao,
+        fotosEntrada: entrada,
+        fotosSaida: [for (final f in fotosIa) f.caminho],
+        legendasSaida: [for (final f in fotosIa) f.marcacao ?? ''],
+        lado: ladoFotoComparar(decisao.critico),
+        maxFotos: maxFotosComparar(decisao.critico),
+        chave: hash,
+      );
+      reaproveitado = r.reaproveitado ? 'cache' : '';
+    }
+    if (reaproveitado != 'cache' || !revisaoReaproveitavel(anterior, hash)) {
+      await banco.salvarCopiloto(i.id, {
+        ...?anterior,
+        'revisao_final': registroCopiloto(
+          resposta: r,
+          resultado: 'revisao_final',
+          textoSaida: i.descricao,
+          situacao: i.situacao,
+          fotosSaida: [for (final f in todasSaida) f.id],
+          fotosEntrada: [for (final f in todasEntrada) f.id],
+          fotosIa: [for (final f in fotosIa) f.id],
+          reaproveitado: reaproveitado,
+          hash: hash,
+        ),
+      });
+    }
+    return [
+      for (final p in r.pendencias)
+        if (p.certeza != 'baixa' && !i.descricao.toLowerCase().contains(p.descricao.toLowerCase()))
+          Pendencia(a, i, Falta.livre, '${a.titulo} › ${i.nome}: ${p.descricao} (Nova · ${p.rotuloClassificacao})'),
+    ];
+  }
+
+  /// Entrada: confere o texto com 3 fotos (~768 px). Item já conferido com o mesmo
+  /// texto e as mesmas fotos (hash) não é pago de novo.
+  Future<List<Pendencia>> _revisarItemEntrada(Ambiente a, Item i) async {
+    final banco = widget.servicos.banco;
+    final fotos = (await banco.fotosDoItem(i.id)).where((f) => !f.ehVideo).take(IaRemota.maxFotosCorrigir).toList();
+    final hash = hashRevisaoItem(
+      textoEntrada: '',
+      textoSaida: i.descricao,
+      situacao: 'entrada',
+      fotosSaida: [for (final f in fotos) f.id],
+      fotosEntrada: const [],
+    );
+    final anterior = await banco.copiloto(i.id);
+    final guardado = anterior?['revisao_entrada'];
+    List<String> avisos;
+    List<(String, String)> propostas;
+    if (guardado is Map && guardado['hash'] == hash) {
+      avisos = (guardado['avisos'] as List? ?? const []).whereType<String>().toList();
+      propostas = [
+        for (final p in (guardado['propostas'] as List? ?? const []).whereType<Map>())
+          ('${p['de'] ?? ''}', '${p['para'] ?? ''}'),
+      ];
+    } else {
+      final r = await IaRemota.corrigir(
+        texto: i.descricao,
+        item: i.nome,
+        ambiente: a.titulo,
+        tipoVistoria: _vistoria!.tipo.name,
+        fotos: [for (final f in fotos) f.caminho],
+      );
+      avisos = r.avisos;
+      propostas = [for (final f in r.propostasDeFato) (f.de, f.para)];
+      await banco.salvarCopiloto(i.id, {
+        ...?anterior,
+        'versao': anterior?['versao'] ?? 2,
+        'revisao_entrada': {
+          'em': DateTime.now().toUtc().toIso8601String(),
+          'hash': hash,
+          'fotos_ia': [for (final f in fotos) f.id],
+          'avisos': avisos,
+          'propostas': [for (final (de, para) in propostas) {'de': de, 'para': para}],
+        },
+      });
+    }
+    return [
+      for (final aviso in avisos) Pendencia(a, i, Falta.livre, '${a.titulo} › ${i.nome}: $aviso (Nova)'),
+      for (final (de, para) in propostas) Pendencia(a, i, Falta.livre, '${a.titulo} › ${i.nome}: "$de" → "$para"? (Nova)'),
+    ];
+  }
+}

@@ -1,0 +1,760 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:photo_manager/photo_manager.dart' show AssetEntity;
+
+import '../dados/cofre_fotos.dart';
+import '../dados/importador_galeria.dart';
+import '../dados/retorno_camera.dart';
+import '../dominio/conferencia.dart';
+import '../main.dart';
+import '../tema.dart';
+import 'camera_sequencia_page.dart';
+import 'editor_foto_page.dart';
+import 'marcacao_sheet.dart';
+import 'nuvem_widgets.dart';
+import 'ui.dart';
+import 'visualizador_fotos_page.dart';
+
+/// De quem são as fotos: um item de ambiente ou um medidor.
+class AlvoFotos {
+  final String vistoriaId;
+  final String ambienteNome;
+  final String itemId;
+  final String itemNome;
+
+  /// Descrição do item, para conferir fotos × texto.
+  final String texto;
+  final bool exigeCantos;
+
+  const AlvoFotos({
+    required this.vistoriaId,
+    required this.ambienteNome,
+    required this.itemId,
+    required this.itemNome,
+    this.texto = '',
+    this.exigeCantos = false,
+  });
+}
+
+/// Tela de fotos do item: grade (repetidas agrupadas na mais nítida), vídeos,
+/// câmera em sequência, grande-angular 0,6× e "Próximo item ›".
+/// O 0,6× usa a grande-angular dentro da câmera do app quando o aparelho libera;
+/// senão abre a câmera do celular e, na volta, as fotos vão aparecendo na grade
+/// enquanto são preparadas por trás (a tela nunca trava esperando).
+/// Devolve 'proximo' quando o vistoriador pede o próximo item.
+class FotosItemPage extends StatefulWidget {
+  final Servicos servicos;
+  final AlvoFotos alvo;
+  final bool temProximo;
+
+  /// "Fotografar" no item: abre a câmera direto e, ao fechar, volta para o item
+  /// (a grade só aparece se o vistoriador foi pela câmera do celular, para importar).
+  /// Prefira [abrirCameraDireto] (uma rota só, sem esta tela por baixo).
+  final bool diretoNaCamera;
+
+  /// Abre já indo para a câmera do próprio celular (a câmera do app devolveu
+  /// 'celular' em [abrirCameraDireto]); na volta, importa as fotos aqui.
+  final bool abrirCameraDoCelular;
+
+  const FotosItemPage(
+      {super.key,
+      required this.servicos,
+      required this.alvo,
+      this.temProximo = false,
+      this.diretoNaCamera = false,
+      this.abrirCameraDoCelular = false});
+
+  @override
+  State<FotosItemPage> createState() => _FotosItemPageState();
+}
+
+class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserver {
+  List<FotoSalva> _fotos = const [];
+  bool _carregou = false;
+
+  /// Tamanho do grupo de repetidas por grupoId (calculado uma vez por carga).
+  Map<String, int> _grupos = const {};
+  late final _importador = ImportadorGaleria(widget.servicos.banco, widget.servicos.cofre);
+
+  /// Hora em que o vistoriador saiu para a câmera do celular (nulo = não saiu).
+  DateTime? _saidaParaCamera;
+
+  /// Escolheu seguir sem a bolha "Voltar ao Renova" (vale a notificação).
+  bool _semBolhaAceito = false;
+
+  /// Procurando as fotos novas na galeria (só a lista, rápido).
+  bool _procurando = false;
+
+  /// Fotos da câmera do celular ainda sendo preparadas (aparecem como "chegando").
+  int _aImportar = 0;
+  int _loteTotal = 0;
+  final List<StreamSubscription<FotoSalva>> _importacoes = [];
+
+  /// Miniaturas que não deu para gerar (não tentar em laço).
+  static final _miniaturasFalharam = <String>{};
+  bool _gerandoMiniaturas = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _carregar();
+    // Já deixa pronta a resposta "este celular libera a grande-angular?".
+    Aparelho.grandeAngular();
+    if (widget.diretoNaCamera) {
+      _soCamera = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _abrirCamera(voltarAoItem: true));
+    } else if (widget.abrirCameraDoCelular) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _abrirCameraDoCelular();
+      });
+    }
+  }
+
+  /// Enquanto abre direto na câmera, a grade nem aparece.
+  bool _soCamera = false;
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    // A importação segue em segundo plano; só para de avisar esta tela.
+    for (final s in _importacoes) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.resumed && _saidaParaCamera != null) {
+      RetornoCamera.parar();
+      _importar();
+    }
+  }
+
+  Future<void> _carregar() async {
+    final fotos = await widget.servicos.banco.fotosDoItem(widget.alvo.itemId);
+    if (!mounted) return;
+    final grupos = <String, int>{};
+    for (final f in fotos) {
+      if (f.grupoId != null) grupos[f.grupoId!] = (grupos[f.grupoId!] ?? 0) + 1;
+    }
+    setState(() {
+      _fotos = fotos;
+      _grupos = grupos;
+      _carregou = true;
+    });
+    _gerarMiniaturasFaltando();
+  }
+
+  /// Fotos antigas (de antes das miniaturas): gera uma por vez, por trás.
+  Future<void> _gerarMiniaturasFaltando() async {
+    if (_gerandoMiniaturas) return;
+    _gerandoMiniaturas = true;
+    try {
+      final faltando = _fotos
+          .where((f) => !f.ehVideo && !_miniaturasFalharam.contains(f.caminho) && !f.temMiniatura)
+          .toList();
+      for (final f in faltando) {
+        if (!mounted) return;
+        final ok = await CofreFotos.gerarMiniatura(f.caminho);
+        if (!ok) _miniaturasFalharam.add(f.caminho);
+        if (ok && mounted) setState(() {});
+      }
+    } finally {
+      _gerandoMiniaturas = false;
+    }
+  }
+
+  /// O que aparece na grade: vídeos, fotos soltas e a representante de cada grupo.
+  List<FotoSalva> get _visiveis => _fotos.where((f) => !f.repetidaEscondida).toList();
+
+  int _tamanhoGrupo(FotoSalva f) => f.grupoId == null ? 0 : (_grupos[f.grupoId] ?? 0);
+
+  void _avisar(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
+  Future<void> _abrirCamera({bool video = false, bool grande = false, bool voltarAoItem = false}) async {
+    // Como na versão 23: sempre a câmera do app, que já abre na grande-angular
+    // (0,5/0,6×) quando o aparelho tem, sem tela intermediária nem aprovação da
+    // foto. Ao fechar, volta direto para o item.
+    final r = await _abrirCameraDoApp(video: video, grande: grande);
+    if (!mounted) return;
+    if (voltarAoItem && r != 'celular') {
+      // Veio do "Fotografar": fechou a câmera, volta direto para o item.
+      Navigator.pop(context, r);
+      return;
+    }
+    if (_soCamera) setState(() => _soCamera = false);
+    if (r == 'proximo') {
+      Navigator.pop(context, 'proximo');
+    } else if (r == 'celular') {
+      // Câmera do app sem grande-angular: segue pela câmera do celular.
+      await _carregar();
+      await _abrirCameraDoCelular();
+    } else {
+      _carregar();
+    }
+  }
+
+  Future<String?> _abrirCameraDoApp({required bool video, required bool grande}) async {
+    // Abre e fecha na hora, como a câmera do celular (sem animação de tela).
+    return Navigator.push<String>(context, PageRouteBuilder(
+        opaque: true,
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (_, _, _) => CameraSequenciaPage(
+            servicos: widget.servicos,
+            alvo: widget.alvo,
+            temProximo: widget.temProximo,
+            comecarEmVideo: video,
+            pedirGrandeAngular: grande,
+            aoGuardarPendentes: () {
+              if (mounted) _carregar();
+            })));
+  }
+
+  /// Botão 0,6×: grande-angular na câmera do app quando o aparelho libera;
+  /// senão a câmera do próprio celular com a volta rápida.
+  Future<void> _abrirGrandeAngular() async {
+    final g = await Aparelho.grandeAngular();
+    if (!mounted) return;
+    if (g.exposta) {
+      await _abrirCamera(grande: true);
+    } else {
+      await _abrirCameraDoCelular();
+    }
+  }
+
+  /// 0,6× quando a câmera do app não alcança a grande-angular (ex.: Xiaomi/Redmi,
+  /// que escondem a ultra-wide dos apps): como na versão 23, abre a câmera
+  /// COMPLETA do celular (que tem o botão 0,5/0,6) e, na volta, importa as
+  /// fotos tiradas desde a saída. A câmera simplificada (pedido de foto de outro
+  /// app) não serve: no Xiaomi ela não tem a grande-angular.
+  Future<void> _abrirCameraDoCelular() async {
+    if (!Platform.isAndroid) return;
+    if (!await _importador.pedirAcesso()) {
+      _avisar('Permita o acesso às fotos para importar da câmera do celular.');
+      return;
+    }
+    // Liberar a bolha "Voltar ao Renova" por cima da câmera (sem ela, vale a notificação).
+    if (!_semBolhaAceito && !await RetornoCamera.temPermissao() && mounted) {
+      final liberar = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: const Icon(Icons.bubble_chart_rounded, color: CoresRenova.laranja, size: 40),
+          title: const Text('Voltar rápido da câmera'),
+          content: const Text('Para aparecer o botão "Voltar ao Renova" por cima da câmera do celular, '
+              'libere "Mostrar sobre outros apps" para o Renova na próxima tela.\n\n'
+              'Sem isso, use a notificação "Voltar ao Renova" (puxe a barra de cima).'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Usar sem a bolha')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Liberar')),
+          ],
+        ),
+      );
+      if (liberar == null) return;
+      if (liberar) {
+        await RetornoCamera.pedirPermissao();
+        return; // volta da tela de configurações e toca de novo
+      }
+      _semBolhaAceito = true;
+    }
+    _saidaParaCamera = DateTime.now();
+    try {
+      await _importador.abrirCameraDoCelular();
+    } catch (_) {
+      _saidaParaCamera = null;
+      await RetornoCamera.parar();
+      _avisar('Não foi possível abrir a câmera do celular.');
+    }
+  }
+
+  /// Na volta da câmera do celular: a tela já está aqui; as fotos chegam aos poucos.
+  Future<void> _importar() async {
+    final desde = _saidaParaCamera!;
+    _saidaParaCamera = null;
+    setState(() => _procurando = true);
+    final List<AssetEntity> novas;
+    try {
+      novas = await _importador.fotosNovasDesde(desde, vistoriaId: widget.alvo.vistoriaId);
+    } catch (e) {
+      if (mounted) setState(() => _procurando = false);
+      _avisar('Falha ao ler a galeria: $e');
+      return;
+    }
+    if (!mounted) return;
+    if (novas.isEmpty) {
+      setState(() => _procurando = false);
+      _avisar('Nenhuma foto nova na galeria.');
+      return;
+    }
+    setState(() {
+      _procurando = false;
+      if (_aImportar == 0) _loteTotal = 0;
+      _aImportar += novas.length;
+      _loteTotal += novas.length;
+    });
+    var prontas = 0;
+    var falhas = 0;
+    late final StreamSubscription<FotoSalva> inscricao;
+    inscricao = _importador
+        .importar(novas,
+            vistoriaId: widget.alvo.vistoriaId,
+            ambiente: widget.alvo.ambienteNome,
+            item: widget.alvo.itemNome,
+            itemId: widget.alvo.itemId)
+        .listen(
+      (foto) {
+        prontas++;
+        if (!mounted) return;
+        // Entra na grade na hora, sem reler o banco; os grupos de repetidas
+        // chegam no fim (onDone relê uma vez).
+        setState(() {
+          _aImportar--;
+          _fotos = acrescentarFoto(_fotos, foto);
+        });
+      },
+      onError: (Object _) {
+        falhas++;
+        if (mounted) setState(() => _aImportar--);
+      },
+      onDone: () {
+        _importacoes.remove(inscricao);
+        if (!mounted) return;
+        _carregar();
+        _avisar(falhas > 0
+            ? '$prontas ${prontas == 1 ? 'foto importada' : 'fotos importadas'}; $falhas não deu para importar.'
+            : '$prontas ${prontas == 1 ? 'foto importada' : 'fotos importadas'}. Toque e segure para marcar o que cada uma mostra.');
+      },
+    );
+    _importacoes.add(inscricao);
+  }
+
+  Future<void> _opcoesFoto(FotoSalva foto) async {
+    final grupo = _tamanhoGrupo(foto);
+    final acao = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (!foto.ehVideo)
+            ListTile(leading: const Icon(Icons.edit_rounded), title: const Text('Editar (riscar, circular, marcar defeito)'),
+                onTap: () => Navigator.pop(ctx, 'editar')),
+          if (!foto.ehVideo)
+            ListTile(leading: const Icon(Icons.sell_rounded), title: const Text('Marcar o que a foto mostra'),
+                onTap: () => Navigator.pop(ctx, 'marcar')),
+          if (grupo > 1)
+            ListTile(leading: const Icon(Icons.burst_mode_rounded), title: Text('Ver as $grupo iguais / separar'),
+                onTap: () => Navigator.pop(ctx, 'grupo')),
+          ListTile(leading: const Icon(Icons.delete_outline_rounded), title: const Text('Excluir'),
+              onTap: () => Navigator.pop(ctx, 'excluir')),
+        ]),
+      ),
+    );
+    if (!mounted) return;
+    switch (acao) {
+      case 'editar':
+        await _editar(foto);
+      case 'marcar':
+        final e = await escolherMarcacao(context,
+            texto: widget.alvo.texto, exigeCantos: widget.alvo.exigeCantos, atual: foto.marcacao);
+        if (e != null) {
+          await widget.servicos.banco.marcarFoto(foto.id, e.valor);
+          _carregar();
+        }
+      case 'grupo':
+        await _verGrupo(foto);
+      case 'excluir':
+        await widget.servicos.cofre.excluir(foto);
+        if (foto.grupoId == foto.id) await widget.servicos.banco.desagrupar(foto.id);
+        _carregar();
+    }
+  }
+
+  /// Editor em 1 toque: fecha na hora ao salvar e grava por trás.
+  Future<void> _editar(FotoSalva foto) async {
+    final nova = await editarFoto(context, widget.servicos, foto);
+    if (nova != null && mounted) _carregar();
+  }
+
+  Future<void> _verGrupo(FotoSalva rep) async {
+    final membros = _fotos.where((f) => f.grupoId == rep.grupoId).toList();
+    final separar = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('${membros.length} fotos iguais', style: Theme.of(ctx).textTheme.titleMedium),
+            Text('O laudo usa a mais nítida (marcada). As outras ficam guardadas.',
+                style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 110,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: membros.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, i) => ClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  child: Stack(children: [
+                    Image.file(File(membros[i].miniatura),
+                        width: 110,
+                        height: 110,
+                        fit: BoxFit.cover,
+                        cacheWidth: 300,
+                        errorBuilder: (_, _, _) => ImagemFoto(membros[i], miniatura: true, width: 110, height: 110)),
+                    if (membros[i].id == rep.grupoId)
+                      Positioned(top: 6, left: 6, child: Selo('MAIS NÍTIDA', cor: Colors.white, fundo: CoresRenova.okForte)),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.pop(ctx, true),
+                icon: const Icon(Icons.call_split_rounded),
+                label: const Text('Não são iguais: separar'),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (separar == true) {
+      await widget.servicos.banco.desagrupar(rep.grupoId!);
+      _carregar();
+    }
+  }
+
+  void _verFoto(FotoSalva f, List<FotoSalva> visiveis) => Navigator.push(context, MaterialPageRoute(
+          builder: (_) => VisualizadorFotosPage(servicos: widget.servicos, fotos: visiveis, inicial: visiveis.indexOf(f))))
+      .then((_) => _carregar());
+
+  @override
+  Widget build(BuildContext context) {
+    final fotos = _fotos.where((f) => !f.ehVideo).toList();
+    final conf = conferir(
+        texto: widget.alvo.texto, marcacoes: [for (final f in fotos) f.marcacao], exigeCantos: widget.alvo.exigeCantos);
+    final visiveis = _visiveis;
+    final videos = _fotos.length - fotos.length;
+    // Miniatura decodificada no tamanho da célula (3 colunas), nunca a foto inteira.
+    final larguraCelula = (MediaQuery.sizeOf(context).width - 48) / 3;
+    final cache = (larguraCelula * MediaQuery.devicePixelRatioOf(context)).round().clamp(120, 480);
+    final itens = visiveis.length + _aImportar;
+    if (_soCamera) return const Scaffold(backgroundColor: Colors.black);
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Cabecalho(
+              titulo: widget.alvo.itemNome,
+              subtitulo: '${widget.alvo.ambienteNome} · ${fotos.length} fotos · $videos vídeos',
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              child: _procurando || _aImportar > 0
+                  ? _ProgressoImportacao(procurando: _procurando, faltam: _aImportar, total: _loteTotal)
+                  : const SizedBox(width: double.infinity),
+            ),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: PainelConferencia(conferencia: conf)),
+            Expanded(
+              child: !_carregou
+                  ? const Center(child: CircularProgressIndicator(color: CoresRenova.laranja))
+                  : itens == 0
+                      ? const _SemFotos()
+                      : GridView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8),
+                          itemCount: itens,
+                          itemBuilder: (_, i) {
+                            if (i >= visiveis.length) return const _FotoChegando();
+                            final f = visiveis[i];
+                            return _Miniatura(
+                              key: ValueKey(f.id),
+                              foto: f,
+                              grupo: _tamanhoGrupo(f),
+                              cacheLargura: cache,
+                              aoTocar: () => _verFoto(f, visiveis),
+                              aoOpcoes: () => _opcoesFoto(f),
+                              aoGrupo: () => _verGrupo(f),
+                              aoEditar: f.ehVideo ? null : () => _editar(f),
+                            );
+                          },
+                        ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (widget.temProximo)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(backgroundColor: CoresRenova.painel),
+                onPressed: () => Navigator.pop(context, 'proximo'),
+                icon: const Icon(Icons.arrow_forward_rounded),
+                label: const Text('Próximo item'),
+              ),
+            ),
+          ),
+        BarraFlutuante(children: [
+          if (Platform.isAndroid)
+            AcaoBarra(Icons.photo_camera_back_rounded, '0,6×', _procurando ? null : _abrirGrandeAngular),
+          AcaoBarra(Icons.videocam_rounded, 'Vídeo', () => _abrirCamera(video: true)),
+          AcaoBarra(Icons.camera_alt_rounded, 'Câmera', _abrirCamera, destaque: true, flex: 2),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// Faixa "Trazendo fotos da câmera" com o progresso do lote.
+class _ProgressoImportacao extends StatelessWidget {
+  final bool procurando;
+  final int faltam;
+  final int total;
+
+  const _ProgressoImportacao({required this.procurando, required this.faltam, required this.total});
+
+  @override
+  Widget build(BuildContext context) {
+    final prontas = total - faltam;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        decoration: BoxDecoration(color: CoresRenova.laranjaSuave, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const SizedBox(
+                width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2.2, color: CoresRenova.laranja)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                procurando ? 'Procurando as fotos novas…' : 'Trazendo fotos da câmera · $prontas de $total',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: CoresRenova.laranjaEscuro),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: procurando || total == 0 ? null : prontas / total,
+              minHeight: 5,
+              color: CoresRenova.laranja,
+              backgroundColor: CoresRenova.painel,
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _SemFotos extends StatelessWidget {
+  const _SemFotos();
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.photo_library_outlined, size: 52, color: CoresRenova.azul),
+            SizedBox(height: 10),
+            Text('Nenhuma foto ainda', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+            SizedBox(height: 4),
+            Text('Toque em Câmera para fotografar em sequência\nou em 0,6× para o ângulo bem aberto.',
+                textAlign: TextAlign.center, style: TextStyle(color: CoresRenova.apagado)),
+          ]),
+        ),
+      );
+}
+
+/// Lugar de uma foto da câmera do celular que ainda está sendo preparada.
+class _FotoChegando extends StatelessWidget {
+  const _FotoChegando();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          gradient: LinearGradient(
+              begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [CoresRenova.azulSuave, CoresRenova.laranjaSuave]),
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: CoresRenova.laranja)),
+          SizedBox(height: 8),
+          Text('Preparando', style: TextStyle(fontSize: 11, color: CoresRenova.apagado, fontWeight: FontWeight.w500)),
+        ]),
+      );
+}
+
+/// Uma célula da grade: miniatura pronta (~240 px), selo de repetidas e "…".
+class _Miniatura extends StatelessWidget {
+  final FotoSalva foto;
+  final int grupo;
+  final int cacheLargura;
+  final VoidCallback aoTocar;
+  final VoidCallback aoOpcoes;
+  final VoidCallback aoGrupo;
+  final VoidCallback? aoEditar;
+
+  const _Miniatura({
+    super.key,
+    required this.foto,
+    required this.grupo,
+    required this.cacheLargura,
+    required this.aoTocar,
+    required this.aoOpcoes,
+    required this.aoGrupo,
+    this.aoEditar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final f = foto;
+    return GestureDetector(
+      onTap: aoTocar,
+      onLongPress: aoOpcoes,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(fit: StackFit.expand, children: [
+          if (f.ehVideo)
+            Container(
+              color: CoresRenova.marinho,
+              child: const Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 40),
+            )
+          else
+            Image.file(
+              File(f.miniatura),
+              fit: BoxFit.cover,
+              cacheWidth: cacheLargura,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.low,
+              // Fundo suave enquanto decodifica; depois entra com um leve fade.
+              frameBuilder: (_, filho, quadro, sincrono) => sincrono
+                  ? filho
+                  : AnimatedOpacity(
+                      opacity: quadro == null ? 0 : 1,
+                      duration: const Duration(milliseconds: 180),
+                      child: filho,
+                    ),
+              // Arquivo não está mais no celular (liberado após confirmado na
+              // nuvem, ou vistoria de outro celular): baixa a miniatura do servidor.
+              errorBuilder: (_, _, _) => ImagemFoto(f, miniatura: true),
+            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(6, 3, aoEditar != null ? 36 : 6, 3),
+              decoration: const BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Colors.black87])),
+              child: Text(
+                  f.ehVideo
+                      ? 'Vídeo · ${((f.duracaoMs ?? 0) / 1000).round()}s'
+                      : (f.marcacao ?? formatarHora(f.capturadaEm)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500)),
+            ),
+          ),
+          if (grupo > 1)
+            Positioned(
+              top: 6,
+              left: 6,
+              child: GestureDetector(
+                onTap: aoGrupo,
+                child: Selo('+${grupo - 1}', cor: Colors.white, fundo: CoresRenova.azulForte, icone: Icons.burst_mode_rounded),
+              ),
+            ),
+          if (aoEditar != null)
+            Positioned(
+              bottom: 4,
+              right: 4,
+              child: ValueListenableBuilder(
+                valueListenable: edicoesEmAndamento,
+                builder: (_, edicoes, _) => GestureDetector(
+                  onTap: edicoes.containsKey(f.id) ? null : aoEditar,
+                  child: CircleAvatar(
+                    radius: 14,
+                    backgroundColor: CoresRenova.laranja,
+                    child: edicoes.containsKey(f.id)
+                        ? const SizedBox(
+                            width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.edit_rounded, size: 15, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            top: 4,
+            right: 4,
+            child: GestureDetector(
+              onTap: aoOpcoes,
+              child: const CircleAvatar(
+                  radius: 14, backgroundColor: Colors.black45, child: Icon(Icons.more_horiz, size: 16, color: Colors.white)),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Quadro "fotos × texto": cantos em X, o que o texto cita sem foto e foto sem texto.
+class PainelConferencia extends StatelessWidget {
+  final Conferencia conferencia;
+
+  const PainelConferencia({super.key, required this.conferencia});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = conferencia;
+    final linhas = <(IconData, Color, String)>[
+      if (c.exigeCantos)
+        c.cantosCompletos
+            ? (Icons.check_circle_rounded, CoresRenova.ok, 'Fotos em X: 4 cantos ✓ (pode tirar mais)')
+            : (Icons.crop_free_rounded, CoresRenova.aviso, 'Fotos em X: ${c.cantosFeitos} de $cantosPorItem cantos'),
+      for (final f in c.faltamFotos) (Icons.photo_camera_rounded, CoresRenova.pendente, 'O texto cita "${nomeCitado(f)}": falta foto'),
+      for (final f in c.faltaNoTexto) (Icons.edit_note_rounded, CoresRenova.pendente, 'Foto de "${nomeCitado(f)}": descreva no texto'),
+      if (c.totalFotos > 0 && c.bate && c.cantosCompletos)
+        (Icons.verified_rounded, CoresRenova.ok, 'Fotos e texto batem'),
+    ];
+    if (linhas.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Cartao(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Column(
+          children: [
+            for (final (icone, cor, texto) in linhas)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(children: [
+                  Icon(icone, size: 18, color: cor),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(texto, style: const TextStyle(fontSize: 13))),
+                ]),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -1,0 +1,637 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../dados/cofre_fotos.dart';
+import '../dados/copiloto_regras.dart';
+import '../dados/ditado.dart';
+import '../dados/ia_remota.dart';
+import '../dados/preferencias.dart';
+import '../dados/registro_copiloto.dart';
+import '../dados/sessao.dart';
+import '../dados/sincronizacao.dart';
+import '../dominio/catalogo.dart';
+import '../dominio/componentes.dart';
+import '../dominio/conferencia.dart';
+import '../dominio/estrutura.dart';
+import '../dominio/fichas.dart';
+import '../dominio/modelos.dart';
+import '../dominio/redator.dart';
+import '../dominio/reparos.dart';
+import '../dominio/resumo_ambiente.dart';
+import '../main.dart';
+import '../tema.dart';
+import 'camera_sequencia_page.dart';
+import 'comparar_fotos_page.dart';
+import 'componente_sheet.dart';
+import 'correcao_sheet.dart';
+import 'ficha_campos.dart';
+import 'fotos_item_page.dart';
+import 'nuvem_widgets.dart';
+import 'ui.dart';
+
+part 'item_widgets.dart';
+part 'item_saida.dart';
+part 'item_detalhes.dart';
+part 'item_ia.dart';
+
+/// Item do ambiente: TEXTO PRIMEIRO, montado com toques (Material, Pintura,
+/// Cor, Estado) já no padrão Renova; ditado por voz no próprio card; IA só
+/// para quem quiser. Depois as fotos; "Próximo item" só quando o vistoriador pedir.
+class AmbienteItemPage extends StatefulWidget {
+  final Servicos servicos;
+  final Vistoria vistoria;
+  final Ambiente ambiente;
+  final String itemIdInicial;
+
+  /// Vistoria concluída em ajuste: só estes itens (id → motivo do pedido de
+  /// refazer) abrem e navegam; nada de acrescentar subitem. Nulo = normal.
+  final Map<String, String>? ajustes;
+
+  const AmbienteItemPage({
+    super.key,
+    required this.servicos,
+    required this.vistoria,
+    required this.ambiente,
+    required this.itemIdInicial,
+    this.ajustes,
+  });
+
+  @override
+  State<AmbienteItemPage> createState() => _AmbienteItemPageState();
+}
+
+class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBindingObserver {
+  static const _redator = Redator();
+
+  List<Item> _itens = const [];
+
+  /// Todos os itens do ambiente (no ajuste, [_itens] tem só os liberados): numeração e item principal.
+  List<Item> _itensDoAmbiente = const [];
+  int _indice = 0;
+  List<FotoSalva> _fotos = const [];
+
+  final _descricao = TextEditingController();
+  int _quantidade = 1;
+  String _material = '';
+  String _pintura = '';
+  String _cor = '';
+  String _estado = '';
+  Map<String, Object?> _respostas = {};
+
+  /// Enquanto verdadeiro, a descrição acompanha os toques; ao digitar/ditar, para.
+  bool _auto = true;
+  bool _mudandoTexto = false;
+
+  final _ditado = Ditado();
+  bool _ouvindo = false;
+
+  /// Ditado em andamento: texto de antes + trechos falados (nada é sobrescrito).
+  SessaoDitado? _sessaoDitado;
+  final _focoDescricao = FocusNode();
+  bool _iaTrabalhando = false;
+  List<ContagemIa> _contagemIa = const [];
+
+  /// Avisa a folha de Detalhes (aberta por cima) que algo mudou.
+  final _versao = ValueNotifier(0);
+
+  // Saída: situação, classificação, reparo e as fotos da entrada.
+  String _situacao = '';
+  String _classificacao = '';
+  String _reparo = '';
+
+  /// O vistoriador já escolheu a classificação (a sugestão de estrutura não mexe mais).
+  bool _classificacaoEscolhida = false;
+
+  /// "Estrutura · locador" marcada pelo app a partir do texto (sai se o texto mudar).
+  bool _estruturaSugerida = false;
+  String _reparoSugerido = '';
+  List<FotoSalva> _fotosEntrada = const [];
+  List<String> _avisosIa = const [];
+
+  final _prefs = Preferencias.instancia;
+
+  Item? get _item => _itens.isEmpty ? null : _itens[_indice];
+
+  Ficha get _ficha => widget.servicos.fichas.fichaPara(_item?.nome ?? '');
+
+  /// Item com ficha própria (porta, parede, piso…) usa o checklist; senão os chips antigos.
+  bool get _usaFicha => _ficha.id != 'generica' && _ficha.campos.isNotEmpty;
+
+  /// setState para as extensões nos arquivos `part` (setState é protegido).
+  /// Toda mudança feita por lá também entra na gravação automática.
+  void _atualizar(VoidCallback mudanca) {
+    setState(mudanca);
+    _salvarEmInstantes();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    // Deixa a câmera pronta (lista de câmeras e lentes) para o "Fotografar" abrir na hora.
+    aquecerCamera();
+    _descricao.addListener(() {
+      if (!_mudandoTexto && !_ouvindo) _auto = false;
+      // Escrito, ditado ou trocado pela Nova: confere sinal de estrutura (saída).
+      _sugerirEstrutura();
+      if (!_mudandoTexto) _salvarEmInstantes();
+      // Digitou enquanto dita: o que digitou fica, e o ditado segue dali.
+      final sessao = _sessaoDitado;
+      if (sessao != null && !_mudandoTexto && _descricao.text != sessao.texto) {
+        final sel = _descricao.selection;
+        sessao.recomecar(_descricao.text, sel.isValid ? sel.end : _descricao.text.length);
+      }
+      setState(() {});
+    });
+    WidgetsBinding.instance.addObserver(this);
+    _prefs.carregar().then((_) {
+      if (mounted) setState(() {});
+    });
+    _carregar(widget.itemIdInicial);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _gravacao?.cancel();
+    _versao.dispose();
+    _sessaoDitado = null;
+    _ditado.parar();
+    _focoDescricao.dispose();
+    _descricao.dispose();
+    super.dispose();
+  }
+
+  /// Número do ambiente no laudo (1, 2, 3…), para mostrar 2.3 / 2.3.1 no topo.
+  int _numeroAmbiente = 0;
+
+  /// Fotos já lidas por item (e as da entrada, na saída): voltar ou avançar
+  /// mostra as miniaturas na hora; o banco confere logo depois.
+  final _cacheFotos = <String, List<FotoSalva>>{};
+  final _cacheFotosEntrada = <String, List<FotoSalva>>{};
+
+  /// Quantas fotos cada item tem (resumo do ambiente no pé da tela).
+  Map<String, int> _contagemFotos = const {};
+
+  /// Gravações em fila: uma de cada vez, na ordem em que foram pedidas
+  /// (trocar de item não espera o banco, e nada se sobrepõe ou se perde).
+  Future<void> _filaGravacao = Future.value();
+
+  /// Lê ambientes e itens do banco: só ao abrir e quando a lista muda
+  /// (subitem novo). Trocar de item usa o que já está na memória.
+  Future<void> _carregar(String itemId) async {
+    await _filaGravacao;
+    if (_numeroAmbiente == 0) {
+      final ambientes = await widget.servicos.banco.ambientes(widget.vistoria.id);
+      _numeroAmbiente = ambientes.indexWhere((a) => a.id == widget.ambiente.id) + 1;
+    }
+    final todos = await widget.servicos.banco.itens(widget.ambiente.id);
+    final contagem = await widget.servicos.banco.fotosPorItem(widget.vistoria.id);
+    final ajustes = widget.ajustes;
+    final itens = ajustes == null ? todos : todos.where((i) => ajustes.containsKey(i.id)).toList();
+    if (!mounted) return;
+    final i = itens.indexWhere((x) => x.id == itemId);
+    setState(() {
+      _itensDoAmbiente = todos;
+      _itens = itens;
+      _contagemFotos = contagem;
+      _indice = i < 0 ? 0 : i;
+    });
+    _preencher();
+  }
+
+  Future<void> _preencher() async {
+    final item = _item;
+    if (item == null) return;
+    _quantidade = item.quantidade;
+    _material = item.material;
+    _pintura = item.pintura;
+    _cor = item.cor;
+    _estado = item.estado;
+    _respostas = respostasDeJson(item.ficha);
+    _contagemIa = const [];
+    _avisosIa = const [];
+    _situacao = item.situacao;
+    _classificacao = item.classificacao;
+    _reparo = item.reparo;
+    _classificacaoEscolhida = item.classificacao.isNotEmpty;
+    _estruturaSugerida = false;
+    _reparoSugerido = '';
+    // Fotos já lidas aparecem na hora (nunca as do item anterior).
+    _fotos = _cacheFotos[item.id] ?? const [];
+    _fotosEntrada = _cacheFotosEntrada[item.id] ?? const [];
+    if (_saida) {
+      // Na saída o texto é o que mudou; não há frase automática.
+      _auto = false;
+      _trocarTexto(item.descricao);
+    } else {
+      _auto = item.descricao.isEmpty || item.descricao == _fraseDosCampos(item);
+      // No automático, a frase já aparece montada pelos campos escolhidos.
+      _trocarTexto(_auto ? _fraseDosCampos(item.copyWith(descricao: '')) : item.descricao);
+    }
+    if (mounted) setState(() {});
+    await _lerFotos(item);
+    // O vizinho da frente (e o de trás) já ficam com as fotos prontas.
+    for (final d in const [1, -1]) {
+      final j = _indice + d;
+      if (j >= 0 && j < _itens.length && !_cacheFotos.containsKey(_itens[j].id)) {
+        _lerFotos(_itens[j]).ignore();
+      }
+    }
+  }
+
+  /// Fotos do item (e da entrada, na saída) do banco para a memória; se é o
+  /// item na tela, atualiza as miniaturas.
+  Future<void> _lerFotos(Item item) async {
+    final fotos = await widget.servicos.banco.fotosDoItem(item.id);
+    final entrada = _saida
+        ? (await widget.servicos.banco.fotosDaEntrada(item)).where((f) => !f.ehVideo).toList()
+        : const <FotoSalva>[];
+    _cacheFotos[item.id] = fotos;
+    _cacheFotosEntrada[item.id] = entrada;
+    if (!mounted) return;
+    final contagem = _contagemFotos[item.id] ?? 0;
+    final naTela = _item?.id == item.id;
+    if (!naTela && contagem == fotos.length) return;
+    setState(() {
+      _contagemFotos = {..._contagemFotos, item.id: fotos.length};
+      if (naTela) {
+        _fotos = fotos;
+        _fotosEntrada = entrada;
+      }
+    });
+  }
+
+  void _trocarTexto(String t) {
+    _mudandoTexto = true;
+    _descricao.text = t;
+    _mudandoTexto = false;
+    // Trocado pelo app (IA, refazer frase) durante o ditado: o ditado continua no fim.
+    _sessaoDitado?.recomecar(t, t.length);
+  }
+
+  Item _doFormulario() {
+    if (_saida) {
+      return _item!.copyWith(
+        descricao: _descricao.text.trim(),
+        ficha: respostasParaJson(_respostas),
+        situacao: _situacao,
+        classificacao: _classificacao,
+        reparo: _reparo,
+      );
+    }
+    if (!_usaFicha) {
+      return _item!.copyWith(
+        quantidade: _quantidade,
+        material: _material,
+        pintura: _pintura,
+        cor: _cor,
+        estado: _estado,
+        descricao: _descricao.text.trim(),
+        ficha: respostasParaJson(_respostas),
+      );
+    }
+    // Com ficha: os campos clássicos (material/pintura/cor/estado) seguem
+    // preenchidos para o laudo e o painel.
+    String txt(String id) => _respostas[id] is String ? _respostas[id] as String : '';
+    return _item!.copyWith(
+      quantidade: _quantidade,
+      material: txt('material'),
+      pintura: txt('pintura'),
+      cor: _respostas['cor'] == null ? '' : descreverCor(_respostas['cor']),
+      estado: txt('estado').isNotEmpty ? txt('estado') : txt('estado_material'),
+      descricao: _descricao.text.trim(),
+      ficha: respostasParaJson(_respostas),
+    );
+  }
+
+  String _fraseDosCampos(Item i) {
+    final String base;
+    if (!_usaFicha) {
+      base = _redator.corrigir(_redator.compor(i)).texto;
+    } else {
+      final f = widget.servicos.fichas.comporFrase(_ficha, _respostas);
+      base = f.isEmpty ? '' : _redator.corrigir(f).texto;
+    }
+    return juntarFraseEComponentes(base, componentesDe(_respostas));
+  }
+
+  /// Um toque num chip: atualiza o campo e, se a descrição está no automático, a frase.
+  void _mudar(void Function() mudanca) {
+    setState(mudanca);
+    _versao.value++;
+    if (_auto) _trocarTexto(_fraseDosCampos(_doFormulario().copyWith(descricao: '')));
+    _salvarEmInstantes();
+  }
+
+  /// Gravação automática: o que foi digitado, ditado ou tocado vai para o banco
+  /// do celular segundos depois, sem esperar a troca de tela.
+  Timer? _gravacao;
+  void _salvarEmInstantes() {
+    _gravacao?.cancel();
+    _gravacao = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted) _salvar();
+    });
+  }
+
+  /// App indo para o fundo (ligação, outro app, tela apagada): grava na hora,
+  /// porque o Android pode fechar o app sem aviso.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.inactive ||
+        estado == AppLifecycleState.paused ||
+        estado == AppLifecycleState.detached) {
+      _salvar();
+    }
+  }
+
+  /// Salva sem perguntar a cada troca de tela: nada se perde. Fotografa o
+  /// formulário agora (memória atualizada na hora) e grava na fila, por trás.
+  Future<void> _salvar() {
+    _gravacao?.cancel();
+    if (_item == null) return _filaGravacao;
+    final item = _doFormulario();
+    _guardarNaMemoria(item);
+    return _gravarNaFila(item);
+  }
+
+  /// Entra na fila de gravação (uma de cada vez, na ordem); erro numa
+  /// gravação não trava as próximas.
+  Future<void> _gravarNaFila(Item item) {
+    final banco = widget.servicos.banco;
+    return _filaGravacao = _filaGravacao.then((_) => banco.salvarItem(item)).catchError((Object _) {});
+  }
+
+  /// Atualiza o item nas listas da memória (itens navegáveis e do ambiente).
+  void _guardarNaMemoria(Item item) {
+    List<Item> trocar(List<Item> l) => [for (final i in l) i.id == item.id ? item : i];
+    _itens = trocar(_itens);
+    _itensDoAmbiente = trocar(_itensDoAmbiente);
+  }
+
+  /// Troca de item na hora: o anterior é gravado por trás (fila) e a tela
+  /// já mostra o próximo, com as fotos que já estavam na memória.
+  void _irPara(int indice) {
+    if (indice < 0 || indice >= _itens.length || indice == _indice) return;
+    _pararDitado();
+    _salvar();
+    _corrigirAoSair();
+    setState(() => _indice = indice);
+    _preencher();
+  }
+
+  /// Ao sair do item, a IA corrige a escrita por trás (sem o vistoriador tocar
+  /// em nada). Só texto escrito/ditado à mão; a frase automática já sai no padrão.
+  void _corrigirAoSair() {
+    final item = _item;
+    // Ditado pela metade não vai para a correção (ela roda quando o ditado termina e o item é salvo).
+    if (item == null || _auto || _ouvindo || !IaRemota.configurada || !Sessao.logado) return;
+    final texto = item.descricao.trim();
+    if (texto.length < 12 || _jaCorrigidos[item.id] == texto) return;
+    _jaCorrigidos[item.id] = texto;
+    // Depois da gravação do item (fila), para a correção ler o texto já salvo.
+    _filaGravacao.then((_) => corrigirEmSegundoPlano(widget.servicos, item,
+        ambiente: widget.ambiente.titulo,
+        tipoVistoria: widget.vistoria.tipo.name,
+        aoCorrigir: _aplicarCorrecao));
+  }
+
+  /// A correção por trás terminou: a memória passa a ter o texto corrigido
+  /// (senão, ao voltar ao item, o texto antigo voltaria a ser gravado). Se o
+  /// item está na tela e o texto não mudou, ele aparece corrigido.
+  void _aplicarCorrecao(Item original, String corrigido) {
+    if (!mounted) return;
+    final antes = original.descricao.trim();
+    final naMemoria = _itensDoAmbiente.where((i) => i.id == original.id).firstOrNull;
+    if (naMemoria == null || naMemoria.descricao.trim() != antes) return;
+    final naTela = _item?.id == original.id;
+    if (naTela && _descricao.text.trim() != antes) return;
+    setState(() {
+      _guardarNaMemoria(naMemoria.copyWith(descricao: corrigido));
+      if (naTela) _trocarTexto(corrigido);
+    });
+  }
+
+  /// Texto de cada item que já passou pela correção automática (não repete).
+  static final _jaCorrigidos = <String, String>{};
+
+  /// Texto de antes da correção automática da Nova, enquanto a descrição ainda
+  /// é a corrigida (mexeu no texto ou desfez: some).
+  String? get _textoAntesDaNova {
+    final id = _item?.id;
+    if (id == null) return null;
+    final antes = _prefs.lerTexto('nova.antes.$id') ?? '';
+    final depois = _prefs.lerTexto('nova.depois.$id') ?? '';
+    return antes.isNotEmpty && depois.isNotEmpty && depois == _descricao.text.trim() ? antes : null;
+  }
+
+  Widget _faixaCorrigidoPelaNova(Item item, String antes) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 12, 4),
+        child: Row(children: [
+          const Icon(Icons.auto_awesome_rounded, size: 16, color: CoresRenova.laranja),
+          const SizedBox(width: 6),
+          const Expanded(child: Text('A Nova corrigiu a escrita.', style: TextStyle(fontSize: 12.5))),
+          TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('Texto antes da correção'),
+                content: SelectableText(antes),
+                actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar'))],
+              ),
+            ),
+            child: const Text('Ver antes'),
+          ),
+          TextButton(
+            onPressed: () {
+              _jaCorrigidos[item.id] = antes;
+              _prefs.gravarTexto('nova.depois.${item.id}', '');
+              _auto = false;
+              _trocarTexto(antes);
+              _salvarEmInstantes();
+              setState(() {});
+            },
+            child: const Text('Desfazer'),
+          ),
+        ]),
+      );
+
+  void _avisar(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+
+  // ---------- Voz ----------
+
+  Future<void> _alternarDitado() async {
+    if (_ouvindo) {
+      await _pararDitado();
+      return;
+    }
+    // Entra onde o cursor está (se a pessoa está no campo); senão, no fim. Nada é apagado.
+    final sel = _descricao.selection;
+    final cursor = _focoDescricao.hasFocus && sel.isValid ? sel.end : _descricao.text.length;
+    _sessaoDitado = SessaoDitado(_descricao.text, cursor);
+    _auto = false;
+    setState(() => _ouvindo = true);
+    final ok = await _ditado.iniciar(
+      aoResultado: (trecho, palavras) {
+        final sessao = _sessaoDitado;
+        if (!mounted || sessao == null) return;
+        sessao.resultado(trecho, palavras);
+        _aplicarDitado(sessao);
+      },
+      aoParar: () {
+        _sessaoDitado = null;
+        if (mounted) setState(() => _ouvindo = false);
+      },
+    );
+    if (!ok) {
+      _sessaoDitado = null;
+      if (mounted) setState(() => _ouvindo = false);
+      _avisar('Reconhecimento de voz indisponível. Permita o microfone ou use o microfone do teclado.');
+    }
+  }
+
+  void _aplicarDitado(SessaoDitado sessao) {
+    if (_descricao.text == sessao.texto) return;
+    _mudandoTexto = true;
+    _descricao.value = TextEditingValue(
+      text: sessao.texto,
+      selection: TextSelection.collapsed(offset: sessao.cursor),
+    );
+    _mudandoTexto = false;
+  }
+
+  /// Desliga o microfone: o que já apareceu no texto fica (inclusive o último pedaço).
+  Future<void> _pararDitado() async {
+    if (!_ouvindo && _sessaoDitado == null) return;
+    _sessaoDitado = null;
+    // Já para de contar como ditado (troca de item e correção não esperam o microfone).
+    if (mounted) setState(() => _ouvindo = false);
+    await _ditado.parar();
+  }
+
+  /// Saída e revistoria usam a tela de comparação (antes × agora).
+  bool get _saida => widget.vistoria.tipo == TipoVistoria.saida || _revistoria;
+
+  /// Revistoria: confere se cada reparo pedido na saída foi feito (Aprovado / Reprovado).
+  bool get _revistoria => widget.vistoria.tipo == TipoVistoria.revistoria;
+
+  void _deslizar(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v < -350) _irPara(_indice + 1);
+    if (v > 350) _irPara(_indice - 1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = _item;
+    final cor = CoresRenova.secao(widget.ambiente.ordem);
+    final teclado = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return PopScope(
+      onPopInvokedWithResult: (saiu, _) {
+        if (!saiu) return;
+        _pararDitado();
+        _salvar();
+        _corrigirAoSair();
+      },
+      child: Scaffold(
+        body: item == null
+            ? const Center(child: CircularProgressIndicator())
+            : SafeArea(
+                child: GestureDetector(
+                  onHorizontalDragEnd: teclado ? null : _deslizar,
+                  child: Column(children: [
+                    _cabecalho(item, cor),
+                    if (widget.ajustes?[item.id] case final motivo?) _faixaAjuste(motivo),
+                    // Saída: a entrada sempre à vista, logo acima do cartão da saída.
+                    if (_saida)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                        child: _faixaEntrada(item),
+                      ),
+                    // Descrição fixa no topo e crescendo com o texto.
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+                      child: _saida ? _cartaoSaida(item) : _cartaoFrase(item),
+                    ),
+                    if (_textoAntesDaNova case final antes?) _faixaCorrigidoPelaNova(item, antes),
+                    // Com o teclado aberto a tela foca só na descrição.
+                    if (!teclado)
+                      Expanded(
+                        child: ListView(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
+                          children: [
+                            // Saída: as fotos da saída logo abaixo do texto (a entrada fica na faixa de cima).
+                            _cartaoFotos(),
+                            if (_saida && item.alterado) ...[const SizedBox(height: 10), _blocoReparoSaida(item)],
+                            ..._linhaConfira(item),
+                            if (item.paiId == null && widget.ajustes == null) ...[
+                              const SizedBox(height: 10),
+                              _linhaSubitens(item, cor),
+                            ],
+                            _resumoAmbiente(item, cor),
+                          ],
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                  ]),
+                ),
+              ),
+        bottomNavigationBar: item == null || teclado
+            ? null
+            : BarraFlutuante(children: [
+                AcaoBarra(Icons.photo_camera_rounded,
+                    _fotos.isEmpty ? 'Fotografar' : 'Fotografar (${_fotos.length})', () => _abrirFotos(camera: true),
+                    destaque: true, flex: 3),
+              ]),
+      ),
+    );
+  }
+}
+
+/// Reparos do padrão Renova para a saída (motivo + reparo no imperativo).
+const reparosSaida = [
+  'Fazer pintura',
+  'Fazer reparo',
+  'Fazer faxina',
+  'Fazer substituição',
+  'Trocar a lâmpada',
+  'Trocar torneira',
+  'Fazer ajuste',
+  'Retornar conforme a entrada',
+];
+
+/// Correção automática em segundo plano (independe da tela, que pode já ter
+/// fechado): só aplica correções de escrita e só se o texto não mudou desde então.
+/// [aoCorrigir] avisa a tela (se ainda aberta) do texto corrigido.
+Future<void> corrigirEmSegundoPlano(Servicos servicos, Item item,
+    {required String ambiente,
+    required String tipoVistoria,
+    void Function(Item original, String corrigido)? aoCorrigir}) async {
+  try {
+    final r = await IaRemota.corrigir(
+        texto: item.descricao, item: item.nome, ambiente: ambiente, tipoVistoria: tipoVistoria);
+    if (r.alteracoes.any((a) => a.ehFato)) return; // fato: só com o vistoriador, pelo ✨
+    final daIa = r.texto.trim();
+    final redigido = const Redator().corrigir(daIa).texto.trim();
+    // O corretor do celular nunca pode mexer numa negação da resposta da IA.
+    final corrigido = negacoes(redigido) == negacoes(daIa) ? redigido : daIa;
+    if (corrigido.isEmpty || corrigido == item.descricao.trim()) return;
+    final atual = (await servicos.banco.itens(item.ambienteId)).where((i) => i.id == item.id).firstOrNull;
+    if (atual == null || atual.descricao.trim() != item.descricao.trim()) return;
+    await servicos.banco.salvarItem(atual.copyWith(descricao: corrigido));
+    // Guarda o texto de antes: ao abrir o item, o vistoriador vê que a Nova
+    // corrigiu e pode desfazer (nada é trocado sem ele poder ver).
+    Preferencias.instancia
+      ..gravarTexto('nova.antes.${item.id}', item.descricao.trim())
+      ..gravarTexto('nova.depois.${item.id}', corrigido);
+    aoCorrigir?.call(item, corrigido);
+  } catch (_) {
+    // Sem internet ou sem login: fica como o vistoriador escreveu.
+  }
+}
+
+/// Quantas negações o texto tem ("não", "sem", "nenhum"…): o corretor não pode mudar isso.
+int negacoes(String texto) =>
+    RegExp(r'\b(não|nao|sem|nenhum|nenhuma|nunca)\b', caseSensitive: false).allMatches(texto).length;

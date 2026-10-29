@@ -1,0 +1,356 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../dados/aceite_agenda.dart';
+import '../dados/agenda_remota.dart';
+import '../dados/equipe_vistoria.dart';
+import '../dados/novidades_agenda.dart';
+import '../dados/painel_remoto.dart';
+import '../dados/sessao.dart';
+import '../dados/sobreposicao_agenda.dart';
+import '../dominio/modelos.dart';
+import '../main.dart';
+import '../tema.dart';
+import 'aceite_widgets.dart';
+import 'equipe_ambientes.dart';
+import 'login_page.dart';
+import 'ui.dart';
+
+/// Agenda vinda do painel (portal_agenda): tipo, imobiliária, endereço,
+/// horário, observações e aviso de tamanho/móveis. "Iniciar" cria a vistoria no
+/// celular já preenchida (ou abre a que já existe).
+class AgendaPainelView extends StatefulWidget {
+  final Servicos servicos;
+  final Future<void> Function(String vistoriaId) aoAbrir;
+
+  const AgendaPainelView({super.key, required this.servicos, required this.aoAbrir});
+
+  @override
+  State<AgendaPainelView> createState() => _AgendaPainelViewState();
+}
+
+class _AgendaPainelViewState extends State<AgendaPainelView> {
+  List<AgendaItem> _itens = const [];
+  bool _carregando = false;
+  String? _aviso;
+  bool _precisaLogin = !Sessao.logado;
+
+  /// Agendamentos que o sistema acabou de mandar (selo "Novo").
+  Set<String> _novos = const {};
+
+  /// Aceite/recusa: respostas ainda não refletidas pelo servidor (fila offline + desta sessão)
+  /// e os agendamentos cuja resposta está sendo enviada agora.
+  List<RespostaAceite> _respostas = const [];
+  final Set<String> _respondendo = {};
+
+  @override
+  void initState() {
+    super.initState();
+    NovidadesAgenda.versao.addListener(_lerNovos);
+    AceiteAgenda.versao.addListener(_lerRespostas);
+    avisosSobreposicao.addListener(_redesenhar);
+    _carregar();
+  }
+
+  @override
+  void dispose() {
+    NovidadesAgenda.versao.removeListener(_lerNovos);
+    AceiteAgenda.versao.removeListener(_lerRespostas);
+    avisosSobreposicao.removeListener(_redesenhar);
+    super.dispose();
+  }
+
+  Future<void> _lerRespostas() async {
+    final r = await AceiteAgenda.respostasPendentes();
+    if (mounted) setState(() => _respostas = r);
+  }
+
+  /// Itens como o vistoriador deve ver agora (com as respostas que o servidor ainda não refletiu).
+  List<AgendaItem> get _visiveis => aplicarRespostas(_itens, _respostas);
+
+  void _avisar(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+
+  Future<void> _responder(AgendaItem a, {required bool aceitar, String? motivo}) async {
+    setState(() => _respondendo.add(a.id));
+    try {
+      final agora = await AceiteAgenda.responder(RespostaAceite(agendaId: a.id, aceitar: aceitar, motivo: motivo, em: DateTime.now()));
+      if (!mounted) return;
+      if (aceitar) {
+        _avisar(agora ? 'Vistoria aceita: já está na sua agenda.' : 'Sem internet: a vistoria foi aceita aqui e o painel será avisado quando conectar.');
+      } else {
+        _avisar(agora
+            ? 'Vistoria recusada. A equipe vai escolher outro vistoriador.'
+            : 'Sem internet: a recusa será enviada ao painel quando conectar.');
+      }
+      if (agora) unawaited(_carregar());
+    } on ErroPainel catch (e) {
+      if (mounted) _avisar(e.mensagem);
+      unawaited(_carregar());
+    } finally {
+      if (mounted) setState(() => _respondendo.remove(a.id));
+    }
+  }
+
+  Future<void> _recusar(AgendaItem a) async {
+    final motivo = await escolherMotivoRecusa(context, a);
+    if (motivo == null || !mounted) return;
+    await _responder(a, aceitar: false, motivo: motivo);
+  }
+
+  void _redesenhar() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _lerNovos() async {
+    final n = await NovidadesAgenda.novos();
+    if (mounted) setState(() => _novos = n);
+  }
+
+  Future<void> _carregar() async {
+    unawaited(_lerNovos());
+    if (!Sessao.logado) {
+      setState(() => _precisaLogin = true);
+      return;
+    }
+    final cache = await AgendaRemota.lerCache();
+    if (mounted && cache != null) setState(() => _itens = cache.itens);
+    setState(() => _carregando = true);
+    try {
+      // Respostas de aceite/recusa que ficaram sem internet vão antes de baixar a agenda.
+      await AceiteAgenda.enviarPendentes();
+      final r = await AgendaRemota.buscar();
+      if (!r.doCache) AceiteAgenda.agendaBaixada();
+      await _lerRespostas();
+      // O sistema manda: vistoria não começada segue a agenda; começada ganha aviso.
+      await atualizarSobreposicao(widget.servicos.banco, agenda: r);
+      if (!mounted) return;
+      final antes = _itens;
+      setState(() {
+        _itens = r.itens;
+        _aviso = r.aviso;
+        _precisaLogin = false;
+      });
+      _avisarAceitesRecusados([...antes, ...r.itens]);
+    } on ErroAgenda catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _aviso = e.mensagem;
+        _precisaLogin = e.precisaLogin;
+      });
+    } finally {
+      if (mounted) setState(() => _carregando = false);
+    }
+  }
+
+  /// Aceite/recusa dado sem internet que o servidor não aceitou quando chegou
+  /// (ex.: o prazo venceu e a vistoria foi para outro vistoriador).
+  void _avisarAceitesRecusados(List<AgendaItem> conhecidos) {
+    final recusadas = [...AceiteAgenda.recusadasPeloServidor];
+    if (recusadas.isEmpty || !mounted) return;
+    AceiteAgenda.avisosVistos();
+    String onde(String id) {
+      for (final a in conhecidos) {
+        if (a.id == id) return a.endereco.isEmpty ? (a.codigo.isEmpty ? 'Vistoria' : a.codigo) : a.endereco;
+      }
+      return 'Vistoria';
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Resposta sem internet não valeu'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Estas respostas foram dadas sem internet e o escritório não as recebeu a tempo. '
+                'Confira a agenda antes de ir ao imóvel:'),
+            const SizedBox(height: 12),
+            for (final x in recusadas)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('• ${onde(x.resposta.agendaId)} — ${x.resposta.aceitar ? 'aceite' : 'recusa'}: ${x.motivo}'),
+              ),
+          ]),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Entendi'))],
+      ),
+    );
+  }
+
+  Future<void> _entrar() async {
+    final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => LoginPage(emailInicial: Sessao.email)));
+    if (ok == true) _carregar();
+  }
+
+  Future<void> _iniciar(AgendaItem a) async {
+    // Regra do dono: só vistoria aceita entra na agenda e pode começar.
+    if (a.pendenteAceite) {
+      _avisar('Aceite a vistoria antes de iniciar.');
+      return;
+    }
+    unawaited(NovidadesAgenda.visto(a.id));
+    final banco = widget.servicos.banco;
+    final existente = await banco.vistoriaDaAgenda(a.id);
+    final v = existente ??
+        await banco.criarVistoria(
+          endereco: a.enderecoCompleto,
+          tipo: tipoDoPainel(a.tipo.codigo),
+          agendadaPara: a.dataHora,
+          solicitante: a.imobiliaria,
+          vistoriador: a.vistoriador.isNotEmpty ? a.vistoriador : Sessao.nome,
+          latitude: a.lat,
+          longitude: a.lng,
+          agendaId: a.id,
+          observacoes: a.obs,
+          metragem: a.m2,
+          origemRemota: a.origem?.paraTexto(),
+          codigoRv: a.codigo,
+          // Vistoria em equipe: o mesmo id nos celulares da equipe.
+          id: existente == null && a.equipe != null ? a.equipe!.vistoriaId : null,
+        );
+    // Equipe (só se a vistoria daqui é a da equipe: começada antes, sozinho, segue sozinha).
+    final eq = a.equipe;
+    if (eq != null && v.id == eq.vistoriaId && Sessao.email != null) {
+      await EquipeVistoria.registrar(banco, eq, agendaId: a.id, meuEmail: Sessao.email!);
+    }
+    // O painel pode indicar (ou trocar) a origem depois que a vistoria já foi criada.
+    final origem = a.origem?.paraTexto();
+    if (existente != null && origem != null && origem != existente.origemRemota) {
+      await banco.salvarOrigemRemota(v.id, origem);
+    }
+    // Código RV: o painel pode gerar depois que a vistoria já foi criada no celular.
+    if (existente != null && a.codigo.isNotEmpty && a.codigo != existente.codigoRv) {
+      await banco.salvarCodigoRv(v.id, a.codigo);
+    }
+    await widget.aoAbrir(v.id);
+  }
+
+  Future<void> _mapa(AgendaItem a) async {
+    final destino = a.temCoordenadas ? '${a.lat},${a.lng}' : a.enderecoCompleto;
+    await launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(destino)}'),
+        mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_precisaLogin) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Cartao(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.event_note_rounded, size: 52, color: CoresRenova.azul),
+              const SizedBox(height: 10),
+              const Text('Sua agenda do painel', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text(_aviso ?? 'Entre com o seu e-mail do painel para ver as vistorias agendadas para você.',
+                  textAlign: TextAlign.center, style: TextStyle(color: CoresRenova.apagado)),
+              const SizedBox(height: 14),
+              FilledButton.icon(onPressed: _entrar, icon: const Icon(Icons.login_rounded), label: const Text('Entrar')),
+            ]),
+          ),
+        ),
+      );
+    }
+    final visiveis = _visiveis;
+    final pendentes = pendentesDeAceite(visiveis);
+    final grupos = agruparPorDia(somenteAceitas(visiveis));
+    return RefreshIndicator(
+      onRefresh: _carregar,
+      color: CoresRenova.laranja,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+        children: [
+          if (_carregando) const LinearProgressIndicator(color: CoresRenova.laranja),
+          if (_aviso != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Selo(_aviso!, cor: CoresRenova.aviso, icone: Icons.cloud_off_rounded, quebra: true),
+            ),
+          // Novas vistorias esperando o aceite do vistoriador (topo da lista).
+          SecaoAceite(itens: pendentes, ocupados: _respondendo, aoAceitar: (a) => _responder(a, aceitar: true), aoRecusar: _recusar),
+          if (visiveis.isEmpty && !_carregando)
+            const Cartao(child: Text('Nenhuma vistoria agendada para você nos próximos dias.')),
+          for (final g in grupos.entries) ...[
+            Padding(padding: const EdgeInsets.only(top: 8), child: Rotulo('${rotuloDia(g.key)} · ${g.value.length}')),
+            for (final a in g.value) Padding(padding: const EdgeInsets.only(bottom: 10), child: _cartao(a)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _cartao(AgendaItem a) {
+    final cor = a.tipo.cor;
+    return Cartao(
+      cor: Color.alphaBlend(cor.withValues(alpha: 0.06), CoresRenova.painel),
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Selo(a.tipo.rotulo.toUpperCase(), cor: cor),
+          if (_novos.contains(a.id)) ...[
+            const SizedBox(width: 6),
+            Selo('NOVO', cor: Colors.white, fundo: CoresRenova.laranja, icone: Icons.fiber_new_rounded),
+          ],
+          const SizedBox(width: 8),
+          Text(a.horario, style: TextStyle(fontWeight: FontWeight.w800, color: cor, fontSize: 16)),
+          const Spacer(),
+          if (a.imobiliaria.isNotEmpty)
+            Flexible(
+              child: Text(a.imobiliaria,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+            ),
+        ]),
+        const SizedBox(height: 8),
+        if (a.codigo.isNotEmpty) ...[
+          SeloCodigo(a.codigo),
+          const SizedBox(height: 4),
+        ],
+        if (a.equipe != null) ...[
+          SeloEquipeAgenda(a.equipe!, eu: Sessao.email),
+          const SizedBox(height: 4),
+        ],
+        Text(a.endereco, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+        if (a.local.isNotEmpty) Text(a.local, style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
+        // Mudança feita pelo escritório (sobreposição do sistema).
+        if (avisosSobreposicao.value[a.id] case final m?) ...[
+          const SizedBox(height: 8),
+          Selo(m.texto, cor: CoresRenova.aviso, icone: Icons.campaign_rounded, quebra: true),
+        ],
+        if (a.avisoPorte != null) ...[
+          const SizedBox(height: 8),
+          Selo(a.avisoPorte!, cor: CoresRenova.laranjaEscuro, icone: Icons.straighten_rounded, quebra: true),
+        ] else if (a.resumoPorte != null) ...[
+          const SizedBox(height: 6),
+          Text(a.resumoPorte!, style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
+        ],
+        if (a.obs.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: CoresRenova.fundo, borderRadius: BorderRadius.circular(12)),
+            child: Text(a.obs, style: const TextStyle(fontSize: 13)),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Row(children: [
+          OutlinedButton.icon(
+            onPressed: () => _mapa(a),
+            icon: const Icon(Icons.map_rounded, size: 18),
+            label: const Text('Mapa'),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: () => _iniciar(a),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Iniciar vistoria'),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+}

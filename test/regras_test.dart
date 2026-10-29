@@ -1,0 +1,232 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:renova_vistoria/dominio/catalogo.dart';
+import 'package:renova_vistoria/dominio/conferencia.dart';
+import 'package:renova_vistoria/dominio/estabilizador.dart';
+import 'package:renova_vistoria/dominio/fechamento.dart';
+import 'package:renova_vistoria/dominio/geofence.dart';
+import 'package:renova_vistoria/dominio/modelos.dart';
+import 'package:renova_vistoria/dominio/modelos_painel.dart';
+import 'package:renova_vistoria/dominio/orientacao.dart';
+import 'package:renova_vistoria/dominio/repetidas.dart';
+import 'package:renova_vistoria/dominio/redator.dart';
+
+Item _item(String nome, {String material = '', String pintura = '', String cor = '', String estado = '',
+        String descricao = '', int qtd = 1, bool cantos = false}) =>
+    Item(id: nome, ambienteId: 'a', nome: nome, material: material, pintura: pintura, cor: cor, estado: estado,
+        descricao: descricao, quantidade: qtd, ordem: 0, cantos: cantos);
+
+void main() {
+  group('Escrever com IA', () {
+    const r = Redator();
+
+    test('compõe no padrão Renova a partir dos campos', () {
+      final t = r.escrever(_item('Teto', material: 'laje', pintura: 'em bom estado', cor: 'branca')).texto;
+      expect(t, 'Laje com pintura em bom estado na cor branca.');
+    });
+
+    test('quantidade por extenso e concordância', () {
+      final t = r.escrever(_item('Porta', material: 'de giro em madeira', estado: 'novo', qtd: 2)).texto;
+      expect(t, 'Duas portas de giro em madeira, novas.');
+    });
+
+    test('junta campos com o texto ditado e corrige termos', () {
+      final rev = r.escrever(_item('Paredes', pintura: 'em bom estado', cor: 'branca',
+          descricao: '3 tomadas funcionando perfeitamente e pintura usada , fazer limpeza'));
+      expect(rev.texto,
+          'Com pintura em bom estado na cor branca, três tomadas funcionando e pintura em bom estado, fazer faxina.');
+      expect(rev.alteracoes, isNotEmpty);
+    });
+
+    test('não mexe em medidas nem voltagem', () {
+      expect(r.corrigir('tomada 220 V e janela de 1,5 metro').texto, 'Tomada 220 V e janela de 1,5 metro.');
+    });
+
+    test('avisa texto sem sentido e termos não oficiais', () {
+      final a = r.corrigir('piso djdjdjd em estado regular').avisos;
+      expect(a.any((x) => x.contains('djdjdjd')), isTrue);
+      expect(a.any((x) => x.contains('regular')), isTrue);
+    });
+  });
+
+  group('fotos × texto', () {
+    test('texto cita tomadas e mancha: cobra as fotos', () {
+      final c = conferir(texto: 'Parede com duas tomadas e uma mancha', marcacoes: [], exigeCantos: true);
+      expect(c.faltamFotos, containsAll(['Tomada', 'Defeito: mancha']));
+      expect(c.cantosFeitos, 0);
+      expect(proximaMarcacao(c, []), 'Canto 1');
+    });
+
+    test('"sem manchas" não exige foto de mancha', () {
+      expect(citadosNoTexto('pintura sem manchas'), isEmpty);
+    });
+
+    test('foto de defeito sem texto pede para descrever; extras são livres', () {
+      final c = conferir(
+          texto: 'Paredes com pintura em bom estado',
+          marcacoes: ['Canto 1', 'Canto 2', 'Canto 3', 'Canto 4', 'Defeito: furo', null, null],
+          exigeCantos: true);
+      expect(c.cantosCompletos, isTrue);
+      expect(c.faltaNoTexto, ['Defeito: furo']);
+      expect(c.faltamFotos, isEmpty);
+      expect(c.totalFotos, 7);
+    });
+
+    test('depois dos 4 cantos sugere o que o texto cita e depois foto livre', () {
+      final m = ['Canto 1', 'Canto 2', 'Canto 3', 'Canto 4'];
+      var c = conferir(texto: 'dois interruptores', marcacoes: m, exigeCantos: true);
+      expect(proximaMarcacao(c, m), 'Interruptor');
+      m.add('Interruptor');
+      c = conferir(texto: 'dois interruptores', marcacoes: m, exigeCantos: true);
+      expect(proximaMarcacao(c, m), isNull);
+      expect(c.bate, isTrue);
+    });
+  });
+
+  group('fechamento', () {
+    const a = Ambiente(id: 'a', vistoriaId: 'v', nome: 'Sala', ordem: 0);
+
+    test('sem texto e foto do texto faltando são importantes; cantos só avisam (nada trava)', () {
+      final p = pendencias([a], {
+        'a': [
+          _item('Teto'),
+          _item('Paredes', descricao: 'duas tomadas', cantos: true),
+        ]
+      }, {
+        'Teto': ['x'],
+        'Paredes': ['Canto 1'],
+      });
+      expect(p.where((x) => x.falta == Falta.texto).single.item!.nome, 'Teto');
+      expect(p.where((x) => x.falta == Falta.fotoDoTexto).single.detalhe, 'Tomada');
+      final cantos = p.where((x) => x.falta == Falta.cantos).single;
+      expect(cantos.importante, isFalse);
+    });
+
+    test('importa só fotos novas desde a saída', () {
+      final agora = DateTime(2026, 10, 25, 10);
+      final fotos = [
+        (id: 'velha', t: agora.subtract(const Duration(minutes: 5))),
+        (id: 'b', t: agora.add(const Duration(seconds: 30))),
+        (id: 'a', t: agora.add(const Duration(seconds: 10))),
+        (id: 'ja', t: agora.add(const Duration(seconds: 20))),
+      ];
+      final sel = selecionarParaImportar(fotos, desde: agora, criadaEm: (f) => f.t, id: (f) => f.id, jaImportadas: {'ja'});
+      expect(sel.map((f) => f.id), ['a', 'b']);
+    });
+  });
+
+  group('trava por localização', () {
+    final v = Vistoria(
+        id: 'v', endereco: 'Rua Miranda Azevedo, 304', tipo: TipoVistoria.entrada, agendadaPara: DateTime(2026),
+        latitude: -23.5015, longitude: -47.4526);
+
+    test('dentro de 300 m libera, longe bloqueia', () {
+      expect(verificarLocal(v, latitude: -23.5030, longitude: -47.4526).permitido, isTrue); // ~170 m
+      final longe = verificarLocal(v, latitude: -23.5200, longitude: -47.4526); // ~2 km
+      expect(longe.permitido, isFalse);
+      expect(longe.mensagem, contains('km'));
+    });
+
+    test('exceção do gestor e imóvel sem coordenadas liberam', () {
+      final exc = Vistoria(id: 'v', endereco: '', tipo: TipoVistoria.saida, agendadaPara: DateTime(2026),
+          latitude: 0, longitude: 0, excecaoLocal: true);
+      expect(verificarLocal(exc, latitude: 10, longitude: 10).motivo, MotivoLocal.excecaoDoGestor);
+      final sem = Vistoria(id: 'v', endereco: '', tipo: TipoVistoria.saida, agendadaPara: DateTime(2026));
+      expect(verificarLocal(sem, latitude: 10, longitude: 10).permitido, isTrue);
+    });
+  });
+
+  group('estabilizador', () {
+    test('só fica estável depois da janela inteira parada', () {
+      final d = DetectorEstabilidade();
+      final t0 = DateTime(2026);
+      d.aceleracao(2, 0, 0, t0); // tremendo
+      expect(d.estavel(t0), isFalse);
+      for (var ms = 20; ms <= 400; ms += 20) {
+        d.aceleracao(0.05, 0, 0, t0.add(Duration(milliseconds: ms)));
+        d.giro(0.01, 0, 0, t0.add(Duration(milliseconds: ms)));
+      }
+      expect(d.estavel(t0.add(const Duration(milliseconds: 300))), isFalse, reason: 'tremor ainda na janela');
+      expect(d.estavel(t0.add(const Duration(milliseconds: 400))), isTrue);
+    });
+  });
+
+  group('modelo do painel', () {
+    final m = ModelosPainel.deJson(File('assets/modelos_painel.json').readAsStringSync());
+
+    test('cozinha e banheiro sugerem os subitens definidos (o vistoriador pendura no item)', () {
+      expect(m.itensIniciais('Cozinha', ModeloAmbiente.painel).any((i) => i.subitem), isFalse);
+      expect(m.subitensPara('Cozinha'), containsAll(['Pia e gabinete', 'Geladeira', 'Máquina de lavar', 'Fogão',
+          'Cooktop', 'Eletrodomésticos', 'Móveis', 'Utensílios domésticos']));
+      expect(m.subitensPara('Banheiro 2').take(3), ['Box', 'Pia e gabinete', 'Vaso sanitário']);
+    });
+
+    test('Up to Down com fotos em X em Teto, Paredes e Piso', () {
+      final sala = m.itensIniciais('Sala', ModeloAmbiente.painel).where((i) => !i.subitem).toList();
+      expect(sala.map((i) => i.nome), ['Teto', 'Paredes', 'Portas', 'Janelas', 'Piso']);
+      expect(sala.where((i) => i.cantos).map((i) => i.nome), ['Teto', 'Paredes', 'Piso']);
+    });
+
+    test('áreas externas e subitens do Dormitório 2', () {
+      expect(m.tiposDeAmbiente, containsAll(['Quintal', 'Garagem', 'Fachada', 'Piscina', 'Área gourmet']));
+      expect(m.subitensPara('Dormitório 2'), containsAll(['Persiana', 'Cortinas', 'Ar-condicionado', 'Planejados']));
+      expect(m.itensIniciais('Sala', ModeloAmbiente.vazio), isEmpty);
+    });
+
+    test('numeração automática de ambientes', () {
+      expect(nomeComNumeracao('Dormitório', ['Sala']), 'Dormitório');
+      expect(nomeComNumeracao('Dormitório', ['Dormitório', 'Dormitório 2']), 'Dormitório 3');
+    });
+  });
+
+  group('orientação da foto', () {
+    test('em pé, deitado para cada lado e de cabeça para baixo', () {
+      expect(rotacaoPorGravidade(0, 9.8), 0);
+      expect(rotacaoPorGravidade(9.8, 0), 270); // topo do celular para a esquerda
+      expect(rotacaoPorGravidade(-9.8, 0), 90);
+      expect(rotacaoPorGravidade(0, -9.8), 180);
+      expect(rotacaoPorGravidade(1, 1), isNull, reason: 'deitado na mesa: mantém a última');
+    });
+
+    test('histerese: não pula na diagonal', () {
+      final o = Orientacao();
+      o.atualizar(9.8, 0);
+      expect(o.atualizar(4, 4), 270);
+    });
+  });
+
+  group('fotos repetidas', () {
+    Uint8List grade(int Function(int x, int y) f) =>
+        Uint8List.fromList([for (var y = 0; y < 8; y++) for (var x = 0; x < 9; x++) f(x, y).clamp(0, 255)]);
+
+    test('mesma cena com pequena variação de luz = repetida; cena diferente não', () {
+      final a = dHash(grade((x, y) => x * 20 + y * 3));
+      final b = dHash(grade((x, y) => x * 20 + y * 3 + 8));
+      final c = dHash(grade((x, y) => 200 - x * 20 + (y.isEven ? 30 : 0)));
+      expect(distancia(a, b), lessThanOrEqualTo(limiteRepetida));
+      expect(distancia(a, c), greaterThan(limiteRepetida));
+    });
+
+    test('junta com a mais parecida e elege a mais nítida', () {
+      final t = DateTime(2026, 10, 25, 10);
+      final existentes = [
+        AssinaturaFoto('f1', 0x0F0F0F0F0F0F0F0F, 50, t),
+        AssinaturaFoto('f2', 0x7777777777777777, 80, t),
+      ];
+      final nova = AssinaturaFoto('f3', 0x0F0F0F0F0F0F0F0E, 120, t.add(const Duration(seconds: 5)));
+      final par = repetidaDe(nova, existentes)!;
+      expect(par.id, 'f1');
+      expect(representante([par, nova]).id, 'f3');
+      final longe = AssinaturaFoto('f4', 0x0F0F0F0F0F0F0F0F, 10, t.add(const Duration(hours: 1)));
+      expect(repetidaDe(longe, existentes), isNull, reason: 'fora da janela de tempo');
+    });
+
+    test('nitidez: imagem com detalhes > imagem lisa', () {
+      final lisa = Uint8List.fromList(List.filled(100, 128));
+      final xadrez = Uint8List.fromList([for (var i = 0; i < 100; i++) ((i ~/ 10) + i).isEven ? 0 : 255]);
+      expect(nitidez(xadrez, 10, 10), greaterThan(nitidez(lisa, 10, 10)));
+    });
+  });
+}

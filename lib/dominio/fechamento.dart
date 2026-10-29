@@ -1,0 +1,92 @@
+import 'conferencia.dart';
+import 'modelos.dart';
+
+enum Falta { texto, foto, itens, fotoDoTexto, textoDaFoto, cantos, naoVerificado, alteracaoSemFoto, livre }
+
+class Pendencia {
+  final Ambiente ambiente;
+  final Item? item;
+  final Falta falta;
+
+  /// O que falta, quando é um elemento específico ("Tomada", "Defeito: mancha").
+  final String detalhe;
+
+  const Pendencia(this.ambiente, this.item, this.falta, [this.detalhe = '']);
+
+  /// Nenhuma pendência impede de concluir (o vistoriador nunca fica travado;
+  /// a revisão no painel confere a qualidade). Isto só destaca a cor: texto,
+  /// ambiente vazio e fotos × texto em vermelho; sem foto e cantos em laranja.
+  bool get importante => falta != Falta.foto && falta != Falta.cantos;
+
+  String get descricao => switch (falta) {
+        Falta.texto => '${ambiente.titulo} › ${item!.nome}: sem descrição',
+        Falta.foto => '${ambiente.titulo} › ${item!.nome}: sem foto',
+        Falta.itens => '${ambiente.titulo}: nenhum item',
+        Falta.fotoDoTexto => '${ambiente.titulo} › ${item!.nome}: texto cita "$detalhe", falta a foto',
+        Falta.textoDaFoto => '${ambiente.titulo} › ${item!.nome}: foto de "$detalhe" não está no texto',
+        Falta.cantos => '${ambiente.titulo} › ${item!.nome}: fotos em X incompletas ($detalhe)',
+        Falta.naoVerificado => '${ambiente.titulo} › ${item!.nome}: não verificado na saída',
+        Falta.alteracaoSemFoto => '${ambiente.titulo} › ${item!.nome}: alteração sem foto',
+        Falta.livre => detalhe,
+      };
+}
+
+/// Validação antes de concluir: todo item com texto e foto, fotos batendo com
+/// o texto, nenhum ambiente vazio.
+List<Pendencia> pendencias(List<Ambiente> ambientes, Map<String, List<Item>> itensPorAmbiente,
+    Map<String, List<String?>> marcacoesPorItem) {
+  final lista = <Pendencia>[];
+  for (final a in ambientes) {
+    final itens = itensPorAmbiente[a.id] ?? const [];
+    if (itens.isEmpty) lista.add(Pendencia(a, null, Falta.itens));
+    for (final i in itens) {
+      final marcacoes = marcacoesPorItem[i.id] ?? const <String?>[];
+      if (!i.temTexto) lista.add(Pendencia(a, i, Falta.texto));
+      if (marcacoes.isEmpty) {
+        lista.add(Pendencia(a, i, Falta.foto));
+      }
+      final c = conferir(texto: i.descricao, marcacoes: marcacoes, exigeCantos: i.cantos);
+      for (final f in c.faltamFotos) {
+        lista.add(Pendencia(a, i, Falta.fotoDoTexto, f));
+      }
+      for (final f in c.faltaNoTexto) {
+        lista.add(Pendencia(a, i, Falta.textoDaFoto, f));
+      }
+      if (marcacoes.isNotEmpty && !c.cantosCompletos) {
+        lista.add(Pendencia(a, i, Falta.cantos, '${c.cantosFeitos}/$cantosPorItem'));
+      }
+    }
+  }
+  return lista;
+}
+
+/// Saída: todo item verificado (sem alteração ou alteração descrita), toda
+/// alteração com foto. [extras] = avisos gerais (chaves, medidores).
+List<Pendencia> pendenciasSaida(List<Ambiente> ambientes, Map<String, List<Item>> itensPorAmbiente,
+    Map<String, List<String?>> marcacoesPorItem) {
+  final lista = <Pendencia>[];
+  for (final a in ambientes) {
+    for (final i in itensPorAmbiente[a.id] ?? const <Item>[]) {
+      if (!i.verificado) {
+        lista.add(Pendencia(a, i, i.alterado ? Falta.texto : Falta.naoVerificado));
+      } else if (i.alterado && (marcacoesPorItem[i.id] ?? const []).isEmpty) {
+        lista.add(Pendencia(a, i, Falta.alteracaoSemFoto));
+      }
+    }
+  }
+  return lista;
+}
+
+/// Fotos da galeria a importar depois de usar a câmera do próprio celular:
+/// só as tiradas desde a saída do app (com 2 s de folga) e ainda não importadas.
+List<T> selecionarParaImportar<T>(
+  Iterable<T> fotos, {
+  required DateTime desde,
+  required DateTime Function(T) criadaEm,
+  required String Function(T) id,
+  required Set<String> jaImportadas,
+}) {
+  final limite = desde.subtract(const Duration(seconds: 2));
+  return fotos.where((f) => !criadaEm(f).isBefore(limite) && !jaImportadas.contains(id(f))).toList()
+    ..sort((a, b) => criadaEm(a).compareTo(criadaEm(b)));
+}

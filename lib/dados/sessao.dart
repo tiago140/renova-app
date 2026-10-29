@@ -1,0 +1,255 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Login do vistoriador no Supabase do painel (Painel Gestão), sem senha:
+/// e-mail → código de 6 dígitos por e-mail → sessão salva no aparelho.
+///
+/// O app funciona sem internet: se o Supabase não puder ser iniciado ou o
+/// token não puder ser renovado, a sessão salva continua valendo e as telas
+/// usam o que estiver em cache.
+class Sessao {
+  Sessao._();
+
+  /// Pode trocar no build: `--dart-define=SUPABASE_URL=... --dart-define=SUPABASE_ANON=...`.
+  static const url = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: 'https://xzpgufkdhtsyfiljvosi.supabase.co',
+  );
+
+  /// Chave pública (anon) — pode ir no app; quem protege os dados é o JWT + a Edge Function.
+  static const chaveAnon = String.fromEnvironment(
+    'SUPABASE_ANON',
+    defaultValue:
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh6cGd1ZmtkaHRzeWZpbGp2b3NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNTA4NTQsImV4cCI6MjEwNjgyNjg1NH0.2XpireIpjMj8CQONCgwsE_I0FNA7a7E6TvcvMOTZX7c',
+  );
+
+  static const _timeout = Duration(seconds: 20);
+
+  static bool _iniciada = false;
+
+  /// true quando o cliente Supabase está pronto (falha só sem armazenamento local).
+  static bool get iniciada => _iniciada;
+
+  static SupabaseClient? get _cliente => _iniciada ? Supabase.instance.client : null;
+
+  /// Chamar uma vez no `main()`, antes do `runApp`. Nunca lança exceção.
+  static Future<void> iniciar() async {
+    if (_iniciada) return;
+    WidgetsFlutterBinding.ensureInitialized();
+    try {
+      await Supabase.initialize(
+        url: url,
+        publishableKey: chaveAnon,
+        authOptions: const FlutterAuthClientOptions(autoRefreshToken: true),
+      );
+      _iniciada = true;
+    } catch (e) {
+      // Sem internet a inicialização não falha (a sessão vem do disco); se falhar
+      // por outro motivo, o app segue sem login.
+      debugPrint('Sessao.iniciar: $e');
+    }
+  }
+
+  /// Há uma sessão salva (mesmo com o token vencido e o aparelho offline).
+  static bool get logado => _cliente?.auth.currentSession != null;
+
+  static User? get _usuario => _cliente?.auth.currentUser ?? _cliente?.auth.currentSession?.user;
+
+  static String? get email => _usuario?.email;
+
+  /// Nome para exibir: o do cadastro (metadata) ou o começo do e-mail ("pedro.henrique" → "Pedro Henrique").
+  static String get nome {
+    final meta = _usuario?.userMetadata ?? const {};
+    for (final chave in const ['nome', 'full_name', 'name']) {
+      final v = meta[chave];
+      if (v is String && v.trim().isNotEmpty) return v.trim();
+    }
+    return nomeDoEmail(email ?? '');
+  }
+
+  /// Avisa quando entra/sai/renova o token (para a tela inicial se redesenhar).
+  static Stream<AuthState> get mudancas => _cliente?.auth.onAuthStateChange ?? const Stream.empty();
+
+  /// Token para chamar as Edge Functions. Renova se estiver vencido; offline
+  /// devolve null (quem chama usa o cache).
+  static Future<String?> tokenValido() async {
+    final auth = _cliente?.auth;
+    final sessao = auth?.currentSession;
+    if (auth == null || sessao == null) return null;
+    if (!sessao.isExpired) return sessao.accessToken;
+    try {
+      final r = await auth.refreshSession().timeout(_timeout);
+      return r.session?.accessToken;
+    } catch (e) {
+      debugPrint('Sessao.tokenValido: $e');
+      return null;
+    }
+  }
+
+  /// Login principal: e-mail (ou só o usuário, ex.: "reginaldo") e senha criada
+  /// pelo escritório. Não depende de envio de e-mail. A sessão fica salva no aparelho.
+  static Future<void> entrarComSenha(String emailOuUsuario, String senha) async {
+    if (emailOuUsuario.trim().isEmpty) throw const ErroSessao('Digite seu usuário (nome.sobrenome) ou e-mail.');
+    if (senha.trim().isEmpty) throw const ErroSessao('Digite a senha.');
+    final cliente = _cliente;
+    if (cliente == null) throw const ErroSessao('Login indisponível neste aparelho agora. Feche e abra o app.');
+    // Usuário "nome.sobrenome": o servidor diz qual é o e-mail de login do cadastro.
+    var e = emailDoUsuario(emailOuUsuario);
+    if (!emailOuUsuario.contains('@')) {
+      try {
+        final r = await cliente
+            .rpc('app_email_do_usuario', params: {'p_usuario': emailOuUsuario.trim().toLowerCase()})
+            .timeout(_timeout);
+        if (r is String && r.isNotEmpty) e = r;
+      } catch (_) {
+        // Sem resposta: tenta com o usuário como veio.
+      }
+    }
+    if (!emailValido(e)) throw const ErroSessao('Digite seu usuário (nome.sobrenome) ou e-mail.');
+    try {
+      final r = await cliente.auth.signInWithPassword(email: e, password: senha.trim()).timeout(_timeout);
+      if (r.session == null) throw const ErroSessao('Não foi possível entrar. Confira a senha.');
+    } on ErroSessao {
+      rethrow;
+    } on AuthException catch (erro) {
+      final m = erro.message.toLowerCase();
+      if (m.contains('invalid login') || m.contains('invalid credentials')) {
+        throw const ErroSessao('Usuário ou senha incorretos. Confira com o escritório.');
+      }
+      throw ErroSessao(mensagemErroLogin(erro));
+    } catch (erro) {
+      throw ErroSessao(mensagemErroLogin(erro));
+    }
+  }
+
+  /// Passo 1: confere se o e-mail é de vistoriador/gestor e manda o código.
+  /// Lança [ErroSessao] com mensagem pronta para mostrar.
+  static Future<void> pedirCodigo(String email) async {
+    final e = normalizarEmail(email);
+    if (!emailValido(e)) throw const ErroSessao('Digite um e-mail válido.');
+    final cliente = _cliente;
+    if (cliente == null) throw const ErroSessao('Login indisponível neste aparelho agora. Feche e abra o app.');
+
+    final bool permitido;
+    try {
+      final r = await cliente.rpc('email_vistoriador_ok', params: {'email': e}).timeout(_timeout);
+      permitido = r == true;
+    } catch (erro) {
+      throw ErroSessao(mensagemErroLogin(erro));
+    }
+    if (!permitido) {
+      throw const ErroSessao(
+        'Este e-mail não está cadastrado como vistoriador da Renova. '
+        'Use o mesmo e-mail do painel ou fale com o escritório.',
+      );
+    }
+
+    try {
+      await cliente.auth.signInWithOtp(email: e, shouldCreateUser: true).timeout(_timeout);
+    } catch (erro) {
+      throw ErroSessao(mensagemErroLogin(erro));
+    }
+  }
+
+  /// Passo 2: confere o código digitado e abre a sessão (fica salva no aparelho).
+  static Future<void> confirmarCodigo(String email, String codigo) async {
+    final e = normalizarEmail(email);
+    final c = codigo.replaceAll(RegExp(r'\D'), '');
+    if (c.length < 6) throw const ErroSessao('Digite os 6 números do código.');
+    final cliente = _cliente;
+    if (cliente == null) throw const ErroSessao('Login indisponível neste aparelho agora. Feche e abra o app.');
+    try {
+      final r = await cliente.auth.verifyOTP(email: e, token: c, type: OtpType.email).timeout(_timeout);
+      if (r.session == null) throw const ErroSessao('Código não confirmado. Peça um novo código.');
+    } on ErroSessao {
+      rethrow;
+    } catch (erro) {
+      throw ErroSessao(mensagemErroLogin(erro));
+    }
+  }
+
+  /// Sai da conta. Offline, apaga a sessão só do aparelho.
+  static Future<void> sair() async {
+    final auth = _cliente?.auth;
+    if (auth == null) return;
+    try {
+      await auth.signOut(scope: SignOutScope.local).timeout(_timeout);
+    } catch (e) {
+      debugPrint('Sessao.sair: $e');
+    }
+  }
+}
+
+class ErroSessao implements Exception {
+  final String mensagem;
+
+  const ErroSessao(this.mensagem);
+
+  @override
+  String toString() => mensagem;
+}
+
+String normalizarEmail(String email) => email.trim().toLowerCase();
+
+bool emailValido(String email) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(normalizarEmail(email));
+
+/// "pedro.henrique@x.com" → "Pedro Henrique".
+String nomeDoEmail(String email) {
+  final local = email.split('@').first.replaceAll(RegExp(r'\d+'), ' ');
+  final partes = local.split(RegExp(r'[._\-+\s]+')).where((p) => p.isNotEmpty);
+  return partes.map((p) => p[0].toUpperCase() + p.substring(1).toLowerCase()).join(' ');
+}
+
+/// Traduz erros do Supabase/rede para mensagens claras ao vistoriador.
+@visibleForTesting
+String mensagemErroLogin(Object erro) {
+  if (erro is ErroSessao) return erro.mensagem;
+  if (erro is TimeoutException) return 'O servidor demorou para responder. Confira a internet e tente de novo.';
+  if (erro is SocketException || erro is AuthRetryableFetchException) {
+    return 'Sem internet. Conecte-se para entrar (depois a agenda fica salva no aparelho).';
+  }
+  if (erro is AuthException) {
+    final code = erro.code ?? '';
+    final msg = erro.message.toLowerCase();
+    if (code == 'email_address_invalid') return 'Digite um e-mail válido.';
+    if (code == 'email_address_not_authorized' || msg.contains('not authorized')) {
+      return 'O servidor ainda não pode enviar e-mail para este endereço (e-mail do Supabase sem SMTP próprio). Avise o escritório.';
+    }
+    if (code == 'otp_expired' || msg.contains('expired') || msg.contains('invalid')) {
+      return 'Código errado ou vencido. Confira os números ou peça um novo código.';
+    }
+    if (code == 'over_email_send_rate_limit' || code == 'over_request_rate_limit' ||
+        erro.statusCode == '429' || msg.contains('rate limit') || msg.contains('security purposes')) {
+      return 'Muitos pedidos seguidos. Aguarde um minuto e peça o código de novo.';
+    }
+    if (code == 'signup_disabled' || code == 'otp_disabled' || msg.contains('signups not allowed')) {
+      return 'O login por código está desativado no servidor. Avise o escritório.';
+    }
+    if (msg.contains('sending') || (msg.contains('email') && msg.contains('error'))) {
+      return 'O servidor não conseguiu enviar o e-mail com o código. Tente mais tarde ou avise o escritório.';
+    }
+    return 'Não foi possível entrar: ${erro.message}';
+  }
+  if (erro is PostgrestException) {
+    if (erro.code == 'PGRST202' || erro.message.contains('email_vistoriador_ok')) {
+      return 'O servidor ainda não está preparado para o login do app. Avise o escritório.';
+    }
+    return 'Erro no servidor: ${erro.message}';
+  }
+  final t = erro.toString().toLowerCase();
+  if (t.contains('socket') || t.contains('failed host lookup') || t.contains('clientexception')) {
+    return 'Sem internet. Conecte-se para entrar (depois a agenda fica salva no aparelho).';
+  }
+  return 'Não foi possível entrar agora. Tente de novo.';
+}
+
+/// Puro (testável): "reginaldo" → "reginaldo@pendente.local" (usuários criados
+/// pelo escritório enquanto o e-mail real não está cadastrado); e-mail completo fica igual.
+String emailDoUsuario(String texto) {
+  final t = texto.trim().toLowerCase();
+  if (t.isEmpty || t.contains('@')) return normalizarEmail(t);
+  return '$t@pendente.local';
+}

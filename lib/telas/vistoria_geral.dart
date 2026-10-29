@@ -1,0 +1,534 @@
+part of 'vistoria_page.dart';
+
+// Aba Geral da vistoria: descritivo, medidores, reparos e finalizar.
+
+/// Tipo de imóvel, metragem e faxinado (vão no cabeçalho do laudo).
+class _Descritivo extends StatefulWidget {
+  final Vistoria vistoria;
+  final void Function(String tipo, double? metragem, bool? faxinado) aoMudar;
+
+  const _Descritivo({super.key, required this.vistoria, required this.aoMudar});
+
+  @override
+  State<_Descritivo> createState() => _DescritivoState();
+}
+
+class _DescritivoState extends State<_Descritivo> {
+  static const _tipos = ['Casa', 'Apartamento', 'Sobrado', 'Casa em condomínio', 'Sala comercial', 'Galpão', 'Terreno'];
+  late final _metragem = TextEditingController(
+      text: widget.vistoria.metragem == null ? '' : widget.vistoria.metragem!.toStringAsFixed(2).replaceAll('.', ','));
+
+  @override
+  void dispose() {
+    _metragem.dispose();
+    super.dispose();
+  }
+
+  double? get _m2 => double.tryParse(_metragem.text.replaceAll('.', '').replaceAll(',', '.'));
+
+  void _salvar({String? tipo, bool? faxinado, bool limparFaxinado = false}) => widget.aoMudar(
+        tipo ?? widget.vistoria.tipoImovel,
+        _m2,
+        limparFaxinado ? null : (faxinado ?? widget.vistoria.faxinado),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final v = widget.vistoria;
+    return Cartao(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final t in _tipos)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(t),
+                  selected: v.tipoImovel == t,
+                  showCheckmark: false,
+                  onSelected: (_) => _salvar(tipo: v.tipoImovel == t ? '' : t),
+                ),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: _metragem,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Metragem', suffixText: 'm²'),
+              onEditingComplete: _salvar,
+              onTapOutside: (_) => _salvar(),
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Text('Faxinado?', style: TextStyle(fontWeight: FontWeight.w600)),
+          for (final (valor, rotulo) in [(true, 'Sim'), (false, 'Não')])
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: ChoiceChip(
+                label: Text(rotulo),
+                selected: v.faxinado == valor,
+                showCheckmark: false,
+                onSelected: (_) => v.faxinado == valor ? _salvar(limparFaxinado: true) : _salvar(faxinado: valor),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
+}
+
+class _MedidorCard extends StatefulWidget {
+  final Medidor medidor;
+  final int fotos;
+  final ValueChanged<Medidor> aoMudar;
+  final VoidCallback aoFotografar;
+
+  /// Saída: o medidor como estava na entrada (para comparar a leitura).
+  final MedidorEntrada? entrada;
+
+  const _MedidorCard(
+      {super.key, required this.medidor, required this.fotos, required this.aoMudar, required this.aoFotografar, this.entrada});
+
+  @override
+  State<_MedidorCard> createState() => _MedidorCardState();
+}
+
+class _MedidorCardState extends State<_MedidorCard> {
+  late final _numero = TextEditingController(text: widget.medidor.numero);
+  late final _leitura = TextEditingController(text: widget.medidor.leitura);
+
+  @override
+  void dispose() {
+    _numero.dispose();
+    _leitura.dispose();
+    super.dispose();
+  }
+
+  Medidor _com({bool? ligado, bool limparLigado = false, bool? naoPossui}) => Medidor(
+        vistoriaId: widget.medidor.vistoriaId,
+        tipo: widget.medidor.tipo,
+        ligado: limparLigado ? null : (ligado ?? widget.medidor.ligado),
+        numero: _numero.text.trim(),
+        leitura: _leitura.text.trim(),
+        naoPossui: naoPossui ?? widget.medidor.naoPossui,
+      );
+
+  /// "Entrada: 1.234 · Saída: 1.398 · consumo 164".
+  Widget _comparacaoEntrada(MedidorEntrada e, Medidor m) {
+    final c = consumo(e.leitura, m.leitura);
+    final partes = [
+      e.naoPossui ? 'Entrada: não possui' : 'Entrada: ${e.leitura.isEmpty ? 'sem leitura' : e.leitura}',
+      if (m.leitura.isNotEmpty) 'Saída: ${m.leitura}',
+      if (c != null) 'consumo ${c == c.roundToDouble() ? c.toInt() : c.toStringAsFixed(1)}',
+    ];
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: CoresRenova.azulSuave, borderRadius: BorderRadius.circular(10)),
+      child: Row(children: [
+        Icon(Icons.compare_arrows_rounded, size: 16, color: CoresRenova.azul),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(partes.join(' · '),
+              style: TextStyle(fontSize: 12.5, color: CoresRenova.azul, fontWeight: FontWeight.w600)),
+        ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.medidor;
+    final icone = switch (m.tipo) {
+      TipoMedidor.energia => Icons.bolt_rounded,
+      TipoMedidor.agua => Icons.water_drop_rounded,
+      TipoMedidor.gas => Icons.local_fire_department_rounded,
+    };
+    final pronto = m.naoPossui || widget.fotos >= 2;
+    return Cartao(
+      cor: pronto ? CoresRenova.painel : Color.alphaBlend(CoresRenova.laranja.withValues(alpha: 0.07), CoresRenova.painel),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(icone, color: CoresRenova.laranja),
+          const SizedBox(width: 8),
+          Expanded(child: Text(rotuloMedidor(m.tipo), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+          Selo(
+            m.naoPossui ? 'NÃO POSSUI' : 'FOTOS ${widget.fotos}/2',
+            cor: pronto ? CoresRenova.ok : CoresRenova.pendente,
+            icone: pronto ? Icons.check_rounded : Icons.photo_camera_rounded,
+          ),
+        ]),
+        if (widget.entrada case final e?) _comparacaoEntrada(e, m),
+        const SizedBox(height: 10),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final (valor, rotulo) in [(true, 'Ligado'), (false, 'Desligado')])
+            ChoiceChip(
+              label: Text(rotulo),
+              selected: !m.naoPossui && m.ligado == valor,
+              showCheckmark: false,
+              onSelected: m.naoPossui
+                  ? null
+                  : (_) => widget.aoMudar(m.ligado == valor ? _com(limparLigado: true) : _com(ligado: valor)),
+            ),
+          ChoiceChip(
+            label: const Text('Não possui'),
+            selected: m.naoPossui,
+            showCheckmark: false,
+            onSelected: (_) => widget.aoMudar(_com(naoPossui: !m.naoPossui, limparLigado: true)),
+          ),
+        ]),
+        if (!m.naoPossui) ...[
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+              child: TextField(
+                controller: _numero,
+                decoration: const InputDecoration(labelText: 'Nº do medidor'),
+                onEditingComplete: () => widget.aoMudar(_com()),
+                onTapOutside: (_) => widget.aoMudar(_com()),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                controller: _leitura,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Leitura'),
+                onEditingComplete: () => widget.aoMudar(_com()),
+                onTapOutside: (_) => widget.aoMudar(_com()),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: pronto
+                ? OutlinedButton.icon(
+                    onPressed: widget.aoFotografar,
+                    icon: const Icon(Icons.photo_library_rounded),
+                    label: Text('${widget.fotos} fotos · ver ou tirar mais'),
+                  )
+                : FilledButton.icon(
+                    onPressed: widget.aoFotografar,
+                    icon: const Icon(Icons.photo_camera_rounded),
+                    label: Text('Fotografar (faltam ${2 - widget.fotos})'),
+                  ),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+extension _VistoriaGeral on _VistoriaPageState {
+  Widget _geral(Vistoria v) {
+    final tempo = v.inicio == null ? '—' : Cronometro.formatar(Cronometro(inicio: v.inicio!, fim: v.fim).decorrido());
+    Widget linha(IconData icone, String rotulo, String valor) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(children: [
+            Icon(icone, size: 18, color: CoresRenova.azul),
+            const SizedBox(width: 10),
+            SizedBox(width: 112, child: Text(rotulo, style: TextStyle(color: CoresRenova.apagado, fontSize: 13))),
+            Expanded(child: Text(valor, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13))),
+          ]),
+        );
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+      children: [
+        Cartao(
+          child: Column(children: [
+            if (v.codigoRv != null) linha(Icons.tag_rounded, 'Código', v.codigoRv!),
+            // O tempo corre no topo da tela; aqui só o que não aparece lá.
+            if (v.inicio == null)
+              linha(Icons.event_rounded, 'Agendamento', formatarDataHora(v.agendadaPara))
+            else
+              linha(Icons.play_circle_outline_rounded, 'Início', '${formatarDataHora(v.inicio!)} · $tempo'),
+            linha(Icons.person_outline_rounded, 'Vistoriador', v.vistoriador.isEmpty ? '—' : v.vistoriador),
+            linha(Icons.apartment_rounded, 'Solicitante', v.solicitante.isEmpty ? '—' : v.solicitante),
+            if (v.excecaoLocal || v.temLocal)
+              linha(Icons.my_location_rounded, 'Localização',
+                  v.excecaoLocal ? 'liberada pelo gestor' : 'raio de ${v.raioMetros} m'),
+          ]),
+        ),
+        if (_emAjuste) ...[
+          const SizedBox(height: 12),
+          Selo('Em ajuste: dados gerais e medidores ficam como foram enviados.',
+              cor: CoresRenova.pendente, icone: Icons.lock_outline_rounded, quebra: true),
+        ],
+        const SizedBox(height: 16),
+        _quadroMedidores(),
+        const SizedBox(height: 10),
+        for (final m in _medidores)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: AbsorbPointer(absorbing: _emAjuste, child: Opacity(opacity: _emAjuste ? 0.55 : 1, child: _MedidorCard(
+              key: ValueKey(m.tipo),
+              medidor: m,
+              entrada: _resumo?.medidor(m.tipo),
+              fotos: _marcacoes[m.itemId]?.length ?? 0,
+              aoMudar: (novo) async {
+                await widget.servicos.banco.salvarMedidor(novo);
+                _carregar();
+              },
+              aoFotografar: () async {
+                await Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => FotosItemPage(
+                    servicos: widget.servicos,
+                    alvo: AlvoFotos(
+                      vistoriaId: v.id,
+                      ambienteNome: 'Medidores',
+                      itemId: m.itemId,
+                      itemNome: 'Medidor de ${rotuloMedidor(m.tipo).toLowerCase()}',
+                    ),
+                  ),
+                ));
+                _carregar();
+              },
+            ))),
+          ),
+        const SizedBox(height: 16),
+        const Rotulo('Descritivo do imóvel'),
+        // Em ajuste só os itens pedidos mudam: o resto fica só leitura.
+        AbsorbPointer(absorbing: _emAjuste, child: Opacity(opacity: _emAjuste ? 0.55 : 1, child: _Descritivo(
+          key: ValueKey('desc-${v.id}'),
+          vistoria: v,
+          aoMudar: (tipo, metragem, faxinado) async {
+            await widget.servicos.banco.salvarDescritivo(v.id, tipoImovel: tipo, metragem: metragem, faxinado: faxinado);
+            _carregar();
+          },
+        ))),
+        if (_saida && _resumo != null) ...[
+          const SizedBox(height: 6),
+          Cartao(
+            child: Row(children: [
+              const Icon(Icons.key_rounded, color: CoresRenova.laranja),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                    _resumo!.quantidadeChaves == null
+                        ? 'Chaves na entrada: ${_resumo!.descricaoChaves.isEmpty ? 'não informado' : _resumo!.descricaoChaves}'
+                        : 'Chaves na entrada: ${_resumo!.quantidadeChaves}${_resumo!.descricaoChaves.isEmpty ? '' : ' · ${_resumo!.descricaoChaves}'}',
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
+            ]),
+          ),
+        ],
+        const SizedBox(height: 16),
+        _historico(v),
+        const SizedBox(height: 22),
+        _finalizar(v),
+      ],
+    );
+  }
+
+  /// Quadro dos medidores no topo da aba Geral: um selo por medidor (fotos ou
+  /// "Não possui") e, na etapa obrigatória, o que falta para abrir os ambientes.
+  Widget _quadroMedidores() {
+    final etapa = _etapaMedidores;
+    final pronto = _faltasMedidores.isEmpty;
+    final cor = pronto ? CoresRenova.ok : CoresRenova.laranja;
+    return Cartao(
+      cor: Color.alphaBlend(cor.withValues(alpha: 0.08), CoresRenova.painel),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(pronto ? Icons.check_circle_rounded : Icons.speed_rounded, color: cor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(etapa ? 'Primeira etapa: medidores' : 'Medidores',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Text(
+          pronto
+              ? 'Medidores prontos.'
+              : 'Obrigatório: 2 fotos de cada medidor (ou marque "Não possui"). '
+                  '${etapa ? 'Depois disso os ambientes abrem.' : 'Sem elas a vistoria não é enviada.'}',
+          style: TextStyle(color: CoresRenova.apagado, fontSize: 12.5),
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final m in _medidores)
+            () {
+              final n = _marcacoes[m.itemId]?.length ?? 0;
+              final ok = m.naoPossui || n >= fotosMinimasMedidor;
+              return Selo(
+                  '${rotuloMedidor(m.tipo)} · ${m.naoPossui ? 'não possui' : '$n/$fotosMinimasMedidor fotos'}',
+                  cor: ok ? CoresRenova.ok : CoresRenova.laranja,
+                  icone: ok ? Icons.check_rounded : Icons.photo_camera_outlined);
+            }(),
+        ]),
+        if (pronto && _vistoria?.status == StatusVistoria.emAndamento && !_emAjuste) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              onPressed: _irParaAmbientes,
+              icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+              label: const Text('Ir para os ambientes'),
+            ),
+          ),
+        ],
+      ]),
+    );
+  }
+
+  /// Fim da aba Geral: resumo do que falta e "deslize para concluir".
+  Widget _finalizar(Vistoria v) {
+    final concluida = v.status != StatusVistoria.emAndamento;
+    final lista = _saida ? pendenciasSaida(_ambientes, _itens, _marcacoes) : pendencias(_ambientes, _itens, _marcacoes);
+    return Cartao(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.flag_rounded, color: CoresRenova.realce),
+          SizedBox(width: 8),
+          Text('Finalizar vistoria', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        ]),
+        const SizedBox(height: 6),
+        Text(
+          _emAjuste
+              ? 'Em ajuste: refaça os itens pedidos e toque em "Enviar ajustes".'
+              : concluida
+              ? 'Vistoria concluída.'
+              : !_medidoresOk
+                  ? 'Faltam as fotos dos medidores: sem elas a vistoria não pode ser enviada.'
+                  : lista.isEmpty
+                      ? 'Tudo pronto. Depois de concluir, as chaves são pedidas.'
+                      : '${lista.length} ${lista.length == 1 ? 'ponto para conferir' : 'pontos para conferir'} — dá para concluir assim mesmo.',
+          style: TextStyle(color: lista.isEmpty && _medidoresOk ? CoresRenova.ok : CoresRenova.apagado, fontSize: 13),
+        ),
+        const SizedBox(height: 14),
+        DeslizarParaConfirmar(
+          texto: concluida ? 'Concluída' : 'Deslize para concluir',
+          ativo: !concluida,
+          aoConfirmar: _concluir,
+        ),
+        const SizedBox(height: 16),
+        Divider(height: 1, color: CoresRenova.linha),
+        const SizedBox(height: 12),
+        // Envio: acontece sozinho por trás; aqui só o acompanhamento e o "enviar agora".
+        Row(children: [
+          Icon(Icons.cloud_rounded, color: CoresRenova.azul, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Align(alignment: Alignment.centerLeft, child: SeloNuvem(v.id))),
+          TextButton.icon(
+            onPressed: () {
+              Sincronizacao.instancia.tentarAgora();
+              _avisar('Enviando o que falta…');
+            },
+            icon: const Icon(Icons.cloud_upload_rounded, size: 18),
+            label: const Text('Enviar agora'),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  /// Lembrete dos medidores no topo dos ambientes (só aviso: os ambientes
+  /// seguem liberados; um toque leva para as fotos dos medidores).
+  Widget _lembreteMedidores() {
+    final faltam = [
+      for (final m in _medidores)
+        if (!m.naoPossui && (_marcacoes[m.itemId]?.length ?? 0) < 2)
+          '${rotuloMedidor(m.tipo)} ${(_marcacoes[m.itemId]?.length ?? 0)}/2',
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Cartao(
+        cor: Color.alphaBlend(CoresRenova.laranja.withValues(alpha: 0.08), CoresRenova.painel),
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        aoTocar: () => _atualizar(() => _abaGeral = true),
+        child: Row(children: [
+          const Icon(Icons.speed_rounded, color: CoresRenova.laranja),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Faltam fotos dos medidores', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text('${faltam.join(' · ')} — obrigatórias para enviar.',
+                  style: TextStyle(color: CoresRenova.apagado, fontSize: 12.5)),
+            ]),
+          ),
+          Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _abrirReparos() async {
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => ReparosPage(servicos: widget.servicos, vistoria: _vistoria!, abrirItem: _abrirItem)));
+    _carregar();
+  }
+
+  /// Último ambiente: Sugestão de reparos (montado sozinho, sempre por último).
+  Widget _cartaoReparos() {
+    final lista = sugestaoDeReparos(_ambientes, _itens, _marcacoes, fichas: widget.servicos.fichas);
+    return Cartao(
+      padding: EdgeInsets.zero,
+      cor: lista.isEmpty ? CoresRenova.painel : Color.alphaBlend(CoresRenova.laranja.withValues(alpha: 0.07), CoresRenova.painel),
+      aoTocar: _abrirReparos,
+      child: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: const BoxDecoration(color: CoresRenova.laranja, shape: BoxShape.circle),
+              child: const Icon(Icons.build_rounded, color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('${_ambientes.length + 1}. Sugestão de reparos',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                Text(lista.isEmpty ? 'Nenhum defeito constatado' : '${lista.length} reparos · toque para conferir',
+                    style: TextStyle(color: lista.isEmpty ? CoresRenova.ok : CoresRenova.laranjaEscuro, fontSize: 12)),
+              ]),
+            ),
+            Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
+          ]),
+        ),
+        if (lista.isNotEmpty) ...[
+          Divider(height: 1, color: CoresRenova.linha),
+          for (final r in lista.take(3))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(
+                  width: 44,
+                  child: Text(r.numero,
+                      style: TextStyle(fontFamily: fonteMono, color: CoresRenova.azul, fontWeight: FontWeight.w600)),
+                ),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: '${r.item.nome}: ', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      TextSpan(text: r.defeito),
+                      TextSpan(
+                          text: '  ·  ${r.reparo}',
+                          style: TextStyle(color: CoresRenova.laranjaEscuro, fontWeight: FontWeight.w600)),
+                    ]),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
+              ]),
+            ),
+          if (lista.length > 3)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text('+ ${lista.length - 3} reparos', style: TextStyle(color: CoresRenova.azul, fontSize: 12)),
+            ),
+        ],
+      ]),
+    );
+  }
+}
