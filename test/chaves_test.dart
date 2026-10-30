@@ -50,6 +50,23 @@ Future<void> _tocar(WidgetTester tester, Finder alvo) async {
 }
 
 void main() {
+  group('quantidade escrita na descrição (mesma regra do laudo)', () {
+    test('conta por extenso e em algarismo, sem contar controle', () {
+      expect(contarChavesNaDescricao('cinco simples'), 5);
+      expect(contarChavesNaDescricao('uma simples e uma gorja.'), 2);
+      expect(contarChavesNaDescricao('Três simples'), 3);
+      expect(contarChavesNaDescricao('duas chaves simples e um controle do portão'), 2);
+      expect(contarChavesNaDescricao('3 tetras'), 3);
+      expect(contarChavesNaDescricao('tetra'), isNull);
+    });
+    test('sugere corrigir só quando a descrição conta mais que a quantidade', () {
+      expect(quantidadeChavesSugerida(1, 'cinco simples'), 5);
+      expect(quantidadeChavesSugerida(5, 'cinco simples'), isNull);
+      expect(quantidadeChavesSugerida(3, 'duas chaves e um controle'), isNull); // a quantidade conta o controle
+      expect(quantidadeChavesSugerida(0, ''), isNull);
+    });
+  });
+
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 

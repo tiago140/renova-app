@@ -162,6 +162,41 @@ List<FaltaChaves> faltasDasChaves({
   ];
 }
 
+const _numerosChaves = {
+  'um': 1, 'uma': 1, 'dois': 2, 'duas': 2, 'tres': 3, 'três': 3, 'quatro': 4, 'cinco': 5, 'seis': 6,
+  'sete': 7, 'oito': 8, 'nove': 9, 'dez': 10, 'onze': 11, 'doze': 12, 'treze': 13, 'catorze': 14,
+  'quatorze': 14, 'quinze': 15, 'dezesseis': 16, 'dezessete': 17, 'dezoito': 18, 'dezenove': 19, 'vinte': 20,
+};
+// o número antes destes não é chave ("um controle do portão", "um chaveiro com três chaves")
+final _naoChave = RegExp(r'^(controles?|cart(ao|ão|oes|ões)|tags?|chaveiros?|molhos?|argolas?|cadeados?|'
+    r'crach[aá]s?|senhas?|pares?|portas?|port(ao|ão|oes|ões)|fechaduras?)$');
+
+/// Puro: quantas chaves a descrição diz ("cinco simples" 5, "uma simples e
+/// uma gorja" 2, "duas chaves e um controle" 2); nulo quando não há número.
+/// A mesma regra do laudo (tools/laudo_pdf.py contar_chaves).
+int? contarChavesNaDescricao(String descricao) {
+  final ws = RegExp(r'[0-9]+|[A-Za-zÀ-ÿ-]+').allMatches(descricao).map((m) => m.group(0)!.toLowerCase()).toList();
+  var total = 0;
+  var achou = false;
+  for (var i = 0; i < ws.length; i++) {
+    final v = int.tryParse(ws[i]) ?? _numerosChaves[ws[i]];
+    if (v == null || v > 99) continue;
+    final prox = i + 1 < ws.length ? ws[i + 1] : '';
+    if (_naoChave.hasMatch(prox)) continue;
+    total += v;
+    achou = true;
+  }
+  return achou ? total : null;
+}
+
+/// Puro: a descrição conta mais chaves do que a quantidade marcada (o
+/// vistoriador escreveu "cinco simples" e deixou 1)? Devolve o número da
+/// descrição para corrigir com um toque; nulo quando está coerente.
+int? quantidadeChavesSugerida(int quantidade, String descricao) {
+  final n = contarChavesNaDescricao(descricao);
+  return (n != null && n > quantidade) ? n : null;
+}
+
 /// O mesmo que [faltasDasChaves], com o que está salvo na vistoria e as
 /// [fotos] do item das chaves ([Vistoria.itemChaves]).
 List<FaltaChaves> faltasChaves(Vistoria v, int fotos) => faltasDasChaves(

@@ -201,7 +201,22 @@ class _ChavesSheetState extends State<ChavesSheet> {
               TextField(
                 controller: _descricao,
                 decoration: const InputDecoration(hintText: 'Ex.: chaves simples, tetra, controle do portão, tag'),
+                onChanged: (_) => setState(() {}),
               ),
+              // "cinco simples" com a quantidade em 1: o laudo sairia contraditório — corrige com um toque
+              if (quantidadeChavesSugerida(_qtd, _descricao.text) case final n?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(children: [
+                    Icon(Icons.info_outline_rounded, size: 18, color: CoresRenova.laranja),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text('A descrição fala em $n ${n == 1 ? 'chave' : 'chaves'} e a quantidade está em $_qtd.',
+                          style: TextStyle(fontSize: 12.5, color: CoresRenova.tinta)),
+                    ),
+                    TextButton(onPressed: () => setState(() => _qtd = n), child: Text('Usar $n')),
+                  ]),
+                ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () async {
