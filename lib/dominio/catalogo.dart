@@ -39,9 +39,21 @@ List<String> listaDeAmbientes(Iterable<String> tiposDoPainel) {
   return [
     ...ambientesOficiais,
     for (final t in tiposDoPainel)
-      if (!_foraDaLista.contains(t) && !oficiais.contains(semAcento(t))) t,
+      if (!_foraDaLista.contains(t) && !ehAmbienteChaves(t) && !oficiais.contains(semAcento(t))) t,
   ];
 }
+
+/// Puro: nome de ambiente que é das chaves ("Chave", "Chaves", "Chaves da
+/// casa", "Chaves e controles", "Chaves/controles"…), sem ligar para acento e
+/// maiúsculas. Mesma regra do laudo. As chaves não viram ambiente: ficam num
+/// lugar só, em Geral › Chaves (pedidas também ao concluir).
+bool ehAmbienteChaves(String nome) {
+  final n = semAcento(nome.trim().replaceAll(RegExp(r'\s+'), ' '));
+  return n == 'chave' || n == 'chaves' || const ['chaves ', 'chave ', 'chaves/', 'chaves e '].any(n.startsWith);
+}
+
+/// Aviso quando tentam criar um ambiente para as chaves.
+const avisoAmbienteChaves = 'As chaves ficam num lugar só: Geral › Chaves (quantidade, foto e onde estão).';
 
 /// Tipo do painel que monta os itens de um ambiente com nome oficial.
 String tipoDoModelo(String nome) => _modeloDoAmbiente[nome] ?? nome;

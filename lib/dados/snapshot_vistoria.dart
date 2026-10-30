@@ -68,14 +68,19 @@ Future<Map<String, Object?>> exportarVistoria(Banco banco, String vistoriaId) as
   final fotos = await db.query('foto', where: 'vistoria_id = ?', whereArgs: [vistoriaId], orderBy: 'capturada_em, id');
   return {
     'versao': versaoSnapshot,
-    // Sem código RV, a chave fica de fora: vistorias antigas mantêm o mesmo hash (não reenviam à toa).
-    'vistoria': Map<String, Object?>.of(v.first)..removeWhere((k, valor) => k == 'codigo_rv' && valor == null),
+    'vistoria': vistoriaParaSnapshot(v.first),
     'ambientes': [for (final l in ambientes) Map<String, Object?>.of(l)],
     'itens': [for (final l in itens) Map<String, Object?>.of(l)],
     'medidores': [for (final l in medidores) medidorParaSnapshot(l)],
     'fotos': [for (final l in fotos) _fotoParaSnapshot(l)],
   };
 }
+
+/// Puro (testável): a linha da vistoria no snapshot. Sem código RV
+/// (`codigo_rv` nulo) e sem "onde estão as chaves" (`local_chaves` vazio), a
+/// chave fica de fora: vistorias antigas mantêm o mesmo hash (não reenviam à toa).
+Map<String, Object?> vistoriaParaSnapshot(Map<String, Object?> l) => Map<String, Object?>.of(l)
+  ..removeWhere((k, v) => (k == 'codigo_rv' && v == null) || (k == 'local_chaves' && (v == null || v == '')));
 
 /// Puro (testável): medidor no snapshot. `sem_acesso` (1) e
 /// `motivo_sem_acesso` só vão quando o vistoriador marcou "Sem acesso": o

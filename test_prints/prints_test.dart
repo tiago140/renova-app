@@ -618,7 +618,7 @@ void main() {
       await assentar();
       await tester.tap(find.text('Concluir assim mesmo'));
     });
-    // Nada trava: pendências e chaves com "Concluir assim mesmo" / "Pular", também no escuro.
+    // Pendências com "Concluir assim mesmo" e as chaves (obrigatórias: quantidade, foto e onde estão), também no escuro.
     await printar(tester, '94_escuro_pendencias_concluir', VistoriaPage(servicos: servicos, vistoriaId: vistoria.id),
         escuro: true, depois: deslizarConcluir);
     await printar(tester, '95_escuro_chaves', VistoriaPage(servicos: servicos, vistoriaId: vistoria.id), escuro: true,

@@ -106,11 +106,11 @@ extension _VistoriaOrganizar on _VistoriaPageState {
             'Faxina: marcar se precisa', () async => _irParaAmbientes(() => _abertos.add(a.id))));
       }
     }
-    if (v.comChaves == null && (_marcacoes[v.itemChaves]?.isEmpty ?? true)) {
-      linhas.add(_LinhaPendencia('Chaves', Icons.key_rounded, CoresRenova.aviso, 'Chaves: sem foto (pedidas ao concluir)',
-          () async {
-        await _fotografarChaves(v);
-        _carregar();
+    // Chaves (quantidade, foto e onde estão, ou o motivo): travam a conclusão
+    // como os medidores; o toque abre as chaves.
+    for (final f in _faltasChaves) {
+      linhas.add(_LinhaPendencia('Chaves', Icons.key_rounded, CoresRenova.pendente, f.descricao, () async {
+        await _abrirChaves();
       }));
     }
     return linhas;
@@ -129,7 +129,10 @@ extension _VistoriaOrganizar on _VistoriaPageState {
         builder: (_, rolagem) => ListView(controller: rolagem, padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
           Text(linhas.isEmpty ? 'Nada pendente' : 'Pendências · ${linhas.length}',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-          Text(linhas.isEmpty ? 'Pode concluir no fim da aba Geral.' : 'Toque numa linha para resolver. Nada aqui impede de concluir.',
+          Text(
+              linhas.isEmpty
+                  ? 'Pode concluir no fim da aba Geral.'
+                  : 'Toque numa linha para resolver. Medidores e chaves são obrigatórios; o resto não impede de concluir.',
               style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
           const SizedBox(height: 8),
           for (final (n, l) in linhas.indexed) ...[
@@ -152,6 +155,8 @@ extension _VistoriaOrganizar on _VistoriaPageState {
 
   /// Duplicar: só a estrutura (itens em branco) ou com os textos para ajustar.
   Future<void> _duplicarAmbiente(Ambiente a) async {
+    // Ambiente "Chaves" de vistoria antiga não ganha cópia: as chaves ficam num lugar só.
+    if (ehAmbienteChaves(a.nome)) return _avisarAmbienteChaves();
     final comTextos = await showModalBottomSheet<bool>(
       context: context,
       builder: (ctx) => SafeArea(

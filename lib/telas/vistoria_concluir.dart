@@ -101,9 +101,116 @@ extension _VistoriaConcluir on _VistoriaPageState {
     return (await widget.servicos.banco.fotosDoItem(v.itemChaves)).length;
   }
 
-  /// Só os medidores travam (sem eles a vistoria não é enviada). Chaves,
-  /// pendências, sugestões da Nova e endereço são avisos com "Concluir assim
-  /// mesmo" (o que faltou fica registrado e a revisão no painel confere).
+  /// O que falta nas chaves agora (vazio = prontas), para a lista de
+  /// pendências. Na equipe as chaves são do líder: os outros membros não
+  /// dependem delas; concluída ou em ajuste, não cobra mais.
+  List<FaltaChaves> get _faltasChaves {
+    final v = _vistoria;
+    if (v == null || !_podeEditarChaves) return const [];
+    return faltasChaves(v, _marcacoes[v.itemChaves]?.length ?? 0);
+  }
+
+  /// Saída: como as chaves estavam na entrada ("4 · simples e tetra"). Nulo =
+  /// não é saída, ou a origem é uma saída (revistoria), que não compara chaves.
+  String? get _chavesNaEntrada {
+    final r = _resumo;
+    if (!_saida || r == null || r.origem == 'saida' || _vistoria?.tipo == TipoVistoria.revistoria) return null;
+    final desc = r.descricaoChaves;
+    if (r.quantidadeChaves == null) return desc.isEmpty ? 'não informado' : desc;
+    return '${r.quantidadeChaves}${desc.isEmpty ? '' : ' · $desc'}';
+  }
+
+  /// Chaves num lugar só: abre a folha (quantidade, foto e onde estão, ou o
+  /// motivo do "sem chaves") e salva o que foi respondido. Devolve o que ainda
+  /// falta (vazio = prontas), ou nulo se voltou sem salvar.
+  Future<List<FaltaChaves>?> _abrirChaves({bool concluindo = false}) async {
+    final v = _vistoria;
+    if (v == null) return null;
+    final banco = widget.servicos.banco;
+    final fotos = (await banco.fotosDoItem(v.itemChaves)).length;
+    if (!mounted) return null;
+    final r = await showModalBottomSheet<RespostaChaves>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      builder: (_) => ChavesSheet(
+        comChaves: v.comChaves,
+        quantidade: v.quantidadeChaves,
+        descricao: v.descricaoChaves,
+        motivo: v.motivoSemChaves,
+        local: v.localChaves,
+        fotos: fotos,
+        naEntrada: _chavesNaEntrada,
+        rotuloConfirmar: concluindo ? 'Confirmar e concluir' : 'Confirmar',
+        abrirFotos: () => _fotografarChaves(v),
+      ),
+    );
+    if (r == null) return null;
+    await banco.salvarChaves(v.id,
+        comChaves: r.comChaves, quantidade: r.quantidade, descricao: r.descricao, motivo: r.motivo, local: r.local);
+    final faltas = r.faltas((await banco.fotosDoItem(v.itemChaves)).length);
+    await _carregar();
+    if (!concluindo && mounted) {
+      _avisar(faltas.isEmpty
+          ? 'Chaves prontas.'
+          : 'Chaves salvas. ${resumoFaltaChaves(faltas)} Sem isso a vistoria não é concluída.');
+    }
+    return faltas;
+  }
+
+  /// Trava das chaves (como a dos medidores): com chaves, a quantidade, a foto
+  /// e onde estão; sem chaves, o motivo. Devolve a falta tocada, true para
+  /// abrir as chaves, ou nulo/false para voltar.
+  Future<Object?> _avisarFaltaChaves(List<FaltaChaves> faltas) => showDialog<Object>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: Icon(Icons.key_rounded, color: CoresRenova.aviso, size: 40),
+          title: const Text('Faltam dados das chaves'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('A vistoria fica salva, mas só pode ser concluída com as chaves completas. '
+                  'Toque no que falta para resolver:'),
+              const SizedBox(height: 10),
+              for (final f in faltas)
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => Navigator.pop(ctx, f),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Icon(Icons.error_outline_rounded, size: 18, color: CoresRenova.pendente),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(f.descricao, style: const TextStyle(fontWeight: FontWeight.w600))),
+                      Icon(Icons.chevron_right_rounded, size: 20, color: CoresRenova.apagado),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Abrir as chaves')),
+          ],
+        ),
+      );
+
+  /// Chaves editáveis aqui: vistoria em andamento, fora do ajuste, e de quem
+  /// lidera a equipe (ou faz a vistoria sozinho).
+  bool get _podeEditarChaves =>
+      _vistoria?.status == StatusVistoria.emAndamento && !_emAjuste && !(_equipe?.souAjudante ?? false);
+
+  /// Ambiente "Chaves" não existe mais: avisa e (se dá) oferece abrir as chaves.
+  void _avisarAmbienteChaves() {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 6),
+      content: const Text(avisoAmbienteChaves),
+      action: _podeEditarChaves ? SnackBarAction(label: 'Abrir', onPressed: () => _abrirChaves()) : null,
+    ));
+  }
+
+  /// Medidores e chaves travam (sem eles a vistoria não é concluída nem
+  /// enviada). Pendências, sugestões da Nova e endereço são avisos com
+  /// "Concluir assim mesmo" (o que faltou fica registrado e a revisão no painel confere).
   Future<void> _concluir() async {
     final v = _vistoria;
     if (v == null || _concluindo) return;
@@ -127,36 +234,31 @@ extension _VistoriaConcluir on _VistoriaPageState {
     if (lista.isNotEmpty && !await _mostrarPendencias(lista)) return;
     if (!mounted) return;
 
-    // Chaves: pedidas sempre, mas dá para seguir sem foto ou pular (fica como pendência).
-    final fotosChaves = (await widget.servicos.banco.fotosDoItem(v.itemChaves)).length;
-    if (!mounted) return;
-    final chaves = await showModalBottomSheet<RespostaChaves>(
-      context: context,
-      isScrollControlled: true,
-      isDismissible: false,
-      builder: (_) => ChavesSheet(
-        comChaves: v.comChaves,
-        quantidade: v.quantidadeChaves,
-        descricao: v.descricaoChaves,
-        motivo: v.motivoSemChaves,
-        fotos: fotosChaves,
-        abrirFotos: () => _fotografarChaves(v),
-      ),
-    );
-    if (chaves == null) return;
-    if (!chaves.pulada) {
-      await widget.servicos.banco.salvarChaves(v.id,
-          comChaves: chaves.comChaves, quantidade: chaves.quantidade, descricao: chaves.descricao, motivo: chaves.motivo);
+    // Chaves (travam, como os medidores): pedidas sempre. Com chaves: quantidade,
+    // foto e onde estão; sem chaves: o motivo. Tocar no que falta volta às chaves.
+    var faltasCh = await _abrirChaves(concluindo: true);
+    while (faltasCh != null && faltasCh.isNotEmpty) {
+      if (!mounted) return;
+      final escolha = await _avisarFaltaChaves(faltasCh);
+      if (!mounted || (escolha != true && escolha is! FaltaChaves)) return;
+      if (escolha == FaltaChaves.foto) {
+        await _fotografarChaves(v);
+        if (!mounted) return;
+      }
+      faltasCh = await _abrirChaves(concluindo: true);
     }
+    if (faltasCh == null || !mounted) return;
+    final chaves = await widget.servicos.banco.vistoria(v.id);
     // Saída: chaves a menos que na entrada viram pendência (só aviso).
-    final naEntrada = _resumo?.quantidadeChaves;
-    if (_saida && !chaves.pulada && naEntrada != null && (!chaves.comChaves || chaves.quantidade < naEntrada) && mounted) {
+    final naEntrada = _chavesNaEntrada == null ? null : _resumo?.quantidadeChaves;
+    final naSaida = chaves.comChaves == true ? chaves.quantidadeChaves : 0;
+    if (naEntrada != null && naSaida < naEntrada && mounted) {
       final seguir = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           icon: Icon(Icons.key_off_rounded, color: CoresRenova.aviso, size: 40),
           title: const Text('Chaves a menos'),
-          content: Text('Entrada: $naEntrada chaves · Saída: ${chaves.comChaves ? chaves.quantidade : 0}.\n\n'
+          content: Text('Entrada: $naEntrada chaves · Saída: $naSaida.\n\n'
               'Fica registrado como pendência no laudo.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),

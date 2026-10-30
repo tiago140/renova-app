@@ -10,11 +10,18 @@ class NovoAmbiente {
   final String complemento;
   final String observacao;
 
-  const NovoAmbiente(this.tipo, this.modelo, this.complemento, this.observacao);
+  /// Pediu um ambiente para as chaves: não cria, abre as chaves (Geral › Chaves).
+  final bool chaves;
+
+  const NovoAmbiente(this.tipo, this.modelo, this.complemento, this.observacao, {this.chaves = false});
+
+  static const abrirChaves = NovoAmbiente('', ModeloAmbiente.painel, '', '', chaves: true);
 }
 
 /// Adicionar ambiente: 1 toque no nome oficial (numera sozinho: Dormitório 2, 3…);
 /// nome livre só em "Outro"; complemento, observação e modelo opcionais.
+/// Nome de chaves ("Chaves", "Chaves da casa"…) não vira ambiente: avisa e
+/// oferece abrir as chaves, que ficam num lugar só.
 class AdicionarAmbienteSheet extends StatefulWidget {
   /// Tipos que o painel conhece (os extras entram depois da lista oficial).
   final List<String> tipos;
@@ -55,6 +62,11 @@ class _AdicionarAmbienteSheetState extends State<AdicionarAmbienteSheet> {
   void _confirmar() {
     final nome = _nome;
     if (nome == null) return;
+    // Chaves não viram ambiente: volta pedindo para abrir as chaves.
+    if (ehAmbienteChaves(nome)) {
+      Navigator.pop(context, NovoAmbiente.abrirChaves);
+      return;
+    }
     Navigator.pop(context, NovoAmbiente(nome, _modelo, _complemento.text.trim(), _observacao.text.trim()));
   }
 
@@ -69,6 +81,7 @@ class _AdicionarAmbienteSheetState extends State<AdicionarAmbienteSheet> {
     final filtro = semAcento(_busca.text.trim());
     final tipos = _lista.where((t) => semAcento(t).contains(filtro)).toList();
     final nome = _nome;
+    final chaves = nome != null && ehAmbienteChaves(nome);
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
@@ -118,6 +131,17 @@ class _AdicionarAmbienteSheetState extends State<AdicionarAmbienteSheet> {
                   onChanged: (_) => setState(() {}),
                 ),
               ],
+              if (chaves) ...[
+                const SizedBox(height: 8),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.key_rounded, size: 18, color: CoresRenova.pendente),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(avisoAmbienteChaves,
+                        style: TextStyle(color: CoresRenova.pendente, fontWeight: FontWeight.w600, fontSize: 13)),
+                  ),
+                ]),
+              ],
               const SizedBox(height: 8),
               TextButton.icon(
                 onPressed: () => setState(() => _detalhes = !_detalhes),
@@ -138,7 +162,7 @@ class _AdicionarAmbienteSheetState extends State<AdicionarAmbienteSheet> {
               const SizedBox(height: 14),
               FilledButton(
                 onPressed: nome == null ? null : _confirmar,
-                child: Text(nome == null ? 'Escolha o ambiente' : 'Adicionar $nome'),
+                child: Text(nome == null ? 'Escolha o ambiente' : (chaves ? 'Abrir as chaves' : 'Adicionar $nome')),
               ),
             ],
           ),

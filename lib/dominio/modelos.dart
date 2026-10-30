@@ -54,12 +54,17 @@ class Vistoria {
   /// Faxinado para a vistoria? Nulo = não informado.
   final bool? faxinado;
 
-  /// Chaves (obrigatório ao concluir): com chaves (quantidade + descrição + fotos)
-  /// ou sem chaves com o motivo (fechadura com senha, portaria…). Nulo = não informado.
+  /// Chaves (obrigatório ao concluir, ver [faltasDasChaves]): com chaves
+  /// (quantidade, foto e onde estão; a descrição é opcional) ou sem chaves com
+  /// o motivo (fechadura com senha, portaria…). Nulo = não informado.
   final bool? comChaves;
   final int quantidadeChaves;
   final String descricaoChaves;
   final String motivoSemChaves;
+
+  /// Onde as chaves ficaram ("Entregues na imobiliária", "Ficaram no imóvel"…).
+  /// Vazio = não informado (vistorias antigas).
+  final String localChaves;
 
   /// Distância do imóvel quando foi concluída fora do endereço (registro, não trava).
   final double? distanciaConclusao;
@@ -96,6 +101,7 @@ class Vistoria {
     this.quantidadeChaves = 0,
     this.descricaoChaves = '',
     this.motivoSemChaves = '',
+    this.localChaves = '',
     this.distanciaConclusao,
     this.agendaId,
     this.observacoes = '',
@@ -109,6 +115,71 @@ class Vistoria {
   String get itemChaves => 'chaves:$id';
 
   bool get temLocal => latitude != null && longitude != null;
+}
+
+/// Opções rápidas de "Onde estão as chaves" (dá para escrever outra).
+const locaisChaves = [
+  'Entregues na imobiliária',
+  'Ficaram no imóvel',
+  'Com o proprietário',
+  'Com o inquilino',
+  'Em quadro de chaves / portaria',
+];
+
+/// Fotos mínimas das chaves (com chaves) para concluir a vistoria.
+const fotosMinimasChaves = 1;
+
+/// Uma falta das chaves que trava a conclusão. [descricao] vai na lista do que
+/// falta; [curto] entra no "Falta: a quantidade, a foto e onde estão".
+enum FaltaChaves {
+  informar('Chaves: falta dizer se tem chaves (com ou sem)', 'dizer se tem chaves'),
+  quantidade('Chaves: falta a quantidade', 'a quantidade'),
+  foto('Chaves: falta a foto', 'a foto'),
+  local('Chaves: falta dizer onde estão', 'onde estão'),
+  motivo('Chaves: sem chaves, falta o motivo', 'o motivo');
+
+  final String descricao;
+  final String curto;
+  const FaltaChaves(this.descricao, this.curto);
+}
+
+/// Puro: o que falta nas chaves para concluir (vazio = pronto). Com chaves:
+/// quantidade (> 0), ao menos 1 foto e onde estão. Sem chaves: o motivo.
+/// Nulo = ainda não respondeu se tem chaves.
+List<FaltaChaves> faltasDasChaves({
+  required bool? comChaves,
+  int quantidade = 0,
+  int fotos = 0,
+  String local = '',
+  String motivo = '',
+}) {
+  if (comChaves == null) return const [FaltaChaves.informar];
+  if (!comChaves) return [if (motivo.trim().isEmpty) FaltaChaves.motivo];
+  return [
+    if (quantidade <= 0) FaltaChaves.quantidade,
+    if (fotos < fotosMinimasChaves) FaltaChaves.foto,
+    if (local.trim().isEmpty) FaltaChaves.local,
+  ];
+}
+
+/// O mesmo que [faltasDasChaves], com o que está salvo na vistoria e as
+/// [fotos] do item das chaves ([Vistoria.itemChaves]).
+List<FaltaChaves> faltasChaves(Vistoria v, int fotos) => faltasDasChaves(
+      comChaves: v.comChaves,
+      quantidade: v.quantidadeChaves,
+      fotos: fotos,
+      local: v.localChaves,
+      motivo: v.motivoSemChaves,
+    );
+
+/// Puro: "Falta: a quantidade, a foto e onde estão." (vazio = nada falta).
+String resumoFaltaChaves(List<FaltaChaves> faltas) {
+  if (faltas.isEmpty) return '';
+  final partes = [for (final f in faltas) f.curto];
+  final texto = partes.length == 1
+      ? partes.single
+      : '${partes.sublist(0, partes.length - 1).join(', ')} e ${partes.last}';
+  return 'Falta: $texto.';
 }
 
 class Ambiente {

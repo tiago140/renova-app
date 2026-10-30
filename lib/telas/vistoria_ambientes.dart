@@ -13,7 +13,16 @@ extension _VistoriaAmbientes on _VistoriaPageState {
       isScrollControlled: true,
       builder: (_) => AdicionarAmbienteSheet(tipos: widget.servicos.modelos.tiposDeAmbiente),
     );
-    if (novo == null) return;
+    if (novo == null || !mounted) return;
+    // As chaves não viram ambiente: ficam num lugar só (Geral › Chaves).
+    if (novo.chaves || ehAmbienteChaves(novo.tipo)) {
+      if (novo.chaves && _podeEditarChaves) {
+        await _abrirChaves();
+      } else {
+        _avisarAmbienteChaves();
+      }
+      return;
+    }
     final a = await widget.servicos.banco.adicionarAmbiente(
       vistoriaId: widget.vistoriaId,
       tipo: novo.tipo,
@@ -579,6 +588,10 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                   Text(a.titulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   Text('$prontos de ${todos.length} ${_saida ? 'verificados' : 'itens prontos'} · $fotos fotos',
                       style: TextStyle(color: CoresRenova.apagado, fontSize: 12)),
+                  // Vistoria antiga com ambiente "Chaves": o que vale agora é Geral › Chaves.
+                  if (ehAmbienteChaves(a.nome))
+                    Text('As chaves agora ficam em Geral › Chaves',
+                        style: TextStyle(color: CoresRenova.aviso, fontSize: 12, fontWeight: FontWeight.w600)),
                   ?_legendaDono(a),
                 ]),
               ),

@@ -25,7 +25,7 @@ class Banco implements RegistroFotos {
     caminho ??= p.join(await getDatabasesPath(), 'renova_vistoria.db');
     final db = await openDatabase(
       caminho,
-      version: 12,
+      version: 13,
       onCreate: (db, _) async {
         await _criarV1(db);
         await _migrarV2(db);
@@ -39,6 +39,7 @@ class Banco implements RegistroFotos {
         await _migrarV10(db);
         await _migrarV11(db);
         await _migrarV12(db);
+        await _migrarV13(db);
       },
       onUpgrade: (db, de, _) async {
         if (de < 2) await _migrarV2(db);
@@ -52,6 +53,7 @@ class Banco implements RegistroFotos {
         if (de < 10) await _migrarV10(db);
         if (de < 11) await _migrarV11(db);
         if (de < 12) await _migrarV12(db);
+        if (de < 13) await _migrarV13(db);
       },
     );
     return Banco._(db);
@@ -304,6 +306,20 @@ class Banco implements RegistroFotos {
     }
   }
 
+  /// v13: onde estão as chaves (imobiliária, no imóvel, com o proprietário…).
+  /// Vazio = não informado (vistorias antigas; fica fora do snapshot). Banco
+  /// sem a tabela (só nos testes) fica como está.
+  static Future<void> _migrarV13(Database db) async {
+    final tabelas = {
+      for (final t in await db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'")) t['name'],
+    };
+    if (!tabelas.contains('vistoria')) return;
+    final colunas = {for (final c in await db.rawQuery('PRAGMA table_info(vistoria)')) c['name']};
+    if (!colunas.contains('local_chaves')) {
+      await db.execute("ALTER TABLE vistoria ADD COLUMN local_chaves TEXT NOT NULL DEFAULT ''");
+    }
+  }
+
   // ---------- Vistorias ----------
 
   Future<Vistoria?> vistoriaDaAgenda(String agendaId) async {
@@ -414,10 +430,20 @@ class Banco implements RegistroFotos {
         whereArgs: [id],
       );
 
-  Future<void> salvarChaves(String id, {required bool comChaves, int quantidade = 0, String descricao = '', String motivo = ''}) =>
+  /// Chaves num lugar só: com chaves (quantidade, descrição e [local] = onde
+  /// estão) ou sem chaves ([motivo]). O motivo só vale sem chaves e o local só
+  /// com chaves (trocou: o outro some do laudo).
+  Future<void> salvarChaves(String id,
+          {required bool comChaves, int quantidade = 0, String descricao = '', String motivo = '', String local = ''}) =>
       db.update(
         'vistoria',
-        {'com_chaves': comChaves ? 1 : 0, 'qtd_chaves': quantidade, 'desc_chaves': descricao, 'motivo_sem_chaves': motivo},
+        {
+          'com_chaves': comChaves ? 1 : 0,
+          'qtd_chaves': comChaves ? quantidade : 0,
+          'desc_chaves': descricao.trim(),
+          'motivo_sem_chaves': comChaves ? '' : motivo.trim(),
+          'local_chaves': comChaves ? local.trim() : '',
+        },
         where: 'id = ?',
         whereArgs: [id],
       );
@@ -457,6 +483,7 @@ class Banco implements RegistroFotos {
       quantidadeChaves: (l['qtd_chaves'] as int?) ?? 0,
       descricaoChaves: (l['desc_chaves'] as String?) ?? '',
       motivoSemChaves: (l['motivo_sem_chaves'] as String?) ?? '',
+      localChaves: (l['local_chaves'] as String?) ?? '',
       distanciaConclusao: (l['distancia_conclusao'] as num?)?.toDouble(),
       agendaId: l['agenda_id'] as String?,
       observacoes: (l['observacoes'] as String?) ?? '',

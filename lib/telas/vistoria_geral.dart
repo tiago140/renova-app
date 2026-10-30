@@ -409,21 +409,11 @@ extension _VistoriaGeral on _VistoriaPageState {
             _carregar();
           },
         ))),
-        if (_saida && _resumo != null) ...[
-          const SizedBox(height: 6),
-          Cartao(
-            child: Row(children: [
-              const Icon(Icons.key_rounded, color: CoresRenova.laranja),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                    _resumo!.quantidadeChaves == null
-                        ? 'Chaves na entrada: ${_resumo!.descricaoChaves.isEmpty ? 'não informado' : _resumo!.descricaoChaves}'
-                        : 'Chaves na entrada: ${_resumo!.quantidadeChaves}${_resumo!.descricaoChaves.isEmpty ? '' : ' · ${_resumo!.descricaoChaves}'}',
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
-              ),
-            ]),
-          ),
+        // Chaves num lugar só (na equipe, com o líder).
+        if (!(_equipe?.souAjudante ?? false)) ...[
+          const SizedBox(height: 16),
+          const Rotulo('Chaves'),
+          _cartaoChaves(v),
         ],
         const SizedBox(height: 16),
         _historico(v),
@@ -494,6 +484,50 @@ extension _VistoriaGeral on _VistoriaPageState {
     );
   }
 
+  /// Chaves num lugar só: com chaves (quantidade, fotos e onde estão) ou sem
+  /// chaves (o motivo), o que falta e, na saída, como estavam na entrada.
+  /// Tocar abre as chaves (só com a vistoria em andamento).
+  Widget _cartaoChaves(Vistoria v) {
+    final fotos = _marcacoes[v.itemChaves]?.length ?? 0;
+    final faltas = faltasChaves(v, fotos);
+    final pronto = faltas.isEmpty;
+    // Concluída (ou em ajuste) fica como foi enviada: só mostra, sem cobrar.
+    final editar = _podeEditarChaves;
+    final cobrar = !pronto && v.status == StatusVistoria.emAndamento;
+    final qtd = v.quantidadeChaves;
+    final estado = switch (v.comChaves) {
+      null => 'Ainda não informado',
+      false => 'Sem chaves${v.motivoSemChaves.isEmpty ? '' : ' · ${v.motivoSemChaves}'}',
+      true => [
+          '$qtd ${qtd == 1 ? 'chave' : 'chaves'}',
+          if (v.descricaoChaves.isNotEmpty) v.descricaoChaves,
+          if (v.localChaves.isNotEmpty) v.localChaves,
+          '$fotos ${fotos == 1 ? 'foto' : 'fotos'}',
+        ].join(' · '),
+    };
+    final entrada = _chavesNaEntrada;
+    return Cartao(
+      cor: cobrar ? Color.alphaBlend(CoresRenova.laranja.withValues(alpha: 0.07), CoresRenova.painel) : null,
+      aoTocar: editar ? () => _abrirChaves() : null,
+      padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+      child: Row(children: [
+        Icon(pronto ? Icons.check_circle_rounded : Icons.key_rounded, color: pronto ? CoresRenova.ok : CoresRenova.laranja),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(estado, style: const TextStyle(fontWeight: FontWeight.w600)),
+            if (entrada != null)
+              Text('Na entrada: $entrada', style: TextStyle(fontSize: 12.5, color: CoresRenova.azul)),
+            if (cobrar)
+              Text('${resumoFaltaChaves(faltas)} Obrigatório para concluir.',
+                  style: TextStyle(fontSize: 12.5, color: CoresRenova.pendente, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+        if (editar) Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
+      ]),
+    );
+  }
+
   /// Fim da aba Geral: resumo do que falta e "deslize para concluir".
   Widget _finalizar(Vistoria v) {
     final concluida = v.status != StatusVistoria.emAndamento;
@@ -514,7 +548,7 @@ extension _VistoriaGeral on _VistoriaPageState {
               : !_medidoresOk
                   ? 'Faltam dados dos medidores (fotos, nº ou leitura): sem eles a vistoria não pode ser enviada.'
                   : lista.isEmpty
-                      ? 'Tudo pronto. Depois de concluir, as chaves são pedidas.'
+                      ? 'Tudo pronto. Ao concluir, confirme as chaves (quantidade, foto e onde estão).'
                       : '${lista.length} ${lista.length == 1 ? 'ponto para conferir' : 'pontos para conferir'} — dá para concluir assim mesmo.',
           style: TextStyle(color: lista.isEmpty && _medidoresOk ? CoresRenova.ok : CoresRenova.apagado, fontSize: 13),
         ),
