@@ -10,6 +10,7 @@ import '../dados/cofre_fotos.dart';
 import '../dados/escolha_camera.dart';
 import '../dados/processador_foto.dart';
 import '../dominio/conferencia.dart';
+import '../dominio/tremida.dart';
 import '../main.dart';
 import '../tema.dart';
 import 'fotos_item_page.dart';
@@ -186,10 +187,15 @@ class _PonteCameraPageState extends State<PonteCameraPage> {
       );
       // O temporário da câmera (pasta privada do app) só sai depois de guardado.
       File(caminho).delete().ignore();
+      // Foto tremida: aqui só avisa. Quem dispara é o app de câmera do celular,
+      // com o Renova por trás, e o Android não manda giroscópio/acelerômetro a
+      // app em segundo plano: sem o movimento do disparo, pouca nitidez pode ser
+      // só uma parede lisa. A recusa fica na câmera do app, que mede o movimento.
+      final decisao = decidirTremida(nitidez: proc.nitidez);
       if (mounted) {
         setState(() {
           _fotos = acrescentarFoto(_fotos, foto);
-          if (fotoTalvezTremida(proc.nitidez)) _avisoFoto = 'A última foto pode ter saído tremida. Se quiser, tire outra.';
+          if (decisao == DecisaoTremida.avisar) _avisoFoto = 'A última foto pode ter saído tremida. Se quiser, tire outra.';
         });
       }
       _agrupamento = _agrupamento

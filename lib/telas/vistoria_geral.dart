@@ -90,38 +90,71 @@ class _MedidorCard extends StatefulWidget {
   /// Saída: o medidor como estava na entrada (para comparar a leitura).
   final MedidorEntrada? entrada;
 
+  /// Mostra o que falta em todos os campos (tentou concluir ou veio de uma pendência).
+  final bool mostrarErros;
+
   const _MedidorCard(
-      {super.key, required this.medidor, required this.fotos, required this.aoMudar, required this.aoFotografar, this.entrada});
+      {super.key,
+      required this.medidor,
+      required this.fotos,
+      required this.aoMudar,
+      required this.aoFotografar,
+      this.entrada,
+      this.mostrarErros = false});
 
   @override
   State<_MedidorCard> createState() => _MedidorCardState();
 }
 
 class _MedidorCardState extends State<_MedidorCard> {
+  /// Motivos comuns do "Sem acesso" (um toque); dá para escrever outro.
+  static const _motivos = ['Caixa ou porta trancada', 'Visor ilegível ou apagado', 'Fora do imóvel, sem acesso'];
+
   late final _numero = TextEditingController(text: widget.medidor.numero);
   late final _leitura = TextEditingController(text: widget.medidor.leitura);
+  late final _motivo = TextEditingController(text: widget.medidor.motivoSemAcesso);
+
+  /// O vistoriador já mexeu no campo (só então aparece o "Obrigatório").
+  bool _tocouNumero = false, _tocouLeitura = false, _tocouMotivo = false;
 
   @override
   void dispose() {
     _numero.dispose();
     _leitura.dispose();
+    _motivo.dispose();
     super.dispose();
   }
 
-  Medidor _com({bool? ligado, bool limparLigado = false, bool? naoPossui}) => Medidor(
+  Medidor _com({bool? ligado, bool limparLigado = false, bool? naoPossui, bool? semAcesso}) => Medidor(
         vistoriaId: widget.medidor.vistoriaId,
         tipo: widget.medidor.tipo,
         ligado: limparLigado ? null : (ligado ?? widget.medidor.ligado),
         numero: _numero.text.trim(),
         leitura: _leitura.text.trim(),
         naoPossui: naoPossui ?? widget.medidor.naoPossui,
+        semAcesso: semAcesso ?? widget.medidor.semAcesso,
+        motivoSemAcesso: _motivo.text.trim(),
       );
+
+  /// Salva o que foi digitado; o campo vazio passa a mostrar "Obrigatório".
+  void _salvarCampo({bool numero = false, bool leitura = false, bool motivo = false}) {
+    setState(() {
+      _tocouNumero |= numero;
+      _tocouLeitura |= leitura;
+      _tocouMotivo |= motivo;
+    });
+    widget.aoMudar(_com());
+  }
 
   /// "Entrada: 1.234 · Saída: 1.398 · consumo 164".
   Widget _comparacaoEntrada(MedidorEntrada e, Medidor m) {
     final c = consumo(e.leitura, m.leitura);
     final partes = [
-      e.naoPossui ? 'Entrada: não possui' : 'Entrada: ${e.leitura.isEmpty ? 'sem leitura' : e.leitura}',
+      e.naoPossui
+          ? 'Entrada: não possui'
+          : e.semAcesso
+              ? 'Entrada: sem acesso'
+              : 'Entrada: ${e.leitura.isEmpty ? 'sem leitura' : e.leitura}',
       if (m.leitura.isNotEmpty) 'Saída: ${m.leitura}',
       if (c != null) 'consumo ${c == c.roundToDouble() ? c.toInt() : c.toStringAsFixed(1)}',
     ];
@@ -148,7 +181,16 @@ class _MedidorCardState extends State<_MedidorCard> {
       TipoMedidor.agua => Icons.water_drop_rounded,
       TipoMedidor.gas => Icons.local_fire_department_rounded,
     };
-    final pronto = m.naoPossui || widget.fotos >= 2;
+    final fotosOk = m.naoPossui || widget.fotos >= fotosMinimasMedidor;
+    final resumo = resumoFaltaMedidor(m, widget.fotos);
+    final pronto = resumo == null;
+    // Nº e leitura: obrigatórios, salvo "Sem acesso" (aí vale o motivo).
+    final obrigatorio = !m.semAcesso;
+    final erroNumero = obrigatorio && (_tocouNumero || widget.mostrarErros) ? erroNumeroMedidor(_numero.text) : null;
+    final erroLeitura = obrigatorio && (_tocouLeitura || widget.mostrarErros) ? erroLeituraMedidor(_leitura.text) : null;
+    final faltaDado = obrigatorio && (erroNumeroMedidor(m.numero) != null || erroLeituraMedidor(m.leitura) != null);
+    final faltaMotivo = m.semAcesso && _motivo.text.trim().isEmpty;
+    final numeroEntrada = widget.entrada?.numero ?? '';
     return Cartao(
       cor: pronto ? CoresRenova.painel : Color.alphaBlend(CoresRenova.laranja.withValues(alpha: 0.07), CoresRenova.painel),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -157,9 +199,13 @@ class _MedidorCardState extends State<_MedidorCard> {
           const SizedBox(width: 8),
           Expanded(child: Text(rotuloMedidor(m.tipo), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
           Selo(
-            m.naoPossui ? 'NÃO POSSUI' : 'FOTOS ${widget.fotos}/2',
+            m.naoPossui
+                ? 'NÃO POSSUI'
+                : !fotosOk || resumo == null
+                    ? (pronto && m.semAcesso ? 'SEM ACESSO' : 'FOTOS ${widget.fotos}/$fotosMinimasMedidor')
+                    : resumo.toUpperCase(),
             cor: pronto ? CoresRenova.ok : CoresRenova.pendente,
-            icone: pronto ? Icons.check_rounded : Icons.photo_camera_rounded,
+            icone: pronto ? Icons.check_rounded : (fotosOk ? Icons.edit_note_rounded : Icons.photo_camera_rounded),
           ),
         ]),
         if (widget.entrada case final e?) _comparacaoEntrada(e, m),
@@ -178,18 +224,26 @@ class _MedidorCardState extends State<_MedidorCard> {
             label: const Text('Não possui'),
             selected: m.naoPossui,
             showCheckmark: false,
-            onSelected: (_) => widget.aoMudar(_com(naoPossui: !m.naoPossui, limparLigado: true)),
+            // "Não possui" dispensa tudo: o "Sem acesso" não faz sentido junto.
+            onSelected: (_) => widget.aoMudar(_com(naoPossui: !m.naoPossui, limparLigado: true, semAcesso: false)),
           ),
         ]),
         if (!m.naoPossui) ...[
           const SizedBox(height: 12),
-          Row(children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: TextField(
                 controller: _numero,
-                decoration: const InputDecoration(labelText: 'Nº do medidor'),
-                onEditingComplete: () => widget.aoMudar(_com()),
-                onTapOutside: (_) => widget.aoMudar(_com()),
+                textCapitalization: TextCapitalization.characters,
+                decoration: InputDecoration(
+                  labelText: obrigatorio ? 'Nº do medidor *' : 'Nº do medidor',
+                  hintText: numeroEntrada.isNotEmpty ? 'Entrada: $numeroEntrada' : (obrigatorio ? 'Obrigatório' : 'Se der para ver'),
+                  errorText: erroNumero,
+                  errorMaxLines: 2,
+                ),
+                onChanged: (_) => setState(() {}),
+                onEditingComplete: () => _salvarCampo(numero: true),
+                onTapOutside: (_) => _salvarCampo(numero: true),
               ),
             ),
             const SizedBox(width: 10),
@@ -197,16 +251,66 @@ class _MedidorCardState extends State<_MedidorCard> {
               child: TextField(
                 controller: _leitura,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Leitura'),
-                onEditingComplete: () => widget.aoMudar(_com()),
-                onTapOutside: (_) => widget.aoMudar(_com()),
+                decoration: InputDecoration(
+                  labelText: obrigatorio ? 'Leitura *' : 'Leitura',
+                  hintText: obrigatorio ? 'Obrigatória' : 'Se der para ver',
+                  errorText: erroLeitura,
+                  errorMaxLines: 2,
+                ),
+                onChanged: (_) => setState(() {}),
+                onEditingComplete: () => _salvarCampo(leitura: true),
+                onTapOutside: (_) => _salvarCampo(leitura: true),
               ),
             ),
           ]),
+          if (faltaDado)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text('Nº e leitura são obrigatórios. Não dá para ler? Marque "Sem acesso" e diga o motivo.',
+                  style: TextStyle(color: CoresRenova.apagado, fontSize: 12.5)),
+            ),
+          const SizedBox(height: 8),
+          FilterChip(
+            avatar: Icon(Icons.lock_outline_rounded, size: 18, color: m.semAcesso ? Colors.white : CoresRenova.tinta),
+            label: const Text('Sem acesso ao medidor'),
+            selected: m.semAcesso,
+            showCheckmark: false,
+            onSelected: (v) {
+              if (v) setState(() => _tocouMotivo = false);
+              widget.aoMudar(_com(semAcesso: v));
+            },
+          ),
+          if (m.semAcesso) ...[
+            const SizedBox(height: 8),
+            const Rotulo('Motivo (obrigatório)'),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final mot in _motivos)
+                ChoiceChip(
+                  label: Text(mot),
+                  selected: _motivo.text.trim() == mot,
+                  showCheckmark: false,
+                  onSelected: (_) {
+                    _motivo.text = mot;
+                    _salvarCampo(motivo: true);
+                  },
+                ),
+            ]),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _motivo,
+              decoration: InputDecoration(
+                hintText: 'Ou escreva o motivo',
+                errorText: faltaMotivo && (_tocouMotivo || widget.mostrarErros) ? 'Escreva o motivo do "Sem acesso"' : null,
+              ),
+              onChanged: (_) => setState(() {}),
+              onEditingComplete: () => _salvarCampo(motivo: true),
+              onTapOutside: (_) => _salvarCampo(motivo: true),
+            ),
+          ],
           const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
-            child: pronto
+            child: fotosOk
                 ? OutlinedButton.icon(
                     onPressed: widget.aoFotografar,
                     icon: const Icon(Icons.photo_library_rounded),
@@ -215,7 +319,7 @@ class _MedidorCardState extends State<_MedidorCard> {
                 : FilledButton.icon(
                     onPressed: widget.aoFotografar,
                     icon: const Icon(Icons.photo_camera_rounded),
-                    label: Text('Fotografar (faltam ${2 - widget.fotos})'),
+                    label: Text('Fotografar (faltam ${fotosMinimasMedidor - widget.fotos})'),
                   ),
           ),
         ],
@@ -237,6 +341,7 @@ extension _VistoriaGeral on _VistoriaPageState {
           ]),
         );
     return ListView(
+      controller: _rolagemGeral,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
       children: [
         Cartao(
@@ -264,12 +369,15 @@ extension _VistoriaGeral on _VistoriaPageState {
         const SizedBox(height: 10),
         for (final m in _medidores)
           Padding(
+            // Chave para uma pendência do medidor rolar a tela até ele.
+            key: _chavesMedidor[m.tipo],
             padding: const EdgeInsets.only(bottom: 10),
             child: AbsorbPointer(absorbing: _emAjuste, child: Opacity(opacity: _emAjuste ? 0.55 : 1, child: _MedidorCard(
               key: ValueKey(m.tipo),
               medidor: m,
               entrada: _resumo?.medidor(m.tipo),
               fotos: _marcacoes[m.itemId]?.length ?? 0,
+              mostrarErros: _destacarMedidores,
               aoMudar: (novo) async {
                 await widget.servicos.banco.salvarMedidor(novo);
                 _carregar();
@@ -325,8 +433,9 @@ extension _VistoriaGeral on _VistoriaPageState {
     );
   }
 
-  /// Quadro dos medidores no topo da aba Geral: um selo por medidor (fotos ou
-  /// "Não possui") e, na etapa obrigatória, o que falta para abrir os ambientes.
+  /// Quadro dos medidores no topo da aba Geral: um selo por medidor (fotos, nº
+  /// e leitura, "Não possui" ou "Sem acesso") e, na etapa obrigatória, o que
+  /// falta para abrir os ambientes. Tocar num selo leva ao medidor.
   Widget _quadroMedidores() {
     final etapa = _etapaMedidores;
     final pronto = _faltasMedidores.isEmpty;
@@ -346,8 +455,8 @@ extension _VistoriaGeral on _VistoriaPageState {
         Text(
           pronto
               ? 'Medidores prontos.'
-              : 'Obrigatório: 2 fotos de cada medidor (ou marque "Não possui"). '
-                  '${etapa ? 'Depois disso os ambientes abrem.' : 'Sem elas a vistoria não é enviada.'}',
+              : 'Obrigatório em cada medidor: 2 fotos, o nº e a leitura (ou marque "Não possui"). '
+                  '${etapa ? 'Depois disso os ambientes abrem.' : 'Sem isso a vistoria não é enviada.'}',
           style: TextStyle(color: CoresRenova.apagado, fontSize: 12.5),
         ),
         const SizedBox(height: 8),
@@ -355,11 +464,19 @@ extension _VistoriaGeral on _VistoriaPageState {
           for (final m in _medidores)
             () {
               final n = _marcacoes[m.itemId]?.length ?? 0;
-              final ok = m.naoPossui || n >= fotosMinimasMedidor;
-              return Selo(
-                  '${rotuloMedidor(m.tipo)} · ${m.naoPossui ? 'não possui' : '$n/$fotosMinimasMedidor fotos'}',
-                  cor: ok ? CoresRenova.ok : CoresRenova.laranja,
-                  icone: ok ? Icons.check_rounded : Icons.photo_camera_outlined);
+              final falta = resumoFaltaMedidor(m, n);
+              final ok = falta == null;
+              final texto = m.naoPossui
+                  ? 'não possui'
+                  : falta ?? (m.semAcesso ? 'sem acesso' : '$n/$fotosMinimasMedidor fotos');
+              return GestureDetector(
+                onTap: () => _irAoMedidor(m.tipo),
+                child: Selo('${rotuloMedidor(m.tipo)} · $texto',
+                    cor: ok ? CoresRenova.ok : CoresRenova.laranja,
+                    icone: ok
+                        ? Icons.check_rounded
+                        : (n < fotosMinimasMedidor ? Icons.photo_camera_outlined : Icons.edit_note_rounded)),
+              );
             }(),
         ]),
         if (pronto && _vistoria?.status == StatusVistoria.emAndamento && !_emAjuste) ...[
@@ -395,7 +512,7 @@ extension _VistoriaGeral on _VistoriaPageState {
               : concluida
               ? 'Vistoria concluída.'
               : !_medidoresOk
-                  ? 'Faltam as fotos dos medidores: sem elas a vistoria não pode ser enviada.'
+                  ? 'Faltam dados dos medidores (fotos, nº ou leitura): sem eles a vistoria não pode ser enviada.'
                   : lista.isEmpty
                       ? 'Tudo pronto. Depois de concluir, as chaves são pedidas.'
                       : '${lista.length} ${lista.length == 1 ? 'ponto para conferir' : 'pontos para conferir'} — dá para concluir assim mesmo.',
@@ -429,26 +546,26 @@ extension _VistoriaGeral on _VistoriaPageState {
   }
 
   /// Lembrete dos medidores no topo dos ambientes (só aviso: os ambientes
-  /// seguem liberados; um toque leva para as fotos dos medidores).
+  /// seguem liberados; um toque leva ao primeiro medidor que falta).
   Widget _lembreteMedidores() {
-    final faltam = [
+    final pendentes = [
       for (final m in _medidores)
-        if (!m.naoPossui && (_marcacoes[m.itemId]?.length ?? 0) < 2)
-          '${rotuloMedidor(m.tipo)} ${(_marcacoes[m.itemId]?.length ?? 0)}/2',
+        if (resumoFaltaMedidor(m, _marcacoes[m.itemId]?.length ?? 0) case final falta?) (m.tipo, falta),
     ];
+    final faltam = [for (final (tipo, falta) in pendentes) '${rotuloMedidor(tipo)}: $falta'];
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Cartao(
         cor: Color.alphaBlend(CoresRenova.laranja.withValues(alpha: 0.08), CoresRenova.painel),
         padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-        aoTocar: () => _atualizar(() => _abaGeral = true),
+        aoTocar: () => _irAoMedidor(pendentes.firstOrNull?.$1),
         child: Row(children: [
           const Icon(Icons.speed_rounded, color: CoresRenova.laranja),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Faltam fotos dos medidores', style: TextStyle(fontWeight: FontWeight.w700)),
-              Text('${faltam.join(' · ')} — obrigatórias para enviar.',
+              const Text('Faltam dados dos medidores', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text('${faltam.join(' · ')} — obrigatório para enviar.',
                   style: TextStyle(color: CoresRenova.apagado, fontSize: 12.5)),
             ]),
           ),

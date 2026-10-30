@@ -72,10 +72,17 @@ Future<Map<String, Object?>> exportarVistoria(Banco banco, String vistoriaId) as
     'vistoria': Map<String, Object?>.of(v.first)..removeWhere((k, valor) => k == 'codigo_rv' && valor == null),
     'ambientes': [for (final l in ambientes) Map<String, Object?>.of(l)],
     'itens': [for (final l in itens) Map<String, Object?>.of(l)],
-    'medidores': [for (final l in medidores) Map<String, Object?>.of(l)],
+    'medidores': [for (final l in medidores) medidorParaSnapshot(l)],
     'fotos': [for (final l in fotos) _fotoParaSnapshot(l)],
   };
 }
+
+/// Puro (testável): medidor no snapshot. `sem_acesso` (1) e
+/// `motivo_sem_acesso` só vão quando o vistoriador marcou "Sem acesso": o
+/// medidor normal sai como antes (vistorias antigas mantêm o mesmo hash).
+Map<String, Object?> medidorParaSnapshot(Map<String, Object?> l) => Map<String, Object?>.of(l)
+  ..removeWhere((k, v) =>
+      (k == 'sem_acesso' && (v == null || v == 0)) || (k == 'motivo_sem_acesso' && (v == null || v == '')));
 
 /// Caminho do celular não serve em outro aparelho; "enviada_em" muda a cada
 /// foto confirmada e faria o snapshot ser reenviado à toa.

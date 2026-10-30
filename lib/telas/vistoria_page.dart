@@ -87,6 +87,13 @@ class _VistoriaPageState extends State<VistoriaPage> {
   bool _jaAbriu = false;
   Timer? _relogio;
 
+  /// Aba Geral: rolagem e a chave de cada medidor (uma pendência leva até ele).
+  final _rolagemGeral = ScrollController();
+  final _chavesMedidor = {for (final t in TipoMedidor.values) t: GlobalKey()};
+
+  /// Mostra o que falta nos campos dos medidores (tentou concluir sem eles).
+  bool _destacarMedidores = false;
+
   /// Vistoria em equipe (null = um vistoriador só). Ver vistoria_equipe.dart.
   EquipeLocal? _equipe;
   bool _equipeOnline = true;
@@ -109,6 +116,7 @@ class _VistoriaPageState extends State<VistoriaPage> {
   void dispose() {
     _relogio?.cancel();
     _relogioEquipe?.cancel();
+    _rolagemGeral.dispose();
     super.dispose();
   }
 

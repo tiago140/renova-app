@@ -3,12 +3,13 @@ part of 'vistoria_page.dart';
 // Concluir a vistoria: medidores, chaves, pendências e GPS.
 
 extension _VistoriaConcluir on _VistoriaPageState {
-  /// Medidores prontos: 2 fotos de cada, ou "não possui" (comum no gás).
+  /// Medidores prontos: 2 fotos, o nº e a leitura de cada (ou o motivo do
+  /// "Sem acesso"), ou "não possui" (comum no gás).
   bool get _medidoresOk =>
       // Equipe: medidores são do líder; os outros membros não dependem deles.
       (_equipe?.souAjudante ?? false) || _faltasMedidores.isEmpty;
 
-  List<String> get _faltasMedidores => faltasMedidores(_medidores, (id) => _marcacoes[id]?.length ?? 0);
+  List<FaltaMedidor> get _faltasMedidores => faltasDosMedidores(_medidores, (id) => _marcacoes[id]?.length ?? 0);
 
   /// Etapa obrigatória ao abrir (regra de 27/10): enquanto faltarem os medidores,
   /// a vistoria em andamento fica na aba Geral e os ambientes esperam.
@@ -18,7 +19,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
   void _irParaAmbientes([VoidCallback? junto]) {
     if (_etapaMedidores) {
       _atualizar(() => _abaGeral = true);
-      _avisar('Primeiro os medidores: 2 fotos de cada (ou "Não possui"). Depois os ambientes abrem.');
+      _avisar('Primeiro os medidores: 2 fotos, o nº e a leitura de cada (ou "Não possui"). Depois os ambientes abrem.');
       return;
     }
     _atualizar(() {
@@ -27,33 +28,67 @@ extension _VistoriaConcluir on _VistoriaPageState {
     });
   }
 
-  /// Trava do envio: sem as fotos dos medidores a vistoria não é concluída
-  /// (e por isso não é enviada). Todo o resto da vistoria continua liberado.
-  Future<void> _avisarFaltaMedidores(List<String> faltas) async {
-    final irAosMedidores = await showDialog<bool>(
+  /// Trava do envio: sem os medidores completos (2 fotos, nº e leitura, ou o
+  /// motivo do "Sem acesso") a vistoria não é concluída (e por isso não é
+  /// enviada). Todo o resto da vistoria continua liberado. Tocar numa linha
+  /// leva direto ao medidor.
+  Future<void> _avisarFaltaMedidores(List<FaltaMedidor> faltas) async {
+    final escolha = await showDialog<Object>(
       context: context,
       builder: (ctx) => AlertDialog(
         icon: Icon(Icons.speed_rounded, color: CoresRenova.aviso, size: 40),
-        title: const Text('Faltam as fotos dos medidores'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('A vistoria fica salva, mas só pode ser enviada com os medidores. Falta:'),
-          const SizedBox(height: 10),
-          for (final f in faltas)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('•  '),
-                Expanded(child: Text(f, style: const TextStyle(fontWeight: FontWeight.w600))),
-              ]),
-            ),
-        ]),
+        title: const Text('Faltam dados dos medidores'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('A vistoria fica salva, mas só pode ser enviada com os medidores completos. '
+                'Toque no que falta para resolver:'),
+            const SizedBox(height: 10),
+            for (final f in faltas)
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => Navigator.pop(ctx, f),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(Icons.error_outline_rounded, size: 18, color: CoresRenova.pendente),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(f.descricao, style: const TextStyle(fontWeight: FontWeight.w600))),
+                    Icon(Icons.chevron_right_rounded, size: 20, color: CoresRenova.apagado),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ir aos medidores')),
         ],
       ),
     );
-    if (irAosMedidores == true && mounted) _atualizar(() => _abaGeral = true);
+    if (!mounted) return;
+    if (escolha is FaltaMedidor) {
+      await _irAoMedidor(escolha.tipo);
+    } else if (escolha == true) {
+      await _irAoMedidor(faltas.firstOrNull?.tipo);
+    }
+  }
+
+  /// Abre a aba Geral no medidor [tipo] (nulo = no quadro dos medidores) e
+  /// passa a mostrar o que falta em cada campo.
+  Future<void> _irAoMedidor(TipoMedidor? tipo) async {
+    _atualizar(() {
+      _abaGeral = true;
+      _destacarMedidores = true;
+    });
+    await WidgetsBinding.instance.endOfFrame;
+    // Os medidores ficam no topo da aba: sobe primeiro (o cartão pode nem estar montado).
+    if (!mounted || !_rolagemGeral.hasClients) return;
+    _rolagemGeral.jumpTo(0);
+    if (tipo == null) return;
+    await WidgetsBinding.instance.endOfFrame;
+    final alvo = _chavesMedidor[tipo]?.currentContext;
+    if (alvo == null || !alvo.mounted) return;
+    await Scrollable.ensureVisible(alvo, duration: const Duration(milliseconds: 300), alignment: 0.05);
   }
 
   Future<int> _fotografarChaves(Vistoria v) async {

@@ -17,6 +17,7 @@ import '../dados/retorno_camera.dart';
 import '../dominio/conferencia.dart';
 import '../dominio/lentes.dart';
 import '../dominio/orientacao.dart';
+import '../dominio/tremida.dart';
 import '../main.dart';
 import '../tema.dart';
 import 'fotos_item_page.dart';
@@ -170,6 +171,10 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   /// Ligado por padrão; em celular antigo e fraco fica sempre ligado.
   bool _estabilizador = true;
   final _detector = detectorDeDisparo();
+
+  /// Leituras dos últimos segundos: o movimento no instante de cada foto
+  /// (junto com a nitidez, decide se a foto saiu tremida).
+  final _movimento = RegistroMovimento();
   final _orientacao = Orientacao();
   int _graus = 0;
   final List<StreamSubscription<dynamic>> _sensores = [];
@@ -240,12 +245,28 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   /// Câmera sendo liberada (app saiu da frente); reabrir espera terminar.
   Future<void>? _soltando;
 
+  /// Avisos da tela de baixo (o do app inteiro): uma foto tremida que só fica
+  /// pronta depois de a câmera fechar ainda é avisada na tela do item.
+  ScaffoldMessengerState? _mensageiro;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _mensageiro = ScaffoldMessenger.maybeOf(context);
+  }
+
   void _ligarSensores() {
     try {
-      _sensores.add(userAccelerometerEventStream(samplingPeriod: SensorInterval.gameInterval)
-          .listen((e) => _detector.aceleracao(e.x, e.y, e.z, DateTime.now()), onError: (_) {}));
-      _sensores.add(gyroscopeEventStream(samplingPeriod: SensorInterval.gameInterval)
-          .listen((e) => _detector.giro(e.x, e.y, e.z, DateTime.now()), onError: (_) {}));
+      _sensores.add(userAccelerometerEventStream(samplingPeriod: SensorInterval.gameInterval).listen((e) {
+        final t = DateTime.now();
+        _detector.aceleracao(e.x, e.y, e.z, t);
+        _movimento.aceleracao(e.x, e.y, e.z, t);
+      }, onError: (_) {}));
+      _sensores.add(gyroscopeEventStream(samplingPeriod: SensorInterval.gameInterval).listen((e) {
+        final t = DateTime.now();
+        _detector.giro(e.x, e.y, e.z, t);
+        _movimento.giro(e.x, e.y, e.z, t);
+      }, onError: (_) {}));
       _sensores.add(accelerometerEventStream(samplingPeriod: SensorInterval.uiInterval).listen((e) {
         final g = _orientacao.atualizar(e.x, e.y);
         if (g != _graus && mounted) setState(() => _graus = g);
@@ -457,6 +478,8 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     final lente = _lente?.rotulo ?? '1';
     final graus = _graus;
     final quando = DateTime.now();
+    // Movimento em volta do disparo, medido logo depois dele (não espera a fila).
+    final movimento = Future<MovimentoDisparo?>.delayed(depoisDoDisparo, () => _movimento.noDisparo(quando));
     _piscar();
     setState(() {
       _naFila++;
@@ -470,7 +493,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       // Miniatura na hora, direto do arquivo cru (a definitiva chega da fila).
       if (mounted) setState(() => _ultimaCrua = arquivo.path);
       // Processa (gira, reduz, assinatura) e grava em fila, fora do caminho do próximo disparo.
-      _fila = _fila.then((_) => _guardarFoto(arquivo.path, graus, marcacao, lente, quando));
+      _fila = _fila.then((_) => _guardarFoto(arquivo.path, graus, marcacao, lente, quando, movimento));
     } on CameraException catch (e) {
       if (mounted) {
         setState(() {
@@ -486,9 +509,23 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     }
   }
 
-  Future<void> _guardarFoto(String caminho, int graus, String? marcacao, String lente, DateTime quando) async {
+  Future<void> _guardarFoto(String caminho, int graus, String? marcacao, String lente, DateTime quando,
+      Future<MovimentoDisparo?> movimento) async {
     try {
       final proc = await processarFoto(caminho, rotacao: graus);
+      // Foto tremida (nitidez baixa + celular mexendo no disparo) não entra na
+      // vistoria nem na fila de envio: o vistoriador tira de novo.
+      final itemId = widget.alvo.itemId;
+      final medido = await movimento;
+      final decisao =
+          decidirTremida(nitidez: proc.nitidez, movimento: medido, recusadasSeguidas: tremidasSeguidas.de(itemId));
+      if (decisao == DecisaoTremida.refazer ||
+          (decisao == DecisaoTremida.perguntar && !await _perguntarSeMantem(proc))) {
+        tremidasSeguidas.recusou(itemId);
+        await _recusarTremida(caminho, marcacao, perguntou: decisao == DecisaoTremida.perguntar);
+        return;
+      }
+      tremidasSeguidas.guardou(itemId);
       final foto = await widget.servicos.cofre.guardar(
         dados: proc.bytes,
         miniatura: proc.miniatura,
@@ -512,8 +549,9 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         });
       }
       File(caminho).delete().ignore(); // temporário da câmera: se falhar, o sistema limpa
-      // Celular lento/antigo: confere a nitidez e só avisa (nunca descarta).
-      if (Desempenho.instancia.nivel == Nivel.lento && fotoTalvezTremida(proc.nitidez)) {
+      // Pouca nitidez sem certeza de que tremeu (mexeu um pouco): só avisa. Sem
+      // sensor, como antes, só no celular lento (parede lisa daria aviso sempre).
+      if (decisao == DecisaoTremida.avisar && (medido != null || Desempenho.instancia.nivel == Nivel.lento)) {
         _avisar('A foto pode ter saído tremida. Se quiser, tire outra.');
       }
       _agruparPorTras(foto);
@@ -524,6 +562,81 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       if (mounted) setState(() => _naFila--);
       _talvezRecarregar();
     }
+  }
+
+  /// Foto tremida recusada: some da tela (contador, marcação) e do celular, e
+  /// o vistoriador vê o aviso que trava até tocar em "Tirar de novo". Com a
+  /// câmera já fechada, avisa na tela do item.
+  Future<void> _recusarTremida(String caminho, String? marcacao, {required bool perguntou}) async {
+    File(caminho).delete().ignore();
+    if (!mounted) {
+      _mensageiro
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text('$mensagemFotoTremida A última foto de ${widget.alvo.itemNome} não foi guardada.'),
+            duration: const Duration(seconds: 6)));
+      return;
+    }
+    final ligouEstabilizador = !_estabilizador;
+    setState(() {
+      _marcacoes.remove(marcacao);
+      // A próxima foto volta a ser a recusada (ex.: o mesmo canto).
+      if (marcacao != null) _marcacao = marcacao;
+      if (_ultimaCrua == caminho) _ultimaCrua = null;
+      // Tremeu: daqui em diante a câmera espera o celular firmar para disparar.
+      _estabilizador = true;
+    });
+    HapticFeedback.heavyImpact();
+    // Na segunda vez o vistoriador já escolheu "Tirar de novo" no aviso.
+    if (perguntou) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.blur_on_rounded, color: CoresRenova.laranja, size: 40),
+        title: const Text(mensagemFotoTremida),
+        content: Text('Esta foto não foi guardada.'
+            '${ligouEstabilizador ? '\n\nO "Esperar firmar" foi ligado: a foto sai quando o celular parar.' : ''}'),
+        actions: [
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tirar de novo')),
+        ],
+      ),
+    );
+  }
+
+  /// Tremida de novo no mesmo item: pode ser uma superfície lisa de verdade
+  /// (parede, teto). Verdadeiro = manter a foto. Câmera fechada = não guarda.
+  Future<bool> _perguntarSeMantem(FotoProcessada proc) async {
+    if (!mounted) return false;
+    final miniatura = proc.miniatura;
+    final manter = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.blur_on_rounded, color: CoresRenova.laranja, size: 40),
+        title: const Text('Foto tremida de novo'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // A foto em questão (miniatura já de pé), para o vistoriador julgar.
+          // Só a altura: o diálogo mede a largura pelo conteúdo.
+          if (miniatura != null) ...[
+            Center(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.memory(miniatura, height: 160, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          const Text('Tire de novo com o celular parado. Se for parede ou teto liso, sem detalhes, '
+              'pode manter assim mesmo.'),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Manter assim mesmo')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Tirar de novo')),
+        ],
+      ),
+    );
+    return manter == true;
   }
 
   /// Repetidas: o banco compara com as anteriores, então é uma por vez — mas

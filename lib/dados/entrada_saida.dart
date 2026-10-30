@@ -58,7 +58,11 @@ class MedidorEntrada {
   final String leitura;
   final bool naoPossui;
 
-  const MedidorEntrada({required this.tipo, this.ligado, this.numero = '', this.leitura = '', this.naoPossui = false});
+  /// Na entrada não deu para ler o medidor (sem acesso).
+  final bool semAcesso;
+
+  const MedidorEntrada(
+      {required this.tipo, this.ligado, this.numero = '', this.leitura = '', this.naoPossui = false, this.semAcesso = false});
 
   factory MedidorEntrada.deJson(Map<String, Object?> j) => MedidorEntrada(
         tipo: TipoMedidor.values.asNameMap()['${j['tipo']}'] ?? TipoMedidor.energia,
@@ -66,10 +70,18 @@ class MedidorEntrada {
         numero: '${j['numero'] ?? ''}',
         leitura: '${j['leitura'] ?? ''}',
         naoPossui: j['naoPossui'] == true,
+        semAcesso: j['semAcesso'] == true,
       );
 
-  Map<String, Object?> paraJson() =>
-      {'tipo': tipo.name, 'ligado': ligado, 'numero': numero, 'leitura': leitura, 'naoPossui': naoPossui};
+  /// "semAcesso" só vai quando verdadeiro (o JSON das saídas antigas não muda).
+  Map<String, Object?> paraJson() => {
+        'tipo': tipo.name,
+        'ligado': ligado,
+        'numero': numero,
+        'leitura': leitura,
+        'naoPossui': naoPossui,
+        if (semAcesso) 'semAcesso': true,
+      };
 }
 
 /// Estrutura de uma entrada vinda de um laudo lido (sem fotos).

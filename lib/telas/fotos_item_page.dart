@@ -8,6 +8,7 @@ import '../dados/cofre_fotos.dart';
 import '../dados/importador_galeria.dart';
 import '../dados/retorno_camera.dart';
 import '../dominio/conferencia.dart';
+import '../dominio/tremida.dart';
 import '../main.dart';
 import '../tema.dart';
 import 'camera_sequencia_page.dart';
@@ -303,6 +304,9 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
     });
     var prontas = 0;
     var falhas = 0;
+    // Fotos da câmera do celular: sem o movimento do disparo (o Renova estava
+    // por trás), pouca nitidez pode ser parede lisa. Não recusa: avisa no fim.
+    var talvezTremidas = 0;
     late final StreamSubscription<FotoSalva> inscricao;
     inscricao = _importador
         .importar(novas,
@@ -313,6 +317,7 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
         .listen(
       (foto) {
         prontas++;
+        if (fotoTalvezTremida(foto.nitidez ?? 0)) talvezTremidas++;
         if (!mounted) return;
         // Entra na grade na hora, sem reler o banco; os grupos de repetidas
         // chegam no fim (onDone relê uma vez).
@@ -329,9 +334,15 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
         _importacoes.remove(inscricao);
         if (!mounted) return;
         _carregar();
+        final tremidas = talvezTremidas == 0
+            ? ''
+            : ' ${talvezTremidas == 1 ? '1 pode ter saído tremida' : '$talvezTremidas podem ter saído tremidas'}: '
+                'confira e, se precisar, tire de novo com o celular parado.';
         _avisar(falhas > 0
-            ? '$prontas ${prontas == 1 ? 'foto importada' : 'fotos importadas'}; $falhas não deu para importar.'
-            : '$prontas ${prontas == 1 ? 'foto importada' : 'fotos importadas'}. Toque e segure para marcar o que cada uma mostra.');
+            ? '$prontas ${prontas == 1 ? 'foto importada' : 'fotos importadas'}; $falhas não deu para importar.$tremidas'
+            : tremidas.isNotEmpty
+                ? '$prontas ${prontas == 1 ? 'foto importada' : 'fotos importadas'}.$tremidas'
+                : '$prontas ${prontas == 1 ? 'foto importada' : 'fotos importadas'}. Toque e segure para marcar o que cada uma mostra.');
       },
     );
     _importacoes.add(inscricao);

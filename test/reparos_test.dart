@@ -77,4 +77,56 @@ void main() {
       'Fazer reparo',
     ]);
   });
+
+  // Reparo pelo que o defeito descreve (Tiago, 30/10/2026) — os mesmos casos de tools/test_reparos_coerentes.py.
+  group('reparo coerente com o defeito', () {
+    List<String> rep(String nome, String texto, [List<String?> marcas = const []]) => sugestaoDeReparos(
+          [sala],
+          {'a1': [it('x', 'a1', nome, texto)]},
+          {'x': marcas},
+        ).map((x) => '${x.defeito} → ${x.reparo}').toList();
+
+    test('ventilador no teto não é lâmpada; oração sem sujeito ganha o componente', () {
+      expect(rep('Teto', 'Laje com pintura em bom estado; um ventilador de teto com três pás que não funciona.'),
+          ['um ventilador de teto com três pás que não funciona → Fazer reparo']);
+      expect(rep('Teto', 'Laje em bom estado; um ventilador de teto na cor branca, com quatro pás, sem lâmpada, não funciona.'),
+          ['um ventilador de teto na cor branca, com quatro pás, sem lâmpada, não funciona → Fazer reparo']);
+      expect(rep('Teto', 'Laje em bom estado; um plafon de plástico com lâmpada que não acende.').single, endsWith('→ Trocar a lâmpada'));
+    });
+
+    test('vidro troca o vidro; tanque, calçada e piso sem pintura; parede com pintura', () {
+      expect(rep('Portas', 'De madeira em bom estado; vidro ondulado com trinca na área próxima à maçaneta.'),
+          ['vidro ondulado com trinca na área próxima à maçaneta → Trocar o vidro']);
+      expect(rep('Paredes', 'Alvenaria em bom estado; tanque na cor verde com trincas na parte interna da cuba.').single,
+          endsWith('→ Fazer reparo'));
+      expect(rep('Calçada', 'Cimentado com vários pontos de rachaduras.').single, endsWith('→ Fazer reparo'));
+      expect(rep('Piso', 'Duas peças de cerâmica trincadas perto do ralo.').single, endsWith('→ Trocar as peças danificadas'));
+      expect(rep('Paredes', 'Alvenaria com pintura em bom estado, com uma trinca acima da porta.').single,
+          endsWith('→ Fazer reparo e pintura'));
+    });
+
+    test('foto marcada com o mesmo defeito do texto não repete', () {
+      expect(rep('Calçada', 'Concreto em bom estado, com vários pontos de rachaduras.', ['Defeito: Trinca']),
+          ['com vários pontos de rachaduras → Fazer reparo']);
+      expect(categoriaDaMarcacao('Defeito: Trinca'), 'trinca');
+    });
+
+    test('texto livre e reparo da IA que contradiz o defeito', () {
+      expect(reparoParaTexto('Chuveiro elétrico não funciona', 'Paredes'), 'Fazer reparo');
+      expect(reparoParaTexto('Torneira pingando, com vazamento', 'Pia'), 'Trocar torneira');
+      expect(reparoParaTexto('Tomada danificada', 'Paredes'), 'Fazer substituição');
+      expect(reparoParaTexto('Puxador faltando', 'Armário'), 'Fazer substituição');
+      expect(reparoCoerente('Trocar a lâmpada', 'Ventilador de teto não funciona', 'Teto'), 'Fazer reparo');
+      expect(reparoCoerente('Fazer reparo e pintura', 'Vidro da janela trincado', 'Janelas'), 'Trocar o vidro');
+      expect(reparoCoerente('Trocar a lâmpada', 'Lâmpada queimada', 'Teto'), 'Trocar a lâmpada');
+    });
+
+    test('ajuste antigo do vistoriador (trecho sem sujeito) continua valendo', () {
+      final r = ajustarReparo({}, 'texto:não funciona', reparo: 'Trocar o ventilador');
+      final item = Item(id: 'x', ambienteId: 'a1', nome: 'Teto', descricao: 'Laje em bom estado; um ventilador de teto, não funciona.',
+          ordem: 0, ficha: respostasParaJson(r));
+      expect(sugestaoDeReparos([sala], {'a1': [item]}, {}).map((x) => '${x.defeito} → ${x.reparo}'),
+          ['um ventilador de teto, não funciona → Trocar o ventilador']);
+    });
+  });
 }

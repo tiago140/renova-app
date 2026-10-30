@@ -75,13 +75,10 @@ extension _VistoriaOrganizar on _VistoriaPageState {
     final v = _vistoria;
     if (v == null) return const [];
     final linhas = <_LinhaPendencia>[];
-    Future<void> irParaGeral() async => _atualizar(() => _abaGeral = true);
-    for (final m in _medidores) {
-      final n = _marcacoes[m.itemId]?.length ?? 0;
-      if (!m.naoPossui && n < 2) {
-        linhas.add(_LinhaPendencia('Medidores', Icons.speed_rounded, CoresRenova.pendente,
-            'Medidor de ${rotuloMedidor(m.tipo).toLowerCase()}: $n de 2 fotos', irParaGeral));
-      }
+    // Medidores (fotos, nº e leitura): o toque leva direto ao medidor.
+    for (final f in _faltasMedidores) {
+      linhas.add(_LinhaPendencia('Medidores', Icons.speed_rounded, CoresRenova.pendente, f.descricao,
+          () => _irAoMedidor(f.tipo)));
     }
     final itens = _saida ? pendenciasSaida(_ambientes, _itens, _marcacoes) : pendencias(_ambientes, _itens, _marcacoes);
     for (final a in _ambientes) {

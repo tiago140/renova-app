@@ -279,6 +279,12 @@ class Medidor {
   /// O imóvel não tem este medidor (comum no gás): dispensa as fotos.
   final bool naoPossui;
 
+  /// Sem acesso ao medidor (caixa trancada, visor ilegível…): dispensa o nº e
+  /// a leitura, mas pede o motivo ([motivoSemAcesso]). As fotos continuam
+  /// pedidas (a caixa trancada, o visor apagado).
+  final bool semAcesso;
+  final String motivoSemAcesso;
+
   const Medidor({
     required this.vistoriaId,
     required this.tipo,
@@ -286,6 +292,8 @@ class Medidor {
     this.numero = '',
     this.leitura = '',
     this.naoPossui = false,
+    this.semAcesso = false,
+    this.motivoSemAcesso = '',
   });
 
   /// Chave usada para ligar as fotos do medidor (mesmo cofre das fotos dos itens).
@@ -295,15 +303,74 @@ class Medidor {
 /// Fotos mínimas de cada medidor para a vistoria poder ser enviada.
 const fotosMinimasMedidor = 2;
 
-/// O que falta nos medidores para enviar a vistoria (vazio = pode enviar).
-/// "Não possui" dispensa as fotos. Sem nenhum medidor cadastrado, falta tudo.
-/// [fotos] = quantas fotos cada medidor tem, pela chave [Medidor.itemId].
-List<String> faltasMedidores(List<Medidor> medidores, int Function(String itemId) fotos) {
-  if (medidores.isEmpty) return const ['Medidores de energia, água e gás: nenhum informado'];
-  return [
-    for (final m in medidores)
-      if (!m.naoPossui && fotos(m.itemId) < fotosMinimasMedidor)
-        'Medidor de ${rotuloMedidor(m.tipo).toLowerCase()}: ${fotos(m.itemId)} de $fotosMinimasMedidor fotos '
-            '(ou marque "Não possui")',
+/// Puro: erro do nº do medidor (nulo = ok). Precisa ter algum algarismo
+/// ("Y17S023422"): "-", "x" ou "não tem" não valem.
+String? erroNumeroMedidor(String numero) {
+  final n = numero.trim();
+  if (n.isEmpty) return 'Obrigatório';
+  if (!RegExp(r'\d').hasMatch(n)) return 'Digite o nº que está no medidor';
+  return null;
+}
+
+/// Puro: erro da leitura (nulo = ok). Precisa ter os números do visor.
+String? erroLeituraMedidor(String leitura) {
+  final l = leitura.trim();
+  if (l.isEmpty) return 'Obrigatória';
+  if (!RegExp(r'\d').hasMatch(l)) return 'Digite os números do visor';
+  return null;
+}
+
+/// Uma falta dos medidores que trava a conclusão; [tipo] leva direto ao
+/// medidor (nulo = nenhum medidor informado).
+class FaltaMedidor {
+  final TipoMedidor? tipo;
+  final String descricao;
+
+  const FaltaMedidor(this.tipo, this.descricao);
+}
+
+/// Puro: o que falta num medidor (vazio = pronto). "Não possui" dispensa
+/// tudo; "Sem acesso" dispensa o nº e a leitura, mas pede o motivo.
+List<FaltaMedidor> faltasDoMedidor(Medidor m, int fotos) {
+  if (m.naoPossui) return const [];
+  final nome = 'Medidor de ${rotuloMedidor(m.tipo).toLowerCase()}';
+  final dados = [
+    if (erroNumeroMedidor(m.numero) != null) 'o nº do medidor',
+    if (erroLeituraMedidor(m.leitura) != null) 'a leitura',
   ];
+  return [
+    if (fotos < fotosMinimasMedidor)
+      FaltaMedidor(m.tipo, '$nome: $fotos de $fotosMinimasMedidor fotos (ou marque "Não possui")'),
+    if (m.semAcesso && m.motivoSemAcesso.trim().isEmpty)
+      FaltaMedidor(m.tipo, '$nome: sem acesso, falta escrever o motivo'),
+    if (!m.semAcesso && dados.isNotEmpty)
+      FaltaMedidor(m.tipo, '$nome: falta ${dados.join(' e ')} (ou marque "Sem acesso")'),
+  ];
+}
+
+/// O que falta nos medidores para enviar a vistoria (vazio = pode enviar),
+/// medidor a medidor: 2 fotos, o nº e a leitura (ou o motivo do "Sem acesso").
+/// "Não possui" dispensa tudo. Sem nenhum medidor cadastrado, falta tudo.
+/// [fotos] = quantas fotos cada medidor tem, pela chave [Medidor.itemId].
+List<FaltaMedidor> faltasDosMedidores(List<Medidor> medidores, int Function(String itemId) fotos) {
+  if (medidores.isEmpty) return const [FaltaMedidor(null, 'Medidores de energia, água e gás: nenhum informado')];
+  return [for (final m in medidores) ...faltasDoMedidor(m, fotos(m.itemId))];
+}
+
+/// O mesmo que [faltasDosMedidores], só o texto.
+List<String> faltasMedidores(List<Medidor> medidores, int Function(String itemId) fotos) =>
+    [for (final f in faltasDosMedidores(medidores, fotos)) f.descricao];
+
+/// Puro: resumo curto do que falta num medidor, para selos e lembretes
+/// ("1/2 fotos", "falta nº e leitura", "falta o motivo"); nulo = pronto.
+String? resumoFaltaMedidor(Medidor m, int fotos) {
+  if (m.naoPossui) return null;
+  if (fotos < fotosMinimasMedidor) return '$fotos/$fotosMinimasMedidor fotos';
+  if (m.semAcesso) return m.motivoSemAcesso.trim().isEmpty ? 'falta o motivo' : null;
+  final semNumero = erroNumeroMedidor(m.numero) != null;
+  final semLeitura = erroLeituraMedidor(m.leitura) != null;
+  if (semNumero && semLeitura) return 'falta nº e leitura';
+  if (semNumero) return 'falta o nº';
+  if (semLeitura) return 'falta a leitura';
+  return null;
 }

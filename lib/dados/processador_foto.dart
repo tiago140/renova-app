@@ -9,6 +9,10 @@ import '../dominio/repetidas.dart';
 import 'cofre_fotos.dart' show ladoMiniatura;
 import 'desempenho.dart';
 
+// A nitidez mínima e a decisão "foto tremida" ficam em dominio/tremida.dart
+// (puro); seguem visíveis por aqui para quem já importava este arquivo.
+export '../dominio/tremida.dart' show nitidezMinima, fotoTalvezTremida;
+
 class FotoProcessada {
   final Uint8List bytes;
   final int hash;
@@ -80,14 +84,6 @@ Future<FotoProcessada> processarFoto(String caminho, {int rotacao = 0, bool medi
   if (medir) Desempenho.instancia.registrar(relogio.elapsed);
   return FotoProcessada(bytes, a.hash, a.nitidez, miniatura: mini, sha256: a.sha256);
 }
-
-/// Nitidez (variância do laplaciano na miniatura) abaixo da qual a foto
-/// provavelmente saiu tremida/desfocada: o app só AVISA ("tire outra"), nunca
-/// descarta nem impede.
-const nitidezMinima = 25.0;
-
-/// Puro (testável): avisar que a foto pode ter saído tremida? Sem medida (0) não avisa.
-bool fotoTalvezTremida(double nitidez) => nitidez > 0 && nitidez < nitidezMinima;
 
 /// Qualidade JPEG da miniatura das grades.
 const qualidadeMiniatura = 72;

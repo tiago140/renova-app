@@ -25,7 +25,7 @@ class Banco implements RegistroFotos {
     caminho ??= p.join(await getDatabasesPath(), 'renova_vistoria.db');
     final db = await openDatabase(
       caminho,
-      version: 11,
+      version: 12,
       onCreate: (db, _) async {
         await _criarV1(db);
         await _migrarV2(db);
@@ -38,6 +38,7 @@ class Banco implements RegistroFotos {
         await _migrarV9(db);
         await _migrarV10(db);
         await _migrarV11(db);
+        await _migrarV12(db);
       },
       onUpgrade: (db, de, _) async {
         if (de < 2) await _migrarV2(db);
@@ -50,6 +51,7 @@ class Banco implements RegistroFotos {
         if (de < 9) await _migrarV9(db);
         if (de < 10) await _migrarV10(db);
         if (de < 11) await _migrarV11(db);
+        if (de < 12) await _migrarV12(db);
       },
     );
     return Banco._(db);
@@ -282,6 +284,23 @@ class Banco implements RegistroFotos {
           AFTER $evento ON $tabela BEGIN ${somar(fonte.replaceAll('{L}', linha))}
           END''');
       }
+    }
+  }
+
+  /// v12: medidor "sem acesso" (caixa trancada, visor ilegível…) e o motivo.
+  /// O nº e a leitura passaram a ser obrigatórios; o "sem acesso" dispensa os
+  /// dois, mas pede o motivo. Banco sem a tabela (só nos testes) fica como está.
+  static Future<void> _migrarV12(Database db) async {
+    final tabelas = {
+      for (final t in await db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'")) t['name'],
+    };
+    if (!tabelas.contains('medidor')) return;
+    final colunas = {for (final c in await db.rawQuery('PRAGMA table_info(medidor)')) c['name']};
+    if (!colunas.contains('sem_acesso')) {
+      await db.execute('ALTER TABLE medidor ADD COLUMN sem_acesso INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!colunas.contains('motivo_sem_acesso')) {
+      await db.execute("ALTER TABLE medidor ADD COLUMN motivo_sem_acesso TEXT NOT NULL DEFAULT ''");
     }
   }
 
@@ -844,7 +863,13 @@ class Banco implements RegistroFotos {
       descricaoChaves: entrada.comChaves == false ? 'Sem chaves: ${entrada.motivoSemChaves}' : entrada.descricaoChaves,
       medidores: [
         for (final m in medidoresEntrada)
-          MedidorEntrada(tipo: m.tipo, ligado: m.ligado, numero: m.numero, leitura: m.leitura, naoPossui: m.naoPossui),
+          MedidorEntrada(
+              tipo: m.tipo,
+              ligado: m.ligado,
+              numero: m.numero,
+              leitura: m.leitura,
+              naoPossui: m.naoPossui,
+              semAcesso: m.semAcesso),
       ],
     );
     // Lê tudo antes: dentro da transação só se usa o txn.
@@ -986,6 +1011,8 @@ class Banco implements RegistroFotos {
             numero: l['numero'] as String,
             leitura: l['leitura'] as String,
             naoPossui: ((l['nao_possui'] as int?) ?? 0) == 1,
+            semAcesso: ((l['sem_acesso'] as int?) ?? 0) == 1,
+            motivoSemAcesso: (l['motivo_sem_acesso'] as String?) ?? '',
           )
         else
           Medidor(vistoriaId: vistoriaId, tipo: t),
@@ -1001,6 +1028,9 @@ class Banco implements RegistroFotos {
           'numero': m.numero,
           'leitura': m.leitura,
           'nao_possui': m.naoPossui ? 1 : 0,
+          'sem_acesso': m.semAcesso ? 1 : 0,
+          // Motivo só vale com "sem acesso" (desmarcou: some do laudo).
+          'motivo_sem_acesso': m.semAcesso ? m.motivoSemAcesso.trim() : '',
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );
