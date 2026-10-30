@@ -466,7 +466,7 @@ void main() {
       expect(fichas.paletasItem.keys, containsAll(['piso', 'loucas', 'metais', 'madeira', 'simples']));
       expect(fichas.paletasItem['piso']!.map((c) => c.nome), containsAll(['marmorizada', 'terracota', 'amadeirada']));
       expect(fichas.paletasItem['loucas']!.map((c) => c.nome), ['branca', 'bege', 'cinza', 'preta']);
-      expect(fichas.paletasItem['metais']!.map((c) => c.nome), containsAll(['inox', 'cromada']));
+      expect(fichas.paletasItem['metais']!.map((c) => c.nome), containsAll(['inox', 'cinza crômio'])); // não existe cor "cromada" (Tiago, 30/10)
       expect(fichas.paletasItem['madeira']!.map((c) => c.nome), containsAll(['amadeirada clara', 'laca colorida']));
       for (final l in fichas.paletasItem.values) {
         for (final c in l) {
