@@ -186,7 +186,7 @@ class _VistoriaPageState extends State<VistoriaPage> {
       // Abre direto nos medidores enquanto faltarem as fotos deles (etapa obrigatória).
       if (!_jaAbriu) {
         _jaAbriu = true;
-        _abaGeral = !_medidoresOk && ajuste.isEmpty;
+        _abaGeral = medidoresNoInicio() && !_medidoresOk && ajuste.isEmpty;
         _conferirLiberacoes();
       }
       if (_etapaMedidores) _abaGeral = true;

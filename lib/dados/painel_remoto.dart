@@ -88,9 +88,10 @@ class PainelRemoto {
     try {
       final p = PerfilApp.deJson(await _rpc('rv_app_perfil', {}));
       Preferencias.instancia.gravarBool(chave, p.podeCriarVistoria);
+      Preferencias.instancia.gravarBool(chaveMedidoresNoInicio, p.medidoresNoInicio);
       return p;
     } on ErroPainel {
-      return PerfilApp(podeCriarVistoria: Preferencias.instancia.lerBool(chave));
+      return PerfilApp(podeCriarVistoria: Preferencias.instancia.lerBool(chave), medidoresNoInicio: medidoresNoInicio());
     }
   }
 
@@ -193,15 +194,34 @@ class PerfilApp {
   final bool gestor;
   final bool podeCriarVistoria;
 
-  const PerfilApp({this.master = false, this.gestor = false, this.podeCriarVistoria = false});
+  /// Ajuste da Renova (painel › Ajustes): medidores antes dos ambientes. Padrão ligado.
+  final bool medidoresNoInicio;
+
+  const PerfilApp({
+    this.master = false,
+    this.gestor = false,
+    this.podeCriarVistoria = false,
+    this.medidoresNoInicio = true,
+  });
 
   /// Resposta de `rv_app_perfil`. Qualquer coisa fora do formato = vistoriador padrão.
   factory PerfilApp.deJson(Object? j) {
     if (j is! Map) return const PerfilApp();
     bool b(String k) => j[k] == true;
-    return PerfilApp(master: b('master'), gestor: b('gestor'), podeCriarVistoria: b('pode_criar_vistoria') || b('master'));
+    return PerfilApp(
+      master: b('master'),
+      gestor: b('gestor'),
+      podeCriarVistoria: b('pode_criar_vistoria') || b('master'),
+      medidoresNoInicio: j['medidores_no_inicio'] != false,
+    );
   }
 }
+
+/// Onde o app guarda o último "medidores no início" que o painel mandou.
+const chaveMedidoresNoInicio = 'medidores_no_inicio';
+
+/// Medidores antes dos ambientes? A última resposta do painel; sem nenhuma, ligado (a regra de 27/10).
+bool medidoresNoInicio() => Preferencias.instancia.lerBool(chaveMedidoresNoInicio, padrao: true);
 
 /// Puro (testável): só cria vistoria pelo app quem está logado e é master.
 bool podeCriarVistoria({required bool logado, PerfilApp? perfil}) => logado && (perfil?.podeCriarVistoria ?? false);

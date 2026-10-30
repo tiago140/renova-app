@@ -12,8 +12,11 @@ extension _VistoriaConcluir on _VistoriaPageState {
   List<FaltaMedidor> get _faltasMedidores => faltasDosMedidores(_medidores, (id) => _marcacoes[id]?.length ?? 0);
 
   /// Etapa obrigatória ao abrir (regra de 27/10): enquanto faltarem os medidores,
-  /// a vistoria em andamento fica na aba Geral e os ambientes esperam.
-  bool get _etapaMedidores => _vistoria?.status == StatusVistoria.emAndamento && !_emAjuste && !_medidoresOk;
+  /// a vistoria em andamento fica na aba Geral e os ambientes esperam. É uma
+  /// opção da Renova (painel › Ajustes, [medidoresNoInicio]): desligada, os
+  /// ambientes abrem logo e os medidores só travam o envio.
+  bool get _etapaMedidores =>
+      medidoresNoInicio() && _vistoria?.status == StatusVistoria.emAndamento && !_emAjuste && !_medidoresOk;
 
   /// Vai para os ambientes, salvo na etapa dos medidores (aí avisa e fica na Geral).
   void _irParaAmbientes([VoidCallback? junto]) {

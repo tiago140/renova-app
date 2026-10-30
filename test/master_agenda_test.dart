@@ -42,6 +42,13 @@ void main() {
       expect(PerfilApp.deJson({'master': true}).podeCriarVistoria, isTrue);
     });
 
+    test('medidores no início: opção do painel, ligada sem resposta', () {
+      expect(PerfilApp.deJson({'medidores_no_inicio': false}).medidoresNoInicio, isFalse);
+      expect(PerfilApp.deJson({'medidores_no_inicio': true}).medidoresNoInicio, isTrue);
+      expect(PerfilApp.deJson({'master': true}).medidoresNoInicio, isTrue); // servidor antigo: como era
+      expect(PerfilApp.deJson('x').medidoresNoInicio, isTrue);
+    });
+
     test('PainelRemoto.perfil chama rv_app_perfil e, sem servidor, usa a última resposta', () async {
       final chamadas = <String>[];
       PainelRemoto.rpcDeTeste = (nome, _) async {
