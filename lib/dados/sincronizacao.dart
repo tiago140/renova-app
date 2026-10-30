@@ -254,7 +254,7 @@ Future<String?> tokenSalvoNoAparelho() async {
 /// Puro (testável): texto do aviso do envio em segundo plano.
 String textoEnviando(int fotos) => fotos == 1 ? 'Enviando 1 foto…' : 'Enviando $fotos fotos…';
 
-/// Põe na fila a foto/vídeo recém-guardado (e a miniatura, se for foto).
+/// Põe na fila a foto/vídeo recém-guardado e a miniatura (no vídeo, o quadro que vira a "cara" dele no PDF).
 /// Idempotente; a mesma coisa que a varredura faria, só que na hora.
 Future<void> enfileirarFotoNova(FilaEnvio fila, FotoSalva foto, {DateTime? agora}) async {
   final t = agora ?? DateTime.now();
@@ -266,14 +266,12 @@ Future<void> enfileirarFotoNova(FilaEnvio fila, FotoSalva foto, {DateTime? agora
     // Foto refeita com o mesmo id (ex.: editor): sobe de novo.
     await fila.reabrir(id, agora: t);
   }
-  if (!foto.ehVideo) {
-    final mini = idFila(TipoFila.miniatura, foto.id);
-    final m = await fila.item(mini);
-    if (m == null) {
-      await fila.garantir(TipoFila.miniatura, foto.id, foto.vistoriaId, agora: t);
-    } else if (m.estado == EstadoFila.confirmado) {
-      await fila.reabrir(mini, agora: t);
-    }
+  final mini = idFila(TipoFila.miniatura, foto.id);
+  final m = await fila.item(mini);
+  if (m == null) {
+    await fila.garantir(TipoFila.miniatura, foto.id, foto.vistoriaId, agora: t);
+  } else if (m.estado == EstadoFila.confirmado) {
+    await fila.reabrir(mini, agora: t);
   }
 }
 
@@ -357,7 +355,7 @@ class MotorEnvio {
       final estado = f['estado_fila'] as String?;
       if (estado == null) {
         await fila.garantir(TipoFila.foto, id, vid, agora: agora);
-        if (f['midia'] != 'video') await fila.garantir(TipoFila.miniatura, id, vid, agora: agora);
+        await fila.garantir(TipoFila.miniatura, id, vid, agora: agora); // vídeo: o quadro (poster)
       } else if (estado == EstadoFila.confirmado) {
         // O celular diz que não subiu (foto refeita com o mesmo id): manda de novo.
         await fila.reabrir(idFila(TipoFila.foto, id), agora: agora);
@@ -627,9 +625,16 @@ class MotorEnvio {
     final f = await _foto(it.refId);
     if (f == null) return fila.remover(it.id);
     final caminho = f['caminho'] as String;
-    if (f['midia'] == 'video' || !await File(caminho).exists()) return fila.confirmar(it.id, DateTime.now());
+    if (!await File(caminho).exists()) return fila.confirmar(it.id, DateTime.now());
     final mini = File(nomeMiniatura(caminho));
-    if (!await mini.exists()) await CofreFotos.gerarMiniatura(caminho);
+    if (!await mini.exists()) {
+      // Vídeo: o quadro de 0,5 s vira a "cara" do vídeo no PDF e na web (`<vídeo>.mini.jpg` no servidor).
+      if (f['midia'] == 'video') {
+        await CofreFotos.gerarQuadroDoVideo(caminho);
+      } else {
+        await CofreFotos.gerarMiniatura(caminho);
+      }
+    }
     // Miniatura é só conforto (pode ser refeita da foto): sem ela, segue.
     if (!await mini.exists()) return fila.confirmar(it.id, DateTime.now());
     final destino = miniaturaNoServidor(caminhoNoServidor(f['vistoria_id'] as String, it.refId));

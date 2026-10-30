@@ -456,7 +456,7 @@ void main() {
       await enfileirarFotoNova(fila, f); // idempotente
       await enfileirarFotoNova(fila, v);
       final ids = (await banco.db.query('fila_envio')).map((l) => l['id']).toSet();
-      expect(ids, {'foto:n1', 'miniatura:n1', 'foto:n2'}); // vídeo não tem miniatura
+      expect(ids, {'foto:n1', 'miniatura:n1', 'foto:n2', 'miniatura:n2'}); // vídeo: o quadro (poster) do PDF
       // Já confirmada e refeita com o mesmo id: volta para a fila.
       await fila.confirmar('foto:n1', DateTime.now());
       await enfileirarFotoNova(fila, f);

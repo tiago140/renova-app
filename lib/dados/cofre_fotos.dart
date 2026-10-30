@@ -2,12 +2,19 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 
 /// Lado menor da miniatura das grades (px).
 const ladoMiniatura = 240;
+
+/// Lado maior do quadro do vídeo (px): a "cara" do vídeo no PDF, na página web do laudo e no painel.
+const ladoQuadroVideo = 720;
+
+/// Canal nativo do app (MainActivity.kt): "quadroDoVideo" grava um quadro do vídeo em JPEG.
+const _canalAparelho = MethodChannel('br.com.renovavistoria/retorno_camera');
 
 /// Puro (testável): a miniatura fica ao lado da foto, com o mesmo nome base:
 /// `.../fotos/abc.jpg` → `.../fotos/abc.mini.jpg`.
@@ -245,7 +252,7 @@ class CofreFotos {
     if (await f.exists()) await f.delete();
     final mini = File(nomeMiniatura(foto.caminho));
     FotoSalva._miniaturasProntas.remove(mini.path);
-    if (!foto.ehVideo && await mini.exists()) await mini.delete();
+    if (await mini.exists()) await mini.delete(); // foto: miniatura; vídeo: quadro do vídeo
   }
 
   /// Gera a miniatura JPEG (~[ladoMiniatura] px no lado menor) ao lado da foto.
@@ -283,6 +290,24 @@ class CofreFotos {
       await temporario.rename(destino.path);
       FotoSalva._miniaturasProntas.add(destino.path);
       return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Quadro do vídeo (poster, pedido do Tiago em 30/10/2026): grava `<vídeo>.mini.jpg` ao lado do vídeo, com um
+  /// quadro de 0,5 s (Android: MediaMetadataRetriever, no aparelho, sem plugin). Sobe pela mesma fila das
+  /// miniaturas e vira a imagem do vídeo no PDF e na web. Falha (aparelho sem decodificador, testes) devolve
+  /// falso e nunca atrapalha o vídeo. Não entra no cache [FotoSalva.miniatura]: na grade do app o vídeo segue com
+  /// o ícone.
+  static Future<bool> gerarQuadroDoVideo(String caminhoVideo) async {
+    try {
+      final ok = await _canalAparelho.invokeMethod<bool>('quadroDoVideo', {
+        'caminho': caminhoVideo,
+        'destino': nomeMiniatura(caminhoVideo),
+        'lado': ladoQuadroVideo,
+      });
+      return ok == true && await File(nomeMiniatura(caminhoVideo)).exists();
     } catch (_) {
       return false;
     }

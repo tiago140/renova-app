@@ -7,8 +7,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.media.MediaMetadataRetriever
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -18,6 +21,8 @@ import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
 import kotlin.math.sqrt
 
 class MainActivity : FlutterActivity() {
@@ -63,12 +68,63 @@ class MainActivity : FlutterActivity() {
                         "pedirLiberacao" -> pedirLiberacao(call.argument<String>("chave") ?: "", result)
                         "abrirDetalhesApp" -> result.success(abrirDetalhesApp())
                         "rede" -> result.success(redeAtual())
+                        "quadroDoVideo" -> {
+                            // Fora da thread principal: abrir o vídeo e decodificar um quadro leva ~100–300 ms.
+                            val caminho = call.argument<String>("caminho") ?: ""
+                            val destino = call.argument<String>("destino") ?: ""
+                            val lado = call.argument<Int>("lado") ?: 720
+                            Thread {
+                                val ok = try { quadroDoVideo(caminho, destino, lado) } catch (e: Exception) { false }
+                                runOnUiThread { result.success(ok) }
+                            }.start()
+                        }
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
                     result.error("retorno_camera", e.message, null)
                 }
             }
+    }
+
+    // ---------- Quadro do vídeo (poster) ----------
+
+    /**
+     * Grava em [destino] um JPEG com um quadro do vídeo (0,5 s; vídeo mais curto: o primeiro quadro), com no máximo
+     * [lado] px no lado maior. Vira o `<vídeo>.mini.jpg` que sobe junto com as miniaturas: a "cara" do vídeo no PDF,
+     * na página web do laudo e no painel. Verdadeiro se gravou.
+     */
+    private fun quadroDoVideo(caminho: String, destino: String, lado: Int): Boolean {
+        if (caminho.isEmpty() || destino.isEmpty() || !File(caminho).exists()) return false
+        val r = MediaMetadataRetriever()
+        try {
+            r.setDataSource(caminho)
+            val quadro = r.getFrameAtTime(500_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: r.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: return false
+            // Alguns aparelhos devolvem o quadro sem a rotação do vídeo (gravado em pé): gira se ainda estiver deitado.
+            val rotacao = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            val vw = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val vh = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            var bmp: Bitmap = quadro
+            if ((rotacao == 90 || rotacao == 270) && vw != vh && bmp.width == vw && bmp.height == vh) {
+                val m = Matrix().apply { postRotate(rotacao.toFloat()) }
+                bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+            }
+            val maior = maxOf(bmp.width, bmp.height)
+            if (maior > lado) {
+                val esc = lado.toFloat() / maior
+                bmp = Bitmap.createScaledBitmap(bmp, maxOf(1, (bmp.width * esc).toInt()), maxOf(1, (bmp.height * esc).toInt()), true)
+            }
+            val temporario = File("$destino.parcial")
+            FileOutputStream(temporario).use { bmp.compress(Bitmap.CompressFormat.JPEG, 78, it) }
+            if (bmp !== quadro) bmp.recycle()
+            quadro.recycle()
+            val alvo = File(destino)
+            if (alvo.exists()) alvo.delete()
+            return temporario.renameTo(alvo)
+        } finally {
+            try { r.release() } catch (e: Exception) { /* nada a fazer */ }
+        }
     }
 
     // ---------- Aparelho ----------
