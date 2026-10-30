@@ -323,6 +323,22 @@ class Ficha {
   List<CorPaleta> coresDaPaleta(String paleta) => paletasItem[paleta] ?? paletasItem['simples'] ?? const [];
 }
 
+/// Cores que não existem em certos itens (Tiago, 30/10/2026): "bege" não existe em parede, teto, porta e janela — a
+/// mais parecida é "areia" (mesmo tom nas cartelas). A IA troca do mesmo jeito (functions/_compartilhado/padrao.ts).
+const coresForaDoItem = <String, Set<String>>{
+  'parede': {'bege'},
+  'teto': {'bege'},
+  'porta': {'bege'},
+  'janela': {'bege'},
+};
+
+/// Puro: as [cores] que o item [fichaId] pode usar (tira as de [coresForaDoItem]).
+List<CorPaleta> coresDaFicha(String fichaId, List<CorPaleta> cores) {
+  final fora = coresForaDoItem[fichaId];
+  if (fora == null) return cores;
+  return [for (final c in cores) if (!fora.contains(c.nome.trim().toLowerCase())) c];
+}
+
 class CorPaleta {
   final String nome;
   final String hex;

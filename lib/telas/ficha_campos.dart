@@ -157,13 +157,16 @@ class FichaCampos extends StatelessWidget {
         // Só a paleta "tinta" mostra as marcas; as outras (piso, louças,
         // metais, madeira, simples) vão direto às cores sem marca.
         final paleta = ficha.paletaDe(c, respostas) ?? paletaTinta;
+        // sem as cores que não existem neste item (ex.: "bege" em parede, teto, porta e janela)
         return _SeletorCor(
           paletas: paleta == paletaTinta
-              ? paletas
+              ? paletas.map((m, cs) => MapEntry(m, coresDaFicha(ficha.id, cs)))
               : {
-                  '': ficha.coresDaPaleta(paleta).isEmpty
-                      ? (paletas['Genéricas'] ?? const [])
-                      : ficha.coresDaPaleta(paleta),
+                  '': coresDaFicha(
+                      ficha.id,
+                      ficha.coresDaPaleta(paleta).isEmpty
+                          ? (paletas['Genéricas'] ?? const [])
+                          : ficha.coresDaPaleta(paleta)),
                 },
           comMarcas: paleta == paletaTinta,
           valor: v is Map ? v.map((k, x) => MapEntry('$k', '$x')) : null,

@@ -435,6 +435,14 @@ void main() {
   });
 
   group('paletas por tipo de item', () {
+    test('bege não existe em parede, teto, porta e janela (a mais parecida é areia)', () {
+      const cores = [CorPaleta('bege', '#D9C7A7'), CorPaleta('areia', '#D8C6A2'), CorPaleta('branca', '#FFFFFF')];
+      for (final f in ['parede', 'teto', 'porta', 'janela']) {
+        expect(coresDaFicha(f, cores).map((c) => c.nome), ['areia', 'branca'], reason: f);
+      }
+      expect(coresDaFicha('piso', cores).map((c) => c.nome), contains('bege')); // piso bege existe
+    });
+
     String? paleta(String id, [Map<String, Object?> r = const {}]) {
       final f = fichas.fichas[id]!;
       return f.paletaDe(f.campo('cor')!, r);
@@ -466,7 +474,9 @@ void main() {
       expect(fichas.paletasItem.keys, containsAll(['piso', 'loucas', 'metais', 'madeira', 'simples']));
       expect(fichas.paletasItem['piso']!.map((c) => c.nome), containsAll(['marmorizada', 'terracota', 'amadeirada']));
       expect(fichas.paletasItem['loucas']!.map((c) => c.nome), ['branca', 'bege', 'cinza', 'preta']);
-      expect(fichas.paletasItem['metais']!.map((c) => c.nome), containsAll(['inox', 'cinza crômio'])); // não existe cor "cromada" (Tiago, 30/10)
+      expect(fichas.paletasItem['metais']!.map((c) => c.nome), containsAll(['inox', 'cromada'])); // cromado existe em metal
+      // na tinta (parede, teto, porta) não existe "cromo": é "cinza crômio" (Tiago, 30/10)
+      expect(fichas.paletas['Genéricas']!.map((c) => c.nome), allOf(contains('cinza crômio'), isNot(contains('cromada'))));
       expect(fichas.paletasItem['madeira']!.map((c) => c.nome), containsAll(['amadeirada clara', 'laca colorida']));
       for (final l in fichas.paletasItem.values) {
         for (final c in l) {
