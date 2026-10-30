@@ -3327,7 +3327,7 @@
    ],
    "dicas": [
     "Granito é o mais comum em bancadas; mármore é mais poroso e mancha; resinada/quartzo tem cor uniforme.",
-    "Abra a torneira (água quente e fria) e olhe embaixo da pia com a lanterna para ver vazamento no sifão.",
+    "Abra a torneira (água quente e fria) e olhe embaixo da pia com a lanterna para ver vazamento no sifão.", "Sifão e flexíveis: deixe a torneira aberta por 1 minuto, passe a mão por baixo das conexões e escreva sempre se há vazamento (sem vazamento ou com vazamento, e onde).",
     "Sem água no imóvel, marque 'sem teste' e escreva o motivo na observação."
    ]
   },
@@ -3748,7 +3748,7 @@
     "observacao"
    ],
    "dicas": [
-    "Acione a descarga e espere encher: água correndo sem parar ou vazamento na base vai em Defeitos.",
+    "Acione a descarga e espere encher: água correndo sem parar ou vazamento na base vai em Defeitos.", "Olhe o engate flexível e o registro atrás do vaso: escreva se há vazamento (sem vazamento ou com vazamento).",
     "Monobloco é peça única; com caixa acoplada a caixa fica presa na base; comum tem caixa separada.",
     "Fotografe o vaso com a tampa aberta e a base (rejunte) de perto."
    ]
@@ -6195,7 +6195,7 @@
     "observacao"
    ],
    "dicas": [
-    "Abra a torneira e veja se escoa bem; olhe o sifão embaixo com a lanterna."
+    "Abra a torneira e veja se escoa bem; olhe o sifão embaixo com a lanterna.", "Escreva sempre se o sifão e o encanamento aparente vazam (sem vazamento ou com vazamento, e onde); sem água no imóvel, sem teste e o motivo."
    ]
   },
   "aquecedor": {
