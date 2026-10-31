@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import '../dados/cofre_fotos.dart';
 import '../dados/desempenho.dart';
+import '../dados/faststart.dart';
 import '../dados/preferencias.dart';
 import '../dados/processador_foto.dart';
 import '../dados/relatorio_erros.dart';
@@ -369,8 +370,9 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   static bool _temGrande(List<OpcaoLente> lentes) =>
       lentes.isNotEmpty && (lentes.first.zoom < 1 || lentes.first.modo == ModoLente.cameraUltraWide);
 
-  /// Foto: resolução alta, sem áudio. Vídeo: 720p já compactado (~1,5 Mbps,
-  /// ~3 MB por 15 s) com áudio, para não pesar na nuvem.
+  /// Foto: resolução alta, sem áudio. Vídeo: 720p já compactado (1 Mbps de
+  /// vídeo + AAC 96 kbps, ~2 MB por 15 s), para não pesar na nuvem (egress,
+  /// 30/10/2026); depois de gravar ganha faststart (ver [aplicarFaststart]).
   Future<void> _abrir(CameraDescription desc, OpcaoLente? lente) async {
     final antigo = _controle;
     _controle = null;
@@ -378,7 +380,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     await antigo?.dispose();
     final c = _modoVideo
         ? CameraController(desc, ResolutionPreset.high,
-            enableAudio: true, videoBitrate: 1500000, audioBitrate: 64000, imageFormatGroup: ImageFormatGroup.jpeg)
+            enableAudio: true, videoBitrate: 1000000, audioBitrate: 96000, imageFormatGroup: ImageFormatGroup.jpeg)
         // Resolução no tamanho que o laudo grava (ver presetCaptura): nem maior, nem menor.
         : CameraController(desc, presetCaptura(Desempenho.instancia.nivel),
             enableAudio: false, imageFormatGroup: ImageFormatGroup.jpeg);
@@ -759,6 +761,8 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       final arquivo = await c.stopVideoRecording();
       HapticFeedback.mediumImpact();
       if (mounted) setState(() => _gravandoVideo = false);
+      // índice (moov) no começo: o painel e o laudo tocam sem buscar o fim do arquivo. Falhou: fica como gravou.
+      await aplicarFaststart(arquivo.path);
       // Guarda antes de qualquer outra coisa na câmera (que pode estar sendo solta).
       await widget.servicos.cofre.guardar(
         origem: File(arquivo.path),
