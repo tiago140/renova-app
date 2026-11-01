@@ -53,10 +53,28 @@ List<String>? categoriasDoItem(String fichaId, String nomeItem) {
   if (tem(['televisao', 'tv', 'monitor', 'projetor', 'soundbar', 'caixa de som', 'aparelho de som'])) {
     return ['TVs e eletrônicos'];
   }
+  if (tem(['ar condicionado', 'ar-condicionado', 'split'])) return ['Ar-condicionado e ventilação'];
+  if (tem(['geladeira', 'refrigerador', 'freezer', 'frigobar', 'fogao', 'cooktop', 'forno', 'micro-ondas', 'microondas',
+      'lava', 'maquina de lavar', 'secadora', 'lava-loucas', 'coifa', 'depurador', 'adega', 'bebedouro'])) {
+    return ['Eletrodomésticos e linha branca'];
+  }
   if (tem(['roteador', 'impressora', 'computador'])) return ['TVs e eletrônicos'];
   if (tem(['interfone', 'motor de portao', 'motor do portao'])) return ['Segurança e comunicação'];
   return base;
 }
+
+/// Marcas mais comuns por categoria: aparecem primeiro quando ainda não se digitou nada
+/// (senão a lista começa pela ordem alfabética, "AOC, ASUS, Acer…").
+const destaquesPorCategoria = <String, List<String>>{
+  'Eletrodomésticos e linha branca': [
+    'Brastemp', 'Consul', 'Electrolux', 'Continental', 'Esmaltec', 'Midea', 'Samsung', 'LG',
+    'Panasonic', 'Philco', 'Britânia', 'Fischer', 'Atlas', 'Dako', 'Mueller', 'Cadence', 'Mondial',
+  ],
+  'Ar-condicionado e ventilação': [
+    'Midea', 'Samsung', 'LG', 'Gree', 'Elgin', 'Daikin', 'Springer', 'Consul', 'Electrolux',
+    'Carrier', 'Philco', 'Fujitsu', 'Hisense', 'TCL',
+  ],
+};
 
 class Marcas {
   /// Carregada na abertura do app; nula nos testes (sem sugestão).
@@ -84,8 +102,22 @@ class Marcas {
   List<String> sugerir(List<String> categorias, String digitado, {int limite = 8}) {
     final q = _norm(digitado);
     final achadas = <(int, MarcaDicionario)>[];
+    final destaque = <String, int>{};
+    if (q.isEmpty) {
+      for (final cat in categorias) {
+        final l = destaquesPorCategoria[cat] ?? const <String>[];
+        for (var i = 0; i < l.length; i++) {
+          destaque.putIfAbsent(l[i], () => i);
+        }
+      }
+    }
     for (final m in marcas) {
       if (!m.categorias.any(categorias.contains)) continue;
+      final d = destaque[m.nome];
+      if (d != null) {
+        achadas.add((d - 1000, m));
+        continue;
+      }
       var peso = 2;
       if (q.isNotEmpty) {
         final nomes = [m.nome, ...m.aliases].map(_norm);
