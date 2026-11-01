@@ -304,6 +304,7 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
     });
     var prontas = 0;
     var falhas = 0;
+    final importadasIds = <String>[];
     // Fotos da câmera do celular: sem o movimento do disparo (o Renova estava
     // por trás), pouca nitidez pode ser parede lisa. Não recusa: avisa no fim.
     var talvezTremidas = 0;
@@ -317,6 +318,7 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
         .listen(
       (foto) {
         prontas++;
+        if (foto.origemId != null) importadasIds.add(foto.origemId!);
         if (fotoTalvezTremida(foto.nitidez ?? 0)) talvezTremidas++;
         if (!mounted) return;
         // Entra na grade na hora, sem reler o banco; os grupos de repetidas
@@ -330,10 +332,16 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
         falhas++;
         if (mounted) setState(() => _aImportar--);
       },
-      onDone: () {
+      onDone: () async {
         _importacoes.remove(inscricao);
+        // Foto de vistoria não fica na galeria: já está na pasta do app, então tira a cópia de lá.
+        final tiradas = await _importador.apagarDaGaleria(importadasIds);
         if (!mounted) return;
         _carregar();
+        if (tiradas < importadasIds.length) {
+          _avisar('As fotos já estão no Renova, mas ${importadasIds.length - tiradas} ficou na galeria. Para sumir de lá, apague na galeria ou permita a exclusão quando o celular pedir.');
+          return;
+        }
         final tremidas = talvezTremidas == 0
             ? ''
             : ' ${talvezTremidas == 1 ? '1 pode ter saído tremida' : '$talvezTremidas podem ter saído tremidas'}: '

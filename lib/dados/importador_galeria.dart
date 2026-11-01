@@ -13,8 +13,10 @@ import 'retorno_camera.dart';
 
 /// Grande-angular em aparelhos que escondem a ultra-wide dos apps (ex.: Xiaomi):
 /// abre a câmera do próprio celular e, na volta, importa as fotos tiradas
-/// desde a saída do app, atribuindo ao item atual. As fotos ficam também na
-/// galeria do celular (nunca são apagadas de lá). A bolha "Voltar ao Renova"
+/// desde a saída do app, atribuindo ao item atual. Regra do dono: foto de vistoria
+/// NÃO fica na galeria. O app de câmera do Android grava lá sozinho; depois de
+/// guardar a foto na pasta do app, [apagarDaGaleria] tira a cópia da galeria
+/// (o Android 11+ pede uma confirmação do sistema). A bolha "Voltar ao Renova"
 /// e a notificação (RetornoCamera) trazem o vistoriador de volta — só quando
 /// ele toca; sem limite de fotos.
 ///
@@ -44,6 +46,19 @@ class ImportadorGaleria {
   Future<void> abrirCameraDoCelular() async {
     await RetornoCamera.iniciar();
     await const AndroidIntent(action: 'android.media.action.STILL_IMAGE_CAMERA').launch();
+  }
+
+  /// Apaga da galeria as fotos que já foram guardadas na pasta do app. Devolve quantas saíram.
+  /// Só mexe nas que o app importou (ids em [ids]); nunca em outras fotos do celular.
+  Future<int> apagarDaGaleria(Iterable<String> ids) async {
+    final lista = ids.toList();
+    if (lista.isEmpty) return 0;
+    try {
+      final apagadas = await PhotoManager.editor.deleteWithIds(lista);
+      return apagadas.length;
+    } catch (_) {
+      return 0;
+    }
   }
 
   /// Só lista as fotos novas desde [desde] ainda não importadas (rápido).

@@ -7,9 +7,9 @@ void main() {
   CameraEscolhida usar(ModoCamera m, {Nivel n = Nivel.rapido, int falhas = 0, bool tem = true}) =>
       cameraParaUsar(modo: m, nivel: n, falhasSeguidas: falhas, temCameraDoCelular: tem);
 
-  test('automático: celular em aparelho bom, app em aparelho lento/antigo', () {
-    expect(usar(ModoCamera.automatico), CameraEscolhida.celular);
-    expect(usar(ModoCamera.automatico, n: Nivel.medio), CameraEscolhida.celular);
+  test('automático: sempre a câmera do app (a do celular grava na galeria)', () {
+    expect(usar(ModoCamera.automatico), CameraEscolhida.app);
+    expect(usar(ModoCamera.automatico, n: Nivel.medio), CameraEscolhida.app);
     expect(usar(ModoCamera.automatico, n: Nivel.lento), CameraEscolhida.app);
   });
 

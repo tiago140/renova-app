@@ -49,7 +49,10 @@ CameraEscolhida cameraParaUsar({
 }) {
   if (modo == ModoCamera.app || !temCameraDoCelular) return CameraEscolhida.app;
   if (falhasSeguidas >= limiteFalhasCameraCelular) return CameraEscolhida.app;
-  if (modo == ModoCamera.automatico && nivel == Nivel.lento) return CameraEscolhida.app;
+  // A câmera do celular grava a foto na galeria do aparelho (o app de câmera do Android faz isso sozinho).
+  // Regra do dono (01/11/2026): nada de foto na galeria. Por isso o automático usa SEMPRE a câmera do app
+  // (pasta privada); a do celular só quando o vistoriador escolhe "Do celular", e o app apaga da galeria o que importou.
+  if (modo == ModoCamera.automatico) return CameraEscolhida.app;
   return CameraEscolhida.celular;
 }
 
