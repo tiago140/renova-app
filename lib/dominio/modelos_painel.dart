@@ -104,11 +104,30 @@ class ModelosPainel {
     'Guarda-corpo': {'piso', 'parede'},
     'Corrimão e guarda-corpo': {'piso', 'parede'},
     'Motor do portão': {'portão'},
+    'Coifa': {'parede'},
+    'Micro-ondas': {'piso', 'parede'},
+    'Lava-louças': {'piso'},
+    'Freezer': {'piso'},
+    'Cafeteira': {'piso', 'parede'},
+    'Bebedouro': {'piso', 'parede'},
+    'Balcão': {'piso'},
+    'Estante': {'piso', 'parede'},
+    'Extintor': {'parede', 'piso'},
+    'Quadro de energia': {'parede'},
+    'Acessórios': {'parede'},
+    'Interfone': {'parede'},
+    'Projetor': {'teto', 'parede'},
+    'Barra de apoio': {'parede'},
+    'Varal': {'piso', 'teto', 'parede'},
+    'Forno de pizza': {'piso'},
+    'Iluminação': {'teto', 'parede', 'piso'},
+    'Iluminação externa': {'parede', 'piso', 'teto'},
   };
 
   /// Sugestões que só fazem sentido num tipo de item.
   static const _extras = <String, List<String>>{
     'teto': ['Ventilador de teto', 'Lustre e luminárias'],
+    'parede': ['Ventilador de parede'],
     'piso': ['Ventilador de coluna'],
   };
 

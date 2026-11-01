@@ -1,589 +1,1070 @@
 {
- "versao": 2,
- "origem": "Modelo padrão montado dos 9 laudos da Renova + apostila (Módulos 1 e 2) + listas definidas pelo Tiago. O painel master substitui por este mesmo formato.",
- "itens_padrao": [
-  {
-   "nome": "Teto",
-   "cantos": true
-  },
-  {
-   "nome": "Paredes",
-   "cantos": true
-  },
-  {
-   "nome": "Porta"
-  },
-  {
-   "nome": "Janela"
-  },
-  {
-   "nome": "Piso",
-   "cantos": true
-  }
- ],
- "subitens_opcionais_padrao": [
-  "Planejados",
-  "Móveis",
-  "Eletrodomésticos",
-  "Ar-condicionado",
-  "Persiana",
-  "Cortinas",
-  "Painel de TV",
-  "Mesas e cadeiras",
-  "Guarda-roupa",
-  "Utensílios domésticos"
- ],
- "ambientes": {
-  "Sala": {
-   "subitens": [
-    "Móveis",
+  "versao": 2,
+  "origem": "Modelo padrão montado dos 9 laudos da Renova + apostila (Módulos 1 e 2) + listas definidas pelo Tiago. O painel master substitui por este mesmo formato.",
+  "itens_padrao": [
+    {
+      "nome": "Teto",
+      "cantos": true
+    },
+    {
+      "nome": "Paredes",
+      "cantos": true
+    },
+    {
+      "nome": "Porta"
+    },
+    {
+      "nome": "Janela"
+    },
+    {
+      "nome": "Piso",
+      "cantos": true
+    }
+  ],
+  "subitens_opcionais_padrao": [
     "Planejados",
+    "Móveis",
     "Eletrodomésticos",
+    "Ar-condicionado",
     "Persiana",
     "Cortinas",
-    "Ar-condicionado"
-   ],
-   "subitens_opcionais": [
     "Painel de TV",
     "Mesas e cadeiras",
-    "Utensílios domésticos"
-   ]
-  },
-  "Hall": {
-   "subitens_opcionais": [
-    "Planejados",
-    "Móveis",
-    "Painel de TV"
-   ]
-  },
-  "Corredor": {
-   "subitens_opcionais": [
-    "Planejados",
-    "Móveis"
-   ]
-  },
-  "Escritório": {
-   "subitens_opcionais": [
-    "Planejados",
-    "Móveis",
-    "Persiana",
-    "Cortinas",
-    "Ar-condicionado"
-   ]
-  },
-  "Escadaria": {
-   "itens": [
-    {
-     "nome": "Teto",
-     "cantos": true
-    },
-    {
-     "nome": "Paredes",
-     "cantos": true
-    },
-    {
-     "nome": "Piso",
-     "cantos": true
-    }
-   ],
-   "subitens": [
-    "Corrimão e guarda-corpo"
-   ],
-   "subitens_opcionais": [
-    "Planejados"
-   ]
-  },
-  "Dormitório": {
-   "subitens": [
-    "Móveis",
-    "Planejados",
-    "Eletrodomésticos",
-    "Persiana",
-    "Cortinas",
-    "Ar-condicionado"
-   ],
-   "subitens_opcionais": [
     "Guarda-roupa",
-    "Painel de TV",
-    "Mesas e cadeiras"
-   ]
-  },
-  "Suíte": {
-   "subitens": [
-    "Móveis",
-    "Planejados",
-    "Eletrodomésticos",
-    "Persiana",
-    "Cortinas",
-    "Ar-condicionado"
-   ],
-   "subitens_opcionais": [
-    "Guarda-roupa",
-    "Painel de TV",
-    "Mesas e cadeiras"
-   ]
-  },
-  "Closet": {
-   "itens": [
-    {
-     "nome": "Teto",
-     "cantos": true
-    },
-    {
-     "nome": "Paredes",
-     "cantos": true
-    },
-    {
-     "nome": "Piso",
-     "cantos": true
-    }
-   ],
-   "subitens": [
-    "Planejados"
-   ],
-   "subitens_opcionais": [
-    "Móveis",
-    "Persiana",
-    "Cortinas"
-   ]
-  },
-  "Cozinha": {
-   "subitens": [
-    "Pia e gabinete",
-    "Geladeira",
-    "Máquina de lavar",
-    "Fogão",
-    "Cooktop",
-    "Eletrodomésticos",
-    "Móveis",
-    "Utensílios domésticos"
-   ],
-   "subitens_opcionais": [
-    "Planejados",
-    "Forno de embutir",
-    "Tanque",
-    "Mesas e cadeiras",
-    "Persiana",
-    "Cortinas",
-    "Ar-condicionado"
-   ]
-  },
-  "Cozinha e lavanderia": {
-   "subitens": [
-    "Pia e gabinete",
-    "Geladeira",
-    "Máquina de lavar",
-    "Fogão",
-    "Cooktop",
-    "Eletrodomésticos",
-    "Móveis",
     "Utensílios domésticos",
-    "Tanque"
-   ],
-   "subitens_opcionais": [
-    "Planejados",
-    "Forno de embutir",
-    "Aquecedor",
-    "Mesas e cadeiras",
-    "Persiana",
-    "Cortinas"
-   ]
-  },
-  "Lavanderia": {
-   "subitens": [
-    "Tanque"
-   ],
-   "subitens_opcionais": [
-    "Planejados",
-    "Máquina de lavar",
-    "Eletrodomésticos",
-    "Aquecedor",
-    "Toldo",
-    "Tela de proteção",
-    "Persiana"
-   ]
-  },
-  "Área de serviço": {
-   "subitens": [
-    "Tanque"
-   ],
-   "subitens_opcionais": [
-    "Planejados",
-    "Máquina de lavar",
-    "Eletrodomésticos",
-    "Aquecedor",
-    "Toldo",
-    "Tela de proteção"
-   ]
-  },
-  "Banheiro": {
-   "subitens": [
-    "Box",
-    "Pia e gabinete",
-    "Vaso sanitário"
-   ],
-   "subitens_opcionais": [
-    "Chuveiro",
-    "Espelheira",
-    "Planejados",
-    "Banheira",
-    "Aquecedor"
-   ]
-  },
-  "Banheiro suíte": {
-   "subitens": [
-    "Box",
-    "Pia e gabinete",
-    "Vaso sanitário"
-   ],
-   "subitens_opcionais": [
-    "Chuveiro",
-    "Espelheira",
-    "Planejados",
-    "Banheira",
-    "Aquecedor"
-   ]
-  },
-  "Banheiro de serviço": {
-   "subitens": [
-    "Pia e gabinete",
-    "Vaso sanitário"
-   ],
-   "subitens_opcionais": [
-    "Box",
-    "Chuveiro",
-    "Espelheira",
-    "Planejados"
-   ]
-  },
-  "Lavabo": {
-   "subitens": [
-    "Pia e gabinete",
-    "Vaso sanitário"
-   ],
-   "subitens_opcionais": [
-    "Espelheira",
-    "Planejados"
-   ]
-  },
-  "Sacada": {
-   "itens": [
-    {
-     "nome": "Teto",
-     "cantos": true
+    "Extintor"
+  ],
+  "ambientes": {
+    "Academia": {
+      "subitens": [
+        "Móveis",
+        "Ar-condicionado",
+        "Espelheira"
+      ],
+      "subitens_opcionais": [
+        "Painel de TV",
+        "Bebedouro",
+        "Persiana"
+      ]
     },
-    {
-     "nome": "Paredes",
-     "cantos": true
+    "Aspectos gerais": {
+      "itens": [
+        {
+          "nome": "Fotos gerais"
+        },
+        {
+          "nome": "Tetos"
+        },
+        {
+          "nome": "Paredes"
+        },
+        {
+          "nome": "Porta"
+        },
+        {
+          "nome": "Janela"
+        },
+        {
+          "nome": "Piso"
+        }
+      ],
+      "subitens_opcionais": [
+        "Faxina geral"
+      ]
     },
-    {
-     "nome": "Piso",
-     "cantos": true
+    "Banheiro": {
+      "subitens": [
+        "Vaso sanitário",
+        "Pia e gabinete",
+        "Box",
+        "Chuveiro"
+      ],
+      "subitens_opcionais": [
+        "Espelheira",
+        "Acessórios",
+        "Banheira",
+        "Aquecedor",
+        "Planejados"
+      ]
+    },
+    "Banheiro PCD": {
+      "subitens": [
+        "Vaso sanitário",
+        "Pia e gabinete",
+        "Barra de apoio"
+      ],
+      "subitens_opcionais": [
+        "Chuveiro",
+        "Espelheira",
+        "Acessórios"
+      ]
+    },
+    "Banheiro de serviço": {
+      "subitens": [
+        "Vaso sanitário",
+        "Pia e gabinete",
+        "Chuveiro"
+      ],
+      "subitens_opcionais": [
+        "Box",
+        "Espelheira",
+        "Acessórios"
+      ]
+    },
+    "Banheiro suíte": {
+      "subitens": [
+        "Vaso sanitário",
+        "Pia e gabinete",
+        "Box",
+        "Chuveiro"
+      ],
+      "subitens_opcionais": [
+        "Espelheira",
+        "Acessórios",
+        "Banheira",
+        "Aquecedor",
+        "Planejados"
+      ]
+    },
+    "Chaves": {
+      "itens": [
+        {
+          "nome": "Quantidade"
+        }
+      ],
+      "subitens_opcionais": [
+        "Controles"
+      ]
+    },
+    "Closet": {
+      "itens": [
+        {
+          "nome": "Teto",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Planejados"
+      ],
+      "subitens_opcionais": [
+        "Móveis",
+        "Espelheira",
+        "Persiana",
+        "Cortinas"
+      ]
+    },
+    "Copa": {
+      "subitens": [
+        "Pia e gabinete",
+        "Geladeira"
+      ],
+      "subitens_opcionais": [
+        "Bebedouro",
+        "Micro-ondas",
+        "Cafeteira",
+        "Planejados",
+        "Mesas e cadeiras",
+        "Utensílios domésticos",
+        "Eletrodomésticos",
+        "Ar-condicionado",
+        "Persiana"
+      ]
+    },
+    "Corredor": {
+      "subitens_opcionais": [
+        "Planejados",
+        "Móveis",
+        "Espelheira"
+      ],
+      "subitens": []
+    },
+    "Corredor externo": {
+      "itens": [
+        {
+          "nome": "Paredes externas",
+          "cantos": true
+        },
+        {
+          "nome": "Muro",
+          "cantos": true
+        },
+        {
+          "nome": "Portão"
+        },
+        {
+          "nome": "Piso externo",
+          "cantos": true
+        }
+      ],
+      "subitens_opcionais": [
+        "Gradil",
+        "Caixa de inspeção",
+        "Toldo",
+        "Iluminação externa"
+      ],
+      "subitens": []
+    },
+    "Cozinha": {
+      "subitens": [
+        "Pia e gabinete",
+        "Fogão",
+        "Geladeira",
+        "Planejados",
+        "Utensílios domésticos"
+      ],
+      "subitens_opcionais": [
+        "Cooktop",
+        "Forno de embutir",
+        "Coifa",
+        "Micro-ondas",
+        "Lava-louças",
+        "Máquina de lavar",
+        "Freezer",
+        "Eletrodomésticos",
+        "Móveis",
+        "Mesas e cadeiras",
+        "Tanque",
+        "Persiana",
+        "Cortinas",
+        "Ar-condicionado"
+      ]
+    },
+    "Cozinha e lavanderia": {
+      "subitens": [
+        "Pia e gabinete",
+        "Fogão",
+        "Geladeira",
+        "Planejados",
+        "Utensílios domésticos",
+        "Tanque",
+        "Máquina de lavar"
+      ],
+      "subitens_opcionais": [
+        "Cooktop",
+        "Forno de embutir",
+        "Coifa",
+        "Micro-ondas",
+        "Lava-louças",
+        "Freezer",
+        "Eletrodomésticos",
+        "Móveis",
+        "Mesas e cadeiras",
+        "Persiana",
+        "Cortinas",
+        "Ar-condicionado",
+        "Aquecedor",
+        "Varal"
+      ]
+    },
+    "Depósito": {
+      "subitens": [
+        "Estante"
+      ],
+      "subitens_opcionais": [
+        "Extintor",
+        "Quadro de energia",
+        "Iluminação",
+        "Ar-condicionado"
+      ]
+    },
+    "Despensa": {
+      "subitens": [
+        "Planejados"
+      ],
+      "subitens_opcionais": [
+        "Estante",
+        "Freezer",
+        "Geladeira"
+      ]
+    },
+    "Doca": {
+      "subitens": [],
+      "subitens_opcionais": [
+        "Iluminação",
+        "Extintor",
+        "Motor do portão"
+      ],
+      "itens": [
+        {
+          "nome": "Cobertura"
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Porta de enrolar"
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ]
+    },
+    "Dormitório": {
+      "subitens": [
+        "Guarda-roupa",
+        "Móveis",
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas"
+      ],
+      "subitens_opcionais": [
+        "Planejados",
+        "Painel de TV",
+        "Eletrodomésticos",
+        "Mesas e cadeiras"
+      ]
+    },
+    "Edícula": {
+      "subitens_opcionais": [
+        "Planejados",
+        "Móveis",
+        "Eletrodomésticos",
+        "Geladeira",
+        "Fogão",
+        "Tanque",
+        "Churrasqueira",
+        "Ar-condicionado"
+      ],
+      "subitens": [
+        "Pia e gabinete"
+      ]
+    },
+    "Escadaria": {
+      "itens": [
+        {
+          "nome": "Teto",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Corrimão e guarda-corpo"
+      ],
+      "subitens_opcionais": [
+        "Planejados",
+        "Iluminação"
+      ]
+    },
+    "Escritório": {
+      "subitens_opcionais": [
+        "Planejados",
+        "Painel de TV",
+        "Eletrodomésticos"
+      ],
+      "subitens": [
+        "Mesas e cadeiras",
+        "Móveis",
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas"
+      ]
+    },
+    "Estoque": {
+      "subitens": [
+        "Estante"
+      ],
+      "subitens_opcionais": [
+        "Extintor",
+        "Ar-condicionado",
+        "Quadro de energia",
+        "Iluminação"
+      ]
+    },
+    "Fachada": {
+      "itens": [
+        {
+          "nome": "Cobertura",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes externas",
+          "cantos": true
+        },
+        {
+          "nome": "Muro",
+          "cantos": true
+        },
+        {
+          "nome": "Portão"
+        },
+        {
+          "nome": "Calçada",
+          "cantos": true
+        }
+      ],
+      "subitens_opcionais": [
+        "Caixa de correspondência",
+        "Hidrômetro",
+        "Padrão de energia",
+        "Jardim",
+        "Interfone externo",
+        "Motor do portão",
+        "Iluminação externa"
+      ],
+      "subitens": []
+    },
+    "Garagem": {
+      "itens": [
+        {
+          "nome": "Cobertura",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Portão"
+        },
+        {
+          "nome": "Piso externo",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Vaga"
+      ],
+      "subitens_opcionais": [
+        "Motor do portão",
+        "Interfone",
+        "Planejados",
+        "Iluminação",
+        "Extintor"
+      ]
+    },
+    "Guarita": {
+      "subitens": [
+        "Móveis",
+        "Ar-condicionado",
+        "Interfone"
+      ],
+      "subitens_opcionais": [
+        "Mesas e cadeiras",
+        "Eletrodomésticos",
+        "Painel de TV"
+      ]
+    },
+    "Hall": {
+      "subitens_opcionais": [
+        "Planejados",
+        "Painel de TV",
+        "Espelheira",
+        "Interfone"
+      ],
+      "subitens": [
+        "Móveis"
+      ]
+    },
+    "Home office": {
+      "subitens": [
+        "Mesas e cadeiras",
+        "Móveis",
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas"
+      ],
+      "subitens_opcionais": [
+        "Planejados",
+        "Painel de TV",
+        "Eletrodomésticos"
+      ]
+    },
+    "Jardim": {
+      "itens": [
+        {
+          "nome": "Muro",
+          "cantos": true
+        },
+        {
+          "nome": "Gramado e canteiros",
+          "cantos": true
+        },
+        {
+          "nome": "Piso externo",
+          "cantos": true
+        }
+      ],
+      "subitens_opcionais": [
+        "Plantas ornamentais",
+        "Iluminação externa",
+        "Gradil"
+      ],
+      "subitens": []
+    },
+    "Lavabo": {
+      "subitens": [
+        "Vaso sanitário",
+        "Pia e gabinete"
+      ],
+      "subitens_opcionais": [
+        "Espelheira",
+        "Acessórios",
+        "Planejados"
+      ]
+    },
+    "Lavanderia": {
+      "subitens": [
+        "Tanque",
+        "Máquina de lavar"
+      ],
+      "subitens_opcionais": [
+        "Planejados",
+        "Aquecedor",
+        "Varal",
+        "Eletrodomésticos",
+        "Toldo",
+        "Tela de proteção",
+        "Persiana"
+      ]
+    },
+    "Loja": {
+      "subitens": [
+        "Balcão",
+        "Estante",
+        "Ar-condicionado",
+        "Móveis"
+      ],
+      "subitens_opcionais": [
+        "Painel de TV",
+        "Extintor",
+        "Persiana",
+        "Cortinas",
+        "Iluminação",
+        "Quadro de energia"
+      ],
+      "itens": [
+        {
+          "nome": "Teto",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Porta"
+        },
+        {
+          "nome": "Porta de enrolar"
+        },
+        {
+          "nome": "Janela"
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ]
+    },
+    "Mezanino": {
+      "subitens": [
+        "Corrimão e guarda-corpo",
+        "Estante"
+      ],
+      "subitens_opcionais": [
+        "Iluminação",
+        "Extintor"
+      ]
+    },
+    "Piscina": {
+      "itens": [
+        {
+          "nome": "Muro",
+          "cantos": true
+        },
+        {
+          "nome": "Piscina",
+          "cantos": true
+        },
+        {
+          "nome": "Piso externo",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Motor e filtro"
+      ],
+      "subitens_opcionais": [
+        "Hidromassagem",
+        "Aquecimento",
+        "Iluminação da piscina",
+        "Móveis",
+        "Cortina de vidro"
+      ]
+    },
+    "Playground": {
+      "subitens": [
+        "Móveis"
+      ],
+      "subitens_opcionais": [
+        "Iluminação externa",
+        "Tela de proteção"
+      ],
+      "itens": [
+        {
+          "nome": "Muro"
+        },
+        {
+          "nome": "Piso externo"
+        }
+      ]
+    },
+    "Pátio": {
+      "subitens": [],
+      "subitens_opcionais": [
+        "Iluminação externa",
+        "Gradil",
+        "Extintor",
+        "Caixa de inspeção",
+        "Motor do portão"
+      ],
+      "itens": [
+        {
+          "nome": "Muro"
+        },
+        {
+          "nome": "Portão"
+        },
+        {
+          "nome": "Piso externo"
+        },
+        {
+          "nome": "Cobertura"
+        }
+      ]
+    },
+    "Quarto de serviço": {
+      "subitens": [
+        "Guarda-roupa",
+        "Móveis"
+      ],
+      "subitens_opcionais": [
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas",
+        "Eletrodomésticos"
+      ]
+    },
+    "Quintal": {
+      "itens": [
+        {
+          "nome": "Cobertura",
+          "cantos": true
+        },
+        {
+          "nome": "Muro",
+          "cantos": true
+        },
+        {
+          "nome": "Portão"
+        },
+        {
+          "nome": "Piso externo",
+          "cantos": true
+        }
+      ],
+      "subitens_opcionais": [
+        "Jardim",
+        "Churrasqueira",
+        "Tanque",
+        "Toldo",
+        "Gradil",
+        "Caixa de inspeção",
+        "Iluminação externa",
+        "Varal"
+      ],
+      "subitens": []
+    },
+    "Recepção": {
+      "subitens": [
+        "Balcão",
+        "Móveis",
+        "Painel de TV",
+        "Ar-condicionado"
+      ],
+      "subitens_opcionais": [
+        "Mesas e cadeiras",
+        "Planejados",
+        "Bebedouro",
+        "Extintor",
+        "Interfone"
+      ]
+    },
+    "Refeitório": {
+      "subitens": [
+        "Mesas e cadeiras",
+        "Pia e gabinete",
+        "Geladeira",
+        "Bebedouro"
+      ],
+      "subitens_opcionais": [
+        "Micro-ondas",
+        "Fogão",
+        "Cooktop",
+        "Painel de TV",
+        "Ar-condicionado",
+        "Utensílios domésticos"
+      ]
+    },
+    "Sacada": {
+      "itens": [
+        {
+          "nome": "Teto",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Guarda-corpo"
+      ],
+      "subitens_opcionais": [
+        "Tela de proteção",
+        "Cortina de vidro",
+        "Móveis",
+        "Mesas e cadeiras",
+        "Churrasqueira",
+        "Ar-condicionado"
+      ]
+    },
+    "Sacada gourmet": {
+      "itens": [
+        {
+          "nome": "Teto",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Janela"
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Pia e gabinete",
+        "Churrasqueira"
+      ],
+      "subitens_opcionais": [
+        "Planejados",
+        "Cortina de vidro",
+        "Guarda-corpo",
+        "Geladeira",
+        "Cooktop",
+        "Coifa",
+        "Eletrodomésticos",
+        "Mesas e cadeiras",
+        "Móveis",
+        "Utensílios domésticos"
+      ]
+    },
+    "Sala": {
+      "subitens": [
+        "Móveis",
+        "Painel de TV",
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas"
+      ],
+      "subitens_opcionais": [
+        "Planejados",
+        "Mesas e cadeiras",
+        "Eletrodomésticos",
+        "Utensílios domésticos"
+      ]
+    },
+    "Sala comercial": {
+      "subitens": [
+        "Mesas e cadeiras",
+        "Móveis",
+        "Ar-condicionado",
+        "Persiana"
+      ],
+      "subitens_opcionais": [
+        "Planejados",
+        "Painel de TV",
+        "Eletrodomésticos",
+        "Cortinas",
+        "Extintor",
+        "Quadro de energia"
+      ]
+    },
+    "Sala de jantar": {
+      "subitens": [
+        "Mesas e cadeiras",
+        "Móveis",
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas"
+      ],
+      "subitens_opcionais": [
+        "Planejados",
+        "Utensílios domésticos",
+        "Eletrodomésticos",
+        "Painel de TV"
+      ]
+    },
+    "Sala de reunião": {
+      "subitens": [
+        "Mesas e cadeiras",
+        "Painel de TV",
+        "Ar-condicionado"
+      ],
+      "subitens_opcionais": [
+        "Móveis",
+        "Persiana",
+        "Cortinas",
+        "Projetor",
+        "Planejados",
+        "Extintor"
+      ]
+    },
+    "Salão de festas": {
+      "subitens": [
+        "Mesas e cadeiras",
+        "Móveis",
+        "Ar-condicionado"
+      ],
+      "subitens_opcionais": [
+        "Pia e gabinete",
+        "Churrasqueira",
+        "Geladeira",
+        "Cooktop",
+        "Utensílios domésticos",
+        "Painel de TV",
+        "Planejados",
+        "Persiana",
+        "Cortinas"
+      ]
+    },
+    "Suíte": {
+      "subitens": [
+        "Guarda-roupa",
+        "Móveis",
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas"
+      ],
+      "subitens_opcionais": [
+        "Planejados",
+        "Painel de TV",
+        "Eletrodomésticos",
+        "Mesas e cadeiras"
+      ]
+    },
+    "Telhado/Cobertura": {
+      "subitens": [],
+      "subitens_opcionais": [
+        "Caixa de inspeção",
+        "Iluminação externa"
+      ],
+      "itens": [
+        {
+          "nome": "Cobertura"
+        }
+      ]
+    },
+    "Terraço": {
+      "subitens": [
+        "Guarda-corpo"
+      ],
+      "subitens_opcionais": [
+        "Churrasqueira",
+        "Móveis",
+        "Mesas e cadeiras",
+        "Toldo",
+        "Tela de proteção",
+        "Iluminação externa"
+      ],
+      "itens": [
+        {
+          "nome": "Paredes"
+        },
+        {
+          "nome": "Piso externo"
+        }
+      ]
+    },
+    "Varanda": {
+      "itens": [
+        {
+          "nome": "Teto",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Guarda-corpo"
+      ],
+      "subitens_opcionais": [
+        "Tela de proteção",
+        "Cortina de vidro",
+        "Móveis",
+        "Mesas e cadeiras",
+        "Churrasqueira",
+        "Toldo"
+      ]
+    },
+    "Vestiário": {
+      "subitens": [
+        "Box",
+        "Chuveiro",
+        "Vaso sanitário",
+        "Pia e gabinete"
+      ],
+      "subitens_opcionais": [
+        "Planejados",
+        "Espelheira",
+        "Acessórios",
+        "Móveis"
+      ]
+    },
+    "Área de produção": {
+      "subitens": [
+        "Estante",
+        "Iluminação",
+        "Extintor",
+        "Quadro de energia"
+      ],
+      "subitens_opcionais": [
+        "Ar-condicionado",
+        "Bebedouro",
+        "Motor do portão"
+      ],
+      "itens": [
+        {
+          "nome": "Cobertura"
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Porta de enrolar"
+        },
+        {
+          "nome": "Janela"
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ]
+    },
+    "Área de serviço": {
+      "subitens": [
+        "Tanque",
+        "Máquina de lavar"
+      ],
+      "subitens_opcionais": [
+        "Planejados",
+        "Aquecedor",
+        "Varal",
+        "Eletrodomésticos",
+        "Toldo",
+        "Tela de proteção",
+        "Persiana"
+      ]
+    },
+    "Área externa": {
+      "subitens": [],
+      "subitens_opcionais": [
+        "Jardim",
+        "Churrasqueira",
+        "Tanque",
+        "Toldo",
+        "Iluminação externa",
+        "Caixa de inspeção"
+      ],
+      "itens": [
+        {
+          "nome": "Cobertura"
+        },
+        {
+          "nome": "Paredes externas"
+        },
+        {
+          "nome": "Muro"
+        },
+        {
+          "nome": "Portão"
+        },
+        {
+          "nome": "Piso externo"
+        }
+      ]
+    },
+    "Área gourmet": {
+      "itens": [
+        {
+          "nome": "Cobertura",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Porta"
+        },
+        {
+          "nome": "Janela"
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Churrasqueira",
+        "Pia e gabinete"
+      ],
+      "subitens_opcionais": [
+        "Planejados",
+        "Geladeira",
+        "Cooktop",
+        "Coifa",
+        "Eletrodomésticos",
+        "Mesas e cadeiras",
+        "Móveis",
+        "Utensílios domésticos",
+        "Toldo",
+        "Forno de pizza"
+      ]
     }
-   ],
-   "subitens": [
-    "Guarda-corpo"
-   ],
-   "subitens_opcionais": [
-    "Tela de proteção",
-    "Cortina de vidro",
-    "Móveis",
-    "Mesas e cadeiras",
-    "Ar-condicionado"
-   ]
-  },
-  "Varanda": {
-   "itens": [
-    {
-     "nome": "Teto",
-     "cantos": true
-    },
-    {
-     "nome": "Paredes",
-     "cantos": true
-    },
-    {
-     "nome": "Piso",
-     "cantos": true
-    }
-   ],
-   "subitens": [
-    "Guarda-corpo"
-   ],
-   "subitens_opcionais": [
-    "Tela de proteção",
-    "Cortina de vidro",
-    "Móveis",
-    "Mesas e cadeiras"
-   ]
-  },
-  "Sacada gourmet": {
-   "itens": [
-    {
-     "nome": "Teto",
-     "cantos": true
-    },
-    {
-     "nome": "Paredes",
-     "cantos": true
-    },
-    {
-     "nome": "Janela"
-    },
-    {
-     "nome": "Piso",
-     "cantos": true
-    }
-   ],
-   "subitens": [
-    "Pia e gabinete",
-    "Churrasqueira"
-   ],
-   "subitens_opcionais": [
-    "Planejados",
-    "Cortina de vidro",
-    "Guarda-corpo",
-    "Eletrodomésticos",
-    "Cooktop",
-    "Mesas e cadeiras",
-    "Móveis",
-    "Utensílios domésticos"
-   ]
-  },
-  "Área gourmet": {
-   "itens": [
-    {
-     "nome": "Cobertura",
-     "cantos": true
-    },
-    {
-     "nome": "Paredes",
-     "cantos": true
-    },
-    {
-     "nome": "Porta"
-    },
-    {
-     "nome": "Janela"
-    },
-    {
-     "nome": "Piso",
-     "cantos": true
-    }
-   ],
-   "subitens": [
-    "Churrasqueira",
-    "Pia e gabinete"
-   ],
-   "subitens_opcionais": [
-    "Planejados",
-    "Eletrodomésticos",
-    "Geladeira",
-    "Cooktop",
-    "Mesas e cadeiras",
-    "Móveis",
-    "Utensílios domésticos",
-    "Toldo"
-   ]
-  },
-  "Garagem": {
-   "itens": [
-    {
-     "nome": "Cobertura",
-     "cantos": true
-    },
-    {
-     "nome": "Paredes",
-     "cantos": true
-    },
-    {
-     "nome": "Portão"
-    },
-    {
-     "nome": "Piso externo",
-     "cantos": true
-    }
-   ],
-   "subitens": [
-    "Vaga"
-   ],
-   "subitens_opcionais": [
-    "Motor do portão",
-    "Planejados"
-   ]
-  },
-  "Fachada": {
-   "itens": [
-    {
-     "nome": "Cobertura",
-     "cantos": true
-    },
-    {
-     "nome": "Paredes externas",
-     "cantos": true
-    },
-    {
-     "nome": "Muro",
-     "cantos": true
-    },
-    {
-     "nome": "Portão"
-    },
-    {
-     "nome": "Calçada",
-     "cantos": true
-    }
-   ],
-   "subitens_opcionais": [
-    "Caixa de correspondência",
-    "Hidrômetro",
-    "Padrão de energia",
-    "Jardim",
-    "Interfone externo",
-    "Motor do portão"
-   ]
-  },
-  "Corredor externo": {
-   "itens": [
-    {
-     "nome": "Paredes externas",
-     "cantos": true
-    },
-    {
-     "nome": "Muro",
-     "cantos": true
-    },
-    {
-     "nome": "Portão"
-    },
-    {
-     "nome": "Piso externo",
-     "cantos": true
-    }
-   ],
-   "subitens_opcionais": [
-    "Gradil",
-    "Caixa de inspeção",
-    "Toldo"
-   ]
-  },
-  "Quintal": {
-   "itens": [
-    {
-     "nome": "Cobertura",
-     "cantos": true
-    },
-    {
-     "nome": "Muro",
-     "cantos": true
-    },
-    {
-     "nome": "Portão"
-    },
-    {
-     "nome": "Piso externo",
-     "cantos": true
-    }
-   ],
-   "subitens_opcionais": [
-    "Jardim",
-    "Churrasqueira",
-    "Tanque",
-    "Toldo",
-    "Gradil",
-    "Caixa de inspeção"
-   ]
-  },
-  "Jardim": {
-   "itens": [
-    {
-     "nome": "Muro",
-     "cantos": true
-    },
-    {
-     "nome": "Gramado e canteiros",
-     "cantos": true
-    },
-    {
-     "nome": "Piso externo",
-     "cantos": true
-    }
-   ],
-   "subitens_opcionais": [
-    "Plantas ornamentais",
-    "Iluminação externa"
-   ]
-  },
-  "Piscina": {
-   "itens": [
-    {
-     "nome": "Muro",
-     "cantos": true
-    },
-    {
-     "nome": "Piscina",
-     "cantos": true
-    },
-    {
-     "nome": "Piso externo",
-     "cantos": true
-    }
-   ],
-   "subitens": [
-    "Motor e filtro"
-   ],
-   "subitens_opcionais": [
-    "Hidromassagem",
-    "Aquecimento",
-    "Iluminação da piscina",
-    "Móveis"
-   ]
-  },
-  "Edícula": {
-   "subitens_opcionais": [
-    "Pia e gabinete",
-    "Planejados",
-    "Móveis",
-    "Eletrodomésticos",
-    "Tanque",
-    "Churrasqueira",
-    "Ar-condicionado"
-   ]
-  },
-  "Aspectos gerais": {
-   "itens": [
-    {
-     "nome": "Fotos gerais"
-    },
-    {
-     "nome": "Tetos"
-    },
-    {
-     "nome": "Paredes"
-    },
-    {
-     "nome": "Porta"
-    },
-    {
-     "nome": "Janela"
-    },
-    {
-     "nome": "Piso"
-    }
-   ],
-   "subitens_opcionais": [
-    "Faxina geral"
-   ]
-  },
-  "Chaves": {
-   "itens": [
-    {
-     "nome": "Quantidade"
-    }
-   ],
-   "subitens_opcionais": [
-    "Controles"
-   ]
   }
- }
 }

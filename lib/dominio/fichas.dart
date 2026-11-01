@@ -34,7 +34,20 @@ class Opcao {
   /// acabamento "esmalte" → "com pintura esmalte nova". Sem ele, a opção não embute.
   final String? embutido;
 
-  const Opcao(this.valor, {this.texto, this.plural, this.genero, this.negativo = false, this.dica, this.embutido});
+  /// Nomes de item a que a opção serve ("ventilador", "geladeira"). Vazio = serve a qualquer um.
+  /// Ver [Ficha.opcoesPara].
+  final List<String> itens;
+
+  const Opcao(
+    this.valor, {
+    this.texto,
+    this.plural,
+    this.genero,
+    this.negativo = false,
+    this.dica,
+    this.embutido,
+    this.itens = const [],
+  });
 
   factory Opcao.deJson(Object? j) {
     if (j is String) return Opcao(j);
@@ -47,7 +60,15 @@ class Opcao {
       negativo: (m['negativo'] as bool?) ?? false,
       dica: m['dica'] as String?,
       embutido: m['embutido'] as String?,
+      itens: ((m['itens'] as List<dynamic>?) ?? const []).cast<String>(),
     );
+  }
+
+  /// A opção serve ao item com este nome? (sem `itens`, serve a todos)
+  bool serveA(String nomeItem) {
+    if (itens.isEmpty) return true;
+    final n = _chave(nomeItem);
+    return itens.any((f) => RegExp('(^|[^a-z0-9])${RegExp.escape(_chave(f))}').hasMatch(n));
   }
 }
 
@@ -140,6 +161,10 @@ class Campo {
   final String? ajuda;
   final Object? padrao;
 
+  /// Peça que agora é componente (fechadura, puxador, torneira…): o campo some
+  /// da tela, mas a resposta que já existe continua valendo na frase.
+  final bool legado;
+
   /// Só no tipo cor: tinta, piso, loucas, metais, madeira ou simples.
   final String paleta;
 
@@ -176,6 +201,7 @@ class Campo {
     this.alerta,
     this.ajuda,
     this.padrao,
+    this.legado = false,
     this.paleta = paletaTinta,
     this.paletaSe = const [],
   });
@@ -210,6 +236,7 @@ class Campo {
     alerta: j['alerta'] as String?,
     ajuda: j['ajuda'] as String?,
     padrao: j['padrao'],
+    legado: (j['legado'] as bool?) ?? false,
     paleta: (j['paleta'] as String?) ?? paletaTinta,
     paletaSe: [
       for (final r in ((j['paleta_se'] as List<dynamic>?) ?? const []).cast<Map<String, dynamic>>())
@@ -246,6 +273,9 @@ class Ficha {
   final List<String> ordemFrase;
   final List<String> dicas;
 
+  /// Lista fixa dos componentes do item (o checklist da ficha), na ordem da tela.
+  final List<String> checklist;
+
   /// Paletas sem marca por tipo de item (piso, loucas, metais, madeira, simples),
   /// vindas de `paletas_item` do arquivo.
   final Map<String, List<CorPaleta>> paletasItem;
@@ -262,6 +292,7 @@ class Ficha {
     required this.campos,
     this.ordemFrase = const [],
     this.dicas = const [],
+    this.checklist = const [],
     this.paletasItem = const {},
   });
 
@@ -279,6 +310,7 @@ class Ficha {
       campos: [for (final c in (j['campos'] as List<dynamic>).cast<Map<String, dynamic>>()) Campo.deJson(c)],
       ordemFrase: textos(j['ordem_frase']),
       dicas: textos(j['dicas']),
+      checklist: textos(j['checklist']),
       paletasItem: paletasItem,
     );
   }
@@ -304,6 +336,24 @@ class Ficha {
     }
     return true;
   }
+
+  /// Opções do campo que fazem sentido para o item com este nome: ventilador
+  /// não mostra geladeira. Só filtra quando o nome é reconhecido por alguma
+  /// opção do campo `aparelho`; nome genérico ("Eletrodomésticos") mostra tudo.
+  List<Opcao> opcoesPara(Campo c, String nomeItem) {
+    if (nomeItem.trim().isEmpty || !campos.any((x) => x.opcoes.any((o) => o.itens.isNotEmpty))) return c.opcoes;
+    final aparelho = campo('aparelho');
+    final reconhecido = aparelho != null && aparelho.opcoes.any((o) => o.itens.isNotEmpty && o.serveA(nomeItem));
+    if (!reconhecido) return c.opcoes;
+    return [
+      for (final o in c.opcoes)
+        if (o.serveA(nomeItem)) o,
+    ];
+  }
+
+  /// Aparece na tela? Vale [visivel], e campo legado só com resposta já dada.
+  bool mostrar(Campo c, Map<String, Object?> respostas) =>
+      visivel(c, respostas) && (!c.legado || _temValor(respostas[c.id]));
 
   /// Paleta do campo de cor com estas respostas: a primeira regra `paleta_se`
   /// que casa, senão `paleta`. `null` = o material já define a cor (vidro,

@@ -30,6 +30,52 @@ void main() {
     });
   });
 
+  group('opções pelo nome do item', () {
+    final eletro = fichas.fichas['eletrodomestico']!;
+    List<String> valores(String campo, String nome) =>
+        eletro.opcoesPara(eletro.campo(campo)!, nome).map((o) => o.valor).toList();
+
+    test('ventilador de teto não vê geladeira, freezer nem fogão', () {
+      final aparelhos = valores('aparelho', 'Ventilador de teto');
+      expect(aparelhos, contains('ventilador de teto'));
+      expect(aparelhos, isNot(contains('geladeira')));
+      expect(aparelhos, isNot(contains('freezer')));
+      expect(aparelhos, isNot(contains('fogão de quatro bocas')));
+    });
+
+    test('peças e defeitos do ventilador são de ventilador', () {
+      final pecas = valores('acessorios', 'Ventilador de teto');
+      expect(pecas, containsAll(['hélice', 'controle remoto']));
+      expect(pecas, isNot(contains('prateleira')));
+      expect(pecas, isNot(contains('queimador')));
+      expect(valores('defeitos', 'Ventilador de teto'), containsAll(['hélice empenada', 'balançando', 'ferrugem']));
+      expect(valores('defeitos', 'Ventilador de teto'), isNot(contains('queimador entupido')));
+    });
+
+    test('geladeira vê prateleira e gaveta de legumes, não hélice', () {
+      final pecas = valores('acessorios', 'Geladeira');
+      expect(pecas, containsAll(['prateleira', 'gaveta de legumes', 'porta-ovos']));
+      expect(pecas, isNot(contains('hélice')));
+    });
+
+    test('nome genérico mostra tudo', () {
+      expect(valores('aparelho', 'Eletrodomésticos'), contains('geladeira'));
+      expect(valores('aparelho', 'Eletrodomésticos'), contains('ventilador de teto'));
+    });
+
+    test('componentes sugeridos acompanham o nome', () {
+      final s = sugestoesComponentes(eletro, fichas.generica, nomeItem: 'Ventilador de teto');
+      expect(s, contains('hélice'));
+      expect(s, isNot(contains('prateleira')));
+    });
+
+    test('marca do ventilador vem de ventilação; TV, de TVs e eletrônicos', () {
+      expect(categoriasDoItem('eletrodomestico', 'Ventilador de teto'), ['Ar-condicionado e ventilação']);
+      expect(categoriasDoItem('eletrodomestico', 'Televisão da sala'), ['TVs e eletrônicos']);
+      expect(categoriasDoItem('eletrodomestico', 'Geladeira'), categoriasDaFicha['eletrodomestico']);
+    });
+  });
+
   group('estado por peça', () {
     test('portas, gavetas e prateleiras do planejado viram lista de peças com estado', () {
       final f = fichas.fichas['planejado']!;
@@ -50,6 +96,13 @@ void main() {
       final cats = categoriasDaFicha['eletrodomestico']!;
       expect(marcas.sugerir(cats, 'bras'), contains('Brastemp'));
       expect(marcas.sugerir(cats, ''), isNotEmpty);
+    });
+
+    test('TV, ventilador e segurança têm marcas próprias', () {
+      expect(marcas.sugerir(['TVs e eletrônicos'], 'sams'), contains('Samsung'));
+      expect(marcas.sugerir(['Ar-condicionado e ventilação'], 'venti'), contains('Ventisol'));
+      expect(marcas.sugerir(['Segurança e comunicação'], 'inte'), contains('Intelbras'));
+      expect(marcas.sugerir(['Ar-condicionado e ventilação'], 'sony'), isEmpty);
     });
 
     test('não sugere marca de outra categoria', () {

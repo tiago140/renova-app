@@ -75,7 +75,8 @@ extension _ItemIa on _AmbienteItemPageState {
   /// Rótulos dos campos que a ficha do item espera (a IA avisa o que faltou).
   List<String> get _camposEsperados => [
         for (final c in _ficha.campos)
-          if (!ehCampoDeComponentes(_ficha, c)) c.rotulo,
+          if (!ehCampoDeComponentes(_ficha, c) && !c.legado) c.rotulo,
+        if (_ficha.checklist.isNotEmpty) 'Componentes do checklist (${_ficha.checklist.join(', ')}), cada um com quantidade, estado e, se houver, a parte com problema',
         'Componentes com quantidade, material e estado',
       ];
 

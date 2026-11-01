@@ -19,14 +19,17 @@ const ambientesOficiais = [
   'Sala', 'Sala de jantar', 'Cozinha', 'Área de serviço', 'Lavanderia', 'Banheiro', 'Lavabo',
   'Dormitório', 'Suíte', 'Closet', 'Escritório', 'Corredor', 'Hall de entrada', 'Varanda', 'Sacada',
   'Área gourmet', 'Garagem', 'Fachada', 'Quintal', 'Jardim', 'Piscina', 'Edícula', 'Depósito', 'Escada',
-  'Área externa', 'Telhado/Cobertura',
+  'Área externa', 'Telhado/Cobertura', 'Copa', 'Despensa', 'Home office', 'Quarto de serviço', 'Terraço',
+  'Salão de festas', 'Academia', 'Playground',
+  // Comerciais e galpões
+  'Sala comercial', 'Loja', 'Recepção', 'Sala de reunião', 'Estoque', 'Área de produção', 'Doca', 'Mezanino',
+  'Pátio', 'Guarita', 'Vestiário', 'Refeitório', 'Banheiro PCD',
 ];
 
 /// Nome oficial → tipo do painel que dá os itens (quando o nome é diferente).
 const _modeloDoAmbiente = {
   'Hall de entrada': 'Hall',
   'Escada': 'Escadaria',
-  'Sala de jantar': 'Sala',
 };
 
 /// Tipos do painel que não aparecem na lista (já cobertos por um nome oficial ou fora de ambiente).

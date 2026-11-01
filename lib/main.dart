@@ -92,9 +92,15 @@ class RenovaApp extends StatelessWidget {
             // Celular mudou entre claro e escuro com o app aberto: redesenha tudo
             // (mantém a tela e o que foi digitado).
             if (CoresRenova.usar(brilho)) WidgetsBinding.instance.addPostFrameCallback((_) => redesenharTudo());
+            // Tocar fora do campo depois de digitar fecha o teclado (em qualquer tela).
+            // Quem trata o toque (botão, campo, lista) vence; só o toque "solto" chega aqui.
             Widget tela = MediaQuery(
               data: mq.copyWith(textScaler: TextScaler.linear(a.escala), boldText: a.altoContraste || mq.boldText),
-              child: filho!,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                child: filho!,
+              ),
             );
             if (a.altoContraste) {
               tela = ColorFiltered(

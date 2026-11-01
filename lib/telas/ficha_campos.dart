@@ -16,6 +16,9 @@ class FichaCampos extends StatelessWidget {
   final ValueChanged<Map<String, Object?>> aoMudar;
   final Widget? direitaTitulo;
 
+  /// Nome do item aberto: filtra as opções (ventilador não vê geladeira).
+  final String nomeItem;
+
   /// Sem cartão próprio (quando vai dentro de um bloco que abre e fecha).
   final bool embutido;
 
@@ -26,6 +29,7 @@ class FichaCampos extends StatelessWidget {
     required this.respostas,
     required this.aoMudar,
     this.direitaTitulo,
+    this.nomeItem = '',
     this.embutido = false,
   });
 
@@ -49,7 +53,7 @@ class FichaCampos extends StatelessWidget {
     // Contagens de componentes (tomadas, luminárias…) ficam na lista de Componentes.
     final visiveis = [
       for (final c in ficha.campos)
-        if (ficha.visivel(c, respostas) && (!ehCampoDeComponentes(ficha, c) || temContagemAntiga(c, respostas))) c,
+        if (ficha.mostrar(c, respostas) && (!ehCampoDeComponentes(ficha, c) || temContagemAntiga(c, respostas))) c,
     ];
     final corpo = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -76,7 +80,7 @@ class FichaCampos extends StatelessWidget {
       case TipoCampo.escolha:
         return _Rolagem(
           children: [
-            for (final o in c.opcoes)
+            for (final o in ficha.opcoesPara(c, nomeItem))
               _Chip(
                 rotulo: o.valor,
                 marcado: '$v' == o.valor,
@@ -102,7 +106,7 @@ class FichaCampos extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final o in c.opcoes)
+            for (final o in ficha.opcoesPara(c, nomeItem))
               _Chip(
                 rotulo: o.valor,
                 marcado: lista.contains(o.valor),
@@ -181,8 +185,8 @@ class FichaCampos extends StatelessWidget {
           inicial: v == null ? '' : '$v',
           numero: c.tipo == TipoCampo.numero,
           sufixo: c.unidade,
-          sugerir: c.id == 'marca' && Marcas.instancia != null && categoriasDaFicha[ficha.id] != null
-              ? (t) => Marcas.instancia!.sugerir(categoriasDaFicha[ficha.id]!, t)
+          sugerir: c.id == 'marca' && Marcas.instancia != null && categoriasDoItem(ficha.id, nomeItem) != null
+              ? (t) => Marcas.instancia!.sugerir(categoriasDoItem(ficha.id, nomeItem)!, t)
               : null,
           aoMudar: (t) => _definir(c.id, c.tipo == TipoCampo.numero ? num.tryParse(t.replaceAll(',', '.')) : t.trim()),
         );

@@ -15,6 +15,25 @@ const chaveDefeitos = '_defeitos';
 const chaveAjustesReparo = '_reparos';
 const chaveReparosManuais = '_reparos_manuais';
 
+/// Parte do componente com um problema próprio: "2 gavetas encostando nos
+/// trilhos" (de 10 gavetas em bom estado). Sai na frase como "…, sendo duas
+/// encostando nos trilhos" e vira reparo.
+class ExcecaoComponente {
+  final int quantidade;
+  final String problema;
+
+  const ExcecaoComponente({this.quantidade = 1, required this.problema});
+
+  factory ExcecaoComponente.deJson(Map<String, Object?> j) => ExcecaoComponente(
+    quantidade: ((j['quantidade'] as num?)?.toInt() ?? 1).clamp(1, 9999).toInt(),
+    problema: '${j['problema'] ?? ''}'.trim(),
+  );
+
+  Map<String, Object?> paraJson() => {'quantidade': quantidade, 'problema': problema};
+
+  String get chave => '$quantidade|${problema.toLowerCase()}';
+}
+
 class Componente {
   final String nome;
   final int quantidade;
@@ -31,6 +50,9 @@ class Componente {
   final String funcionamento;
   final String obs;
 
+  /// Problemas particulares de parte das unidades (ver [ExcecaoComponente]).
+  final List<ExcecaoComponente> excecoes;
+
   const Componente({
     required this.nome,
     this.quantidade = 1,
@@ -39,6 +61,7 @@ class Componente {
     this.completude = '',
     this.funcionamento = '',
     this.obs = '',
+    this.excecoes = const [],
   });
 
   factory Componente.deJson(Map<String, Object?> j) => Componente(
@@ -49,6 +72,10 @@ class Componente {
     completude: '${j['completude'] ?? ''}'.trim(),
     funcionamento: '${j['funcionamento'] ?? ''}'.trim(),
     obs: '${j['obs'] ?? ''}'.trim(),
+    excecoes: [
+      for (final e in (j['excecoes'] as List?) ?? const [])
+        if (e is Map && '${e['problema'] ?? ''}'.trim().isNotEmpty) ExcecaoComponente.deJson(e.cast<String, Object?>()),
+    ],
   ).normalizado;
 
   /// Conservação de fato: o [estado] sem os valores de funcionamento que os
@@ -70,6 +97,7 @@ class Componente {
           completude: completude,
           funcionamento: funcionamentoEfetivo,
           obs: obs,
+          excecoes: excecoes,
         );
 
   Map<String, Object?> paraJson() {
@@ -82,6 +110,7 @@ class Componente {
       if (n.completude.isNotEmpty) 'completude': n.completude,
       if (n.funcionamento.isNotEmpty) 'funcionamento': n.funcionamento,
       if (n.obs.isNotEmpty) 'obs': n.obs,
+      if (n.excecoes.isNotEmpty) 'excecoes': [for (final e in n.excecoes) e.paraJson()],
     };
   }
 
@@ -93,6 +122,7 @@ class Componente {
     String? completude,
     String? funcionamento,
     String? obs,
+    List<ExcecaoComponente>? excecoes,
   }) {
     final n = normalizado;
     return Componente(
@@ -103,10 +133,12 @@ class Componente {
       completude: completude ?? n.completude,
       funcionamento: funcionamento ?? n.funcionamento,
       obs: obs ?? n.obs,
+      excecoes: excecoes ?? n.excecoes,
     ).normalizado;
   }
 
   bool get temDefeito =>
+      excecoes.isNotEmpty ||
       estadosComDefeito.contains(conservacao) ||
       estadosComDefeito.contains(completude) ||
       estadosComDefeito.contains(funcionamentoEfetivo);
@@ -124,6 +156,7 @@ class Componente {
     '$quantidade ${quantidade > 1 ? pluralizar(nome) : nome}',
     if (material.isNotEmpty) material,
     ...qualificadores(),
+    if (excecoes.isNotEmpty) (quantidade == 1 ? excecoes.first.problema : 'sendo ${fraseExcecoes(this)}'),
     if (obs.isNotEmpty) obs,
   ].join(' · ');
 }
@@ -159,6 +192,23 @@ const estadosComponente = [...conservacaoComponente, ...completudeComponente, ..
 
 const estadosComDefeito = {'danificado', 'incompleto', 'faltando peça', 'não funciona'};
 
+/// Problemas mais comuns por tipo de peça, para o vistoriador tocar em vez de digitar.
+List<String> problemasComuns(String nome) {
+  final n = nome.toLowerCase();
+  bool tem(List<String> ps) => ps.any(n.contains);
+  if (tem(['gaveta'])) return ['encostando nos trilhos', 'emperrada', 'sem puxador', 'com corrediça quebrada', 'com fundo solto'];
+  if (tem(['porta', 'folha'])) return ['empenada', 'arrastando', 'sem puxador', 'com dobradiça solta', 'com marca de batida'];
+  if (tem(['trilho', 'roldana'])) return ['emperrado', 'com roldana quebrada', 'empenado', 'com sujeira'];
+  if (tem(['tomada', 'interruptor'])) return ['sem energia', 'solta', 'quebrada', 'sem espelho', 'com marca de queimado'];
+  if (tem(['lâmpada', 'spot', 'plafon', 'luminária'])) return ['não acende', 'piscando', 'sem lâmpada', 'com sujeira'];
+  if (tem(['torneira', 'registro', 'sifão', 'válvula'])) return ['vazando', 'solto', 'com ferrugem', 'sem acabamento'];
+  if (tem(['fechadura', 'maçaneta', 'trinco', 'tranca'])) return ['solta', 'emperrada', 'sem chave', 'com ferrugem'];
+  if (tem(['puxador', 'dobradiça', 'corrediça'])) return ['solto', 'quebrado', 'com ferrugem', 'faltando'];
+  if (tem(['prateleira', 'nicho'])) return ['empenada', 'sem suporte', 'com marca de umidade', 'lascada'];
+  if (tem(['vidro'])) return ['trincado', 'riscado', 'quebrado', 'com mancha'];
+  return ['quebrado', 'solto', 'faltando', 'com mancha', 'com ferrugem', 'sem funcionar'];
+}
+
 /// Ids dos campos de contagem da ficha que viram a lista de componentes.
 ///
 /// `compartimentos` (portas, gavetas e prateleiras do planejado) e `pecas` (sofá,
@@ -175,10 +225,11 @@ bool temContagemAntiga(Campo c, Map<String, Object?> respostas) {
 }
 
 /// Sugestões de componentes do item: as da ficha + as mais comuns.
-List<String> sugestoesComponentes(Ficha ficha, Ficha generica) {
+List<String> sugestoesComponentes(Ficha ficha, Ficha generica, {String nomeItem = ''}) {
   final lista = <String>[
+    ...ficha.checklist,
     for (final c in ficha.campos)
-      if (ehCampoDeComponentes(ficha, c)) ...c.opcoes.map((o) => o.valor),
+      if (ehCampoDeComponentes(ficha, c)) ...ficha.opcoesPara(c, nomeItem).map((o) => o.valor),
   ];
   if (lista.isEmpty) {
     for (final c in generica.campos) {
@@ -227,7 +278,8 @@ List<Componente> agrupar(List<Componente> lista) {
   final mapa = <String, Componente>{};
   for (final bruto in lista) {
     final c = bruto.normalizado;
-    final k = '${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.obs}';
+    final k = '${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.obs}|'
+        '${c.excecoes.map((e) => e.chave).join(',')}';
     final atual = mapa[k];
     mapa[k] = atual == null ? c : atual.copiar(quantidade: atual.quantidade + c.quantidade);
   }
@@ -247,18 +299,22 @@ String fraseComponentes(List<Componente> lista) {
   // "seis tomadas em bom estado, quatro funcionando e duas que não funcionam".
   final mesmos = <String, List<Componente>>{};
   for (final c in agrupar(lista)) {
-    mesmos.putIfAbsent('${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.obs}', () => []).add(c);
+    mesmos
+        .putIfAbsent('${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.obs}|${c.excecoes.map((e) => e.chave).join(',')}', () => [])
+        .add(c);
   }
   final partes = <String>[];
   final grupos = <String, List<Componente>>{};
   final posGrupo = <String, int>{};
   for (final m in mesmos.values) {
-    if (m.length > 1 && m.every((c) => c.funcionamentoEfetivo.isNotEmpty)) {
+    if (m.length > 1 && m.every((c) => c.funcionamentoEfetivo.isNotEmpty && c.excecoes.isEmpty)) {
       partes.add(_frasePorFuncionamento(m));
       continue;
     }
     for (final c in m) {
-      final k = '${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.obs}';
+      // Com exceções o componente sai sozinho: "sendo duas…" só vale para ele.
+      final k = '${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.obs}|'
+          '${c.excecoes.isEmpty ? '' : '${c.nome}|${c.excecoes.map((e) => e.chave).join(',')}'}';
       if (!grupos.containsKey(k)) {
         posGrupo[k] = partes.length;
         partes.add('');
@@ -305,8 +361,15 @@ String _fraseGrupo(List<Componente> g) {
   ];
   // Sem nenhum qualificador antes, o primeiro vem sem vírgula: "uma lâmpada que não acende".
   final inicio = antes.length == 1 && depois.isNotEmpty ? '${antes.first} ${depois.removeAt(0)}' : antes.join(' ');
-  return [inicio, ...depois].join(', ') + (c.obs.isEmpty ? '' : ' (${c.obs})');
+  final base = [inicio, ...depois].join(', ');
+  final exc = c.excecoes.isEmpty ? '' : (c.quantidade == 1 ? ', ${c.excecoes.first.problema}' : ', sendo ${fraseExcecoes(c)}');
+  return base + exc + (c.obs.isEmpty ? '' : ' (${c.obs})');
 }
+
+/// "duas encostando nos trilhos e uma sem puxador".
+String fraseExcecoes(Componente c) => juntarLista([
+  for (final e in c.excecoes) '${porExtenso(e.quantidade, feminino: _feminino(c.nome))} ${e.problema}',
+]);
 
 /// Material que é adjetivo concorda ("torneiras cromadas"); os outros levam "de".
 String _material(String m, String nome, int quantidade) {
@@ -332,8 +395,11 @@ String juntarFraseEComponentes(String frase, List<Componente> lista) {
 /// Defeitos dos componentes (só o que é problema): "tomada danificada",
 /// "lâmpada que não acende", "2 tomadas incompletas, que não funcionam".
 List<String> defeitosDosComponentes(List<Componente> lista) => [
-  for (final c in agrupar(lista))
-    if (c.temDefeito)
+  for (final c in agrupar(lista)) ...[
+    if (c.qualificadores(soDefeitos: true).isNotEmpty)
       '${c.quantidade > 1 ? '${c.quantidade} ' : ''}${c.quantidade > 1 ? pluralizar(c.nome) : c.nome} '
           '${_juntarQualificadores(c.qualificadores(soDefeitos: true))}${c.obs.isEmpty ? '' : ' (${c.obs})'}',
+    for (final e in c.excecoes)
+      '${e.quantidade > 1 ? '${e.quantidade} ' : ''}${e.quantidade > 1 ? pluralizar(c.nome) : c.nome} ${e.problema}',
+  ],
 ];

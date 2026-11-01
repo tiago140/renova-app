@@ -110,4 +110,42 @@ void main() {
       expect(agrupar([ia, const Componente(nome: 'lâmpada', funcionamento: 'funcionando')]).single.quantidade, 2);
     });
   });
+
+  group('exceções por quantidade', () {
+    const gavetas = Componente(
+      nome: 'gaveta',
+      quantidade: 10,
+      estado: 'em bom estado',
+      excecoes: [ExcecaoComponente(quantidade: 2, problema: 'encostando nos trilhos')],
+    );
+
+    test('frase: o conjunto em bom estado e, depois, a parte com problema', () {
+      expect(fraseComponentes([gavetas]), 'dez gavetas em bom estado, sendo duas encostando nos trilhos');
+    });
+
+    test('várias exceções', () {
+      final c = gavetas.copiar(excecoes: const [
+        ExcecaoComponente(quantidade: 2, problema: 'encostando nos trilhos'),
+        ExcecaoComponente(quantidade: 1, problema: 'sem puxador'),
+      ]);
+      expect(fraseComponentes([c]), 'dez gavetas em bom estado, sendo duas encostando nos trilhos e uma sem puxador');
+    });
+
+    test('vira defeito para a sugestão de reparos', () {
+      expect(defeitosDosComponentes([gavetas]), ['2 gavetas encostando nos trilhos']);
+      expect(gavetas.temDefeito, isTrue);
+    });
+
+    test('guarda e lê do JSON', () {
+      final volta = Componente.deJson(gavetas.paraJson());
+      expect(volta.excecoes.single.problema, 'encostando nos trilhos');
+      expect(volta.excecoes.single.quantidade, 2);
+    });
+
+    test('componente com exceção não se mistura com o vizinho', () {
+      const portas = Componente(nome: 'porta', quantidade: 3, estado: 'em bom estado');
+      expect(fraseComponentes([gavetas, portas]),
+          'dez gavetas em bom estado, sendo duas encostando nos trilhos; três portas em bom estado');
+    });
+  });
 }

@@ -42,6 +42,22 @@ const categoriasDaFicha = <String, List<String>>{
   'parede': ['Tintas e vernizes'],
 };
 
+/// Categorias de marca para o item com este nome: o ventilador não puxa marca
+/// de geladeira, a TV puxa as de TV e eletrônicos. Sem nome reconhecido, as da ficha.
+List<String>? categoriasDoItem(String fichaId, String nomeItem) {
+  final base = categoriasDaFicha[fichaId];
+  if (fichaId != 'eletrodomestico' && fichaId != 'equipamento') return base;
+  final n = _norm(nomeItem);
+  bool tem(List<String> ps) => ps.any((p) => RegExp('(^|[^a-z0-9])${RegExp.escape(p)}').hasMatch(n));
+  if (tem(['ventilador', 'climatizador', 'umidificador', 'exaustor'])) return ['Ar-condicionado e ventilação'];
+  if (tem(['televisao', 'tv', 'monitor', 'projetor', 'soundbar', 'caixa de som', 'aparelho de som'])) {
+    return ['TVs e eletrônicos'];
+  }
+  if (tem(['roteador', 'impressora', 'computador'])) return ['TVs e eletrônicos'];
+  if (tem(['interfone', 'motor de portao', 'motor do portao'])) return ['Segurança e comunicação'];
+  return base;
+}
+
 class Marcas {
   /// Carregada na abertura do app; nula nos testes (sem sugestão).
   static Marcas? instancia;

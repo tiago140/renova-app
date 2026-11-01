@@ -160,7 +160,7 @@ void main() {
       expect(m.itensIniciais('Cozinha', ModeloAmbiente.painel).any((i) => i.subitem), isFalse);
       expect(m.subitensPara('Cozinha'), containsAll(['Pia e gabinete', 'Geladeira', 'Máquina de lavar', 'Fogão',
           'Cooktop', 'Eletrodomésticos', 'Móveis', 'Utensílios domésticos']));
-      expect(m.subitensPara('Banheiro 2').take(3), ['Box', 'Pia e gabinete', 'Vaso sanitário']);
+      expect(m.subitensPara('Banheiro 2').take(4), ['Vaso sanitário', 'Pia e gabinete', 'Box', 'Chuveiro']);
     });
 
     test('Up to Down com fotos em X em Teto, Paredes e Piso', () {
@@ -185,6 +185,32 @@ void main() {
       expect(noPiso, isNot(contains('Cortinas')));
       expect(m.subitensPara('Sala', principal: 'Janela'), containsAll(['Persiana', 'Cortinas']));
       expect(m.subitensPara('Sala', principal: 'Porta'), contains('Móveis'));
+    });
+
+    test('cada ambiente só sugere o que combina com ele', () {
+      expect(m.subitensPara('Banheiro'), containsAll(['Vaso sanitário', 'Box', 'Chuveiro']));
+      expect(m.subitensPara('Banheiro'), isNot(contains('Fogão')));
+      expect(m.subitensPara('Cozinha').take(3), ['Pia e gabinete', 'Fogão', 'Geladeira']);
+      expect(m.subitensPara('Cozinha'), containsAll(['Cooktop', 'Coifa', 'Micro-ondas']));
+      expect(m.subitensPara('Lavanderia'), containsAll(['Tanque', 'Máquina de lavar']));
+      expect(m.subitensPara('Lavanderia'), isNot(contains('Vaso sanitário')));
+      expect(m.subitensPara('Dormitório'), contains('Guarda-roupa'));
+      expect(m.subitensPara('Lavabo'), isNot(contains('Box')));
+    });
+
+    test('imóveis comerciais e galpões têm os seus ambientes', () {
+      expect(m.tiposDeAmbiente,
+          containsAll(['Sala comercial', 'Loja', 'Recepção', 'Sala de reunião', 'Estoque', 'Área de produção', 'Doca', 'Vestiário']));
+      final loja = m.itensIniciais('Loja', ModeloAmbiente.painel).map((i) => i.nome);
+      expect(loja, contains('Porta de enrolar'));
+      expect(m.subitensPara('Sala comercial'), containsAll(['Mesas e cadeiras', 'Ar-condicionado', 'Extintor']));
+      expect(m.subitensPara('Área de produção'), contains('Estante'));
+    });
+
+    test('todo ambiente oficial novo tem modelo no painel', () {
+      for (final a in ambientesOficiais) {
+        expect(m.tiposDeAmbiente.contains(tipoDoModelo(a)), isTrue, reason: a);
+      }
     });
 
     test('numeração automática de ambientes', () {

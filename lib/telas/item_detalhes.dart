@@ -24,15 +24,16 @@ extension _ItemDetalhes on _AmbienteItemPageState {
   List<Componente> get _componentes => componentesDe(_respostas);
 
   List<String> get _sugestoesComponentes =>
-      sugestoesComponentes(_ficha, widget.servicos.fichas.generica);
+      sugestoesComponentes(_ficha, widget.servicos.fichas.generica, nomeItem: _item?.nome ?? '');
 
-  Future<void> _editarComponente([int? indice]) async {
+  Future<void> _editarComponente([int? indice, String? nomeInicial]) async {
     final lista = _componentes;
     final r = await showModalBottomSheet<RespostaComponente>(
       context: context,
       isScrollControlled: true,
       builder: (_) => ComponenteSheet(
         inicial: indice == null ? null : lista[indice],
+        nomeInicial: nomeInicial,
         sugestoes: _sugestoesComponentes,
       ),
     );
@@ -91,6 +92,7 @@ extension _ItemDetalhes on _AmbienteItemPageState {
                               ficha: _ficha,
                               paletas: widget.servicos.fichas.paletas,
                               respostas: _respostas,
+                              nomeItem: item.nome,
                               aoMudar: (r) => _mudar(() => _respostas = r),
                               embutido: true,
                             )
@@ -187,13 +189,44 @@ extension _ItemDetalhes on _AmbienteItemPageState {
             ]),
           ),
         ),
+      ..._checklist(lista),
       const SizedBox(height: 6),
       OutlinedButton.icon(
-        onPressed: _editarComponente,
+        onPressed: () => _editarComponente(),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Adicionar componente'),
+        label: const Text('Outro componente'),
       ),
     ]);
+  }
+
+  /// Checklist da ficha: toda peça que o item costuma ter, na mesma ordem sempre.
+  /// Marcada = já informada; as outras, um toque informa quantidade e estado.
+  /// O que não existe no imóvel simplesmente fica sem marcar.
+  List<Widget> _checklist(List<Componente> lista) {
+    final itens = _ficha.checklist;
+    if (itens.isEmpty) return const [];
+    bool tem(String n) => lista.any((c) => c.nome.toLowerCase() == n.toLowerCase());
+    return [
+      const SizedBox(height: 10),
+      Rotulo('Checklist · ${_ficha.nome}'),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Text('Toque no que o item tem. O que não tem, deixe sem marcar.',
+            style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
+      ),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final n in itens)
+          FilterChip(
+            label: Text(n),
+            selected: tem(n),
+            showCheckmark: true,
+            onSelected: (_) {
+              final i = lista.indexWhere((c) => c.nome.toLowerCase() == n.toLowerCase());
+              _editarComponente(i >= 0 ? i : null, i >= 0 ? null : n);
+            },
+          ),
+      ]),
+    ];
   }
 
   Widget _cartaoCampos(Item item) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
