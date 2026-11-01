@@ -57,7 +57,9 @@ class PreparoVideo {
         return original;
       }
       await _apagar(copia);
-      await feito.rename(copia.path);
+      // A biblioteca grava na pasta do app dela (não escolhemos o destino): copia para ao lado do original.
+      await feito.copy(copia.path);
+      await _apagar(feito);
       return copia;
     } catch (e) {
       debugPrint('PreparoVideo: sobe o original ($e)');
@@ -74,13 +76,13 @@ class PreparoVideo {
     } catch (_) {}
   }
 
+  /// [destino] só vale nos testes: a biblioteca escolhe a pasta (dentro do app, nunca a galeria).
   static Future<String?> _comprimir(String origem, String destino) async {
     final r = await LightCompressor().compressVideo(
       path: origem,
-      destinationPath: destino,
       videoQuality: VideoQuality.medium,
       isMinBitrateCheckEnabled: true,
-      video: Video(videoName: 'envio'),
+      video: Video(videoName: 'envio_${DateTime.now().millisecondsSinceEpoch}'),
       android: AndroidConfig(isSharedStorage: false, saveAt: SaveAt.Movies),
       ios: IOSConfig(saveInGallery: false),
     );
