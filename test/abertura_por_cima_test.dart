@@ -42,7 +42,10 @@ void main() {
       ),
       home: const _AbreSozinha(),
     ));
-    await tester.pump(const Duration(milliseconds: 380));
+    // A rota nova passa um quadro "fora do palco" (medição dos Heroes) antes de aparecer.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 300));
     // A tela que abriu sozinha está por baixo; o logo e as palavras continuam visíveis.
     expect(find.text('PREPARAR'), findsOneWidget);
     expect(find.text('Para servir'), findsOneWidget);
