@@ -63,6 +63,9 @@ Future<void> main() async {
   runApp(RenovaApp(servicos: Servicos(banco, cofre, modelos, fichas)));
 }
 
+/// Navegador do app: a abertura fica acima dele e usa esta chave para abrir o login.
+final navegadorRenova = GlobalKey<NavigatorState>();
+
 class RenovaApp extends StatelessWidget {
   final Servicos servicos;
 
@@ -70,6 +73,7 @@ class RenovaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+        navigatorKey: navegadorRenova,
         title: 'Renova Vistoria',
         debugShowCheckedModeBanner: false,
         // Claro ou escuro conforme o celular (a câmera é sempre escura).
@@ -81,7 +85,7 @@ class RenovaApp extends StatelessWidget {
         locale: const Locale('pt', 'BR'),
         supportedLocales: const [Locale('pt', 'BR')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        // Na primeira abertura, a tela "Preparar o celular" aparece por cima da agenda.
+        // Na primeira abertura: logo Renova → login → "Preparar o celular" (por cima da agenda).
         // Letras maiores e alto contraste (escolhidos no Perfil) valem no app inteiro.
         builder: (context, filho) => ListenableBuilder(
           listenable: Aparencia.instancia,
@@ -106,17 +110,20 @@ class RenovaApp extends StatelessWidget {
               tela = ColorFiltered(
                   colorFilter: ColorFilter.matrix(matrizContraste(1.25, escuro: brilho == Brightness.dark)), child: tela);
             }
-            return tela;
+            // Abertura animada por cima de todas as telas (nada a esconde) e, sem login,
+            // a tela de usuário e senha logo em seguida ("Usar sem login" volta para a agenda).
+            return Abertura(
+              aoPassar: (_) async {
+                final nav = navegadorRenova.currentState;
+                if (!Sessao.logado && nav != null) {
+                  await nav.push(MaterialPageRoute<bool>(builder: (_) => LoginPage(emailInicial: Sessao.email)));
+                }
+              },
+              child: tela,
+            );
           },
         ),
-        // Abertura animada e, sem login, a tela de usuário e senha logo em seguida ("Usar sem login" volta para a agenda).
-        home: Abertura(
-          aoPassar: (ctx) {
-            if (!Sessao.logado) {
-              Navigator.of(ctx).push(MaterialPageRoute<bool>(builder: (_) => LoginPage(emailInicial: Sessao.email)));
-            }
-          },
-          child: PreparoNaPrimeiraVez(child: AgendaPage(servicos: servicos)),
-        ),
+        // "Preparar o celular" só abre depois da abertura e do login.
+        home: PreparoNaPrimeiraVez(child: AgendaPage(servicos: servicos)),
       );
 }

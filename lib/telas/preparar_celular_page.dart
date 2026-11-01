@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../dados/retorno_camera.dart';
 import '../tema.dart';
+import 'abertura.dart';
 import 'ui.dart';
 
 /// Tela "Preparar o celular": tudo o que o Renova precisa liberado, em
@@ -183,6 +184,8 @@ class _PreparoNaPrimeiraVezState extends State<PreparoNaPrimeiraVez> {
   }
 
   Future<void> _verificar() async {
+    // Primeiro o logo Renova e o login; só depois as permissões do celular.
+    await Abertura.concluida;
     await PreparoCelular.carregar();
     if (PreparoCelular.visto || !mounted) return;
     await abrirPrepararCelular(context);
