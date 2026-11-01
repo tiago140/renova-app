@@ -462,7 +462,8 @@ Map<String, Object> montarRequisicaoIa({
   if (f != null && f.isNotEmpty) corpo['ficha'] = f;
   final campos = <String>[];
   for (final c in camposEsperados) {
-    final r = c.trim();
+    var r = c.trim();
+    if (r.length > 80) r = r.substring(0, 80).trim(); // limite do servidor por rótulo
     if (r.isNotEmpty && !campos.contains(r)) campos.add(r);
   }
   if (campos.isNotEmpty) corpo['camposEsperados'] = campos.take(40).toList();

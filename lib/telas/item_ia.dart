@@ -76,7 +76,8 @@ extension _ItemIa on _AmbienteItemPageState {
   List<String> get _camposEsperados => [
         for (final c in _ficha.campos)
           if (!ehCampoDeComponentes(_ficha, c) && !c.legado) c.rotulo,
-        if (_ficha.checklist.isNotEmpty) 'Componentes do checklist (${_ficha.checklist.join(', ')}), cada um com quantidade, estado e, se houver, a parte com problema',
+        // O servidor aceita rótulos de até 80 caracteres: a lista dos componentes vai na ficha, não aqui.
+        if (_ficha.checklist.isNotEmpty) 'Cada componente do checklist, com quantidade, estado e problema',
         'Componentes com quantidade, material e estado',
       ];
 
