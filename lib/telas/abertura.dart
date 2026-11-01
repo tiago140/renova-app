@@ -7,7 +7,7 @@ import '../tema.dart';
 
 /// Tela de abertura do Renova: aparece logo ao abrir o app (antes do login e da agenda).
 /// O logo entra, e as três palavras da marca surgem uma a uma: Entender · Inovar · Para servir.
-/// Toque para pular; sozinha, passa em ~3,6 s.
+/// Toque para pular; sozinha, passa em ~6,5 s (logo devagar, depois as palavras).
 class Abertura extends StatefulWidget {
   final Widget child;
 
@@ -17,7 +17,7 @@ class Abertura extends StatefulWidget {
   /// Chamado quando a abertura termina (sozinha ou com o toque): o app usa para abrir o login logo de cara.
   final void Function(BuildContext context)? aoPassar;
 
-  const Abertura({super.key, required this.child, this.aoPassar, this.duracao = const Duration(milliseconds: 3600)});
+  const Abertura({super.key, required this.child, this.aoPassar, this.duracao = const Duration(milliseconds: 6500)});
 
   @override
   State<Abertura> createState() => _AberturaState();
@@ -38,7 +38,7 @@ class _AberturaState extends State<Abertura> with SingleTickerProviderStateMixin
     super.initState();
     if (!_mostrando) return;
     _c.forward();
-    _fim = Timer(widget.duracao + const Duration(milliseconds: 450), _passar);
+    _fim = Timer(widget.duracao + const Duration(milliseconds: 600), _passar);
   }
 
   void _passar() {
@@ -90,7 +90,7 @@ class _AberturaState extends State<Abertura> with SingleTickerProviderStateMixin
   }
 
   Widget _fundo(BuildContext context) {
-    final logo = _etapa(0.0, 0.30);
+    final logo = _etapa(0.0, 0.32, Curves.easeInOutCubic);
     final linha = _etapa(0.26, 0.40);
     return Material(
       color: CoresRenova.marinho,
