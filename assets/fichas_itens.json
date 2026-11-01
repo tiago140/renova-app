@@ -2601,7 +2601,8 @@
         "Armário aéreo",
         "Sapateira",
         "Cabeceira",
-        "Home theater"
+        "Home theater",
+        "Balcão"
       ],
       "palavras": [
         "planejad",
@@ -2618,7 +2619,8 @@
         "nicho",
         "aereo",
         "home theater",
-        "roupeiro"
+        "roupeiro",
+        "balcao"
       ],
       "campos": [
         {
@@ -5733,7 +5735,8 @@
         "quadro",
         "mesa de centro",
         "escrivaninha",
-        "prateleira solta"
+        "prateleira solta",
+        "varal"
       ],
       "campos": [
         {
@@ -7819,6 +7822,132 @@
         "Descreva sempre na ordem: o que é, material, pintura, cor, estado, funcionamento, defeitos.",
         "Quantidade por extenso até dez (duas tomadas, três lâmpadas).",
         "Use só os termos oficiais: novo, em bom estado, com desgastes, danificado; funcionando, não funciona, sem teste."
+      ]
+    },
+    "seguranca": {
+      "nome": "Segurança",
+      "icone": "shield",
+      "sujeito": "Equipamento",
+      "genero": "m",
+      "aplica": [
+        "Extintor",
+        "Extintores",
+        "Sinalização",
+        "Detector de fumaça",
+        "Alarme",
+        "Câmera",
+        "Cerca elétrica",
+        "Barra de apoio"
+      ],
+      "palavras": [
+        "extintor",
+        "sinalizacao",
+        "detector",
+        "alarme",
+        "camera",
+        "cerca eletrica",
+        "barra de apoio"
+      ],
+      "campos": [
+        {
+          "id": "tipo",
+          "rotulo": "Tipo",
+          "tipo": "escolha",
+          "opcoes": [
+            "extintor de pó (ABC)",
+            "extintor de CO2",
+            "extintor de água",
+            "placa de sinalização",
+            "detector de fumaça",
+            "alarme",
+            "câmera",
+            "cerca elétrica",
+            "barra de apoio"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "outro": true
+        },
+        {
+          "id": "validade",
+          "rotulo": "Validade / recarga",
+          "tipo": "texto",
+          "frase": "com validade {v}",
+          "sep": " ",
+          "ajuda": "Extintor: data da carga e do selo"
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado de conservação",
+          "tipo": "escolha",
+          "opcoes": [
+            "novo",
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "sep_palavra": ", "
+        },
+        {
+          "id": "funcionamento",
+          "rotulo": "Funcionamento",
+          "tipo": "escolha",
+          "opcoes": [
+            "funcionando",
+            "não funciona",
+            "danificado",
+            "sem teste"
+          ],
+          "frase": "{v}",
+          "sep": ", "
+        },
+        {
+          "id": "defeitos",
+          "rotulo": "Defeitos",
+          "tipo": "multi",
+          "opcoes": [
+            "vencido",
+            "sem lacre",
+            "sem suporte",
+            "ferrugem",
+            "amassado",
+            "sem manômetro",
+            "fixação solta"
+          ],
+          "frase": "com {v}",
+          "sep": ", ",
+          "outro": true,
+          "defeito": true
+        },
+        {
+          "id": "observacao",
+          "rotulo": "Observação / localização",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": "; ",
+          "ajuda": "Texto livre: posição (esquerda, direita, de trás), detalhes que a ficha não cobre"
+        }
+      ],
+      "ordem_frase": [
+        "tipo",
+        "validade",
+        "estado",
+        "funcionamento",
+        "defeitos",
+        "observacao"
+      ],
+      "dicas": [
+        "Extintor: fotografe a etiqueta com a validade e o manômetro."
+      ],
+      "checklist": [
+        "suporte",
+        "mangueira",
+        "manômetro",
+        "lacre",
+        "placa"
       ]
     }
   }
