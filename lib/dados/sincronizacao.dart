@@ -19,6 +19,7 @@ import 'equipe_vistoria.dart';
 import 'fila_envio.dart';
 import 'novidades_agenda.dart';
 import 'preferencias.dart';
+import 'preparo_video.dart';
 import 'rastreio.dart';
 import 'relatorio_erros.dart';
 import 'retorno_camera.dart' show Aparelho;
@@ -529,10 +530,13 @@ class MotorEnvio {
     final video = f['midia'] == 'video';
     final destino = caminhoNoServidor(vid, it.refId, video: video);
     final tipoConteudo = video ? 'video/mp4' : 'image/jpeg';
-    final arquivo = File(f['caminho'] as String);
-    if (!await arquivo.exists()) {
+    final original = File(f['caminho'] as String);
+    if (!await original.exists()) {
       throw ErroEnvio(video ? 'O vídeo não está mais no celular.' : 'A foto não está mais no celular.', permanente: true);
     }
+    // Vídeo grande sobe numa cópia mais leve (o original fica intacto no celular); foto e vídeo leve sobem como estão.
+    final arquivo = video ? await PreparoVideo.paraEnvio(original) : original;
+    final leve = arquivo.path != original.path;
     final tamanho = await arquivo.length();
 
     // Repetição depois de falha: talvez já tenha chegado inteira (só faltou confirmar).
@@ -544,7 +548,7 @@ class MotorEnvio {
     // pedaços) e calcula o MD5 que o servidor usa para conferir o que recebeu.
     // Roda num isolate: a tela não sente (vídeos de dezenas de MB).
     final (shaAtual, md5Arquivo) = await compute(hashesDoArquivo, arquivo.path);
-    if (shaAtual != f['sha256']) {
+    if (!leve && shaAtual != f['sha256']) {
       // Sobe mesmo assim (melhor que perder) e avisa o painel.
       RelatorioErros.instancia.registrar(
           StateError('Foto ${it.refId} diferente do hash gravado na captura'), StackTrace.current, origem: 'nuvem');
@@ -596,7 +600,7 @@ class MotorEnvio {
         'vistoria_id': vid,
         'item_id': f['item_id'],
         'storage_path': destino,
-        'sha256': f['sha256'],
+        'sha256': leve ? shaAtual : f['sha256'],
         'bytes': tamanho,
         'midia': f['midia'] ?? 'foto',
         'marcacao': f['marcacao'],
@@ -618,6 +622,7 @@ class MotorEnvio {
       rethrow;
     }
     await banco.db.update('foto', {'enviada_em': confirmadaEm}, where: 'id = ?', whereArgs: [it.refId]);
+    if (leve) await PreparoVideo.limpar(original.path);
     await fila.confirmar(it.id, DateTime.now());
   }
 
