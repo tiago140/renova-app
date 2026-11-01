@@ -78,6 +78,27 @@ class PainelRemoto {
   static Future<Object?> recusar(String agendaId, String? motivo) =>
       _rpc('rv_app_recusar', {'agenda_id': agendaId, 'motivo': motivo});
 
+  /// Visita frustrada (`rv_app_frustrada_registrar`; só o vistoriador atribuído; idempotente).
+  /// A foto já está em `vistorias/frustradas/<agenda_id>/…`. Lança [ErroPainel].
+  static Future<Object?> frustradaRegistrar({
+    required String agendaId,
+    required String motivo,
+    required String fotoPath,
+    required DateTime registradaEm,
+    String? obs,
+    double? lat,
+    double? lng,
+  }) =>
+      _rpc('rv_app_frustrada_registrar', {
+        'agenda_id': agendaId,
+        'motivo': motivo,
+        'foto_path': fotoPath,
+        'registrada_em': registradaEm.toUtc().toIso8601String(),
+        'obs': obs,
+        'lat': lat,
+        'lng': lng,
+      });
+
   /// O que este login pode fazer no app (`rv_app_perfil` → {master, gestor, pode_criar_vistoria}).
   /// Guarda a última resposta por e-mail: sem internet vale a última; sem nenhuma, é
   /// vistoriador padrão (não cria vistoria). Nulo só sem login.

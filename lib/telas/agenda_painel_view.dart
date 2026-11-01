@@ -10,11 +10,13 @@ import '../dados/novidades_agenda.dart';
 import '../dados/painel_remoto.dart';
 import '../dados/sessao.dart';
 import '../dados/sobreposicao_agenda.dart';
+import '../dados/visita_frustrada.dart';
 import '../dominio/modelos.dart';
 import '../main.dart';
 import '../tema.dart';
 import 'aceite_widgets.dart';
 import 'equipe_ambientes.dart';
+import 'frustrada_sheet.dart';
 import 'login_page.dart';
 import 'ui.dart';
 
@@ -50,6 +52,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     super.initState();
     NovidadesAgenda.versao.addListener(_lerNovos);
     AceiteAgenda.versao.addListener(_lerRespostas);
+    VisitaFrustradaApp.versao.addListener(_redesenhar);
     avisosSobreposicao.addListener(_redesenhar);
     _carregar();
   }
@@ -58,6 +61,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
   void dispose() {
     NovidadesAgenda.versao.removeListener(_lerNovos);
     AceiteAgenda.versao.removeListener(_lerRespostas);
+    VisitaFrustradaApp.versao.removeListener(_redesenhar);
     avisosSobreposicao.removeListener(_redesenhar);
     super.dispose();
   }
@@ -93,6 +97,11 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     }
   }
 
+  Future<void> _frustrada(AgendaItem a) async {
+    final msg = await registrarVisitaFrustrada(context, a);
+    if (msg != null && mounted) _avisar(msg);
+  }
+
   Future<void> _recusar(AgendaItem a) async {
     final motivo = await escolherMotivoRecusa(context, a);
     if (motivo == null || !mounted) return;
@@ -120,6 +129,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     try {
       // Respostas de aceite/recusa que ficaram sem internet vão antes de baixar a agenda.
       await AceiteAgenda.enviarPendentes();
+      await VisitaFrustradaApp.enviarPendentes();
       final r = await AgendaRemota.buscar();
       if (!r.doCache) AceiteAgenda.agendaBaixada();
       await _lerRespostas();
@@ -325,6 +335,10 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
           const SizedBox(height: 6),
           Text(a.resumoPorte!, style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
         ],
+        if (VisitaFrustradaApp.marcadas.contains(a.id)) ...[
+          const SizedBox(height: 8),
+          Selo('Visita frustrada registrada', cor: CoresRenova.aviso, icone: Icons.report_gmailerrorred_rounded, quebra: true),
+        ],
         if (a.obs.isNotEmpty) ...[
           const SizedBox(height: 8),
           Container(
@@ -350,6 +364,15 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
             ),
           ),
         ]),
+        if (!VisitaFrustradaApp.marcadas.contains(a.id))
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _frustrada(a),
+              icon: const Icon(Icons.report_gmailerrorred_rounded, size: 18),
+              label: const Text('Visita frustrada'),
+            ),
+          ),
       ]),
     );
   }

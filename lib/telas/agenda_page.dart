@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../dados/aceite_agenda.dart';
+import '../dados/visita_frustrada.dart';
 import '../dados/agenda_remota.dart';
 import '../dados/novidades_agenda.dart';
 import '../dados/painel_remoto.dart';
@@ -228,6 +229,7 @@ class _AgendaPageState extends State<AgendaPage> {
     await AgendaRemota.limparCache();
     await NovidadesAgenda.limpar();
     await AceiteAgenda.limpar();
+    await VisitaFrustradaApp.limpar();
     avisosSobreposicao.value = const {};
     if (mounted) setState(() => (_versaoPainel++, _perfilApp = null));
   }
