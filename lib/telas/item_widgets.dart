@@ -88,6 +88,42 @@ extension _ItemWidgets on _AmbienteItemPageState {
     await _salvar();
   }
 
+  /// Exclui o item aberto (com os subitens e as fotos, se for principal) e vai para o vizinho.
+  Future<void> _excluirItem() async {
+    final item = _item;
+    if (item == null) return;
+    final ok = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('Excluir ${item.nome}${item.paiId == null ? ', os subitens' : ''} e as fotos?'),
+            content: const Text('Isso não pode ser desfeito.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: CoresRenova.pendente),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Excluir'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!ok || !mounted) return;
+    await _pararDitado();
+    // Espera as gravações pendentes: nada pode regravar o item depois de excluído.
+    await _filaGravacao;
+    await widget.servicos.banco.excluirItem(item.id, cofre: widget.servicos.cofre);
+    if (!mounted) return;
+    final restantes = _itens.where((i) => i.id != item.id && i.paiId != item.id).toList();
+    if (restantes.isEmpty) {
+      Navigator.pop(context);
+      return;
+    }
+    // Segue para o item que ocupa o lugar do excluído (ou o último, se era o final).
+    final alvo = restantes[_indice < restantes.length ? _indice : restantes.length - 1];
+    await _carregar(alvo.id);
+  }
+
   /// [camera] = "Fotografar": abre a câmera direto e volta para o item.
   /// Sem [camera] (toque nas miniaturas): abre a grade para ver, editar e marcar.
   Future<void> _abrirFotos({bool camera = false}) async {
@@ -178,10 +214,14 @@ extension _ItemWidgets on _AmbienteItemPageState {
                 onSelected: (v) {
                   if (v == 'renomear') _renomear();
                   if (v == 'favoritas') _favoritas();
+                  if (v == 'excluir') _excluirItem();
                 },
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'favoritas', child: Text('Frases favoritas')),
-                  PopupMenuItem(value: 'renomear', child: Text('Renomear item')),
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'favoritas', child: Text('Frases favoritas')),
+                  const PopupMenuItem(value: 'renomear', child: Text('Renomear item')),
+                  // Em ajuste pedido pelo escritório a lista de itens é fixa: não exclui.
+                  if (widget.ajustes == null)
+                    PopupMenuItem(value: 'excluir', child: Text('Excluir item', style: TextStyle(color: CoresRenova.pendente))),
                 ],
               ),
             ],
