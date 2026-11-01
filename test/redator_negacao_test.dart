@@ -12,4 +12,13 @@ void main() {
     expect(t, isNot(contains('não está em bom estado')));
     expect(t, contains('não está ok'));
   });
+  test('pintura nova não repete "em bom estado"', () {
+    final t = r.corrigir('Porta de correr de madeira, com pintura esmalte nova, em bom estado, maçaneta nova.').texto;
+    expect(t, isNot(contains('em bom estado')));
+    expect(t, contains('pintura esmalte nova, maçaneta nova'));
+  });
+  test('pintura com desgastes mantém o estado dito', () {
+    final t = r.corrigir('Porta de madeira, com pintura esmalte com desgastes, em bom estado.').texto;
+    expect(t, contains('em bom estado'));
+  });
 }

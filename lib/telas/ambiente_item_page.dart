@@ -330,7 +330,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   Timer? _gravacao;
   void _salvarEmInstantes() {
     _gravacao?.cancel();
-    _gravacao = Timer(const Duration(milliseconds: 1500), () {
+    _gravacao = Timer(const Duration(milliseconds: 400), () {
       if (mounted) _salvar();
     });
   }

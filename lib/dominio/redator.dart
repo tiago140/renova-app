@@ -125,6 +125,14 @@ class Redator {
       });
     }
 
+    // "pintura esmalte nova, em bom estado": pintura nova já diz o estado; o "em bom estado" sobra.
+    t = t.replaceAllMapped(
+        RegExp(r'(pintura\s[^,;.]*\bnov[ao]s?)\s*,?\s*em bom estado\b', caseSensitive: false, unicode: true),
+        (m) {
+      alteracoes.add('"${m.group(0)}" › "${m.group(1)}"');
+      return m.group(1)!;
+    });
+
     // Quantidade por extenso até dez: "2 tomadas" › "duas tomadas".
     t = t.replaceAllMapped(RegExp(r'(?<![\d,.])\b(10|[1-9]) ([a-zà-ú]{3,})', caseSensitive: false, unicode: true), (m) {
       final n = int.parse(m.group(1)!);
