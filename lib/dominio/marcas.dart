@@ -120,10 +120,11 @@ class Marcas {
     final achadas = <(int, MarcaDicionario)>[];
     final destaque = <String, int>{};
     if (q.isEmpty) {
-      for (final cat in categorias) {
-        final l = destaquesPorCategoria[cat] ?? const <String>[];
+      // A categoria que vem primeiro na ficha manda: utensílios antes de eletroportáteis.
+      for (var ci = 0; ci < categorias.length; ci++) {
+        final l = destaquesPorCategoria[categorias[ci]] ?? const <String>[];
         for (var i = 0; i < l.length; i++) {
-          destaque.putIfAbsent(l[i], () => i);
+          destaque.putIfAbsent(l[i], () => ci * 100 + i);
         }
       }
     }
