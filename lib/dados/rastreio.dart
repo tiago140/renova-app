@@ -233,7 +233,9 @@ class Rastreio extends ChangeNotifier with WidgetsBindingObserver {
         var perm = await Geolocator.checkPermission();
         if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
         if (perm == LocationPermission.whileInUse) perm = await Geolocator.requestPermission();
-        if (perm == LocationPermission.deniedForever) await Geolocator.openAppSettings();
+        // Android 11+: o pedido não mostra "o tempo todo" (a segunda chamada não faz nada e a tela ficava parada).
+        // Quem só tem "durante o uso" vai direto para as configurações do app (Permissões → Localização).
+        if (perm == LocationPermission.deniedForever || perm == LocationPermission.whileInUse) await Geolocator.openAppSettings();
       }
     } catch (e) {
       debugPrint('Rastreio: permissão: $e');
