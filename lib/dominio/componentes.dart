@@ -190,7 +190,24 @@ const funcionamentoComponente = ['funcionando', 'não funciona', 'sem teste'];
 /// Todos os valores possíveis, nos três grupos (mantido para quem já usava).
 const estadosComponente = [...conservacaoComponente, ...completudeComponente, ...funcionamentoComponente];
 
-const estadosComDefeito = {'danificado', 'incompleto', 'faltando peça', 'não funciona'};
+const estadosComDefeito = {
+  'danificado', 'incompleto', 'faltando peça', 'não funciona', //
+  'enroscando', 'arrastando', 'com dificuldade de uso',
+};
+
+/// Funcionamento de peça que corre ou abre (gaveta, trilho, porta de armário…):
+/// não é "funcionando", é se corre/abre sem dificuldade.
+const funcionamentoCorrendo = ['correndo bem', 'enroscando', 'com dificuldade de uso'];
+const funcionamentoAbrindo = ['abrindo e fechando bem', 'arrastando', 'com dificuldade de uso'];
+
+/// As opções de funcionamento que fazem sentido para a peça.
+List<String> funcionamentosPara(String nome) {
+  final n = nome.toLowerCase();
+  bool tem(List<String> ps) => ps.any(n.contains);
+  if (tem(['gaveta', 'corrediça', 'trilho', 'roldana', 'correr'])) return funcionamentoCorrendo;
+  if (tem(['porta', 'folha', 'dobradiça', 'janela'])) return funcionamentoAbrindo;
+  return funcionamentoComponente;
+}
 
 /// Problemas mais comuns por tipo de peça, para o vistoriador tocar em vez de digitar.
 List<String> problemasComuns(String nome) {

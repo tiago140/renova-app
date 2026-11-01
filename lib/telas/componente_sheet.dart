@@ -230,7 +230,8 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
               const SizedBox(height: 14),
               const Rotulo('Funcionamento (opcional)'),
               _chips(
-                funcionamentoComponente,
+                // Gaveta, trilho e porta de armário: se corre/abre bem, não "funcionando".
+                {...funcionamentosPara(_nome), if (_funcionamento.isNotEmpty) _funcionamento}.toList(),
                 _funcionamento,
                 (v) => setState(() => _funcionamento = v),
                 corNegativa: CoresRenova.pendente,

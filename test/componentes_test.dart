@@ -151,6 +151,17 @@ void main() {
       expect(defeitosDosComponentes([c]), ['2 interruptores quebrados']);
     });
 
+    test('gaveta e porta de armário têm funcionamento próprio (corre/abre), não "funcionando"', () {
+      expect(funcionamentosPara('gaveta'), ['correndo bem', 'enroscando', 'com dificuldade de uso']);
+      expect(funcionamentosPara('porta de armário'), ['abrindo e fechando bem', 'arrastando', 'com dificuldade de uso']);
+      expect(funcionamentosPara('tomada'), ['funcionando', 'não funciona', 'sem teste']);
+      const ok = Componente(nome: 'gaveta', quantidade: 4, estado: 'em bom estado', funcionamento: 'correndo bem');
+      expect(fraseComponentes([ok]), 'quatro gavetas em bom estado, correndo bem');
+      final ruim = ok.copiar(funcionamento: 'enroscando');
+      expect(ruim.temDefeito, isTrue);
+      expect(fraseComponentes([ruim]), 'quatro gavetas em bom estado, enroscando');
+    });
+
     test('vira defeito para a sugestão de reparos', () {
       expect(defeitosDosComponentes([gavetas]), ['2 gavetas encostando nos trilhos']);
       expect(gavetas.temDefeito, isTrue);
