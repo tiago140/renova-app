@@ -192,7 +192,7 @@ const estadosComponente = [...conservacaoComponente, ...completudeComponente, ..
 
 const estadosComDefeito = {
   'danificado', 'incompleto', 'faltando peça', 'não funciona', //
-  'enroscando', 'arrastando', 'com dificuldade de uso', 'vazando', 'entupido',
+  'enroscando', 'arrastando', 'com dificuldade de uso', 'vazando', 'entupido', 'não gela',
 };
 
 /// Funcionamento de peça que corre ou abre (gaveta, trilho, porta de armário…):
@@ -219,10 +219,16 @@ List<String> materiaisPara(String nome) => ehEstruturaFixa(nome) ? materiaisEstr
 /// Dreno, ralo e sifão: o que importa é se vaza ou entope.
 const funcionamentoEscoando = ['sem vazamento', 'vazando', 'entupido'];
 
+/// Geladeira e afins: o que importa é se gela.
+const funcionamentoGelando = ['gelando', 'não gela', 'sem teste'];
+
 /// As opções de funcionamento que fazem sentido para a peça.
 List<String> funcionamentosPara(String nome) {
   final n = nome.toLowerCase();
   bool tem(List<String> ps) => ps.any(n.contains);
+  if (tem(['geladeira', 'freezer', 'frigobar', 'refrigerador', 'ar condicionado', 'ar-condicionado', 'split', 'evaporadora', 'condensadora', 'bebedouro'])) {
+    return funcionamentoGelando;
+  }
   if (tem(['dreno', 'ralo', 'sifão', 'calha'])) return funcionamentoEscoando;
   if (tem(['gaveta', 'corrediça', 'trilho', 'roldana', 'correr'])) return funcionamentoCorrendo;
   if (tem(['porta', 'folha', 'dobradiça', 'janela'])) return funcionamentoAbrindo;
@@ -304,6 +310,7 @@ String _concordarEstado(String estado, String nome, int quantidade) {
     if (nome.toLowerCase().startsWith('lâmpada')) return plural ? 'que não acendem' : 'que não acende';
     return plural ? 'que não funcionam' : 'que não funciona';
   }
+  if (estado == 'não gela') return plural ? 'que não gelam' : 'que não gela';
   // Gerúndio não varia: "funcionando".
   if (estado.endsWith('ndo')) return estado;
   return concordar(estado, feminino: _feminino(nome), plural: plural);

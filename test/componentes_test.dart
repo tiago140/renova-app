@@ -129,6 +129,14 @@ void main() {
     expect(d.copiar(funcionamento: 'vazando').temDefeito, isTrue);
   });
 
+  test('geladeira: gelando / não gela / sem teste', () {
+    expect(funcionamentosPara('geladeira'), ['gelando', 'não gela', 'sem teste']);
+    const g = Componente(nome: 'geladeira', estado: 'em bom estado', funcionamento: 'gelando');
+    expect(fraseComponentes([g]), 'uma geladeira em bom estado, gelando');
+    expect(fraseComponentes([g.copiar(funcionamento: 'não gela')]), 'uma geladeira em bom estado, que não gela');
+    expect(g.copiar(funcionamento: 'não gela').temDefeito, isTrue);
+  });
+
   group('exceções por quantidade', () {
     const gavetas = Componente(
       nome: 'gaveta',
