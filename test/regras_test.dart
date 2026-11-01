@@ -165,7 +165,7 @@ void main() {
 
     test('Up to Down com fotos em X em Teto, Paredes e Piso', () {
       final sala = m.itensIniciais('Sala', ModeloAmbiente.painel).where((i) => !i.subitem).toList();
-      expect(sala.map((i) => i.nome), ['Teto', 'Paredes', 'Portas', 'Janelas', 'Piso']);
+      expect(sala.map((i) => i.nome), ['Teto', 'Paredes', 'Porta', 'Janela', 'Piso']);
       expect(sala.where((i) => i.cantos).map((i) => i.nome), ['Teto', 'Paredes', 'Piso']);
     });
 

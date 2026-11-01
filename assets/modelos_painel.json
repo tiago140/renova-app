@@ -11,10 +11,10 @@
    "cantos": true
   },
   {
-   "nome": "Portas"
+   "nome": "Porta"
   },
   {
-   "nome": "Janelas"
+   "nome": "Janela"
   },
   {
    "nome": "Piso",
@@ -328,7 +328,7 @@
      "cantos": true
     },
     {
-     "nome": "Janelas"
+     "nome": "Janela"
     },
     {
      "nome": "Piso",
@@ -361,10 +361,10 @@
      "cantos": true
     },
     {
-     "nome": "Portas"
+     "nome": "Porta"
     },
     {
-     "nome": "Janelas"
+     "nome": "Janela"
     },
     {
      "nome": "Piso",
@@ -562,10 +562,10 @@
      "nome": "Paredes"
     },
     {
-     "nome": "Portas"
+     "nome": "Porta"
     },
     {
-     "nome": "Janelas"
+     "nome": "Janela"
     },
     {
      "nome": "Piso"

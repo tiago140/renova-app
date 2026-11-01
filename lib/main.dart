@@ -17,6 +17,7 @@ import 'dados/sessao.dart';
 import 'dados/sincronizacao.dart';
 import 'dominio/fichas.dart';
 import 'dominio/modelos_painel.dart';
+import 'telas/abertura.dart';
 import 'telas/agenda_page.dart';
 import 'telas/preparar_celular_page.dart';
 import 'tema.dart';
@@ -98,6 +99,6 @@ class RenovaApp extends StatelessWidget {
             return tela;
           },
         ),
-        home: PreparoNaPrimeiraVez(child: AgendaPage(servicos: servicos)),
+        home: Abertura(child: PreparoNaPrimeiraVez(child: AgendaPage(servicos: servicos))),
       );
 }
