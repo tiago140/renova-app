@@ -58,10 +58,72 @@ class ModelosPainel {
   }
 
   /// Sugestões de subitem para o ambiente: primeiro os mais comuns do tipo
-  /// (definidos no painel), depois os opcionais.
-  List<String> subitensPara(String nomeAmbiente) {
+  /// (definidos no painel), depois os opcionais. Com [principal], só as que
+  /// fazem sentido naquele item (ventilador de teto no Teto, não no Piso).
+  List<String> subitensPara(String nomeAmbiente, {String? principal}) {
     final a = _ambientes[_tipoDe(nomeAmbiente)];
-    return {...?a?.subitens, ...?a?.opcionais, ..._opcionaisPadrao}.toList();
+    final todas = {...?a?.subitens, ...?a?.opcionais, ..._opcionaisPadrao};
+    final g = grupoDoPrincipal(principal);
+    if (g == null) return todas.toList();
+    return [
+      ...?_extras[g],
+      for (final n in todas)
+        if (_cabe(n, g)) n,
+    ];
+  }
+
+  /// Onde cada sugestão pode ser pendurada. Sugestão fora da tabela vale em qualquer item.
+  static const _onde = <String, Set<String>>{
+    'Planejados': {'parede', 'piso'},
+    'Móveis': {'piso'},
+    'Mesas e cadeiras': {'piso'},
+    'Utensílios domésticos': {'piso'},
+    'Eletrodomésticos': {'piso'},
+    'Geladeira': {'piso'},
+    'Máquina de lavar': {'piso'},
+    'Fogão': {'piso'},
+    'Cooktop': {'piso', 'parede'},
+    'Forno de embutir': {'piso', 'parede'},
+    'Guarda-roupa': {'piso', 'parede'},
+    'Vaso sanitário': {'piso'},
+    'Tanque': {'piso'},
+    'Churrasqueira': {'piso'},
+    'Banheira': {'piso'},
+    'Pia e gabinete': {'piso', 'parede'},
+    'Box': {'piso', 'parede'},
+    'Chuveiro': {'parede'},
+    'Aquecedor': {'parede'},
+    'Espelheira': {'parede'},
+    'Painel de TV': {'parede'},
+    'Ar-condicionado': {'parede', 'teto'},
+    'Persiana': {'janela', 'parede'},
+    'Cortinas': {'janela', 'parede'},
+    'Tela de proteção': {'janela', 'parede'},
+    'Cortina de vidro': {'parede', 'piso'},
+    'Toldo': {'teto', 'parede'},
+    'Guarda-corpo': {'piso', 'parede'},
+    'Corrimão e guarda-corpo': {'piso', 'parede'},
+    'Motor do portão': {'portão'},
+  };
+
+  /// Sugestões que só fazem sentido num tipo de item.
+  static const _extras = <String, List<String>>{
+    'teto': ['Ventilador de teto', 'Lustre e luminárias'],
+    'piso': ['Ventilador de coluna'],
+  };
+
+  bool _cabe(String nome, String grupo) => _onde[nome]?.contains(grupo) ?? true;
+
+  /// Teto/Cobertura/Forro → teto; Paredes/Muro → parede; Piso/Calçada → piso. Outro item: sem filtro.
+  static String? grupoDoPrincipal(String? nome) {
+    final n = (nome ?? '').toLowerCase();
+    if (n.isEmpty) return null;
+    if (n.contains('portão') || n.contains('portao')) return 'portão';
+    if (n.contains('teto') || n.contains('cobertura') || n.contains('forro')) return 'teto';
+    if (n.contains('parede') || n.contains('muro')) return 'parede';
+    if (n.contains('piso') || n.contains('calçada')) return 'piso';
+    if (n.contains('janela')) return 'janela';
+    return null;
   }
 
   /// "Dormitório 2" → "Dormitório".

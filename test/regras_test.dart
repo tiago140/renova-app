@@ -175,6 +175,18 @@ void main() {
       expect(m.itensIniciais('Sala', ModeloAmbiente.vazio), isEmpty);
     });
 
+    test('subitem só aparece no item onde faz sentido', () {
+      final noPiso = m.subitensPara('Sala', principal: 'Piso');
+      final noTeto = m.subitensPara('Sala', principal: 'Teto');
+      expect(noTeto, containsAll(['Ventilador de teto', 'Ar-condicionado']));
+      expect(noTeto, isNot(contains('Móveis')));
+      expect(noPiso, contains('Móveis'));
+      expect(noPiso, isNot(contains('Ventilador de teto')));
+      expect(noPiso, isNot(contains('Cortinas')));
+      expect(m.subitensPara('Sala', principal: 'Janela'), containsAll(['Persiana', 'Cortinas']));
+      expect(m.subitensPara('Sala', principal: 'Porta'), contains('Móveis'));
+    });
+
     test('numeração automática de ambientes', () {
       expect(nomeComNumeracao('Dormitório', ['Sala']), 'Dormitório');
       expect(nomeComNumeracao('Dormitório', ['Dormitório', 'Dormitório 2']), 'Dormitório 3');

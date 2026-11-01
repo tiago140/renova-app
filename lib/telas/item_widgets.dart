@@ -26,7 +26,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final o in widget.servicos.modelos.subitensPara(widget.ambiente.nome))
+                  for (final o in widget.servicos.modelos.subitensPara(widget.ambiente.nome, principal: pai.nome))
                     ActionChip(
                       label: Text(existentes.contains(o) ? '$o ✓' : o),
                       onPressed: () => Navigator.pop(ctx, o),

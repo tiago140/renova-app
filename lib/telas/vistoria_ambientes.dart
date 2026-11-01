@@ -72,7 +72,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
             Text(a.titulo, style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final o in widget.servicos.modelos.subitensPara(a.nome))
+              for (final o in widget.servicos.modelos.subitensPara(a.nome, principal: principal.nome))
                 ActionChip(label: Text(existentes.contains(o) ? '$o ✓' : o), onPressed: () => Navigator.pop(ctx, o)),
               ActionChip(avatar: const Icon(Icons.add, size: 18), label: const Text('Outro…'), onPressed: () => Navigator.pop(ctx, '')),
             ]),
