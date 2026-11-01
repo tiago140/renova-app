@@ -561,6 +561,8 @@ extension _VistoriaGeral on _VistoriaPageState {
         const SizedBox(height: 16),
         Divider(height: 1, color: CoresRenova.linha),
         const SizedBox(height: 12),
+        // Revisão padrão: a Nova faz tudo e libera o envio final.
+        if (IaRemota.configurada) _botaoRevisaoPadrao(v),
         // Envio: acontece sozinho por trás; aqui só o acompanhamento e o "enviar agora".
         Row(children: [
           Icon(Icons.cloud_rounded, color: CoresRenova.azul, size: 20),
@@ -568,6 +570,10 @@ extension _VistoriaGeral on _VistoriaPageState {
           Expanded(child: Align(alignment: Alignment.centerLeft, child: SeloNuvem(v.id))),
           TextButton.icon(
             onPressed: () {
+              if (RevisaoPadrao.retida(v.id)) {
+                _avisar('O envio final espera a Revisão padrão da Nova. Toque em "Revisão padrão".');
+                return;
+              }
               Sincronizacao.instancia.tentarAgora();
               _avisar('Enviando o que falta…');
             },
@@ -575,6 +581,35 @@ extension _VistoriaGeral on _VistoriaPageState {
             label: const Text('Enviar agora'),
           ),
         ]),
+      ]),
+    );
+  }
+
+  /// Botão "Revisão padrão" (em cima do envio): a Nova corrige e revisa tudo e libera o envio.
+  Widget _botaoRevisaoPadrao(Vistoria v) {
+    final retida = RevisaoPadrao.retida(v.id);
+    final feita = RevisaoPadrao.feita(v.id);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        FilledButton.icon(
+          onPressed: _revisandoPadrao ? null : _revisaoPadrao,
+          style: FilledButton.styleFrom(
+            backgroundColor: feita ? CoresRenova.ok : CoresRenova.laranja,
+            minimumSize: const Size.fromHeight(48),
+          ),
+          icon: Icon(feita ? Icons.verified_rounded : Icons.auto_awesome_rounded, size: 20),
+          label: Text(feita ? 'Revisão padrão feita · revisar de novo' : 'Revisão padrão'),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          retida
+              ? 'O envio final está retido até a Nova revisar tudo. Ela corrige a escrita, confere as fotos e libera.'
+              : feita
+                  ? 'Envio liberado.'
+                  : 'A Nova corrige a escrita, confere texto e fotos de todos os itens e libera o envio.',
+          style: TextStyle(fontSize: 12.5, color: retida ? CoresRenova.pendente : CoresRenova.apagado),
+        ),
       ]),
     );
   }

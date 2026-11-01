@@ -22,9 +22,11 @@ import 'preferencias.dart';
 import 'preparo_video.dart';
 import 'rastreio.dart';
 import 'relatorio_erros.dart';
+import 'revisao_padrao.dart';
 import 'retorno_camera.dart' show Aparelho;
 import 'sessao.dart';
 import 'snapshot_vistoria.dart';
+import '../dominio/modelos.dart' show StatusVistoria;
 
 /// Envio para a nuvem: as fotos sobem sozinhas (com o app aberto e, no
 /// Android, também com o app fechado), recomeçando de onde parou; e baixa a
@@ -499,6 +501,10 @@ class MotorEnvio {
       return fila.confirmar(it.id, DateTime.now(), hash: hash);
     }
     final v = snap['vistoria'] as Map<String, Object?>;
+    // Revisão padrão: a vistoria concluída só sobe depois que a Nova revisou (ou o vistoriador liberou).
+    if (v['status'] == StatusVistoria.finalizadaAguardandoEnvio.name && RevisaoPadrao.retida(it.refId)) {
+      return fila.falhar(it.id, DateTime.now(), 'Aguardando a Revisão padrão da Nova.', contar: false);
+    }
     await servidor.gravar('app_vistorias', [
       {
         'id': it.refId,

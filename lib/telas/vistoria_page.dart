@@ -18,6 +18,8 @@ import '../dados/painel_remoto.dart';
 import '../dados/rastreio.dart';
 import '../dados/registro_copiloto.dart';
 import '../dados/relatorio_erros.dart';
+import '../dados/revisao_padrao.dart';
+import '../dados/sessao.dart';
 import '../dados/sincronizacao.dart';
 import '../dominio/catalogo.dart';
 import '../dominio/conferencia.dart';
@@ -73,6 +75,7 @@ class _VistoriaPageState extends State<VistoriaPage> {
   String _busca = '';
   bool _buscando = false;
   bool _concluindo = false;
+  bool _revisandoPadrao = false;
 
   /// Em ajuste: pedidos de refazer reabertos e os itens liberados (id → motivo).
   List<PedidoRefazer> _pedidosAjuste = const [];

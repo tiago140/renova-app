@@ -229,7 +229,8 @@ extension _VistoriaConcluir on _VistoriaPageState {
       ...(_saida ? pendenciasSaida(_ambientes, _itens, _marcacoes) : pendencias(_ambientes, _itens, _marcacoes)),
     ];
     // Revisão geral do copiloto antes de concluir (opcional, precisa de internet).
-    if (IaRemota.configurada) {
+    // Já passou pela Revisão padrão: não pergunta de novo.
+    if (IaRemota.configurada && !RevisaoPadrao.feita(v.id)) {
       final achados = await _revisaoCopiloto();
       if (!mounted) return;
       lista.addAll(achados);
@@ -302,6 +303,8 @@ extension _VistoriaConcluir on _VistoriaPageState {
         local = 'Localização indisponível no momento.';
       }
       await widget.servicos.banco.concluir(v.id, distancia: distancia);
+      // O envio final espera a Revisão padrão da Nova (ou a liberação sem revisão).
+      RevisaoPadrao.aoConcluir(v.id, novaDisponivel: IaRemota.configurada);
       final fim = await widget.servicos.banco.vistoria(v.id);
       // Check-in de conclusão (mesmo GPS da trava de endereço), sem esperar a internet.
       unawaited(Rastreio.instancia.checkin(fim, 'fim', posicao: gps));
@@ -581,5 +584,153 @@ extension _VistoriaConcluir on _VistoriaPageState {
       for (final aviso in avisos) Pendencia(a, i, Falta.livre, '${a.titulo} › ${i.nome}: $aviso (Nova)'),
       for (final (de, para) in propostas) Pendencia(a, i, Falta.livre, '${a.titulo} › ${i.nome}: "$de" → "$para"? (Nova)'),
     ];
+  }
+
+  /// "Revisão padrão": a Nova faz tudo sozinha, sem perguntar nada: corrige a
+  /// escrita de todos os itens e revisa cada um (entrada: texto × fotos; saída:
+  /// entrada × saída). Terminando sem falhas, libera o envio final. Se algum
+  /// item não puder ser revisado (sem internet), não libera: tenta de novo ou
+  /// o vistoriador libera sem revisão.
+  Future<void> _revisaoPadrao() async {
+    final v = _vistoria;
+    if (v == null || _revisandoPadrao) return;
+    if (!IaRemota.configurada || !Sessao.logado) {
+      await _liberarSemRevisao(v, 'A Nova não está disponível agora (sem login ou sem internet).');
+      return;
+    }
+    final banco = widget.servicos.banco;
+    final todos = <(Ambiente, Item)>[
+      for (final a in _ambientes)
+        for (final i in _itens[a.id] ?? const <Item>[]) (a, i),
+    ];
+    _atualizar(() => _revisandoPadrao = true);
+    final progresso = ValueNotifier('Preparando…');
+    unawaited(showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          icon: const Icon(Icons.auto_awesome_rounded, color: CoresRenova.laranja, size: 36),
+          title: const Text('Revisão padrão'),
+          content: ValueListenableBuilder(
+            valueListenable: progresso,
+            builder: (_, texto, _) => Row(children: [
+              const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.5)),
+              const SizedBox(width: 16),
+              Expanded(child: Text(texto)),
+            ]),
+          ),
+        ),
+      ),
+    ));
+    final achados = <Pendencia>[];
+    final falhas = <(Ambiente, Item)>[];
+    var n = 0;
+    try {
+      for (final (a, original) in todos) {
+        n++;
+        progresso.value = 'A Nova está revisando o item $n de ${todos.length}…';
+        var item = original;
+        final temFoto = (_marcacoes[item.id] ?? const []).isNotEmpty;
+        try {
+          // 1) Corrige a escrita (só escrita; fato fica para o vistoriador).
+          if (item.descricao.trim().length >= 12) {
+            await corrigirEmSegundoPlano(widget.servicos, item,
+                ambiente: a.titulo, tipoVistoria: v.tipo.name);
+            item = (await banco.itens(a.id)).where((x) => x.id == item.id).firstOrNull ?? item;
+          }
+          // 2) Revisão completa do item (mesma da conclusão).
+          if (temFoto && (_saida || item.temTexto)) {
+            achados.addAll(_saida ? await _revisarItemSaida(a, item) : await _revisarItemEntrada(a, item));
+          }
+        } catch (e, pilha) {
+          falhas.add((a, item));
+          RelatorioErros.instancia.registrar(e, pilha, origem: 'nova');
+        }
+      }
+    } finally {
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+      progresso.dispose();
+    }
+    if (!mounted) return;
+    await _carregar();
+    _atualizar(() => _revisandoPadrao = false);
+    if (!mounted) return;
+    if (falhas.isNotEmpty) {
+      final nomes = [for (final (a, i) in falhas.take(3)) '${a.titulo} › ${i.nome}'].join('; ');
+      await _liberarSemRevisao(v,
+          'A Nova não conseguiu revisar ${falhas.length} de ${todos.length} itens (sem internet ou falha no servidor): $nomes.');
+      return;
+    }
+    RevisaoPadrao.liberar(v.id);
+    unawaited(Sincronizacao.instancia.tentarAgora());
+    if (achados.isEmpty) {
+      _avisar('Revisão padrão concluída: nada a ajustar. Envio liberado.');
+      return;
+    }
+    final abrir = await showModalBottomSheet<Pendencia>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.6,
+        builder: (_, rolagem) => Column(children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Text('Revisão padrão concluída · envio liberado',
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+            child: Text('A Nova apontou ${achados.length} ${achados.length == 1 ? 'ponto' : 'pontos'}. '
+                'Nada trava: toque num ponto para ajustar agora, ou deixe como está — fica anotado para a revisão.',
+                style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
+          ),
+          Expanded(
+            child: ListView(controller: rolagem, children: [
+              for (final p in achados)
+                ListTile(
+                  dense: true,
+                  leading: Icon(Icons.info_outline_rounded, color: CoresRenova.aviso),
+                  title: Text(p.descricao),
+                  trailing: p.item == null ? null : const Icon(Icons.chevron_right_rounded),
+                  onTap: p.item == null ? null : () => Navigator.pop(ctx, p),
+                ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Entendi')),
+            ),
+          ),
+        ]),
+      ),
+    );
+    if (abrir != null && abrir.item != null) _abrirItem(abrir.ambiente, abrir.item!);
+  }
+
+  /// A Nova não pôde revisar tudo: o vistoriador escolhe tentar de novo ou
+  /// liberar o envio assim mesmo (nunca fica preso).
+  Future<void> _liberarSemRevisao(Vistoria v, String motivo) async {
+    final liberar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.cloud_off_rounded, color: CoresRenova.aviso, size: 40),
+        title: const Text('Revisão padrão incompleta'),
+        content: Text('$motivo\n\nTente de novo com internet, ou libere o envio sem a revisão.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Liberar sem revisão')),
+        ],
+      ),
+    );
+    if (liberar != true || !mounted) return;
+    RevisaoPadrao.liberar(v.id);
+    unawaited(Sincronizacao.instancia.tentarAgora());
+    _atualizar(() {});
+    _avisar('Envio liberado sem a revisão da Nova.');
   }
 }
