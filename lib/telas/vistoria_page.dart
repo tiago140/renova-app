@@ -12,6 +12,7 @@ import '../dados/entrada_saida.dart';
 import '../dados/equipe_vistoria.dart';
 import '../dados/fila_envio.dart';
 import '../dados/ia_remota.dart';
+import '../dados/itens_novos.dart';
 import '../dados/laudo_para_saida.dart';
 import '../dados/leitor_laudo.dart';
 import '../dados/localizacao.dart';

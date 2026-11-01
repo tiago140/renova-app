@@ -3,7 +3,29 @@ part of 'vistoria_page.dart';
 // Aba Ambientes: lista, cartão do ambiente, prévia, linha do item, faxina
 // e montar a saída (pela entrada) ou a revistoria (pela saída).
 
+/// Última identificação do Lens, para o aviso de item novo saber de onde veio o nome.
+ItemIdentificado? _ultimoLens;
+
 extension _VistoriaAmbientes on _VistoriaPageState {
+  /// Avisa o escritório quando o item não existe no catálogo (ficha genérica) ou veio do Lens.
+  void _avisarItemNovo(String nome, {String ambiente = '', String itemPai = ''}) {
+    final lens = _ultimoLens != null && _ultimoLens!.nome == nome ? _ultimoLens : null;
+    _ultimoLens = null;
+    final ficha = lens != null && lens.familia != 'generica' ? lens.familia : widget.servicos.fichas.fichaPara(nome).id;
+    if (lens == null && ficha != 'generica') return;
+    unawaited(ItensNovos.registrar(
+      nome: nome,
+      ficha: ficha,
+      origem: lens != null ? 'lens' : 'digitado',
+      confianca: lens?.confianca ?? '',
+      marca: lens?.marca ?? '',
+      modelo: lens?.modelo ?? '',
+      ambiente: ambiente,
+      itemPai: itemPai,
+      vistoriaId: widget.vistoriaId,
+    ));
+  }
+
   Future<void> _adicionarAmbiente() async {
     if (_travadoNoAjuste()) return;
     // Medidores primeiro (etapa obrigatória ao abrir a vistoria).
@@ -71,6 +93,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                               }
                               final r = await IaRemota.identificar(fotos: [foto], ambiente: ambiente, itemPai: itemPai);
                               c.text = r.nome;
+                              _ultimoLens = r;
                               setLocal(() {
                                 identificando = false;
                                 aviso = [
@@ -119,6 +142,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     final nome = await _pedirNome('Novo item em ${a.titulo}', ambiente: a.titulo);
     if (nome == null || nome.isEmpty) return;
     await widget.servicos.banco.adicionarItem(a.id, nome);
+    _avisarItemNovo(nome, ambiente: a.titulo);
     _carregar();
   }
 
@@ -147,6 +171,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     final nome = escolha.isEmpty ? await _pedirNome('Subitem de ${principal.nome}', ambiente: a.titulo, itemPai: principal.nome) : escolha;
     if (nome == null || nome.isEmpty) return;
     await widget.servicos.banco.adicionarItem(a.id, nome, paiId: principal.id);
+    _avisarItemNovo(nome, ambiente: a.titulo, itemPai: principal.nome);
     _carregar();
   }
 
