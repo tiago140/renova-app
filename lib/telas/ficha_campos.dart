@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../dominio/componentes.dart';
 import '../dominio/fichas.dart';
+import '../dominio/marcas.dart';
 import '../tema.dart';
 import 'ui.dart';
 
@@ -48,7 +49,7 @@ class FichaCampos extends StatelessWidget {
     // Contagens de componentes (tomadas, luminárias…) ficam na lista de Componentes.
     final visiveis = [
       for (final c in ficha.campos)
-        if (ficha.visivel(c, respostas) && !ehCampoDeComponentes(ficha, c)) c,
+        if (ficha.visivel(c, respostas) && (!ehCampoDeComponentes(ficha, c) || temContagemAntiga(c, respostas))) c,
     ];
     final corpo = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -180,6 +181,9 @@ class FichaCampos extends StatelessWidget {
           inicial: v == null ? '' : '$v',
           numero: c.tipo == TipoCampo.numero,
           sufixo: c.unidade,
+          sugerir: c.id == 'marca' && Marcas.instancia != null && categoriasDaFicha[ficha.id] != null
+              ? (t) => Marcas.instancia!.sugerir(categoriasDaFicha[ficha.id]!, t)
+              : null,
           aoMudar: (t) => _definir(c.id, c.tipo == TipoCampo.numero ? num.tryParse(t.replaceAll(',', '.')) : t.trim()),
         );
     }
@@ -433,7 +437,10 @@ class _CampoTexto extends StatefulWidget {
   final String? sufixo;
   final ValueChanged<String> aoMudar;
 
-  const _CampoTexto({super.key, required this.inicial, required this.numero, this.sufixo, required this.aoMudar});
+  /// Sugestões enquanto digita (marcas do dicionário); o vistoriador toca para usar.
+  final List<String> Function(String digitado)? sugerir;
+
+  const _CampoTexto({super.key, required this.inicial, required this.numero, this.sufixo, required this.aoMudar, this.sugerir});
 
   @override
   State<_CampoTexto> createState() => _CampoTextoState();
@@ -448,14 +455,50 @@ class _CampoTextoState extends State<_CampoTexto> {
     super.dispose();
   }
 
+  void _usar(String marca) {
+    setState(() => _c.text = marca);
+    widget.aoMudar(marca);
+  }
+
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: _c,
-    keyboardType: widget.numero ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-    textCapitalization: TextCapitalization.sentences,
-    decoration: InputDecoration(isDense: true, suffixText: widget.sufixo),
-    onChanged: widget.aoMudar,
-  );
+  Widget build(BuildContext context) {
+    final campo = TextField(
+      controller: _c,
+      keyboardType: widget.numero ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: InputDecoration(isDense: true, suffixText: widget.sufixo),
+      onChanged: (t) {
+        setState(() {});
+        widget.aoMudar(t);
+      },
+    );
+    final sugestoes = widget.sugerir?.call(_c.text) ?? const <String>[];
+    final jaEscolhida = sugestoes.length == 1 && sugestoes.first.toLowerCase() == _c.text.trim().toLowerCase();
+    if (sugestoes.isEmpty || jaEscolhida) return campo;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        campo,
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            for (final m in sugestoes)
+              ActionChip(
+                visualDensity: VisualDensity.compact,
+                label: Text(m, style: const TextStyle(fontSize: 12)),
+                onPressed: () => _usar(m),
+              ),
+          ],
+        ),
+        Text(
+          'Só escreva a marca que está visível no aparelho.',
+          style: TextStyle(fontSize: 11, color: CoresRenova.apagado),
+        ),
+      ],
+    );
+  }
 }
 
 /// Dicas para o vistoriador novo (recolhidas; um toque abre).

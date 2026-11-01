@@ -1,0 +1,114 @@
+/// Dicionário de marcas por categoria (docs/DICIONARIO_MARCAS.json, versão enxuta
+/// em `assets/marcas.json`). Serve só para SUGERIR a marca ao digitar: o
+/// vistoriador confirma. Regra do dicionário: nunca presumir marca pelo tipo
+/// do aparelho; só escrever a que está visível na etiqueta ou no produto.
+library;
+
+import 'dart:convert';
+
+const caminhoMarcas = 'assets/marcas.json';
+
+class MarcaDicionario {
+  final String nome;
+  final List<String> categorias;
+  final List<String> aliases;
+
+  /// Nome comum: só vale com etiqueta ou texto visível.
+  final bool soComEvidencia;
+
+  const MarcaDicionario(this.nome, this.categorias, this.aliases, this.soComEvidencia);
+}
+
+/// Categorias do dicionário que cada ficha usa na sugestão de marca.
+const categoriasDaFicha = <String, List<String>>{
+  'eletrodomestico': ['Eletrodomésticos e linha branca', 'Ar-condicionado e ventilação'],
+  'equipamento': ['Eletrodomésticos e linha branca', 'Ar-condicionado e ventilação', 'Elétrica e iluminação técnica'],
+  'ar_condicionado': ['Ar-condicionado e ventilação'],
+  'chuveiro': ['Chuveiros e aquecedores'],
+  'aquecedor': ['Chuveiros e aquecedores'],
+  'luminaria': ['Iluminação e lâmpadas', 'Elétrica e iluminação técnica'],
+  'pia_gabinete': ['Louças e cubas', 'Torneiras e metais sanitários', 'Móveis e planejados'],
+  'vaso': ['Louças e cubas'],
+  'tanque': ['Louças e cubas', 'Torneiras e metais sanitários'],
+  'acessorios_banheiro': ['Torneiras e metais sanitários', 'Louças e cubas'],
+  'box': ['Portas, janelas e vidros'],
+  'porta': ['Fechaduras e ferragens', 'Portas, janelas e vidros'],
+  'portao': ['Fechaduras e ferragens', 'Portas, janelas e vidros'],
+  'janela': ['Portas, janelas e vidros'],
+  'planejado': ['Móveis e planejados'],
+  'moveis': ['Móveis e planejados'],
+  'piso': ['Pisos e revestimentos'],
+  'teto': ['Tintas e vernizes'],
+  'parede': ['Tintas e vernizes'],
+};
+
+class Marcas {
+  /// Carregada na abertura do app; nula nos testes (sem sugestão).
+  static Marcas? instancia;
+
+  final List<MarcaDicionario> marcas;
+
+  const Marcas(this.marcas);
+
+  factory Marcas.deJson(String texto) {
+    final j = jsonDecode(texto) as Map<String, dynamic>;
+    return Marcas([
+      for (final m in (j['marcas'] as List<dynamic>).cast<Map<String, dynamic>>())
+        MarcaDicionario(
+          m['n'] as String,
+          ((m['c'] as List<dynamic>?) ?? const []).cast<String>(),
+          ((m['a'] as List<dynamic>?) ?? const []).cast<String>(),
+          (m['e'] as bool?) ?? false,
+        ),
+    ]);
+  }
+
+  /// Marcas das [categorias] cujo nome (ou apelido) começa com [digitado] ou o
+  /// contém; sem texto, as primeiras da lista. Marcas de nome comum ficam por último.
+  List<String> sugerir(List<String> categorias, String digitado, {int limite = 8}) {
+    final q = _norm(digitado);
+    final achadas = <(int, MarcaDicionario)>[];
+    for (final m in marcas) {
+      if (!m.categorias.any(categorias.contains)) continue;
+      var peso = 2;
+      if (q.isNotEmpty) {
+        final nomes = [m.nome, ...m.aliases].map(_norm);
+        if (nomes.any((n) => n.startsWith(q))) {
+          peso = 0;
+        } else if (nomes.any((n) => n.contains(q))) {
+          peso = 1;
+        } else {
+          continue;
+        }
+      }
+      achadas.add((peso * 2 + (m.soComEvidencia ? 1 : 0), m));
+    }
+    achadas.sort((a, b) {
+      final c = a.$1.compareTo(b.$1);
+      return c != 0 ? c : a.$2.nome.compareTo(b.$2.nome);
+    });
+    return [for (final a in achadas.take(limite)) a.$2.nome];
+  }
+
+  /// Marca do dicionário que bate exatamente com o texto (nome ou apelido).
+  MarcaDicionario? reconhecer(String texto) {
+    final q = _norm(texto);
+    if (q.isEmpty) return null;
+    for (final m in marcas) {
+      if ([m.nome, ...m.aliases].any((n) => _norm(n) == q)) return m;
+    }
+    return null;
+  }
+}
+
+String _norm(String s) {
+  const de = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
+  const para = 'aaaaaeeeeiiiiooooouuuucn';
+  final b = StringBuffer();
+  for (final r in s.toLowerCase().trim().runes) {
+    final ch = String.fromCharCode(r);
+    final i = de.indexOf(ch);
+    b.write(i >= 0 ? para[i] : ch);
+  }
+  return b.toString();
+}

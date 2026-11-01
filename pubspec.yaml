@@ -86,6 +86,7 @@ flutter:
   assets:
     - assets/modelos_painel.json
     - assets/fichas_itens.json
+    - assets/marcas.json
     - assets/logo_renova_branco.png
   fonts:
     - family: Poppins

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../dados/camera_sistema.dart';
 import '../dados/cofre_fotos.dart' show FotoSalva;
 import '../dados/copiloto_regras.dart';
 import '../dados/entrada_saida.dart';

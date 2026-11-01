@@ -16,6 +16,7 @@ import 'dados/relatorio_erros.dart';
 import 'dados/sessao.dart';
 import 'dados/sincronizacao.dart';
 import 'dominio/fichas.dart';
+import 'dominio/marcas.dart';
 import 'dominio/modelos_painel.dart';
 import 'telas/abertura.dart';
 import 'telas/login_page.dart';
@@ -51,6 +52,8 @@ Future<void> main() async {
   // Itens e subitens por ambiente: padrão do app até o painel enviar o da Renova.
   final modelos = ModelosPainel.deJson(await rootBundle.loadString('assets/modelos_painel.json'));
   final fichas = Fichas.deJson(await rootBundle.loadString(caminhoFichas));
+  // Marcas por categoria: só sugere ao digitar a marca do item.
+  Marcas.instancia = Marcas.deJson(await rootBundle.loadString(caminhoMarcas));
   // Fotos e vistorias sobem sozinhas para a nuvem (retoma de onde parou).
   unawaited(Sincronizacao.instancia.iniciar(banco: banco));
   // Espaço: fotos confirmadas na nuvem saem do celular sozinhas (nunca as não confirmadas).

@@ -3335,7 +3335,8 @@
    ],
    "dicas": [
     "Granito é o mais comum em bancadas; mármore é mais poroso e mancha; resinada/quartzo tem cor uniforme.",
-    "Abra a torneira (água quente e fria) e olhe embaixo da pia com a lanterna para ver vazamento no sifão.", "Sifão e flexíveis: deixe a torneira aberta por 1 minuto, passe a mão por baixo das conexões e escreva sempre se há vazamento (sem vazamento ou com vazamento, e onde).",
+    "Abra a torneira (água quente e fria) e olhe embaixo da pia com a lanterna para ver vazamento no sifão.",
+    "Sifão e flexíveis: deixe a torneira aberta por 1 minuto, passe a mão por baixo das conexões e escreva sempre se há vazamento (sem vazamento ou com vazamento, e onde).",
     "Sem água no imóvel, marque 'sem teste' e escreva o motivo na observação."
    ]
   },
@@ -3756,7 +3757,8 @@
     "observacao"
    ],
    "dicas": [
-    "Acione a descarga e espere encher: água correndo sem parar ou vazamento na base vai em Defeitos.", "Olhe o engate flexível e o registro atrás do vaso: escreva se há vazamento (sem vazamento ou com vazamento).",
+    "Acione a descarga e espere encher: água correndo sem parar ou vazamento na base vai em Defeitos.",
+    "Olhe o engate flexível e o registro atrás do vaso: escreva se há vazamento (sem vazamento ou com vazamento).",
     "Monobloco é peça única; com caixa acoplada a caixa fica presa na base; comum tem caixa separada.",
     "Fotografe o vaso com a tampa aberta e a base (rejunte) de perto."
    ]
@@ -4517,7 +4519,39 @@
     "Freezer",
     "Adega",
     "Frigobar",
-    "Purificador"
+    "Purificador",
+    "Ventilador",
+    "Ventilador de teto",
+    "Ventilador de parede",
+    "Ventilador de coluna",
+    "Ventilador de mesa",
+    "Climatizador",
+    "Umidificador",
+    "Aspirador de pó",
+    "Liquidificador",
+    "Batedeira",
+    "Cafeteira",
+    "Air fryer",
+    "Fritadeira elétrica",
+    "Torradeira",
+    "Chaleira elétrica",
+    "Ferro de passar",
+    "Bebedouro",
+    "Filtro de água",
+    "Projetor",
+    "Caixa de som",
+    "Soundbar",
+    "Aparelho de som",
+    "Impressora",
+    "Roteador",
+    "Computador",
+    "Monitor",
+    "Lavadora",
+    "Sanduicheira",
+    "Processador",
+    "Mixer",
+    "Aquecedor elétrico",
+    "Exaustor"
    ],
    "palavras": [
     "eletrodomestico",
@@ -4538,7 +4572,39 @@
     "motor",
     "interfone",
     "purificador",
-    "exaustor"
+    "exaustor",
+    "ventilador",
+    "climatizador",
+    "umidificador",
+    "aspirador",
+    "liquidificador",
+    "batedeira",
+    "cafeteira",
+    "airfryer",
+    "air fryer",
+    "fritadeira",
+    "torradeira",
+    "chaleira",
+    "ferro de passar",
+    "bebedouro",
+    "filtro de agua",
+    "projetor",
+    "caixa de som",
+    "soundbar",
+    "aparelho de som",
+    "impressora",
+    "roteador",
+    "computador",
+    "monitor",
+    "lavadora",
+    "secadora",
+    "sanduicheira",
+    "processador",
+    "mixer",
+    "notebook",
+    "aquecedor eletrico",
+    "desumidificador",
+    "triturador"
    ],
    "campos": [
     {
@@ -4628,6 +4694,70 @@
       },
       {
        "valor": "triturador"
+      },
+      {
+       "valor": "ventilador de teto",
+       "genero": "m"
+      },
+      {
+       "valor": "ventilador de parede",
+       "genero": "m"
+      },
+      {
+       "valor": "ventilador de coluna",
+       "genero": "m"
+      },
+      {
+       "valor": "ventilador de mesa",
+       "genero": "m"
+      },
+      {
+       "valor": "climatizador",
+       "genero": "m"
+      },
+      {
+       "valor": "umidificador",
+       "genero": "m"
+      },
+      {
+       "valor": "aspirador de pó",
+       "genero": "m"
+      },
+      {
+       "valor": "liquidificador",
+       "genero": "m"
+      },
+      {
+       "valor": "batedeira",
+       "genero": "f"
+      },
+      {
+       "valor": "cafeteira",
+       "genero": "f"
+      },
+      {
+       "valor": "air fryer",
+       "genero": "f"
+      },
+      {
+       "valor": "bebedouro",
+       "genero": "m"
+      },
+      {
+       "valor": "projetor",
+       "genero": "m"
+      },
+      {
+       "valor": "caixa de som",
+       "genero": "f"
+      },
+      {
+       "valor": "impressora",
+       "genero": "f"
+      },
+      {
+       "valor": "roteador",
+       "genero": "m"
       }
      ],
      "frase": "{v}",
@@ -4715,6 +4845,19 @@
       {
        "valor": "manual",
        "plural": "manuais"
+      },
+      {
+       "valor": "pá",
+       "plural": "pás",
+       "genero": "f"
+      },
+      {
+       "valor": "luminária"
+      },
+      {
+       "valor": "cabo de energia",
+       "plural": "cabos de energia",
+       "genero": "m"
       }
      ],
      "frase": "com {v}",
@@ -4736,7 +4879,11 @@
       "queimador entupido",
       "sujeira",
       "gordura",
-      "barulho"
+      "barulho",
+      "balançando",
+      "hélice empenada",
+      "sem controle",
+      "oxidação"
      ],
      "frase": "com {v}",
      "sep": ", ",
@@ -4793,7 +4940,22 @@
     "poltrona",
     "mobilia",
     "comoda",
-    "criado"
+    "criado",
+    "banco",
+    "banqueta",
+    "puff",
+    "aparador",
+    "buffet",
+    "cristaleira",
+    "colchao",
+    "berco",
+    "beliche",
+    "tapete",
+    "espelho",
+    "quadro",
+    "mesa de centro",
+    "escrivaninha",
+    "prateleira solta"
    ],
    "campos": [
     {
@@ -5014,7 +5176,20 @@
     "loucas",
     "enxoval",
     "talheres",
-    "panelas"
+    "panelas",
+    "panela",
+    "prato",
+    "copo",
+    "talher",
+    "jarra",
+    "tabua",
+    "cesto",
+    "balde",
+    "vassoura",
+    "rodo",
+    "lixeira",
+    "cabide",
+    "fruteira"
    ],
    "campos": [
     {
@@ -5323,7 +5498,10 @@
     "plafon",
     "pendente",
     "arandela",
-    "refletor"
+    "refletor",
+    "abajur",
+    "luz de emergencia",
+    "fita de led"
    ],
    "campos": [
     {
@@ -5523,7 +5701,11 @@
     "persiana",
     "cortina",
     "toldo",
-    "rolo"
+    "rolo",
+    "veneziana",
+    "blackout",
+    "cortineiro",
+    "trilho"
    ],
    "campos": [
     {
@@ -6203,7 +6385,8 @@
     "observacao"
    ],
    "dicas": [
-    "Abra a torneira e veja se escoa bem; olhe o sifão embaixo com a lanterna.", "Escreva sempre se o sifão e o encanamento aparente vazam (sem vazamento ou com vazamento, e onde); sem água no imóvel, sem teste e o motivo."
+    "Abra a torneira e veja se escoa bem; olhe o sifão embaixo com a lanterna.",
+    "Escreva sempre se o sifão e o encanamento aparente vazam (sem vazamento ou com vazamento, e onde); sem água no imóvel, sem teste e o motivo."
    ]
   },
   "aquecedor": {

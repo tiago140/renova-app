@@ -592,6 +592,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
   /// item não puder ser revisado (sem internet), não libera: tenta de novo ou
   /// o vistoriador libera sem revisão.
   Future<void> _revisaoPadrao() async {
+    const paraleloRevisao = 5;
     final v = _vistoria;
     if (v == null || _revisandoPadrao) return;
     if (!IaRemota.configurada || !Sessao.logado) {
@@ -624,35 +625,45 @@ extension _VistoriaConcluir on _VistoriaPageState {
         ),
       ),
     ));
-    final achados = <Pendencia>[];
+    final achadosPorItem = <int, List<Pendencia>>{};
     final falhas = <(Ambiente, Item)>[];
-    var n = 0;
-    try {
-      for (final (a, original) in todos) {
-        n++;
-        progresso.value = 'A Nova está revisando o item $n de ${todos.length}…';
+    var proximo = 0;
+    var feitos = 0;
+    // Vários itens ao mesmo tempo (cada um é independente): a revisão fica várias vezes mais rápida.
+    Future<void> trabalhar() async {
+      while (true) {
+        final k = proximo++;
+        if (k >= todos.length) return;
+        final (a, original) = todos[k];
         var item = original;
         final temFoto = (_marcacoes[item.id] ?? const []).isNotEmpty;
         try {
           // 1) Corrige a escrita (só escrita; fato fica para o vistoriador).
           if (item.descricao.trim().length >= 12) {
-            await corrigirEmSegundoPlano(widget.servicos, item,
-                ambiente: a.titulo, tipoVistoria: v.tipo.name);
+            await corrigirEmSegundoPlano(widget.servicos, item, ambiente: a.titulo, tipoVistoria: v.tipo.name);
             item = (await banco.itens(a.id)).where((x) => x.id == item.id).firstOrNull ?? item;
           }
           // 2) Revisão completa do item (mesma da conclusão).
           if (temFoto && (_saida || item.temTexto)) {
-            achados.addAll(_saida ? await _revisarItemSaida(a, item) : await _revisarItemEntrada(a, item));
+            achadosPorItem[k] = _saida ? await _revisarItemSaida(a, item) : await _revisarItemEntrada(a, item);
           }
         } catch (e, pilha) {
           falhas.add((a, item));
           RelatorioErros.instancia.registrar(e, pilha, origem: 'nova');
         }
+        feitos++;
+        progresso.value = 'A Nova revisou $feitos de ${todos.length} itens…';
       }
+    }
+
+    try {
+      progresso.value = 'A Nova está revisando $paraleloRevisao itens por vez…';
+      await Future.wait([for (var w = 0; w < paraleloRevisao && w < todos.length; w++) trabalhar()]);
     } finally {
       if (mounted) Navigator.of(context, rootNavigator: true).pop();
       progresso.dispose();
     }
+    final achados = <Pendencia>[for (final k in (achadosPorItem.keys.toList()..sort())) ...achadosPorItem[k]!];
     if (!mounted) return;
     await _carregar();
     _atualizar(() => _revisandoPadrao = false);

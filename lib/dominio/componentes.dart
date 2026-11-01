@@ -160,10 +160,19 @@ const estadosComponente = [...conservacaoComponente, ...completudeComponente, ..
 const estadosComDefeito = {'danificado', 'incompleto', 'faltando peça', 'não funciona'};
 
 /// Ids dos campos de contagem da ficha que viram a lista de componentes.
-const _camposDeComponentes = {'componentes', 'acessorios', 'luminarias', 'lampadas'};
+///
+/// `compartimentos` (portas, gavetas e prateleiras do planejado) e `pecas` (sofá,
+/// cama, mesa…) entram aqui para cada peça ter o seu estado e o defeito ligado a ela.
+const _camposDeComponentes = {'componentes', 'acessorios', 'luminarias', 'lampadas', 'compartimentos', 'pecas'};
 
 bool ehCampoDeComponentes(Ficha ficha, Campo c) =>
     c.tipo == TipoCampo.contagem && (_camposDeComponentes.contains(c.id) || ficha.id == 'acessorios_banheiro');
+
+/// Contagem antiga (feita antes de as peças terem estado) continua visível e editável.
+bool temContagemAntiga(Campo c, Map<String, Object?> respostas) {
+  final v = respostas[c.id];
+  return v is Map && v.isNotEmpty;
+}
 
 /// Sugestões de componentes do item: as da ficha + as mais comuns.
 List<String> sugestoesComponentes(Ficha ficha, Ficha generica) {

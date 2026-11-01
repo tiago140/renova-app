@@ -45,6 +45,26 @@ class IaRemota {
 
   static bool get configurada => _url.isNotEmpty && _chave.isNotEmpty;
 
+  /// Função irmã que identifica o item pela foto (mesmo projeto e mesma chave).
+  static String get _urlIdentificar => _url.replaceFirst('descrever-item', 'identificar-item');
+
+  /// "Lens": a Nova olha a foto e sugere nome, ficha, marca e modelo do item. O vistoriador confirma.
+  static Future<ItemIdentificado> identificar({
+    required List<String> fotos,
+    String ambiente = '',
+    String itemPai = '',
+  }) async {
+    if (!configurada) throw const ErroIa('Nova não configurada neste aparelho.');
+    final f = await _reduzirTodas(fotos, const [], 3, ladoEconomico);
+    if (f.fotos.isEmpty) throw const ErroIa('Não consegui ler a foto. Tire outra.');
+    final corpo = await _postar(
+      {'fotos': f.fotos, if (ambiente.isNotEmpty) 'ambiente': ambiente, if (itemPai.isNotEmpty) 'itemPai': itemPai},
+      _timeout,
+      url: _urlIdentificar,
+    );
+    return lerItemIdentificado(corpo);
+  }
+
   /// Escreve a descrição do item a partir das fotos e dos campos.
   /// [fichaId] e [camposEsperados] (rótulos dos campos da ficha do item) deixam a
   /// IA avisar o que faltou ("Faltou o estado da luminária."). [legendas] vai na
@@ -186,12 +206,12 @@ class IaRemota {
   static Future<RespostaIa> _enviar(Map<String, Object> corpo) async => lerRespostaIa(await _postar(corpo, _timeout));
 
   /// Envia o pedido e devolve o corpo da resposta 200 (ou lança [ErroIa]).
-  static Future<String> _postar(Map<String, Object> corpo, Duration timeout) async {
+  static Future<String> _postar(Map<String, Object> corpo, Duration timeout, {String? url}) async {
     final http.Response resp;
     try {
       resp = await http
           .post(
-            Uri.parse(_url),
+            Uri.parse(url ?? _url),
             headers: {
               'Content-Type': 'application/json',
               // Com login, vai o token do vistoriador (a IA exige usuário logado).
@@ -706,4 +726,54 @@ String mensagemErroIa(int status, String corpo) {
     _ when status >= 500 => 'Servidor da IA com problema (erro $status). Tente de novo.',
     _ => 'Resposta inesperada do servidor da IA (erro $status).',
   };
+}
+
+
+/// Resposta do "Lens": o que a Nova acha que o item é.
+class ItemIdentificado {
+  final String nome;
+
+  /// Id da ficha do app (eletrodomestico, moveis…); 'generica' se nenhuma serviu.
+  final String familia;
+  final String marca;
+  final String modelo;
+
+  /// teto, parede, piso, janela, porta, bancada ou outro.
+  final String onde;
+
+  /// alta, media ou baixa. Com 'baixa' o app só sugere; o vistoriador decide.
+  final String confianca;
+  final String observacao;
+
+  const ItemIdentificado({
+    required this.nome,
+    this.familia = 'generica',
+    this.marca = '',
+    this.modelo = '',
+    this.onde = 'outro',
+    this.confianca = 'baixa',
+    this.observacao = '',
+  });
+}
+
+ItemIdentificado lerItemIdentificado(String corpo) {
+  final Object? j;
+  try {
+    j = jsonDecode(corpo);
+  } on FormatException {
+    throw const ErroIa('Resposta inválida do servidor da IA.');
+  }
+  if (j is! Map) throw const ErroIa('Resposta inválida do servidor da IA.');
+  String str(Object? v) => v is String ? v.trim() : '';
+  final nome = str(j['nome']);
+  if (nome.isEmpty) throw const ErroIa('A Nova não reconheceu o item. Digite o nome.');
+  return ItemIdentificado(
+    nome: nome,
+    familia: str(j['familia']).isEmpty ? 'generica' : str(j['familia']),
+    marca: str(j['marca']),
+    modelo: str(j['modelo']),
+    onde: str(j['onde']).isEmpty ? 'outro' : str(j['onde']),
+    confianca: str(j['confianca']).isEmpty ? 'baixa' : str(j['confianca']),
+    observacao: str(j['observacao']),
+  );
 }

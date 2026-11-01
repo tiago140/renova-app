@@ -1,0 +1,63 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:renova_vistoria/dominio/componentes.dart';
+import 'package:renova_vistoria/dominio/fichas.dart';
+import 'package:renova_vistoria/dominio/marcas.dart';
+
+void main() {
+  final fichas = Fichas.deJson(File('assets/fichas_itens.json').readAsStringSync());
+  final marcas = Marcas.deJson(File('assets/marcas.json').readAsStringSync());
+
+  group('ficha pelo nome do item', () {
+    test('ventilador e aparelhos do dia a dia caem em Eletrodomésticos e equipamentos', () {
+      for (final n in ['Ventilador', 'Ventilador de teto', 'Ventilador de teto da sala', 'Cafeteira', 'Air fryer', 'Aspirador de pó', 'Bebedouro']) {
+        expect(fichas.fichaPara(n).id, 'eletrodomestico', reason: n);
+      }
+    });
+
+    test('móveis, utensílios e cortinas do dia a dia', () {
+      expect(fichas.fichaPara('Banqueta').id, 'moveis');
+      expect(fichas.fichaPara('Tapete').id, 'moveis');
+      expect(fichas.fichaPara('Panela').id, 'utensilios');
+      expect(fichas.fichaPara('Veneziana').id, 'cortina_persiana');
+    });
+
+    test('itens que já tinham ficha continuam nela', () {
+      expect(fichas.fichaPara('Teto').id, 'teto');
+      expect(fichas.fichaPara('Portão de garagem').id, 'portao');
+      expect(fichas.fichaPara('Painel de TV').id, 'planejado');
+    });
+  });
+
+  group('estado por peça', () {
+    test('portas, gavetas e prateleiras do planejado viram lista de peças com estado', () {
+      final f = fichas.fichas['planejado']!;
+      final c = f.campos.firstWhere((x) => x.id == 'compartimentos');
+      expect(ehCampoDeComponentes(f, c), isTrue);
+      expect(sugestoesComponentes(f, fichas.generica), containsAll(['porta', 'gaveta', 'prateleira']));
+    });
+
+    test('peça com defeito gera o defeito ligado a ela', () {
+      final d = defeitosDosComponentes([const Componente(nome: 'gaveta', quantidade: 2, estado: 'danificado')]);
+      expect(d.single, startsWith('2 gavetas'));
+      expect(d.single, contains('danificadas'));
+    });
+  });
+
+  group('marcas por categoria', () {
+    test('sugere por categoria da ficha e pelo começo do nome', () {
+      final cats = categoriasDaFicha['eletrodomestico']!;
+      expect(marcas.sugerir(cats, 'bras'), contains('Brastemp'));
+      expect(marcas.sugerir(cats, ''), isNotEmpty);
+    });
+
+    test('não sugere marca de outra categoria', () {
+      expect(marcas.sugerir(categoriasDaFicha['vaso']!, 'brastemp'), isEmpty);
+    });
+
+    test('reconhece nome ou apelido sem acento nem maiúscula', () {
+      expect(marcas.reconhecer('black & decker')?.nome, 'Black+Decker');
+    });
+  });
+}

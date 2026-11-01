@@ -36,24 +36,87 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     unawaited(_aoCriarAmbienteEquipe(a.id));
   }
 
-  Future<String?> _pedirNome(String titulo) {
+  /// Pede o nome do item. Com a Nova ligada, "Identificar por foto" (Lens) tira uma foto
+  /// e preenche o nome; o vistoriador confere e corrige antes de adicionar.
+  Future<String?> _pedirNome(String titulo, {String ambiente = '', String itemPai = ''}) {
     final c = TextEditingController();
     return showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(titulo),
-        content: TextField(controller: c, autofocus: true, textCapitalization: TextCapitalization.sentences),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Adicionar')),
-        ],
-      ),
+      builder: (ctx) {
+        var identificando = false;
+        String? aviso;
+        return StatefulBuilder(
+          builder: (ctx, setLocal) => AlertDialog(
+            title: Text(titulo),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(controller: c, autofocus: true, textCapitalization: TextCapitalization.sentences),
+                if (IaRemota.configurada) ...[
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: identificando
+                        ? null
+                        : () async {
+                            setLocal(() {
+                              identificando = true;
+                              aviso = null;
+                            });
+                            try {
+                              final foto = await CameraSistema.tirar();
+                              if (foto == null) {
+                                setLocal(() => identificando = false);
+                                return;
+                              }
+                              final r = await IaRemota.identificar(fotos: [foto], ambiente: ambiente, itemPai: itemPai);
+                              c.text = r.nome;
+                              setLocal(() {
+                                identificando = false;
+                                aviso = [
+                                  if (r.marca.isNotEmpty) 'Marca lida na foto: ${r.marca}${r.modelo.isEmpty ? '' : ' ${r.modelo}'}.',
+                                  if (r.confianca == 'baixa') 'A Nova não tem certeza: confira o nome.',
+                                  if (r.observacao.isNotEmpty) r.observacao,
+                                ].join(' ');
+                              });
+                            } on CameraSistemaIndisponivel catch (e) {
+                              setLocal(() {
+                                identificando = false;
+                                aviso = e.toString();
+                              });
+                            } on ErroIa catch (e) {
+                              setLocal(() {
+                                identificando = false;
+                                aviso = e.toString();
+                              });
+                            }
+                          },
+                    icon: identificando
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.center_focus_strong_rounded),
+                    label: Text(identificando ? 'A Nova está olhando…' : 'Identificar por foto'),
+                  ),
+                  if (aviso != null && aviso!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(aviso!, style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
+                    ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+              FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Adicionar')),
+            ],
+          ),
+        );
+      },
     ).whenComplete(c.dispose);
   }
 
   Future<void> _adicionarItem(Ambiente a) async {
     if (_travadoNoAjuste() || _bloqueioEquipe(a)) return;
-    final nome = await _pedirNome('Novo item em ${a.titulo}');
+    final nome = await _pedirNome('Novo item em ${a.titulo}', ambiente: a.titulo);
     if (nome == null || nome.isEmpty) return;
     await widget.servicos.banco.adicionarItem(a.id, nome);
     _carregar();
@@ -81,7 +144,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
       ),
     );
     if (escolha == null) return;
-    final nome = escolha.isEmpty ? await _pedirNome('Subitem de ${principal.nome}') : escolha;
+    final nome = escolha.isEmpty ? await _pedirNome('Subitem de ${principal.nome}', ambiente: a.titulo, itemPai: principal.nome) : escolha;
     if (nome == null || nome.isEmpty) return;
     await widget.servicos.banco.adicionarItem(a.id, nome, paiId: principal.id);
     _carregar();
