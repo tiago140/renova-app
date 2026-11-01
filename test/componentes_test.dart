@@ -131,6 +131,26 @@ void main() {
       expect(fraseComponentes([c]), 'dez gavetas em bom estado, sendo duas encostando nos trilhos e uma sem puxador');
     });
 
+    test('o problema concorda com a peça em gênero e número', () {
+      expect(concordarProblema('quebrada', 'interruptor', 2), 'quebrados');
+      expect(concordarProblema('quebrado', 'tomada', 2), 'quebradas');
+      expect(concordarProblema('solta', 'interruptor', 1), 'solto');
+      expect(concordarProblema('emperrado', 'gaveta', 1), 'emperrada');
+      expect(concordarProblema('com corrediça quebrada', 'gaveta', 2), 'com corrediça quebrada');
+      expect(concordarProblema('encostando nos trilhos', 'gaveta', 2), 'encostando nos trilhos');
+      expect(concordarProblema('sem energia', 'tomada', 2), 'sem energia');
+      expect(concordarProblema('emperrada e solta', 'gaveta', 3), 'emperradas e soltas');
+      expect(concordarProblema('quebrada, solta', 'interruptor', 2), 'quebrados, soltos');
+      const c = Componente(
+        nome: 'interruptor',
+        quantidade: 4,
+        estado: 'em bom estado',
+        excecoes: [ExcecaoComponente(quantidade: 2, problema: 'quebrada')],
+      );
+      expect(fraseComponentes([c]), 'quatro interruptores em bom estado, sendo dois quebrados');
+      expect(defeitosDosComponentes([c]), ['2 interruptores quebrados']);
+    });
+
     test('vira defeito para a sugestão de reparos', () {
       expect(defeitosDosComponentes([gavetas]), ['2 gavetas encostando nos trilhos']);
       expect(gavetas.temDefeito, isTrue);

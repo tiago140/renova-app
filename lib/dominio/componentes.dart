@@ -156,7 +156,7 @@ class Componente {
     '$quantidade ${quantidade > 1 ? pluralizar(nome) : nome}',
     if (material.isNotEmpty) material,
     ...qualificadores(),
-    if (excecoes.isNotEmpty) (quantidade == 1 ? excecoes.first.problema : 'sendo ${fraseExcecoes(this)}'),
+    if (excecoes.isNotEmpty) (quantidade == 1 ? concordarProblema(excecoes.first.problema, nome, 1) : 'sendo ${fraseExcecoes(this)}'),
     if (obs.isNotEmpty) obs,
   ].join(' · ');
 }
@@ -362,14 +362,47 @@ String _fraseGrupo(List<Componente> g) {
   // Sem nenhum qualificador antes, o primeiro vem sem vírgula: "uma lâmpada que não acende".
   final inicio = antes.length == 1 && depois.isNotEmpty ? '${antes.first} ${depois.removeAt(0)}' : antes.join(' ');
   final base = [inicio, ...depois].join(', ');
-  final exc = c.excecoes.isEmpty ? '' : (c.quantidade == 1 ? ', ${c.excecoes.first.problema}' : ', sendo ${fraseExcecoes(c)}');
+  final exc = c.excecoes.isEmpty
+      ? ''
+      : (c.quantidade == 1 ? ', ${concordarProblema(c.excecoes.first.problema, c.nome, 1)}' : ', sendo ${fraseExcecoes(c)}');
   return base + exc + (c.obs.isEmpty ? '' : ' (${c.obs})');
 }
 
 /// "duas encostando nos trilhos e uma sem puxador".
 String fraseExcecoes(Componente c) => juntarLista([
-  for (final e in c.excecoes) '${porExtenso(e.quantidade, feminino: _feminino(c.nome))} ${e.problema}',
+  for (final e in c.excecoes)
+    '${porExtenso(e.quantidade, feminino: _feminino(c.nome))} ${concordarProblema(e.problema, c.nome, e.quantidade)}',
 ]);
+
+final _participio = RegExp(r'^[a-zà-ú]+(ad|id)[oa]s?$|^(solt|abert|tort|part)[oa]s?$', caseSensitive: false);
+
+/// Faz a primeira palavra do problema concordar com a peça: "quebrada" em dois
+/// interruptores → "quebrados"; "emperrado" em uma gaveta → "emperrada". Só mexe
+/// em adjetivo/particípio logo no começo ("com…", "sem…", "não…" e gerúndio ficam).
+String concordarProblema(String problema, String nome, int quantidade) {
+  final t = problema.trim();
+  if (t.isEmpty) return t;
+  final fem = _feminino(nome);
+  final plural = quantidade > 1;
+  String um(String trecho) {
+    final partes = trecho.trim().split(RegExp(r'\s+'));
+    final p = partes.first;
+    if (!_participio.hasMatch(p)) return trecho.trim();
+    final masc = p.replaceFirst(RegExp(r'[oa]s?$', caseSensitive: false), 'o');
+    return [concordar(masc, feminino: fem, plural: plural), ...partes.skip(1)].join(' ');
+  }
+
+  // "emperrada e solta" / "quebrada, solta": cada trecho começa por um adjetivo que concorda.
+  final sep = RegExp(r'(\s+e\s+|,\s*)');
+  final out = StringBuffer();
+  var i = 0;
+  for (final m in sep.allMatches(t)) {
+    out..write(um(t.substring(i, m.start)))..write(m.group(0));
+    i = m.end;
+  }
+  out.write(um(t.substring(i)));
+  return out.toString();
+}
 
 /// Material que é adjetivo concorda ("torneiras cromadas"); os outros levam "de".
 String _material(String m, String nome, int quantidade) {
@@ -400,6 +433,7 @@ List<String> defeitosDosComponentes(List<Componente> lista) => [
       '${c.quantidade > 1 ? '${c.quantidade} ' : ''}${c.quantidade > 1 ? pluralizar(c.nome) : c.nome} '
           '${_juntarQualificadores(c.qualificadores(soDefeitos: true))}${c.obs.isEmpty ? '' : ' (${c.obs})'}',
     for (final e in c.excecoes)
-      '${e.quantidade > 1 ? '${e.quantidade} ' : ''}${e.quantidade > 1 ? pluralizar(c.nome) : c.nome} ${e.problema}',
+      '${e.quantidade > 1 ? '${e.quantidade} ' : ''}${e.quantidade > 1 ? pluralizar(c.nome) : c.nome} '
+          '${concordarProblema(e.problema, c.nome, e.quantidade)}',
   ],
 ];
