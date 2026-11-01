@@ -561,6 +561,17 @@ extension _VistoriaGeral on _VistoriaPageState {
         const SizedBox(height: 16),
         Divider(height: 1, color: CoresRenova.linha),
         const SizedBox(height: 12),
+        // Revisão geral: o vistoriador confere tudo com os próprios olhos antes de enviar.
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: OutlinedButton.icon(
+            onPressed: _revisaoGeral,
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+            icon: Icon(RevisaoGeral.feita(v.id) ? Icons.fact_check_rounded : Icons.manage_search_rounded, size: 20,
+                color: RevisaoGeral.feita(v.id) ? CoresRenova.ok : null),
+            label: Text(RevisaoGeral.feita(v.id) ? 'Revisão geral feita · ver de novo' : 'Revisão geral'),
+          ),
+        ),
         // Revisão padrão: a Nova faz tudo e libera o envio final.
         if (IaRemota.configurada) _botaoRevisaoPadrao(v),
         // Envio: acontece sozinho por trás; aqui só o acompanhamento e o "enviar agora".

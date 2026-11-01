@@ -586,6 +586,33 @@ extension _VistoriaConcluir on _VistoriaPageState {
     ];
   }
 
+  /// "Revisão geral": o vistoriador vê a vistoria inteira antes de enviar. Tocar num item
+  /// abre o item; ao voltar, a tela reabre já atualizada.
+  Future<void> _revisaoGeral() async {
+    final v = _vistoria;
+    if (v == null) return;
+    while (mounted) {
+      await _carregar();
+      if (!mounted) return;
+      final alvo = await Navigator.push<(Ambiente, Item)>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => RevisaoGeralPage(
+            vistoria: v,
+            ambientes: _ambientes,
+            itens: _itens,
+            marcacoes: _marcacoes,
+            pendencias: _saida ? pendenciasSaida(_ambientes, _itens, _marcacoes) : pendencias(_ambientes, _itens, _marcacoes),
+            saida: _saida,
+          ),
+        ),
+      );
+      if (alvo == null || !mounted) break;
+      await _abrirItem(alvo.$1, alvo.$2);
+    }
+    if (mounted) _atualizar(() {});
+  }
+
   /// "Revisão padrão": a Nova faz tudo sozinha, sem perguntar nada: corrige a
   /// escrita de todos os itens e revisa cada um (entrada: texto × fotos; saída:
   /// entrada × saída). Terminando sem falhas, libera o envio final. Se algum

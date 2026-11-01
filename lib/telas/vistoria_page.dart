@@ -44,6 +44,7 @@ import 'historico_imovel.dart';
 import 'nuvem_widgets.dart';
 import 'preparar_celular_page.dart';
 import 'reparos_page.dart';
+import 'revisao_geral_page.dart';
 import 'localizacao_expediente_page.dart';
 import 'ui.dart';
 
