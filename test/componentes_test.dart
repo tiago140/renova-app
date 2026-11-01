@@ -121,6 +121,14 @@ void main() {
     expect(b.temDefeito, isFalse);
   });
 
+  test('dreno: sem vazamento / vazando / entupido', () {
+    expect(funcionamentosPara('dreno'), ['sem vazamento', 'vazando', 'entupido']);
+    const d = Componente(nome: 'dreno', estado: 'em bom estado', funcionamento: 'sem vazamento');
+    expect(fraseComponentes([d]), 'um dreno em bom estado, sem vazamento');
+    expect(d.temDefeito, isFalse);
+    expect(d.copiar(funcionamento: 'vazando').temDefeito, isTrue);
+  });
+
   group('exceções por quantidade', () {
     const gavetas = Componente(
       nome: 'gaveta',

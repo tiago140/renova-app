@@ -192,7 +192,7 @@ const estadosComponente = [...conservacaoComponente, ...completudeComponente, ..
 
 const estadosComDefeito = {
   'danificado', 'incompleto', 'faltando peça', 'não funciona', //
-  'enroscando', 'arrastando', 'com dificuldade de uso',
+  'enroscando', 'arrastando', 'com dificuldade de uso', 'vazando', 'entupido',
 };
 
 /// Funcionamento de peça que corre ou abre (gaveta, trilho, porta de armário…):
@@ -216,10 +216,14 @@ List<String> conservacoesPara(String nome) =>
 
 List<String> materiaisPara(String nome) => ehEstruturaFixa(nome) ? materiaisEstrutura : materiaisComponente;
 
+/// Dreno, ralo e sifão: o que importa é se vaza ou entope.
+const funcionamentoEscoando = ['sem vazamento', 'vazando', 'entupido'];
+
 /// As opções de funcionamento que fazem sentido para a peça.
 List<String> funcionamentosPara(String nome) {
   final n = nome.toLowerCase();
   bool tem(List<String> ps) => ps.any(n.contains);
+  if (tem(['dreno', 'ralo', 'sifão', 'calha'])) return funcionamentoEscoando;
   if (tem(['gaveta', 'corrediça', 'trilho', 'roldana', 'correr'])) return funcionamentoCorrendo;
   if (tem(['porta', 'folha', 'dobradiça', 'janela'])) return funcionamentoAbrindo;
   return funcionamentoComponente;
