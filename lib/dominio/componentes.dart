@@ -369,7 +369,12 @@ String fraseComponentes(List<Componente> lista) {
   for (final e in grupos.entries) {
     partes[posGrupo[e.key]!] = _fraseGrupo(e.value);
   }
-  if (partes.any((p) => p.contains(','))) return partes.join('; ');
+  // Com vírgulas dentro das partes, separa por ponto e vírgula e fecha com "e":
+  // "a, b; c; e d" lê como uma frase só, em vez de itens soltos.
+  if (partes.any((p) => p.contains(','))) {
+    if (partes.length < 2) return partes.single;
+    return '${partes.sublist(0, partes.length - 1).join('; ')}; e ${partes.last}';
+  }
   return juntarLista(partes);
 }
 
