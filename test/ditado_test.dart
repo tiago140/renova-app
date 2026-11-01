@@ -116,5 +116,16 @@ void main() {
       expect(s.texto, 'Porta de madeira maciça, pintada, em bom estado.');
       expect(s.cursor, 'Porta de madeira maciça, pintada'.length);
     });
+
+    test('resultado vazio (pausa do reconhecedor) não apaga o que já foi falado', () {
+      final s = SessaoDitado('Parede', 6);
+      s.resultado(0, 'com pintura descascada');
+      expect(s.texto, 'Parede. Com pintura descascada');
+      s.resultado(0, '');
+      s.resultado(0, '   ');
+      expect(s.texto, 'Parede. Com pintura descascada');
+      s.resultado(1, 'e mofo');
+      expect(s.texto, 'Parede. Com pintura descascada, e mofo');
+    });
   });
 }

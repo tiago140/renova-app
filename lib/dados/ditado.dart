@@ -70,10 +70,9 @@ class Ditado {
       await _voz.listen(
         onResult: (SpeechRecognitionResult r) {
           if (!_ativo) return;
-          if (r.recognizedWords.trim().isNotEmpty) {
-            _ultimaFala = DateTime.now();
-            _falhasSeguidas = 0;
-          }
+          if (r.recognizedWords.trim().isEmpty) return; // vazio não apaga nem conta como fala
+          _ultimaFala = DateTime.now();
+          _falhasSeguidas = 0;
           _aoResultado?.call(trecho, r.recognizedWords);
         },
         listenOptions: SpeechListenOptions(
@@ -83,7 +82,7 @@ class Ditado {
           onDevice: _noAparelho,
           cancelOnError: true,
           autoPunctuation: true,
-          pauseFor: const Duration(seconds: 6),
+          pauseFor: const Duration(seconds: 30), // espera: pensar/olhar o item não pode encerrar o ditado
           listenFor: const Duration(minutes: 5),
         ),
       );
@@ -235,6 +234,9 @@ class SessaoDitado {
 
   /// Chegou mais um pedaço do [trecho] (substitui só esse trecho).
   void resultado(int trecho, String palavras) {
+    // O reconhecedor do Android costuma encerrar o trecho com um resultado VAZIO (pausa, "não entendi"):
+    // isso nunca pode apagar o que já foi falado e apareceu na tela.
+    if (palavras.trim().isEmpty && (_trechos[trecho] ?? '').trim().isNotEmpty) return;
     _trechos[trecho] = palavras;
     _recalcular();
   }
