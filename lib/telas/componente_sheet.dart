@@ -209,17 +209,18 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
               ],
               const SizedBox(height: 14),
               const Rotulo('Material'),
-              _chips(materiaisComponente, _material, (v) => setState(() => _material = v)),
+              _chips(materiaisPara(_nome), _material, (v) => setState(() => _material = v)),
               const SizedBox(height: 14),
               // Um chip por grupo; tocar de novo desmarca. Negativos em vermelho.
               const Rotulo('Conservação'),
               _chips(
-                conservacaoComponente,
+                conservacoesPara(_nome),
                 _estado,
                 (v) => setState(() => _estado = v),
                 corNegativa: CoresRenova.pendente,
               ),
               const SizedBox(height: 14),
+              if (!ehEstruturaFixa(_nome)) ...[
               const Rotulo('Completo? (opcional)'),
               _chips(
                 completudeComponente,
@@ -237,6 +238,7 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                 corNegativa: CoresRenova.pendente,
               ),
               const SizedBox(height: 14),
+              ],
               const Rotulo('Problema em parte das unidades (opcional)'),
               for (final (i, e) in _excecoes.indexed)
                 ListTile(
@@ -284,8 +286,8 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                                 quantidade: _qtd,
                                 material: _material,
                                 estado: _estado,
-                                completude: _completude,
-                                funcionamento: _funcionamento,
+                                completude: ehEstruturaFixa(_nome) ? '' : _completude,
+                                funcionamento: ehEstruturaFixa(_nome) ? '' : _funcionamento,
                                 obs: _obs.text.trim(),
                                 excecoes: _excecoes,
                               ),

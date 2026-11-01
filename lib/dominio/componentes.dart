@@ -200,6 +200,22 @@ const estadosComDefeito = {
 const funcionamentoCorrendo = ['correndo bem', 'enroscando', 'com dificuldade de uso'];
 const funcionamentoAbrindo = ['abrindo e fechando bem', 'arrastando', 'com dificuldade de uso'];
 
+/// Batente e guarnição são estrutura fixa: não "funcionam" nem "estão completos";
+/// descrevem-se por material e conservação, e podem seguir o padrão da porta.
+const padraoDaPorta = 'no mesmo padrão da porta';
+
+bool ehEstruturaFixa(String nome) {
+  final n = nome.toLowerCase();
+  return ['batente', 'guarnição', 'guarnicao', 'alizar', 'marco'].any(n.startsWith);
+}
+
+const materiaisEstrutura = ['madeira', 'MDF', 'metal', 'alumínio', 'PVC'];
+
+List<String> conservacoesPara(String nome) =>
+    ehEstruturaFixa(nome) ? [padraoDaPorta, ...conservacaoComponente] : conservacaoComponente;
+
+List<String> materiaisPara(String nome) => ehEstruturaFixa(nome) ? materiaisEstrutura : materiaisComponente;
+
 /// As opções de funcionamento que fazem sentido para a peça.
 List<String> funcionamentosPara(String nome) {
   final n = nome.toLowerCase();
