@@ -2785,7 +2785,8 @@
           ],
           "frase": "{v}",
           "sep": ", ",
-          "concorda": true
+          "concorda": true,
+          "sep_palavra": " "
         },
         {
           "id": "compartimentos",

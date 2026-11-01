@@ -21,7 +21,7 @@ class MarcaDicionario {
 
 /// Categorias do dicionário que cada ficha usa na sugestão de marca.
 const categoriasDaFicha = <String, List<String>>{
-  'eletrodomestico': ['Eletrodomésticos e linha branca', 'Ar-condicionado e ventilação'],
+  'eletrodomestico': ['Eletrodomésticos e linha branca', 'Eletroportáteis e cozinha', 'Ar-condicionado e ventilação'],
   'equipamento': ['Eletrodomésticos e linha branca', 'Ar-condicionado e ventilação', 'Elétrica e iluminação técnica'],
   'ar_condicionado': ['Ar-condicionado e ventilação'],
   'chuveiro': ['Chuveiros e aquecedores'],
@@ -36,7 +36,9 @@ const categoriasDaFicha = <String, List<String>>{
   'portao': ['Fechaduras e ferragens', 'Portas, janelas e vidros'],
   'janela': ['Portas, janelas e vidros'],
   'planejado': ['Móveis e planejados'],
-  'moveis': ['Móveis e planejados'],
+  'moveis': ['Móveis e planejados', 'Colchões e estofados'],
+  'utensilios': ['Utensílios e louças de mesa', 'Eletroportáteis e cozinha'],
+  'cortina_persiana': ['Cortinas e persianas'],
   'piso': ['Pisos e revestimentos'],
   'teto': ['Tintas e vernizes'],
   'parede': ['Tintas e vernizes'],
@@ -58,6 +60,11 @@ List<String>? categoriasDoItem(String fichaId, String nomeItem) {
       'lava', 'maquina de lavar', 'secadora', 'lava-loucas', 'coifa', 'depurador', 'adega', 'bebedouro'])) {
     return ['Eletrodomésticos e linha branca'];
   }
+  if (tem(['liquidificador', 'batedeira', 'air fryer', 'airfryer', 'fritadeira', 'cafeteira', 'sanduicheira', 'mixer',
+      'ferro de passar', 'aspirador', 'processador', 'espremedor', 'chaleira eletrica', 'torradeira', 'grill', 'panela eletrica',
+      'panela de pressao eletrica', 'multicooker', 'secador', 'umidificador de ar'])) {
+    return ['Eletroportáteis e cozinha'];
+  }
   if (tem(['roteador', 'impressora', 'computador'])) return ['TVs e eletrônicos'];
   if (tem(['interfone', 'motor de portao', 'motor do portao'])) return ['Segurança e comunicação'];
   return base;
@@ -70,6 +77,15 @@ const destaquesPorCategoria = <String, List<String>>{
     'Brastemp', 'Consul', 'Electrolux', 'Continental', 'Esmaltec', 'Midea', 'Samsung', 'LG',
     'Panasonic', 'Philco', 'Britânia', 'Fischer', 'Atlas', 'Dako', 'Mueller', 'Cadence', 'Mondial',
   ],
+  'Eletroportáteis e cozinha': [
+    'Britânia', 'Mondial', 'Philco', 'Oster', 'Arno', 'Cadence', 'Philips Walita', 'Black+Decker', 'Electrolux',
+    'Tramontina', 'Suggar', 'Mallory', 'Wap', 'Midea',
+  ],
+  'Utensílios e louças de mesa': [
+    'Tramontina', 'Tefal', 'Rochedo', 'Panelux', 'Brinox', 'Euro Home', 'Mimo Style', 'Oxford', 'Schmidt', 'Pyrex', 'Marinex',
+  ],
+  'Colchões e estofados': ['Ortobom', 'Castor', 'Herval', 'Probel', 'Simmons', 'Anjos', 'Americanflex'],
+  'Cortinas e persianas': ['Hunter Douglas', 'Luxaflex', 'Sunflex', 'Bandalux', 'Somfy'],
   'Ar-condicionado e ventilação': [
     'Midea', 'Samsung', 'LG', 'Gree', 'Elgin', 'Daikin', 'Springer', 'Consul', 'Electrolux',
     'Carrier', 'Philco', 'Fujitsu', 'Hisense', 'TCL',

@@ -308,7 +308,7 @@ void main() {
           'temperatura': 14,
           'controle': 'sim',
         }),
-        'Split hi-wall da marca LG de 9.000 BTUs em bom estado, funcionando, gelando a 14 °C na saída de ar, com controle remoto.',
+        'Split hi-wall LG de 9.000 BTUs em bom estado, funcionando, gelando a 14 °C na saída de ar, com controle remoto.',
       );
     });
 
@@ -329,7 +329,7 @@ void main() {
           'puxadores': 'alumínio',
           'puxadores_estado': 'em bom estado',
         }),
-        'Armário de MDF na cor branca em bom estado, com duas portas com puxadores de alumínio em bom estado.',
+        'Armário de MDF na cor branca, em bom estado, com duas portas com puxadores de alumínio em bom estado.',
       );
     });
 

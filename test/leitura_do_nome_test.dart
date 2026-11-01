@@ -72,7 +72,8 @@ void main() {
     test('marca do ventilador vem de ventilação; TV, de TVs e eletrônicos', () {
       expect(categoriasDoItem('eletrodomestico', 'Ventilador de teto'), ['Ar-condicionado e ventilação']);
       expect(categoriasDoItem('eletrodomestico', 'Televisão da sala'), ['TVs e eletrônicos']);
-      expect(categoriasDoItem('eletrodomestico', 'Geladeira'), categoriasDaFicha['eletrodomestico']);
+      expect(categoriasDoItem('eletrodomestico', 'Geladeira'), ['Eletrodomésticos e linha branca']);
+      expect(categoriasDoItem('eletrodomestico', 'Eletrodomésticos'), categoriasDaFicha['eletrodomestico']);
     });
   });
 
