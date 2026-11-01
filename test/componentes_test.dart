@@ -176,7 +176,20 @@ void main() {
     test('componente com exceção não se mistura com o vizinho', () {
       const portas = Componente(nome: 'porta', quantidade: 3, estado: 'em bom estado');
       expect(fraseComponentes([gavetas, portas]),
-          'dez gavetas em bom estado, sendo duas encostando nos trilhos; três portas em bom estado');
+          'três portas em bom estado; dez gavetas em bom estado, sendo duas encostando nos trilhos');
+    });
+
+    test('ordem lógica e famílias: portas, gavetas, ferragens; não mistura porta com dobradiça', () {
+      const l = [
+        Componente(nome: 'dobradiça', quantidade: 7, material: 'MDF', estado: 'em bom estado'),
+        Componente(nome: 'gaveta', quantidade: 4, estado: 'em bom estado'),
+        Componente(nome: 'porta', quantidade: 7, completude: 'completo', estado: 'em bom estado', funcionamento: 'funcionando'),
+        Componente(nome: 'dobradiça', quantidade: 1, estado: 'em bom estado'),
+      ];
+      expect(
+          fraseComponentes(l),
+          'sete portas completas em bom estado, funcionando; quatro gavetas em bom estado; '
+          'sete dobradiças de MDF em bom estado; uma dobradiça em bom estado');
     });
   });
 }

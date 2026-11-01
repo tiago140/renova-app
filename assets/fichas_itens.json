@@ -2765,7 +2765,7 @@
             "danificado"
           ],
           "frase": "{v}",
-          "sep": " ",
+          "sep": ", ",
           "concorda": true
         },
         {
@@ -2812,7 +2812,7 @@
             "basculantes",
             "de vidro"
           ],
-          "frase": "portas {v}",
+          "frase": "com portas {v}",
           "sep": ", "
         },
         {
@@ -2945,12 +2945,12 @@
         "material",
         "padrao_madeira",
         "cor",
+        "portas_abertura",
         "estado",
         "defeitos",
         "compartimentos",
         "puxadores",
         "puxadores_estado",
-        "portas_abertura",
         "dobradicas",
         "extras",
         "observacao"

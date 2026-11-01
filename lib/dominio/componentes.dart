@@ -315,7 +315,7 @@ String fraseComponentes(List<Componente> lista) {
   // Mesmo componente que só muda no funcionamento sai numa frase só:
   // "seis tomadas em bom estado, quatro funcionando e duas que não funcionam".
   final mesmos = <String, List<Componente>>{};
-  for (final c in agrupar(lista)) {
+  for (final c in _ordenar(agrupar(lista))) {
     mesmos
         .putIfAbsent('${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.obs}|${c.excecoes.map((e) => e.chave).join(',')}', () => [])
         .add(c);
@@ -330,7 +330,7 @@ String fraseComponentes(List<Componente> lista) {
     }
     for (final c in m) {
       // Com exceções o componente sai sozinho: "sendo duas…" só vale para ele.
-      final k = '${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.obs}|'
+      final k = '${_familia(c.nome)}|${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.obs}|'
           '${c.excecoes.isEmpty ? '' : '${c.nome}|${c.excecoes.map((e) => e.chave).join(',')}'}';
       if (!grupos.containsKey(k)) {
         posGrupo[k] = partes.length;
@@ -344,6 +344,49 @@ String fraseComponentes(List<Componente> lista) {
   }
   if (partes.any((p) => p.contains(','))) return partes.join('; ');
   return juntarLista(partes);
+}
+
+/// Ordem lógica de leitura nos móveis: portas, gavetas, ferragens, depois
+/// compartimentos. Nomes fora da lista mantêm a ordem de entrada (rank 100).
+const _ordemNomes = [
+  'porta', 'gaveta', 'dobradiça', 'corrediça', 'trilho', 'puxador', 'fechadura',
+  'prateleira', 'nicho', 'cabideiro', 'maleiro', 'sapateira', 'espelho',
+];
+
+int _rank(String nome) {
+  final n = nome.toLowerCase();
+  for (var i = 0; i < _ordemNomes.length; i++) {
+    if (n.startsWith(_ordemNomes[i])) return i;
+  }
+  return 100;
+}
+
+/// Só peças da mesma família saem juntas na frase ("sete portas e uma dobradiça
+/// completas" não: porta é estrutura, dobradiça é ferragem).
+String _familia(String nome) {
+  final r = _rank(nome);
+  if (r <= 1) return 'estrutura';
+  if (r <= 6) return 'ferragem';
+  if (r < 100) return 'compartimento';
+  final n = nome.toLowerCase();
+  if (n.startsWith('lâmpada') || n.startsWith('luminária')) return 'iluminação';
+  return 'outros';
+}
+
+/// Ordem estável por rank; linhas do mesmo componente ficam coladas.
+List<Componente> _ordenar(List<Componente> l) {
+  final primeiro = <String, int>{};
+  for (var i = 0; i < l.length; i++) {
+    primeiro.putIfAbsent(l[i].nome.toLowerCase(), () => i);
+  }
+  final idx = [for (var i = 0; i < l.length; i++) i];
+  idx.sort((a, b) {
+    final c = _rank(l[a].nome).compareTo(_rank(l[b].nome));
+    if (c != 0) return c;
+    final d = primeiro[l[a].nome.toLowerCase()]!.compareTo(primeiro[l[b].nome.toLowerCase()]!);
+    return d != 0 ? d : a.compareTo(b);
+  });
+  return [for (final i in idx) l[i]];
 }
 
 String _frasePorFuncionamento(List<Componente> m) {

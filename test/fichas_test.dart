@@ -290,7 +290,7 @@ void main() {
           'puxadores_estado': 'novo',
           'dobradicas': 'funcionando',
         }),
-        'Guarda-roupa planejado de MDF padrão freijó em bom estado, com quatro portas e seis gavetas com puxadores de alumínio novos, portas de correr, dobradiças e corrediças funcionando.',
+        'Guarda-roupa planejado de MDF padrão freijó, com portas de correr, em bom estado, com quatro portas e seis gavetas com puxadores de alumínio novos, dobradiças e corrediças funcionando.',
       );
       expect(
         comporFrase(f, {'tipo': 'estante', 'construcao': 'planejado', 'estado': 'novo'}),
