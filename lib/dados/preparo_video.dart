@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:light_compressor/light_compressor.dart';
 
 /// Vídeo leve para a nuvem (pedido do dono, 01/11/2026: "deixa tudo programado, por segurança").
 ///
@@ -76,16 +75,8 @@ class PreparoVideo {
     } catch (_) {}
   }
 
-  /// [destino] só vale nos testes: a biblioteca escolhe a pasta (dentro do app, nunca a galeria).
-  static Future<String?> _comprimir(String origem, String destino) async {
-    final r = await LightCompressor().compressVideo(
-      path: origem,
-      videoQuality: VideoQuality.medium,
-      isMinBitrateCheckEnabled: true,
-      video: Video(videoName: 'envio_${DateTime.now().millisecondsSinceEpoch}'),
-      android: AndroidConfig(isSharedStorage: false, saveAt: SaveAt.Movies),
-      ios: IOSConfig(saveInGallery: false),
-    );
-    return r is OnSuccess ? r.destinationPath : null;
-  }
+  /// A biblioteca de compressão (light_compressor 2.2.0) não monta com o Android atual do app
+  /// ("Namespace not specified"). Até ela ser trocada ou corrigida, o preparo fica DESLIGADO em produção:
+  /// [paraEnvio] devolve o original e tudo segue como antes. As regras e os testes ficam prontos.
+  static Future<String?> _comprimir(String origem, String destino) async => null;
 }

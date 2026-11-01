@@ -18,6 +18,7 @@ import 'dados/sincronizacao.dart';
 import 'dominio/fichas.dart';
 import 'dominio/modelos_painel.dart';
 import 'telas/abertura.dart';
+import 'telas/login_page.dart';
 import 'telas/agenda_page.dart';
 import 'telas/preparar_celular_page.dart';
 import 'tema.dart';
@@ -99,6 +100,14 @@ class RenovaApp extends StatelessWidget {
             return tela;
           },
         ),
-        home: Abertura(child: PreparoNaPrimeiraVez(child: AgendaPage(servicos: servicos))),
+        // Abertura animada e, sem login, a tela de usuário e senha logo em seguida ("Usar sem login" volta para a agenda).
+        home: Abertura(
+          aoPassar: (ctx) {
+            if (!Sessao.logado) {
+              Navigator.of(ctx).push(MaterialPageRoute<bool>(builder: (_) => LoginPage(emailInicial: Sessao.email)));
+            }
+          },
+          child: PreparoNaPrimeiraVez(child: AgendaPage(servicos: servicos)),
+        ),
       );
 }

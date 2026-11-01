@@ -14,7 +14,10 @@ class Abertura extends StatefulWidget {
   /// Trocado nos testes (sem espera).
   final Duration duracao;
 
-  const Abertura({super.key, required this.child, this.duracao = const Duration(milliseconds: 3600)});
+  /// Chamado quando a abertura termina (sozinha ou com o toque): o app usa para abrir o login logo de cara.
+  final void Function(BuildContext context)? aoPassar;
+
+  const Abertura({super.key, required this.child, this.aoPassar, this.duracao = const Duration(milliseconds: 3600)});
 
   @override
   State<Abertura> createState() => _AberturaState();
@@ -42,6 +45,7 @@ class _AberturaState extends State<Abertura> with SingleTickerProviderStateMixin
     if (!mounted || !_mostrando) return;
     _jaMostrada = true;
     setState(() => _mostrando = false);
+    widget.aoPassar?.call(context);
   }
 
   @override
