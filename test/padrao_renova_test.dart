@@ -20,10 +20,10 @@ void main() {
   }
 
   group('teto e paredes', () {
-    test('tipo de tinta entra na pintura, antes da cor', () {
+    test('estado da pintura, cor, tipo de tinta e acabamento, nessa ordem', () {
       expect(
         laudo('Teto', {'material': 'laje', 'pintura': 'nova', 'tinta': ['látex'], 'cor': 'branca'}),
-        'Laje com pintura látex nova na cor branca.',
+        'Laje com pintura nova na cor branca, tinta látex.',
       );
     });
 
@@ -114,7 +114,7 @@ void main() {
           const Componente(nome: 'tomada', quantidade: 2, estado: 'em bom estado', funcionamento: 'funcionando'),
           const Componente(nome: 'interruptor', estado: 'danificado', funcionamento: 'não funciona'),
         ]),
-        'duas tomadas em bom estado, funcionando; um interruptor danificado, que não funciona',
+        'duas tomadas em bom estado, funcionando; e interruptor danificado, que não funciona',
       );
     });
 
@@ -175,7 +175,7 @@ void main() {
           'fechadura': 'em bom estado',
           'chaves': 'sem chaves',
         }),
-        'De madeira laqueada na cor branca em bom estado, batente no mesmo padrão; fechadura em bom estado, sem chave.',
+        'De madeira laqueada na cor branca em bom estado, batente no mesmo padrão da porta; fechadura em bom estado, sem chave.',
       );
     });
 
@@ -240,7 +240,7 @@ void main() {
         laudo('Piso', {'tipo': 'porcelanato', 'superficie': 'polido', 'formato': 'peças grandes', 'estado': 'em bom estado'}, [
           const Componente(nome: 'ralo', material: 'inox', estado: 'em bom estado'),
         ]),
-        'Porcelanato polido de grande formato em bom estado; um ralo de inox em bom estado.',
+        'Porcelanato polido de grande formato em bom estado; ralo de inox em bom estado.',
       );
     });
   });

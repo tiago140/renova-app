@@ -471,12 +471,9 @@
             "em bom estado",
             "velha"
           ],
-          "frase": "com pintura {tinta} {v}",
+          "frase": "com pintura {v}",
           "sep": " ",
-          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada",
-          "embute": [
-            "tinta"
-          ]
+          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada"
         },
         {
           "id": "cor",
@@ -514,7 +511,7 @@
         },
         {
           "id": "estado",
-          "rotulo": "Estado (sem pintura: revestimento, forro, telha)",
+          "rotulo": "Estado do material (quando não tem pintura)",
           "tipo": "escolha",
           "opcoes": [
             "novo",
@@ -537,20 +534,30 @@
             "acrílica",
             "epóxi",
             "esmalte",
-            "fosca",
-            "acetinada",
-            "semibrilho",
-            "brilhante",
             "premium",
             "standard",
             "econômica",
-            "textura",
-            "grafiato",
             "emborrachada"
           ],
-          "frase": "com pintura {v}",
-          "sep": " ",
+          "frase": "tinta {v}",
+          "sep": ", ",
           "juntar": "espaco",
+          "outro": true
+        },
+        {
+          "id": "acabamento",
+          "rotulo": "Acabamento da tinta",
+          "tipo": "escolha",
+          "opcoes": [
+            "fosco",
+            "acetinado",
+            "semibrilho",
+            "brilhante",
+            "texturizado",
+            "grafiato"
+          ],
+          "frase": "acabamento {v}",
+          "sep": ", ",
           "outro": true
         },
         {
@@ -662,8 +669,9 @@
       "ordem_frase": [
         "material",
         "pintura",
-        "tinta",
         "cor",
+        "tinta",
+        "acabamento",
         "estado",
         "defeitos",
         "componentes",
@@ -752,12 +760,9 @@
             "em bom estado",
             "velha"
           ],
-          "frase": "com pintura {tinta} {v}",
+          "frase": "com pintura {v}",
           "sep": " ",
-          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada",
-          "embute": [
-            "tinta"
-          ]
+          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada"
         },
         {
           "id": "cor",
@@ -805,7 +810,7 @@
         },
         {
           "id": "estado",
-          "rotulo": "Estado (sem pintura: revestimento, forro, telha)",
+          "rotulo": "Estado do material (quando não tem pintura)",
           "tipo": "escolha",
           "opcoes": [
             "novo",
@@ -828,20 +833,30 @@
             "acrílica",
             "epóxi",
             "esmalte",
-            "fosca",
-            "acetinada",
-            "semibrilho",
-            "brilhante",
             "premium",
             "standard",
             "econômica",
-            "textura",
-            "grafiato",
             "emborrachada"
           ],
-          "frase": "com pintura {v}",
-          "sep": " ",
+          "frase": "tinta {v}",
+          "sep": ", ",
           "juntar": "espaco",
+          "outro": true
+        },
+        {
+          "id": "acabamento",
+          "rotulo": "Acabamento da tinta",
+          "tipo": "escolha",
+          "opcoes": [
+            "fosco",
+            "acetinado",
+            "semibrilho",
+            "brilhante",
+            "texturizado",
+            "grafiato"
+          ],
+          "frase": "acabamento {v}",
+          "sep": ", ",
           "outro": true
         },
         {
@@ -997,8 +1012,9 @@
       "ordem_frase": [
         "material",
         "pintura",
-        "tinta",
         "cor",
+        "tinta",
+        "acabamento",
         "estado",
         "defeitos",
         "componentes",
@@ -1413,7 +1429,10 @@
           "rotulo": "Batente e guarnição",
           "tipo": "escolha",
           "opcoes": [
-            "no mesmo padrão",
+            {
+              "valor": "no mesmo padrão",
+              "texto": "no mesmo padrão da porta"
+            },
             "novo",
             "em bom estado",
             "com desgastes",
@@ -5154,9 +5173,9 @@
         },
         {
           "id": "marca",
-          "rotulo": "Marca / modelo",
+          "rotulo": "Marca",
           "tipo": "texto",
-          "frase": "da marca {v}",
+          "frase": "{v}",
           "sep": " "
         },
         {
@@ -5200,8 +5219,38 @@
           "rotulo": "Funcionamento",
           "tipo": "escolha",
           "opcoes": [
-            "funcionando",
+            {
+              "valor": "funcionando",
+              "exceto": [
+                "geladeira",
+                "refrigerador",
+                "freezer",
+                "frigobar",
+                "adega"
+              ]
+            },
+            {
+              "valor": "gelando",
+              "itens": [
+                "geladeira",
+                "refrigerador",
+                "freezer",
+                "frigobar",
+                "adega"
+              ]
+            },
             "não funciona",
+            {
+              "valor": "não gela",
+              "itens": [
+                "geladeira",
+                "refrigerador",
+                "freezer",
+                "frigobar",
+                "adega"
+              ],
+              "negativo": true
+            },
             "danificado",
             "sem teste"
           ],
@@ -6127,7 +6176,14 @@
           "id": "marca",
           "rotulo": "Marca",
           "tipo": "texto",
-          "frase": "da marca {v}",
+          "frase": "{v}",
+          "sep": " "
+        },
+        {
+          "id": "modelo",
+          "rotulo": "Modelo",
+          "tipo": "texto",
+          "frase": "modelo {v}",
           "sep": " "
         },
         {
@@ -6172,7 +6228,7 @@
             "nao": "sem controle remoto"
           },
           "sep": ", ",
-          "legado": true
+          "legado": false
         },
         {
           "id": "funcionamento",
@@ -6211,7 +6267,7 @@
           "frase": "dreno {v}",
           "sep": ", ",
           "alerta": "dreno do ar-condicionado pingando",
-          "legado": true
+          "legado": false
         },
         {
           "id": "defeitos",
@@ -6245,6 +6301,7 @@
       "ordem_frase": [
         "tipo",
         "marca",
+        "modelo",
         "btus",
         "estado",
         "funcionamento",

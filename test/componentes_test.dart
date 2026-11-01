@@ -9,7 +9,7 @@ void main() {
       const Componente(nome: 'tomada', quantidade: 1, material: 'plástico', estado: 'danificado'),
     ];
     expect(fraseComponentes(l),
-        'três tomadas de plástico em bom estado e uma tomada de plástico danificada');
+        'três tomadas de plástico em bom estado e tomada de plástico danificada');
   });
 
   test('luminária no feminino e lâmpada que não acende', () {
@@ -17,7 +17,7 @@ void main() {
       const Componente(nome: 'luminária', material: 'plástico', estado: 'novo'),
       const Componente(nome: 'lâmpada', funcionamento: 'não funciona'),
     ];
-    expect(fraseComponentes(l), 'uma luminária de plástico nova e uma lâmpada que não acende');
+    expect(fraseComponentes(l), 'luminária de plástico nova e lâmpada que não acende');
     expect(defeitosDosComponentes(l), ['lâmpada que não acende']);
   });
 
@@ -47,7 +47,7 @@ void main() {
     test('frase com concordância nos três estados', () {
       expect(fraseComponentes([boas]), 'duas tomadas completas de plástico em bom estado, funcionando');
       expect(fraseComponentes([const Componente(nome: 'tomada', estado: 'danificado', funcionamento: 'não funciona')]),
-          'uma tomada danificada, que não funciona');
+          'tomada danificada, que não funciona');
       expect(fraseComponentes([const Componente(nome: 'interruptor', quantidade: 3, completude: 'incompleto')]),
           'três interruptores incompletos');
       expect(
@@ -117,14 +117,14 @@ void main() {
     expect(conservacoesPara('batente').first, 'no mesmo padrão da porta');
     expect(materiaisPara('batente'), ['madeira', 'MDF', 'metal', 'alumínio', 'PVC']);
     const b = Componente(nome: 'batente', material: 'madeira', estado: 'no mesmo padrão da porta');
-    expect(fraseComponentes([b]), 'um batente de madeira no mesmo padrão da porta');
+    expect(fraseComponentes([b]), 'batente de madeira no mesmo padrão da porta');
     expect(b.temDefeito, isFalse);
   });
 
   test('dreno: sem vazamento / vazando / entupido', () {
     expect(funcionamentosPara('dreno'), ['sem vazamento', 'vazando', 'entupido']);
     const d = Componente(nome: 'dreno', estado: 'em bom estado', funcionamento: 'sem vazamento');
-    expect(fraseComponentes([d]), 'um dreno em bom estado, sem vazamento');
+    expect(fraseComponentes([d]), 'dreno em bom estado, sem vazamento');
     expect(d.temDefeito, isFalse);
     expect(d.copiar(funcionamento: 'vazando').temDefeito, isTrue);
   });
@@ -132,8 +132,8 @@ void main() {
   test('geladeira: gelando / não gela / sem teste', () {
     expect(funcionamentosPara('geladeira'), ['gelando', 'não gela', 'sem teste']);
     const g = Componente(nome: 'geladeira', estado: 'em bom estado', funcionamento: 'gelando');
-    expect(fraseComponentes([g]), 'uma geladeira em bom estado, gelando');
-    expect(fraseComponentes([g.copiar(funcionamento: 'não gela')]), 'uma geladeira em bom estado, que não gela');
+    expect(fraseComponentes([g]), 'geladeira em bom estado, gelando');
+    expect(fraseComponentes([g.copiar(funcionamento: 'não gela')]), 'geladeira em bom estado, que não gela');
     expect(g.copiar(funcionamento: 'não gela').temDefeito, isTrue);
   });
 
@@ -146,7 +146,7 @@ void main() {
     );
 
     test('frase: o conjunto em bom estado e, depois, a parte com problema', () {
-      expect(fraseComponentes([gavetas]), 'dez gavetas em bom estado, sendo duas encostando nos trilhos');
+      expect(fraseComponentes([gavetas]), 'oito gavetas em bom estado; e duas gavetas encostando nos trilhos');
     });
 
     test('várias exceções', () {
@@ -154,7 +154,7 @@ void main() {
         ExcecaoComponente(quantidade: 2, problema: 'encostando nos trilhos'),
         ExcecaoComponente(quantidade: 1, problema: 'sem puxador'),
       ]);
-      expect(fraseComponentes([c]), 'dez gavetas em bom estado, sendo duas encostando nos trilhos e uma sem puxador');
+      expect(fraseComponentes([c]), 'sete gavetas em bom estado; duas gavetas encostando nos trilhos; e gaveta sem puxador');
     });
 
     test('o problema concorda com a peça em gênero e número', () {
@@ -173,7 +173,7 @@ void main() {
         estado: 'em bom estado',
         excecoes: [ExcecaoComponente(quantidade: 2, problema: 'quebrada')],
       );
-      expect(fraseComponentes([c]), 'quatro interruptores em bom estado, sendo dois quebrados');
+      expect(fraseComponentes([c]), 'dois interruptores em bom estado; e dois interruptores quebrados');
       expect(defeitosDosComponentes([c]), ['2 interruptores quebrados']);
     });
 
@@ -202,7 +202,7 @@ void main() {
     test('componente com exceção não se mistura com o vizinho', () {
       const portas = Componente(nome: 'porta', quantidade: 3, estado: 'em bom estado');
       expect(fraseComponentes([gavetas, portas]),
-          'três portas em bom estado; e dez gavetas em bom estado, sendo duas encostando nos trilhos');
+          'três portas em bom estado; oito gavetas em bom estado; e duas gavetas encostando nos trilhos');
     });
 
     test('ordem lógica e famílias: portas, gavetas, ferragens; não mistura porta com dobradiça', () {
@@ -215,7 +215,7 @@ void main() {
       expect(
           fraseComponentes(l),
           'sete portas completas em bom estado, funcionando; quatro gavetas em bom estado; '
-          'sete dobradiças de MDF em bom estado; e uma dobradiça em bom estado');
+          'sete dobradiças de MDF em bom estado; e dobradiça em bom estado');
     });
   });
 }

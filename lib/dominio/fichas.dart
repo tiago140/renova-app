@@ -38,6 +38,9 @@ class Opcao {
   /// Ver [Ficha.opcoesPara].
   final List<String> itens;
 
+  /// Nomes de item a que a opção NÃO serve ("funcionando" não serve à geladeira: lá é "gelando").
+  final List<String> exceto;
+
   const Opcao(
     this.valor, {
     this.texto,
@@ -47,6 +50,7 @@ class Opcao {
     this.dica,
     this.embutido,
     this.itens = const [],
+    this.exceto = const [],
   });
 
   factory Opcao.deJson(Object? j) {
@@ -61,6 +65,7 @@ class Opcao {
       dica: m['dica'] as String?,
       embutido: m['embutido'] as String?,
       itens: ((m['itens'] as List<dynamic>?) ?? const []).cast<String>(),
+      exceto: ((m['exceto'] as List<dynamic>?) ?? const []).cast<String>(),
     );
   }
 
@@ -69,6 +74,13 @@ class Opcao {
     if (itens.isEmpty) return true;
     final n = _chave(nomeItem);
     return itens.any((f) => RegExp('(^|[^a-z0-9])${RegExp.escape(_chave(f))}').hasMatch(n));
+  }
+
+  /// A opção fica de fora para o item com este nome? (ver [exceto])
+  bool excluidaPara(String nomeItem) {
+    if (exceto.isEmpty) return false;
+    final n = _chave(nomeItem);
+    return exceto.any((f) => RegExp('(^|[^a-z0-9])${RegExp.escape(_chave(f))}').hasMatch(n));
   }
 }
 
@@ -340,7 +352,14 @@ class Ficha {
   /// Opções do campo que fazem sentido para o item com este nome: ventilador
   /// não mostra geladeira. Só filtra quando o nome é reconhecido por alguma
   /// opção do campo `aparelho`; nome genérico ("Eletrodomésticos") mostra tudo.
-  List<Opcao> opcoesPara(Campo c, String nomeItem) {
+  List<Opcao> opcoesPara(Campo c, String nomeItem, {String aparelho = ''}) {
+    // Com o aparelho já escolhido, as opções dos outros campos (funcionamento…) seguem ele.
+    if (aparelho.trim().isNotEmpty && c.id != 'aparelho') {
+      return [
+        for (final o in c.opcoes)
+          if (o.serveA(aparelho) && !o.excluidaPara(aparelho)) o,
+      ];
+    }
     if (nomeItem.trim().isEmpty || !campos.any((x) => x.opcoes.any((o) => o.itens.isNotEmpty))) return c.opcoes;
     final aparelho = campo('aparelho');
     final reconhecido = aparelho != null && aparelho.opcoes.any((o) => o.itens.isNotEmpty && o.serveA(nomeItem));

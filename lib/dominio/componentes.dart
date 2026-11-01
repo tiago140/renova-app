@@ -347,36 +347,59 @@ String fraseComponentes(List<Componente> lista) {
         .putIfAbsent('${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.obs}|${c.excecoes.map((e) => e.chave).join(',')}', () => [])
         .add(c);
   }
-  final partes = <String>[];
+  final partes = <List<String>>[];
   final grupos = <String, List<Componente>>{};
   final posGrupo = <String, int>{};
+  var temIsolada = false;
   for (final m in mesmos.values) {
     if (m.length > 1 && m.every((c) => c.funcionamentoEfetivo.isNotEmpty && c.excecoes.isEmpty)) {
-      partes.add(_frasePorFuncionamento(m));
+      partes.add([_frasePorFuncionamento(m)]);
       continue;
     }
     for (final c in m) {
-      // Com exceções o componente sai sozinho: "sendo duas…" só vale para ele.
+      // Com exceções o componente sai sozinho: a(s) peça(s) ruim(ns) viram frase própria.
       final k = '${_familia(c.nome)}|${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.obs}|'
           '${c.excecoes.isEmpty ? '' : '${c.nome}|${c.excecoes.map((e) => e.chave).join(',')}'}';
       if (!grupos.containsKey(k)) {
         posGrupo[k] = partes.length;
-        partes.add('');
+        partes.add(const []);
       }
       grupos.putIfAbsent(k, () => []).add(c);
     }
   }
   for (final e in grupos.entries) {
-    partes[posGrupo[e.key]!] = _fraseGrupo(e.value);
+    final c = e.value.first;
+    if (c.excecoes.isEmpty) {
+      partes[posGrupo[e.key]!] = [_fraseGrupo(e.value)];
+    } else {
+      temIsolada = true;
+      partes[posGrupo[e.key]!] = _fraseIsolando(c);
+    }
   }
-  // Com vírgulas dentro das partes, separa por ponto e vírgula e fecha com "e":
-  // "a, b; c; e d" lê como uma frase só, em vez de itens soltos.
-  if (partes.any((p) => p.contains(','))) {
-    if (partes.length < 2) return partes.single;
-    return '${partes.sublist(0, partes.length - 1).join('; ')}; e ${partes.last}';
+  final todas = [for (final p in partes) ...p];
+  if (todas.isEmpty) return '';
+  // Com peça isolada, ou vírgulas dentro das partes, separa por ponto e vírgula e
+  // fecha com "e": "a, b; c; e d" lê como uma frase só, em vez de itens soltos.
+  if (temIsolada || todas.any((p) => p.contains(','))) {
+    if (todas.length < 2) return todas.single;
+    return '${todas.sublist(0, todas.length - 1).join('; ')}; e ${todas.last}';
   }
-  return juntarLista(partes);
+  return juntarLista(todas);
 }
+
+/// Conjunto bom + cada grupo de peças com problema em frase própria:
+/// "oito gavetas em bom estado, correndo bem; duas gavetas encostando nos trilhos; gaveta sem puxador".
+List<String> _fraseIsolando(Componente c) {
+  final ruins = c.excecoes.fold<int>(0, (s, e) => s + e.quantidade);
+  final boas = c.quantidade - ruins;
+  return [
+    if (boas > 0) _fraseGrupo([c.copiar(quantidade: boas, excecoes: const [])]),
+    for (final e in c.excecoes) '${_qtdNome(e.quantidade, c.nome)} ${concordarProblema(e.problema, c.nome, e.quantidade)}',
+  ];
+}
+
+/// Uma peça só vai sem numeral ("gaveta"); do segundo em diante conta e pluraliza ("duas gavetas").
+String _qtdNome(int n, String nome) => n == 1 ? nome : quantificar(n, nome);
 
 /// Ordem lógica de leitura nos móveis: portas, gavetas, ferragens, depois
 /// compartimentos. Nomes fora da lista mantêm a ordem de entrada (rank 100).
@@ -442,7 +465,7 @@ String _fraseGrupo(List<Componente> g) {
   final soLampadas = g.every((x) => x.nome.toLowerCase().startsWith('lâmpada'));
   String q(String v) => _concordarEstado(v, soLampadas ? 'lâmpada' : nomeConcorda, total);
   final antes = <String>[
-    juntarLista([for (final x in g) quantificar(x.quantidade, x.nome)]),
+    juntarLista([for (final x in g) g.length == 1 ? _qtdNome(x.quantidade, x.nome) : quantificar(x.quantidade, x.nome)]),
     if (c.completude == 'completo') q('completo'),
     if (c.material.isNotEmpty) _material(c.material, nomeConcorda, total),
     if (c.conservacao.isNotEmpty) q(c.conservacao),

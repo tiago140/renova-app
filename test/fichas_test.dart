@@ -133,11 +133,12 @@ void main() {
         'material': 'alvenaria',
         'pintura': 'nova',
         'cor': corEscolhida(marca: 'Suvinil', nome: 'Papel Picado', hex: '#E8E2D5'),
-        'tinta': ['premium', 'látex', 'semibrilho', 'acrílica'],
+        'tinta': ['premium', 'látex', 'acrílica'],
+        'acabamento': 'semibrilho',
       });
       expect(
         frase,
-        'Alvenaria com pintura látex acrílica semibrilho premium nova na cor papel picado da Suvinil.',
+        'Alvenaria com pintura nova na cor papel picado da Suvinil, tinta látex acrílica premium, acabamento semibrilho.',
       );
     });
 
@@ -168,7 +169,7 @@ void main() {
       });
       expect(
         frase,
-        'Laje com pintura látex em bom estado na cor branca; duas luminárias e um ventilador de teto.',
+        'Laje com pintura em bom estado na cor branca, tinta látex; duas luminárias e um ventilador de teto.',
       );
     });
 
@@ -336,6 +337,29 @@ void main() {
       );
     });
 
+    test('ar-condicionado: marca, modelo, BTUs, condições e funcionamento, nessa ordem', () {
+      expect(
+        comporFrase(fichas.fichaPara('Ar-condicionado'), {
+          'tipo': 'split hi-wall',
+          'marca': 'Midea',
+          'modelo': 'Springer Xtreme',
+          'btus': '12.000',
+          'estado': 'em bom estado',
+          'funcionamento': 'funcionando',
+        }),
+        'Split hi-wall Midea modelo Springer Xtreme de 12.000 BTUs em bom estado, funcionando.',
+      );
+    });
+
+    test('geladeira: marca logo depois do aparelho; funcionamento segue o aparelho', () {
+      final f = fichas.fichaPara('Eletrodomésticos');
+      final campo = f.campo('funcionamento')!;
+      final frio = f.opcoesPara(campo, 'Eletrodomésticos', aparelho: 'geladeira').map((o) => o.valor).toList();
+      expect(frio, ['gelando', 'não funciona', 'não gela', 'danificado', 'sem teste']);
+      final fogao = f.opcoesPara(campo, 'Eletrodomésticos', aparelho: 'fogão de quatro bocas').map((o) => o.valor).toList();
+      expect(fogao, ['funcionando', 'não funciona', 'danificado', 'sem teste']);
+    });
+
     test('ar-condicionado, iluminação e eletrodoméstico', () {
       expect(
         comporFrase(fichas.fichaPara('Ar-condicionado'), {
@@ -364,7 +388,7 @@ void main() {
           'estado': 'novo',
           'funcionamento': 'funcionando',
         }),
-        'Geladeira da marca Brastemp na cor inox, nova, funcionando.',
+        'Geladeira Brastemp na cor inox, nova, funcionando.',
       );
     });
 
