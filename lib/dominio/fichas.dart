@@ -352,12 +352,12 @@ class Ficha {
   /// Opções do campo que fazem sentido para o item com este nome: ventilador
   /// não mostra geladeira. Só filtra quando o nome é reconhecido por alguma
   /// opção do campo `aparelho`; nome genérico ("Eletrodomésticos") mostra tudo.
-  List<Opcao> opcoesPara(Campo c, String nomeItem, {String aparelho = ''}) {
+  List<Opcao> opcoesPara(Campo c, String nomeItem, {String aparelhoEscolhido = ''}) {
     // Com o aparelho já escolhido, as opções dos outros campos (funcionamento…) seguem ele.
-    if (aparelho.trim().isNotEmpty && c.id != 'aparelho') {
+    if (aparelhoEscolhido.trim().isNotEmpty && c.id != 'aparelho') {
       return [
         for (final o in c.opcoes)
-          if (o.serveA(aparelho) && !o.excluidaPara(aparelho)) o,
+          if (o.serveA(aparelhoEscolhido) && !o.excluidaPara(aparelhoEscolhido)) o,
       ];
     }
     if (nomeItem.trim().isEmpty || !campos.any((x) => x.opcoes.any((o) => o.itens.isNotEmpty))) return c.opcoes;

@@ -80,7 +80,7 @@ class FichaCampos extends StatelessWidget {
       case TipoCampo.escolha:
         return _Rolagem(
           children: [
-            for (final o in ficha.opcoesPara(c, nomeItem, aparelho: '${respostas['aparelho'] ?? ''}'))
+            for (final o in ficha.opcoesPara(c, nomeItem, aparelhoEscolhido: '${respostas['aparelho'] ?? ''}'))
               _Chip(
                 rotulo: o.valor,
                 marcado: '$v' == o.valor,
@@ -106,7 +106,7 @@ class FichaCampos extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final o in ficha.opcoesPara(c, nomeItem, aparelho: '${respostas['aparelho'] ?? ''}'))
+            for (final o in ficha.opcoesPara(c, nomeItem, aparelhoEscolhido: '${respostas['aparelho'] ?? ''}'))
               _Chip(
                 rotulo: o.valor,
                 marcado: lista.contains(o.valor),

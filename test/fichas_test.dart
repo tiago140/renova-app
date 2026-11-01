@@ -354,9 +354,9 @@ void main() {
     test('geladeira: marca logo depois do aparelho; funcionamento segue o aparelho', () {
       final f = fichas.fichaPara('Eletrodomésticos');
       final campo = f.campo('funcionamento')!;
-      final frio = f.opcoesPara(campo, 'Eletrodomésticos', aparelho: 'geladeira').map((o) => o.valor).toList();
+      final frio = f.opcoesPara(campo, 'Eletrodomésticos', aparelhoEscolhido: 'geladeira').map((o) => o.valor).toList();
       expect(frio, ['gelando', 'não funciona', 'não gela', 'danificado', 'sem teste']);
-      final fogao = f.opcoesPara(campo, 'Eletrodomésticos', aparelho: 'fogão de quatro bocas').map((o) => o.valor).toList();
+      final fogao = f.opcoesPara(campo, 'Eletrodomésticos', aparelhoEscolhido: 'fogão de quatro bocas').map((o) => o.valor).toList();
       expect(fogao, ['funcionando', 'não funciona', 'danificado', 'sem teste']);
     });
 
