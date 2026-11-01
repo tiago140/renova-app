@@ -209,7 +209,7 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
               ],
               const SizedBox(height: 14),
               const Rotulo('Material'),
-              _chips(materiaisPara(_nome), _material, (v) => setState(() => _material = v)),
+              _chips(materiaisDaPeca(_nome), _material, (v) => setState(() => _material = v)),
               const SizedBox(height: 14),
               // Um chip por grupo; tocar de novo desmarca. Negativos em vermelho.
               const Rotulo('Conservação'),

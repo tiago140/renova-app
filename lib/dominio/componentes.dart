@@ -214,7 +214,7 @@ const materiaisEstrutura = ['madeira', 'MDF', 'metal', 'alumínio', 'PVC'];
 List<String> conservacoesPara(String nome) =>
     ehEstruturaFixa(nome) ? [padraoDaPorta, ...conservacaoComponente] : conservacaoComponente;
 
-List<String> materiaisPara(String nome) => ehEstruturaFixa(nome) ? materiaisEstrutura : materiaisComponente;
+List<String> materiaisDaPeca(String nome) => ehEstruturaFixa(nome) ? materiaisEstrutura : materiaisComponente;
 
 /// Dreno, ralo e sifão: o que importa é se vaza ou entope.
 const funcionamentoEscoando = ['sem vazamento', 'vazando', 'entupido'];

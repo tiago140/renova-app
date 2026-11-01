@@ -115,7 +115,7 @@ void main() {
     expect(ehEstruturaFixa('batente'), isTrue);
     expect(ehEstruturaFixa('fechadura'), isFalse);
     expect(conservacoesPara('batente').first, 'no mesmo padrão da porta');
-    expect(materiaisPara('batente'), ['madeira', 'MDF', 'metal', 'alumínio', 'PVC']);
+    expect(materiaisDaPeca('batente'), ['madeira', 'MDF', 'metal', 'alumínio', 'PVC']);
     const b = Componente(nome: 'batente', material: 'madeira', estado: 'no mesmo padrão da porta');
     expect(fraseComponentes([b]), 'batente de madeira no mesmo padrão da porta');
     expect(b.temDefeito, isFalse);
