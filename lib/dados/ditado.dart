@@ -233,12 +233,54 @@ class SessaoDitado {
   int get cursor => _atual.cursor;
 
   /// Chegou mais um pedaço do [trecho] (substitui só esse trecho).
+  ///
+  /// O reconhecedor do Android pode entregar o resultado final de um trecho já com o trecho SEGUINTE aberto
+  /// (depois de uma pausa) e então ele chega com o número errado. Para isso nunca apagar fala já dita:
+  /// - resultado vazio não apaga nada;
+  /// - resultado que repete o trecho ANTERIOR por inteiro (e talvez mais) atualiza o anterior;
+  /// - resultado de OUTRA fala no mesmo número guarda a fala antiga antes de abrir a nova.
   void resultado(int trecho, String palavras) {
-    // O reconhecedor do Android costuma encerrar o trecho com um resultado VAZIO (pausa, "não entendi"):
-    // isso nunca pode apagar o que já foi falado e apareceu na tela.
-    if (palavras.trim().isEmpty && (_trechos[trecho] ?? '').trim().isNotEmpty) return;
+    if (palavras.trim().isEmpty) return;
+    final anterior = _trechos.keys.where((k) => k < trecho).fold<int?>(null, (a, k) => a == null || k > a ? k : a);
+    if (anterior != null && _estende(_trechos[anterior]!, palavras)) {
+      _trechos[anterior] = palavras;
+      _recalcular();
+      return;
+    }
+    final antigo = _trechos[trecho];
+    if (antigo != null && antigo.trim().isNotEmpty && !_continua(antigo, palavras)) {
+      (_arquivados[trecho] ??= []).add(antigo);
+      _jaNoTexto.remove(trecho);
+    }
     _trechos[trecho] = palavras;
     _recalcular();
+  }
+
+  /// Falas antigas de um número de trecho que o reconhecedor reutilizou para outra fala (nunca se perdem).
+  final _arquivados = <int, List<String>>{};
+
+  static String _norm(String w) => w.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+
+  /// [novo] começa repetindo [antigo] inteiro (mesmas palavras, sem contar maiúscula e pontuação)?
+  static bool _estende(String antigo, String novo) {
+    final a = _palavras(antigo).map(_norm).where((w) => w.isNotEmpty).toList();
+    final b = _palavras(novo).map(_norm).where((w) => w.isNotEmpty).toList();
+    if (a.isEmpty || b.length < a.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// [novo] é a mesma fala de [antigo] que ficou mais completa ou foi corrigida? (mesma primeira palavra)
+  static bool _continua(String antigo, String novo) {
+    String primeira(String t) {
+      final p = _palavras(t);
+      return p.isEmpty ? '' : p.first.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+    }
+
+    final a = primeira(antigo), b = primeira(novo);
+    return a.isEmpty || b.isEmpty || a == b;
   }
 
   /// O texto mudou por fora do ditado (a pessoa digitou ou a IA trocou):
@@ -252,6 +294,7 @@ class SessaoDitado {
         _continuando = e.key == _ultimo;
       }
     }
+    _arquivados.clear(); // o que estava arquivado já está no texto da tela, que vira a nova base
     _base = texto;
     _cursor = cursor.clamp(0, texto.length);
     _atual = (texto: _base, cursor: _cursor);
@@ -262,7 +305,10 @@ class SessaoDitado {
   void _recalcular() {
     final chaves = _trechos.keys.toList()..sort();
     final falas = [
-      for (final k in chaves) _palavras(_trechos[k]!).skip(_jaNoTexto[k] ?? 0).join(' '),
+      for (final k in chaves) ...[
+        for (final a in _arquivados[k] ?? const <String>[]) _palavras(a).join(' '),
+        _palavras(_trechos[k]!).skip(_jaNoTexto[k] ?? 0).join(' '),
+      ],
     ];
     // "continuando" só vale enquanto o primeiro trecho com texto novo for o que foi interrompido.
     final primeiroComTexto = chaves.where((k) => _palavras(_trechos[k]!).length > (_jaNoTexto[k] ?? 0)).firstOrNull;

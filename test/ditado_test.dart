@@ -127,5 +127,25 @@ void main() {
       s.resultado(1, 'e mofo');
       expect(s.texto, 'Parede. Com pintura descascada, e mofo');
     });
+
+    test('resultado final de um trecho que chega com o número do seguinte não apaga nada', () {
+      final s = SessaoDitado('', 0);
+      s.resultado(0, 'piso em');
+      s.resultado(0, 'piso em bom estado');
+      // pausa: o reconhecedor abre outro trecho e entrega o final do anterior com o número novo
+      s.resultado(1, 'Piso em bom estado.');
+      expect(s.texto, 'Piso em bom estado.');
+      s.resultado(1, 'com');
+      s.resultado(1, 'com manchas');
+      expect(s.texto, 'Piso em bom estado. Com manchas');
+    });
+
+    test('outra fala no mesmo número de trecho guarda a anterior', () {
+      final s = SessaoDitado('', 0);
+      s.resultado(0, 'porta de madeira');
+      s.resultado(0, 'pintura nova');
+      expect(s.texto, contains('Porta de madeira'));
+      expect(s.texto, contains('pintura nova'));
+    });
   });
 }
