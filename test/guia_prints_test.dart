@@ -32,6 +32,9 @@ Future<void> _carregarFontes() async {
     poppins.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Poppins-$peso.ttf').readAsBytesSync())));
   }
   await poppins.load();
+  final mono = FontLoader('JetBrainsMono')
+    ..addFont(Future.value(ByteData.sublistView(File('assets/fonts/JetBrainsMono.ttf').readAsBytesSync())));
+  await mono.load();
   // Ícones de verdade (sem isso os testes mostram quadradinhos).
   final exe = Platform.resolvedExecutable;
   final i = exe.indexOf('/bin/cache/');
@@ -45,8 +48,8 @@ Future<void> _carregarFontes() async {
   Marcas.instancia = Marcas.deJson(File('assets/marcas.json').readAsStringSync());
 }
 
-void _celular(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1080, 2340);
+void _celular(WidgetTester tester, {double altura = 780}) {
+  tester.view.physicalSize = Size(1080, altura * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
 }
@@ -56,6 +59,18 @@ Future<void> _esperar(WidgetTester tester, [int vezes = 5]) async {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
     await tester.pump(const Duration(milliseconds: 120));
   }
+}
+
+/// Rola a folha aberta até [alvo] aparecer (sem derrubar o print se não achar).
+Future<void> _rolarAte(WidgetTester tester, Finder alvo, {double passo = 250}) async {
+  try {
+    final rolaveis = find.descendant(of: find.byType(BottomSheet), matching: find.byType(Scrollable));
+    final r = find.byType(Scrollable);
+    await tester.scrollUntilVisible(alvo, passo,
+        scrollable: (rolaveis.evaluate().isNotEmpty ? rolaveis : r).hitTestable().first, maxScrolls: 40);
+    await tester.drag((rolaveis.evaluate().isNotEmpty ? rolaveis : r).hitTestable().first, const Offset(0, -120));
+  } catch (_) {}
+  await _esperar(tester, 3);
 }
 
 Future<void> _print(String nome) => expectLater(find.byKey(_tela), matchesGoldenFile('guia/$nome.png'));
@@ -121,9 +136,9 @@ Future<void> _abrirItem(
 }
 
 /// Folha sozinha (peça, conferência), como aparece por cima da tela do item.
-Future<void> _abrirFolha(WidgetTester tester, Widget folha) async {
+Future<void> _abrirFolha(WidgetTester tester, Widget folha, {double altura = 1250}) async {
   await tester.runAsync(_carregarFontes);
-  _celular(tester);
+  _celular(tester, altura: altura);
   await tester.pumpWidget(RepaintBoundary(
     key: _tela,
     child: MaterialApp(
@@ -178,10 +193,9 @@ void main() {
     await _esperar(tester);
     await _print('02_detalhes_campos');
     // Área revestida, mais abaixo na mesma aba.
-    final rev = find.text('Área revestida (parte da parede)');
-    await tester.dragUntilVisible(rev, find.byType(ListView).first, const Offset(0, -300));
-    await tester.drag(find.byType(ListView).first, const Offset(0, -150));
-    await _esperar(tester, 3);
+    await _rolarAte(tester, find.text('ÁREA REVESTIDA (PARTE DA PAREDE)').evaluate().isNotEmpty
+        ? find.text('ÁREA REVESTIDA (PARTE DA PAREDE)')
+        : find.textContaining('rea revestida'));
     await _print('03_area_revestida');
   });
 
@@ -192,12 +206,8 @@ void main() {
     await tester.tap(find.textContaining('Componentes').first);
     await _esperar(tester);
     await _print('04_checklist_componentes');
-    final ck = find.textContaining('Checklist');
-    if (ck.evaluate().isNotEmpty) {
-      await tester.dragUntilVisible(ck.first, find.byType(ListView).at(1), const Offset(0, -300));
-      await _esperar(tester, 3);
-      await _print('05_checklist_banheiro');
-    }
+    await _rolarAte(tester, find.text('porta-papel'));
+    await _print('05_checklist_banheiro');
   });
 
   testWidgets('06 peça: vidro com tipo próprio', skip: !_guia, (tester) async {
@@ -218,7 +228,8 @@ void main() {
               nome: 'lustre', tipo: 'pendente', material: 'cristal', estado: 'em bom estado', lampada: 'LED',
               lampadas: 4, queimadas: 1, funcionamento: 'funcionando'),
           sugestoes: ['lustre', 'plafon', 'spot de embutir'],
-        ));
+        ),
+        altura: 1500);
     await _print('07_peca_lustre');
   });
 
@@ -236,12 +247,16 @@ void main() {
     await _abrirItem(tester, abrir: 'Piso', fichas: {
       'Piso': {'tipo': 'porcelanato', 'estado': 'em bom estado', 'cor': 'bege', 'rejunte': 'em bom estado'},
     });
-    final bide = find.text('Bidê');
-    if (bide.evaluate().isNotEmpty) {
-      await tester.ensureVisible(bide.first);
-      await _esperar(tester, 3);
-    }
+    await tester.tap(find.text('Subitem').first);
+    await _esperar(tester);
     await _print('09_piso_atalhos');
+  });
+
+  testWidgets('09b Paredes do banheiro: subitens da parede', skip: !_guia, (tester) async {
+    await _abrirItem(tester, abrir: 'Paredes', fichas: {'Paredes': _paredes});
+    await tester.tap(find.text('Subitem').first);
+    await _esperar(tester);
+    await _print('09b_paredes_subitens');
   });
 
   testWidgets('10 garantia: alerta ao trocar a pintura nova', skip: !_guia, (tester) async {
