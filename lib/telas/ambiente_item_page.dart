@@ -218,6 +218,8 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     _cor = item.cor;
     _estado = item.estado;
     _respostas = respostasDeJson(item.ficha);
+    _fotografarDefeito = '';
+    _modelos = const [];
     _contagemIa = const [];
     _avisosIa = const [];
     _situacao = item.situacao;
