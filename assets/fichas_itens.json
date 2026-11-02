@@ -1150,6 +1150,194 @@
           "legado": true
         },
         {
+          "id": "rev_onde",
+          "rotulo": "Área revestida (parte da parede)",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "outro": true,
+          "ajuda": "Parte pintada e parte com revestimento (área de banho, sobre a pia…). A pintura acima vale para a parte pintada.",
+          "opcoes": [
+            "área de banho",
+            "área do box",
+            "sobre a pia",
+            "sobre a bancada",
+            "atrás do fogão",
+            "meia parede",
+            "faixa decorativa",
+            "todas as paredes molhadas"
+          ]
+        },
+        {
+          "id": "rev_material",
+          "rotulo": "Revestimento",
+          "tipo": "escolha",
+          "frase": "com {v}",
+          "sep": " ",
+          "outro": true,
+          "esconde_se": {
+            "rev_onde": [
+              "!"
+            ]
+          },
+          "opcoes": [
+            "cerâmica",
+            "azulejo",
+            "porcelanato",
+            "pastilha de vidro",
+            "pastilha cerâmica",
+            "pedra",
+            "mármore",
+            "granito",
+            "laminado melamínico"
+          ]
+        },
+        {
+          "id": "rev_padrao",
+          "rotulo": "Padrão do revestimento",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": " ",
+          "outro": true,
+          "esconde_se": {
+            "rev_onde": [
+              "!"
+            ]
+          },
+          "opcoes": [
+            "padronizada",
+            "lisa",
+            "decorada",
+            "amadeirada",
+            "com desenho",
+            "tipo metrô"
+          ]
+        },
+        {
+          "id": "rev_altura",
+          "rotulo": "Até onde",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": " ",
+          "esconde_se": {
+            "rev_onde": [
+              "!"
+            ]
+          },
+          "opcoes": [
+            "até o teto",
+            "até meia altura",
+            "até 1,50 m",
+            "até 2,10 m",
+            "em faixa"
+          ]
+        },
+        {
+          "id": "rev_cor",
+          "rotulo": "Cor do revestimento",
+          "tipo": "texto",
+          "frase": "na cor {v}",
+          "sep": " ",
+          "esconde_se": {
+            "rev_onde": [
+              "!"
+            ]
+          },
+          "ajuda": "Ex.: cinza, branca, bege"
+        },
+        {
+          "id": "rev_desenho",
+          "rotulo": "Desenho",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": " ",
+          "outro": true,
+          "esconde_se": {
+            "rev_onde": [
+              "!"
+            ]
+          },
+          "opcoes": [
+            "com mescla marmorizada",
+            "com veios",
+            "com textura",
+            "acetinada",
+            "brilhante",
+            "fosca"
+          ]
+        },
+        {
+          "id": "rev_estado",
+          "rotulo": "Estado do revestimento",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true,
+          "genero": "m",
+          "esconde_se": {
+            "rev_onde": [
+              "!"
+            ]
+          },
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "rev_defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ]
+        },
+        {
+          "id": "rev_rejunte",
+          "rotulo": "Rejunte do revestimento",
+          "tipo": "escolha",
+          "frase": "com rejunte {v}",
+          "sep": ", ",
+          "concorda": true,
+          "genero": "m",
+          "esconde_se": {
+            "rev_onde": [
+              "!"
+            ]
+          },
+          "opcoes": [
+            "novo",
+            "em bom estado",
+            "com desgastes",
+            "escurecido",
+            "faltando"
+          ]
+        },
+        {
+          "id": "rev_defeitos",
+          "rotulo": "Defeitos do revestimento",
+          "tipo": "multi",
+          "frase": "com {v}",
+          "sep": ", ",
+          "outro": true,
+          "defeito": true,
+          "esconde_se": {
+            "rev_onde": [
+              "!"
+            ]
+          },
+          "opcoes": [
+            "peças trincadas",
+            "peças soltas",
+            "peças lascadas",
+            "rejunte escurecido",
+            "rejunte faltando",
+            "manchas",
+            "furos"
+          ]
+        },
+        {
           "id": "defeitos",
           "rotulo": "Defeitos",
           "tipo": "multi",
@@ -1249,6 +1437,15 @@
         "acabamento",
         "estado",
         "defeitos",
+        "rev_onde",
+        "rev_material",
+        "rev_padrao",
+        "rev_altura",
+        "rev_cor",
+        "rev_desenho",
+        "rev_estado",
+        "rev_rejunte",
+        "rev_defeitos",
         "componentes",
         "componentes_estado",
         "componentes_funcionam",
@@ -2391,6 +2588,7 @@
         "Calçada",
         "Vaga",
         "Garagem",
+        "Deck",
         "Deck"
       ],
       "palavras": [
@@ -3694,14 +3892,12 @@
         "Pia / Gabinete",
         "Pia",
         "Gabinete",
-        "Bancada",
         "Cuba",
         "Lavatório"
       ],
       "palavras": [
         "pia",
         "gabinete",
-        "bancada",
         "cuba",
         "lavatorio"
       ],
@@ -4522,7 +4718,9 @@
         "Vaso sanitário",
         "Vaso",
         "Bacia sanitária",
-        "Sanitário"
+        "Sanitário",
+        "Bidê",
+        "Bide"
       ],
       "palavras": [
         "vaso",
@@ -4818,7 +5016,8 @@
       "genero": "m",
       "aplica": [
         "Chuveiro",
-        "Ducha"
+        "Ducha",
+        "Chuveirão"
       ],
       "palavras": [
         "chuveiro",
@@ -5051,7 +5250,8 @@
         "Acessórios",
         "Acessórios do banheiro",
         "Metais",
-        "Metais e acessórios"
+        "Metais e acessórios",
+        "Nicho"
       ],
       "palavras": [
         "acessorio",
@@ -5267,7 +5467,8 @@
         "Banheira",
         "Hidromassagem",
         "Ofurô",
-        "Spa"
+        "Spa",
+        "Hidromassagem/ofurô"
       ],
       "palavras": [
         "banheira",
@@ -5831,14 +6032,24 @@
         "Fotografe a água (limpa, turva ou verde) e a casa de máquinas."
       ],
       "checklist": [
-        "motor",
-        "filtro",
         "bomba",
-        "iluminação",
-        "aquecedor",
+        "filtro",
+        "casa de máquinas",
+        "quadro de comando",
+        "aquecedor solar",
+        "trocador de calor",
+        "refletor",
+        "cascata",
         "escada",
-        "ralo",
-        "dispositivo de retorno"
+        "hidromassagem",
+        "skimmer",
+        "ralo de fundo",
+        "dispositivo de retorno",
+        "dispositivo de aspiração",
+        "capa térmica",
+        "capa de proteção",
+        "cerca de proteção",
+        "chuveirão"
       ]
     },
     "eletrodomestico": {
@@ -9011,7 +9222,9 @@
         "Aquecedor",
         "Aquecimento",
         "Boiler",
-        "Aquecedor a gás"
+        "Aquecedor a gás",
+        "Aquecimento",
+        "Aquecimento da piscina"
       ],
       "palavras": [
         "aquecedor",
@@ -9684,6 +9897,926 @@
       ],
       "dicas": [
         "Teste cada chave na fechadura e cada controle no portão; fotografe todas juntas sobre uma superfície clara."
+      ]
+    },
+    "caixa_dagua": {
+      "nome": "Caixa d'água",
+      "icone": "category",
+      "sujeito": "Caixa d'água",
+      "genero": "f",
+      "aplica": [
+        "Caixa d'água",
+        "Caixa dágua",
+        "Reservatório",
+        "Cisterna"
+      ],
+      "palavras": [
+        "caixa d agua",
+        "caixa d'agua",
+        "caixa dagua",
+        "reservatorio",
+        "cisterna"
+      ],
+      "ordem_frase": [
+        "material",
+        "capacidade",
+        "tampa",
+        "estado",
+        "boia",
+        "limpeza",
+        "defeitos",
+        "observacao"
+      ],
+      "dicas": [
+        "Fotografe a tampa e o interior com a lanterna; veja se a boia corta a água."
+      ],
+      "checklist": [
+        "tampa",
+        "boia",
+        "ladrão",
+        "registro",
+        "extravasor"
+      ],
+      "campos": [
+        {
+          "id": "material",
+          "rotulo": "Material",
+          "tipo": "escolha",
+          "frase": "de {v}",
+          "sep": " ",
+          "outro": true,
+          "opcoes": [
+            "polietileno",
+            "fibra de vidro",
+            "fibrocimento",
+            "concreto",
+            "inox",
+            "metal"
+          ]
+        },
+        {
+          "id": "capacidade",
+          "rotulo": "Capacidade",
+          "tipo": "numero",
+          "frase": "de {v}",
+          "sep": " ",
+          "sufixo": " L"
+        },
+        {
+          "id": "tampa",
+          "rotulo": "Tampa",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "opcoes": [
+            "com tampa",
+            "com tampa travada",
+            "sem tampa"
+          ]
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado de conservação",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true,
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ]
+        },
+        {
+          "id": "boia",
+          "rotulo": "Boia",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "alerta": "boia da caixa d'água com defeito",
+          "opcoes": [
+            "boia funcionando",
+            "boia com defeito",
+            "sem teste da boia"
+          ]
+        },
+        {
+          "id": "limpeza",
+          "rotulo": "Limpeza",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "opcoes": [
+            "limpa",
+            "com sujeira",
+            "com limpeza recente"
+          ]
+        },
+        {
+          "id": "defeitos",
+          "rotulo": "Defeitos",
+          "tipo": "multi",
+          "opcoes": [
+            "vazamento",
+            "trincas",
+            "sem tampa",
+            "tampa quebrada",
+            "sujeira",
+            "limo",
+            "ladrão vazando"
+          ],
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
+          "sep": ", ",
+          "outro": true,
+          "defeito": true,
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
+        },
+        {
+          "id": "observacao",
+          "rotulo": "Observação / localização",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": "; ",
+          "ajuda": "Texto livre: posição (esquerda, direita, de trás), detalhes que a ficha não cobre"
+        }
+      ]
+    },
+    "calhas": {
+      "nome": "Calhas e rufos",
+      "icone": "category",
+      "sujeito": "Calhas e rufos",
+      "genero": "f",
+      "aplica": [
+        "Calhas e rufos",
+        "Calhas",
+        "Calha",
+        "Rufos",
+        "Rufo"
+      ],
+      "palavras": [
+        "calha",
+        "rufo"
+      ],
+      "ordem_frase": [
+        "material",
+        "estado",
+        "escoamento",
+        "defeitos",
+        "observacao"
+      ],
+      "dicas": [
+        "Olhe de cima (com segurança) se há folhas e ferrugem; fotografe os condutores."
+      ],
+      "checklist": [
+        "calha",
+        "rufo",
+        "condutor",
+        "grelha",
+        "ralo hemisférico"
+      ],
+      "campos": [
+        {
+          "id": "material",
+          "rotulo": "Material",
+          "tipo": "escolha",
+          "frase": "de {v}",
+          "sep": " ",
+          "outro": true,
+          "opcoes": [
+            "chapa galvanizada",
+            "alumínio",
+            "PVC",
+            "cobre",
+            "zinco"
+          ]
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado de conservação",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true,
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ]
+        },
+        {
+          "id": "escoamento",
+          "rotulo": "Escoamento",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "alerta": "calha entupida ou vazando",
+          "opcoes": [
+            "escoando bem",
+            "entupida",
+            "com vazamento",
+            "sem teste"
+          ]
+        },
+        {
+          "id": "defeitos",
+          "rotulo": "Defeitos",
+          "tipo": "multi",
+          "opcoes": [
+            "ferrugem",
+            "furos",
+            "soltas",
+            "entupidas",
+            "folhas e sujeira",
+            "vazamento",
+            "amassadas"
+          ],
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
+          "sep": ", ",
+          "outro": true,
+          "defeito": true,
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
+        },
+        {
+          "id": "observacao",
+          "rotulo": "Observação / localização",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": "; ",
+          "ajuda": "Texto livre: posição (esquerda, direita, de trás), detalhes que a ficha não cobre"
+        }
+      ]
+    },
+    "lareira": {
+      "nome": "Lareira",
+      "icone": "category",
+      "sujeito": "Lareira",
+      "genero": "f",
+      "aplica": [
+        "Lareira",
+        "Lareiras"
+      ],
+      "palavras": [
+        "lareira"
+      ],
+      "ordem_frase": [
+        "tipo",
+        "material",
+        "estado",
+        "funcionamento",
+        "chamine",
+        "defeitos",
+        "observacao"
+      ],
+      "dicas": [
+        "Não acenda sem autorização; fotografe a fuligem e o interior."
+      ],
+      "checklist": [
+        "grade",
+        "vidro",
+        "porta",
+        "chaminé",
+        "acendedor"
+      ],
+      "campos": [
+        {
+          "id": "tipo",
+          "rotulo": "Tipo",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": " ",
+          "outro": true,
+          "opcoes": [
+            "a lenha",
+            "a gás",
+            "elétrica",
+            "ecológica (etanol)"
+          ]
+        },
+        {
+          "id": "material",
+          "rotulo": "Material",
+          "tipo": "escolha",
+          "frase": "de {v}",
+          "sep": " ",
+          "outro": true,
+          "opcoes": [
+            "alvenaria",
+            "pedra",
+            "tijolinho aparente",
+            "metal",
+            "mármore",
+            "granito"
+          ]
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado de conservação",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true,
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ]
+        },
+        {
+          "id": "funcionamento",
+          "rotulo": "Funcionamento",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "opcoes": [
+            "funcionando",
+            "não funciona",
+            "sem teste"
+          ]
+        },
+        {
+          "id": "chamine",
+          "rotulo": "Chaminé",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "opcoes": [
+            "chaminé limpa",
+            "chaminé com fuligem",
+            "sem chaminé"
+          ]
+        },
+        {
+          "id": "defeitos",
+          "rotulo": "Defeitos",
+          "tipo": "multi",
+          "opcoes": [
+            "fuligem",
+            "trincas",
+            "manchas",
+            "grade solta",
+            "vidro trincado"
+          ],
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
+          "sep": ", ",
+          "outro": true,
+          "defeito": true,
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
+        },
+        {
+          "id": "observacao",
+          "rotulo": "Observação / localização",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": "; ",
+          "ajuda": "Texto livre: posição (esquerda, direita, de trás), detalhes que a ficha não cobre"
+        }
+      ]
+    },
+    "sauna": {
+      "nome": "Sauna",
+      "icone": "category",
+      "sujeito": "Sauna",
+      "genero": "f",
+      "aplica": [
+        "Sauna",
+        "Saunas"
+      ],
+      "palavras": [
+        "sauna"
+      ],
+      "ordem_frase": [
+        "tipo",
+        "material",
+        "estado",
+        "gerador",
+        "defeitos",
+        "observacao"
+      ],
+      "dicas": [
+        "Ligue o gerador e meça a temperatura; fotografe o painel."
+      ],
+      "checklist": [
+        "gerador",
+        "termostato",
+        "porta",
+        "banco",
+        "luminária",
+        "ralo"
+      ],
+      "campos": [
+        {
+          "id": "tipo",
+          "rotulo": "Tipo",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": " ",
+          "outro": true,
+          "opcoes": [
+            "seca",
+            "a vapor",
+            "úmida"
+          ]
+        },
+        {
+          "id": "material",
+          "rotulo": "Revestimento",
+          "tipo": "escolha",
+          "frase": "revestida de {v}",
+          "sep": " ",
+          "outro": true,
+          "opcoes": [
+            "madeira",
+            "cerâmica",
+            "pastilha",
+            "porcelanato",
+            "pedra"
+          ]
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado de conservação",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true,
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ]
+        },
+        {
+          "id": "gerador",
+          "rotulo": "Gerador / aquecedor",
+          "tipo": "escolha",
+          "frase": "gerador {v}",
+          "sep": ", ",
+          "alerta": "gerador da sauna não funciona",
+          "opcoes": [
+            "funcionando",
+            "não funciona",
+            "sem teste"
+          ]
+        },
+        {
+          "id": "defeitos",
+          "rotulo": "Defeitos",
+          "tipo": "multi",
+          "opcoes": [
+            "madeira manchada",
+            "madeira solta",
+            "rejunte escurecido",
+            "mofo",
+            "vidro trincado",
+            "porta empenada"
+          ],
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
+          "sep": ", ",
+          "outro": true,
+          "defeito": true,
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
+        },
+        {
+          "id": "observacao",
+          "rotulo": "Observação / localização",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": "; ",
+          "ajuda": "Texto livre: posição (esquerda, direita, de trás), detalhes que a ficha não cobre"
+        }
+      ]
+    },
+    "bancada": {
+      "nome": "Bancada",
+      "icone": "category",
+      "sujeito": "Bancada",
+      "genero": "f",
+      "aplica": [
+        "Bancada",
+        "Bancada sem cuba",
+        "Bancadas",
+        "Balcão de apoio"
+      ],
+      "palavras": [
+        "bancada"
+      ],
+      "ordem_frase": [
+        "material",
+        "cor",
+        "acabamento",
+        "estado",
+        "rodabanca",
+        "defeitos",
+        "observacao"
+      ],
+      "dicas": [
+        "Fotografe a bancada de cima e a borda frontal (lascas)."
+      ],
+      "checklist": [
+        "tomada",
+        "prateleira",
+        "nicho",
+        "suporte"
+      ],
+      "campos": [
+        {
+          "id": "material",
+          "rotulo": "Material",
+          "tipo": "escolha",
+          "frase": "de {v}",
+          "sep": " ",
+          "outro": true,
+          "opcoes": [
+            "granito",
+            "mármore",
+            "quartzo",
+            "porcelanato",
+            "silestone",
+            "inox",
+            "madeira",
+            "MDF",
+            "concreto"
+          ]
+        },
+        {
+          "id": "cor",
+          "rotulo": "Cor",
+          "tipo": "cor",
+          "paleta": "simples",
+          "frase": "na cor {v}",
+          "sep": " "
+        },
+        {
+          "id": "acabamento",
+          "rotulo": "Acabamento",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "opcoes": [
+            "polido",
+            "levigado",
+            "flameado",
+            "escovado"
+          ]
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado de conservação",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true,
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ]
+        },
+        {
+          "id": "rodabanca",
+          "rotulo": "Rodabanca / frontão",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "opcoes": [
+            "com rodabanca",
+            "com frontão",
+            "sem rodabanca"
+          ]
+        },
+        {
+          "id": "defeitos",
+          "rotulo": "Defeitos",
+          "tipo": "multi",
+          "opcoes": [
+            "manchas",
+            "riscos",
+            "trincas",
+            "lascas",
+            "rejunte escurecido",
+            "solta",
+            "queimado"
+          ],
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
+          "sep": ", ",
+          "outro": true,
+          "defeito": true,
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
+        },
+        {
+          "id": "observacao",
+          "rotulo": "Observação / localização",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": "; ",
+          "ajuda": "Texto livre: posição (esquerda, direita, de trás), detalhes que a ficha não cobre"
+        }
       ]
     },
     "generica": {

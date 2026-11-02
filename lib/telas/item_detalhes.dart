@@ -23,8 +23,10 @@ const _amostras = <String, Color>{
 extension _ItemDetalhes on _AmbienteItemPageState {
   List<Componente> get _componentes => componentesDe(_respostas);
 
-  List<String> get _sugestoesComponentes =>
-      sugestoesComponentes(_ficha, widget.servicos.fichas.generica, nomeItem: _item?.nome ?? '');
+  List<String> get _sugestoesComponentes => {
+        ...widget.servicos.modelos.checklistPara(widget.ambiente.nome, _item?.paiId == null ? _item?.nome : null),
+        ...sugestoesComponentes(_ficha, widget.servicos.fichas.generica, nomeItem: _item?.nome ?? ''),
+      }.toList();
 
   Future<void> _editarComponente([int? indice, String? nomeInicial]) async {
     final lista = _componentes;
@@ -397,7 +399,11 @@ extension _ItemDetalhes on _AmbienteItemPageState {
   /// Marcada = já informada; as outras, um toque informa quantidade e estado.
   /// O que não existe no imóvel simplesmente fica sem marcar.
   List<Widget> _checklist(List<Componente> lista) {
-    final itens = _ficha.checklist;
+    // O do ambiente primeiro (Banheiro › Paredes: registro, ducha higiênica…), depois o da ficha.
+    final itens = {
+      ...widget.servicos.modelos.checklistPara(widget.ambiente.nome, _item?.paiId == null ? _item?.nome : null),
+      ..._ficha.checklist,
+    }.toList();
     if (itens.isEmpty) return const [];
     bool tem(String n) => lista.any((c) => c.nome.toLowerCase() == n.toLowerCase());
     return [

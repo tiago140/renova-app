@@ -25,7 +25,14 @@ String rotuloModelo(ModeloAmbiente m) => switch (m) {
 class ModelosPainel {
   final List<ItemModelo> _itensPadrao;
   final List<String> _opcionaisPadrao;
-  final Map<String, ({List<ItemModelo>? itens, List<String> subitens, List<String> opcionais})> _ambientes;
+  final Map<String,
+      ({
+        List<ItemModelo>? itens,
+        List<String> subitens,
+        List<String> opcionais,
+        Map<String, List<String>> porItem,
+        Map<String, List<String>> checklist,
+      })> _ambientes;
 
   ModelosPainel._(this._itensPadrao, this._opcionaisPadrao, this._ambientes);
 
@@ -36,12 +43,16 @@ class ModelosPainel {
             ItemModelo(i['nome'] as String, cantos: (i['cantos'] as bool?) ?? false),
         ];
     List<String> textos(Object? l) => l == null ? const [] : (l as List<dynamic>).cast<String>();
+    Map<String, List<String>> porGrupo(Object? m) =>
+        m == null ? const {} : (m as Map<String, dynamic>).map((k, v) => MapEntry(k, textos(v)));
     final ambientes = (j['ambientes'] as Map<String, dynamic>).map((tipo, v) {
       final a = v as Map<String, dynamic>;
       return MapEntry(tipo, (
         itens: a['itens'] == null ? null : itens(a['itens'] as List<dynamic>),
         subitens: textos(a['subitens']),
         opcionais: textos(a['subitens_opcionais']),
+        porItem: porGrupo(a['subitens_por_item']),
+        checklist: porGrupo(a['checklist_por_item']),
       ));
     });
     return ModelosPainel._(itens(j['itens_padrao'] as List<dynamic>), textos(j['subitens_opcionais_padrao']), ambientes);
@@ -60,16 +71,29 @@ class ModelosPainel {
   /// Sugestões de subitem para o ambiente: primeiro os mais comuns do tipo
   /// (definidos no painel), depois os opcionais. Com [principal], só as que
   /// fazem sentido naquele item (ventilador de teto no Teto, não no Piso).
+  ///
+  /// Cada ambiente tem os seus (Tiago, 02/11/2026: banheiro não sugere TV nem guarda-roupa);
+  /// a lista geral só vale para ambiente que o painel não conhece. Com [principal], vêm
+  /// primeiro os atalhos daquele item (Banheiro › Piso: Vaso sanitário, Banheira…).
   List<String> subitensPara(String nomeAmbiente, {String? principal}) {
     final a = _ambientes[_tipoDe(nomeAmbiente)];
-    final todas = {...?a?.subitens, ...?a?.opcionais, ..._opcionaisPadrao};
+    final todas = a == null ? {..._opcionaisPadrao} : {...a.subitens, ...a.opcionais};
     final g = grupoDoPrincipal(principal);
     if (g == null) return todas.toList();
-    return [
-      ...?_extras[g],
+    final atalhos = a?.porItem[g];
+    return {
+      ...?(atalhos ?? _extras[g]),
       for (final n in todas)
         if (_cabe(n, g)) n,
-    ];
+    }.toList();
+  }
+
+  /// Checklist próprio do ambiente para o item (Banheiro › Paredes: registro, ducha higiênica,
+  /// porta-papel…); vem antes do checklist da ficha.
+  List<String> checklistPara(String nomeAmbiente, String? nomeItem) {
+    final g = grupoDoPrincipal(nomeItem);
+    if (g == null) return const [];
+    return _ambientes[_tipoDe(nomeAmbiente)]?.checklist[g] ?? const [];
   }
 
   /// Onde cada sugestão pode ser pendurada. Sugestão fora da tabela vale em qualquer item.
@@ -122,6 +146,24 @@ class ModelosPainel {
     'Forno de pizza': {'piso'},
     'Iluminação': {'teto', 'parede', 'piso'},
     'Iluminação externa': {'parede', 'piso', 'teto'},
+    'Bidê': {'piso'},
+    'Hidromassagem/ofurô': {'piso'},
+    'Nicho': {'parede'},
+    'Exaustor': {'parede', 'teto'},
+    'Bancada': {'parede', 'piso'},
+    'Filtro de água': {'parede'},
+    'Lareira': {'parede', 'piso'},
+    "Caixa d'água": {'teto', 'piso'},
+    'Calhas e rufos': {'teto', 'parede'},
+    'Sauna': {'piso', 'parede'},
+    'Chuveirão': {'piso', 'parede'},
+    'Deck': {'piso'},
+    'Secadora': {'piso'},
+    'Casa de máquinas': {'piso'},
+    'Motor e filtro': {'piso'},
+    'Aquecimento': {'piso', 'parede'},
+    'Iluminação da piscina': {'piso', 'parede'},
+    'Interfone externo': {'parede', 'portão'},
   };
 
   /// Sugestões que só fazem sentido num tipo de item.

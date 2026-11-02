@@ -198,6 +198,29 @@ void main() {
       expect(m.subitensPara('Lavabo'), isNot(contains('Box')));
     });
 
+    test('entrega 4: banheiro com os seus subitens e checklist por item', () {
+      final b = m.subitensPara('Banheiro');
+      for (final fora in ['Painel de TV', 'Guarda-roupa', 'Cortinas', 'Mesas e cadeiras']) {
+        expect(b, isNot(contains(fora)), reason: fora);
+      }
+      expect(m.subitensPara('Banheiro', principal: 'Piso').take(5),
+          ['Vaso sanitário', 'Bidê', 'Banheira', 'Hidromassagem/ofurô', 'Box']);
+      final paredes = m.subitensPara('Banheiro suíte', principal: 'Paredes');
+      expect(paredes, containsAll(['Pia e gabinete', 'Espelheira', 'Chuveiro', 'Nicho']));
+      expect(paredes, isNot(contains('Ventilador de parede')));
+      expect(m.checklistPara('Banheiro', 'Paredes'), containsAll(['registro', 'ducha higiênica', 'porta-papel', 'porta-toalha']));
+      expect(m.checklistPara('Banheiro', 'Piso'), containsAll(['ralo linear', 'soleira']));
+      expect(m.checklistPara('Cozinha', 'Paredes'), contains('ponto de gás'));
+      expect(m.checklistPara('Banheiro', 'Box'), isEmpty);
+      expect(m.subitensPara('Lavabo', principal: 'Piso'), isNot(contains('Banheira')));
+    });
+
+    test('ambiente desconhecido usa a lista geral', () {
+      expect(m.subitensPara('Ateliê'), contains('Planejados'));
+      expect(m.subitensPara('Piscina'), containsAll(['Casa de máquinas', 'Deck', 'Aquecimento']));
+      expect(m.subitensPara('Telhado/Cobertura'), contains('Calhas e rufos'));
+    });
+
     test('imóveis comerciais e galpões têm os seus ambientes', () {
       expect(m.tiposDeAmbiente,
           containsAll(['Sala comercial', 'Loja', 'Recepção', 'Sala de reunião', 'Estoque', 'Área de produção', 'Doca', 'Vestiário']));

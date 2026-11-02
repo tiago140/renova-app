@@ -569,4 +569,47 @@ void main() {
       expect(c.paletaSe, isEmpty);
     });
   });
+
+  group('entrega 4: ambientes e fichas novas', () {
+    test('fichas novas', () {
+      expect(fichas.fichaPara("Caixa d'água").id, 'caixa_dagua');
+      expect(fichas.fichaPara('Calhas e rufos').id, 'calhas');
+      expect(fichas.fichaPara('Lareira').id, 'lareira');
+      expect(fichas.fichaPara('Sauna').id, 'sauna');
+      expect(fichas.fichaPara('Bancada').id, 'bancada');
+      expect(fichas.fichaPara('Bidê').id, 'vaso');
+      expect(fichas.fichaPara('Pia e gabinete').id, 'pia_gabinete');
+    });
+
+    test('parede com área revestida (exemplo do Tiago)', () {
+      final p = fichas.fichaPara('Paredes');
+      final f = fichas.comporFrase(p, {
+        'material': 'alvenaria',
+        'pintura': 'nova',
+        'rev_onde': 'área de banho',
+        'rev_material': 'cerâmica',
+        'rev_padrao': 'padronizada',
+        'rev_altura': 'até o teto',
+        'rev_cor': 'cinza',
+        'rev_desenho': 'com mescla marmorizada',
+        'rev_estado': 'em bom estado',
+        'rev_rejunte': 'em bom estado',
+      });
+      expect(f, contains('área de banho com cerâmica padronizada até o teto na cor cinza com mescla marmorizada'));
+      expect(f, contains('com rejunte em bom estado'));
+      // Sem dizer onde, o bloco do revestimento não aparece.
+      expect(p.visivel(p.campo('rev_material')!, {'material': 'alvenaria'}), isFalse);
+    });
+
+    test('chuveiro com voltagem e potência; medidor com tipo e unidade', () {
+      final c = fichas.comporFrase(fichas.fichaPara('Chuveiro'),
+          {'tipo': 'elétrico comum', 'marca': 'Lorenzetti', 'voltagem': '220 V', 'potencia': 5500, 'estado': 'em bom estado'});
+      expect(c, contains('220 V'));
+      expect(c, contains('5500 W'));
+      final m = fichas.comporFrase(fichas.fichaPara('Hidrômetro'),
+          {'tipo': 'hidrômetro (água)', 'numero': 'A123', 'leitura': '1234', 'unidade': 'm³'});
+      expect(m, contains('nº A123'));
+      expect(m, contains('última leitura 1234 m³'));
+    });
+  });
 }

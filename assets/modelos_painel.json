@@ -1,5 +1,5 @@
 {
-  "versao": 2,
+  "versao": 3,
   "origem": "Modelo padrão montado dos 9 laudos da Renova + apostila (Módulos 1 e 2) + listas definidas pelo Tiago. O painel master substitui por este mesmo formato.",
   "itens_padrao": [
     {
@@ -84,8 +84,74 @@
         "Acessórios",
         "Banheira",
         "Aquecedor",
-        "Planejados"
-      ]
+        "Planejados",
+        "Vaso sanitário",
+        "Bidê",
+        "Hidromassagem/ofurô",
+        "Box",
+        "Pia e gabinete",
+        "Chuveiro",
+        "Nicho",
+        "Barra de apoio",
+        "Exaustor"
+      ],
+      "subitens_por_item": {
+        "piso": [
+          "Vaso sanitário",
+          "Bidê",
+          "Banheira",
+          "Hidromassagem/ofurô",
+          "Box"
+        ],
+        "parede": [
+          "Pia e gabinete",
+          "Box",
+          "Chuveiro",
+          "Espelheira",
+          "Acessórios",
+          "Nicho",
+          "Aquecedor",
+          "Barra de apoio",
+          "Exaustor"
+        ],
+        "teto": [
+          "Exaustor",
+          "Iluminação"
+        ]
+      },
+      "checklist_por_item": {
+        "piso": [
+          "ralo comum",
+          "ralo linear",
+          "ralo oculto",
+          "soleira",
+          "rodapé",
+          "degrau do box",
+          "base do box"
+        ],
+        "parede": [
+          "válvula de descarga (Hydra)",
+          "registro",
+          "ducha higiênica",
+          "porta-papel",
+          "porta-toalha",
+          "saboneteira",
+          "porta-shampoo",
+          "cabide",
+          "espelho",
+          "tomada",
+          "interruptor",
+          "nicho",
+          "revestimento da área de banho"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "exaustor",
+          "alçapão"
+        ]
+      }
     },
     "Banheiro PCD": {
       "subitens": [
@@ -96,8 +162,75 @@
       "subitens_opcionais": [
         "Chuveiro",
         "Espelheira",
-        "Acessórios"
-      ]
+        "Acessórios",
+        "Vaso sanitário",
+        "Bidê",
+        "Banheira",
+        "Hidromassagem/ofurô",
+        "Box",
+        "Pia e gabinete",
+        "Nicho",
+        "Aquecedor",
+        "Barra de apoio",
+        "Exaustor"
+      ],
+      "subitens_por_item": {
+        "piso": [
+          "Vaso sanitário",
+          "Bidê",
+          "Banheira",
+          "Hidromassagem/ofurô",
+          "Box"
+        ],
+        "parede": [
+          "Pia e gabinete",
+          "Box",
+          "Chuveiro",
+          "Espelheira",
+          "Acessórios",
+          "Nicho",
+          "Aquecedor",
+          "Barra de apoio",
+          "Exaustor"
+        ],
+        "teto": [
+          "Exaustor",
+          "Iluminação"
+        ]
+      },
+      "checklist_por_item": {
+        "piso": [
+          "ralo comum",
+          "ralo linear",
+          "ralo oculto",
+          "soleira",
+          "rodapé",
+          "degrau do box",
+          "base do box"
+        ],
+        "parede": [
+          "válvula de descarga (Hydra)",
+          "registro",
+          "ducha higiênica",
+          "porta-papel",
+          "porta-toalha",
+          "saboneteira",
+          "porta-shampoo",
+          "cabide",
+          "espelho",
+          "tomada",
+          "interruptor",
+          "nicho",
+          "revestimento da área de banho"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "exaustor",
+          "alçapão"
+        ]
+      }
     },
     "Banheiro de serviço": {
       "subitens": [
@@ -108,8 +241,75 @@
       "subitens_opcionais": [
         "Box",
         "Espelheira",
-        "Acessórios"
-      ]
+        "Acessórios",
+        "Vaso sanitário",
+        "Bidê",
+        "Banheira",
+        "Hidromassagem/ofurô",
+        "Pia e gabinete",
+        "Chuveiro",
+        "Nicho",
+        "Aquecedor",
+        "Barra de apoio",
+        "Exaustor"
+      ],
+      "subitens_por_item": {
+        "piso": [
+          "Vaso sanitário",
+          "Bidê",
+          "Banheira",
+          "Hidromassagem/ofurô",
+          "Box"
+        ],
+        "parede": [
+          "Pia e gabinete",
+          "Box",
+          "Chuveiro",
+          "Espelheira",
+          "Acessórios",
+          "Nicho",
+          "Aquecedor",
+          "Barra de apoio",
+          "Exaustor"
+        ],
+        "teto": [
+          "Exaustor",
+          "Iluminação"
+        ]
+      },
+      "checklist_por_item": {
+        "piso": [
+          "ralo comum",
+          "ralo linear",
+          "ralo oculto",
+          "soleira",
+          "rodapé",
+          "degrau do box",
+          "base do box"
+        ],
+        "parede": [
+          "válvula de descarga (Hydra)",
+          "registro",
+          "ducha higiênica",
+          "porta-papel",
+          "porta-toalha",
+          "saboneteira",
+          "porta-shampoo",
+          "cabide",
+          "espelho",
+          "tomada",
+          "interruptor",
+          "nicho",
+          "revestimento da área de banho"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "exaustor",
+          "alçapão"
+        ]
+      }
     },
     "Banheiro suíte": {
       "subitens": [
@@ -123,8 +323,74 @@
         "Acessórios",
         "Banheira",
         "Aquecedor",
-        "Planejados"
-      ]
+        "Planejados",
+        "Vaso sanitário",
+        "Bidê",
+        "Hidromassagem/ofurô",
+        "Box",
+        "Pia e gabinete",
+        "Chuveiro",
+        "Nicho",
+        "Barra de apoio",
+        "Exaustor"
+      ],
+      "subitens_por_item": {
+        "piso": [
+          "Vaso sanitário",
+          "Bidê",
+          "Banheira",
+          "Hidromassagem/ofurô",
+          "Box"
+        ],
+        "parede": [
+          "Pia e gabinete",
+          "Box",
+          "Chuveiro",
+          "Espelheira",
+          "Acessórios",
+          "Nicho",
+          "Aquecedor",
+          "Barra de apoio",
+          "Exaustor"
+        ],
+        "teto": [
+          "Exaustor",
+          "Iluminação"
+        ]
+      },
+      "checklist_por_item": {
+        "piso": [
+          "ralo comum",
+          "ralo linear",
+          "ralo oculto",
+          "soleira",
+          "rodapé",
+          "degrau do box",
+          "base do box"
+        ],
+        "parede": [
+          "válvula de descarga (Hydra)",
+          "registro",
+          "ducha higiênica",
+          "porta-papel",
+          "porta-toalha",
+          "saboneteira",
+          "porta-shampoo",
+          "cabide",
+          "espelho",
+          "tomada",
+          "interruptor",
+          "nicho",
+          "revestimento da área de banho"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "exaustor",
+          "alçapão"
+        ]
+      }
     },
     "Chaves": {
       "itens": [
@@ -175,8 +441,62 @@
         "Utensílios domésticos",
         "Eletrodomésticos",
         "Ar-condicionado",
-        "Persiana"
-      ]
+        "Persiana",
+        "Bancada",
+        "Filtro de água",
+        "Exaustor",
+        "Iluminação"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Pia e gabinete",
+          "Planejados",
+          "Coifa",
+          "Cooktop",
+          "Forno de embutir",
+          "Micro-ondas",
+          "Bancada",
+          "Filtro de água",
+          "Exaustor"
+        ],
+        "piso": [
+          "Fogão",
+          "Geladeira",
+          "Lava-louças",
+          "Freezer",
+          "Máquina de lavar",
+          "Mesas e cadeiras"
+        ],
+        "teto": [
+          "Iluminação",
+          "Exaustor"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "ponto de gás",
+          "registro de gás",
+          "torneira de parede",
+          "tomada",
+          "tomada de 20 A",
+          "interruptor",
+          "ponto de água do filtro",
+          "revestimento sobre a pia",
+          "prateleira",
+          "suporte de micro-ondas"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "sanca"
+        ]
+      }
     },
     "Corredor": {
       "subitens_opcionais": [
@@ -234,8 +554,62 @@
         "Tanque",
         "Persiana",
         "Cortinas",
-        "Ar-condicionado"
-      ]
+        "Ar-condicionado",
+        "Bancada",
+        "Filtro de água",
+        "Exaustor",
+        "Iluminação"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Pia e gabinete",
+          "Planejados",
+          "Coifa",
+          "Cooktop",
+          "Forno de embutir",
+          "Micro-ondas",
+          "Bancada",
+          "Filtro de água",
+          "Exaustor"
+        ],
+        "piso": [
+          "Fogão",
+          "Geladeira",
+          "Lava-louças",
+          "Freezer",
+          "Máquina de lavar",
+          "Mesas e cadeiras"
+        ],
+        "teto": [
+          "Iluminação",
+          "Exaustor"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "ponto de gás",
+          "registro de gás",
+          "torneira de parede",
+          "tomada",
+          "tomada de 20 A",
+          "interruptor",
+          "ponto de água do filtro",
+          "revestimento sobre a pia",
+          "prateleira",
+          "suporte de micro-ondas"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "sanca"
+        ]
+      }
     },
     "Cozinha e lavanderia": {
       "subitens": [
@@ -261,8 +635,62 @@
         "Cortinas",
         "Ar-condicionado",
         "Aquecedor",
-        "Varal"
-      ]
+        "Varal",
+        "Bancada",
+        "Filtro de água",
+        "Exaustor",
+        "Iluminação"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Pia e gabinete",
+          "Planejados",
+          "Coifa",
+          "Cooktop",
+          "Forno de embutir",
+          "Micro-ondas",
+          "Bancada",
+          "Filtro de água",
+          "Exaustor"
+        ],
+        "piso": [
+          "Fogão",
+          "Geladeira",
+          "Lava-louças",
+          "Freezer",
+          "Máquina de lavar",
+          "Mesas e cadeiras"
+        ],
+        "teto": [
+          "Iluminação",
+          "Exaustor"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "ponto de gás",
+          "registro de gás",
+          "torneira de parede",
+          "tomada",
+          "tomada de 20 A",
+          "interruptor",
+          "ponto de água do filtro",
+          "revestimento sobre a pia",
+          "prateleira",
+          "suporte de micro-ondas"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "sanca"
+        ]
+      }
     },
     "Depósito": {
       "subitens": [
@@ -322,7 +750,33 @@
         "Painel de TV",
         "Eletrodomésticos",
         "Mesas e cadeiras"
-      ]
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ]
+      }
     },
     "Edícula": {
       "subitens_opcionais": [
@@ -333,11 +787,65 @@
         "Fogão",
         "Tanque",
         "Churrasqueira",
-        "Ar-condicionado"
+        "Ar-condicionado",
+        "Bancada",
+        "Filtro de água",
+        "Exaustor",
+        "Iluminação"
       ],
       "subitens": [
         "Pia e gabinete"
-      ]
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Pia e gabinete",
+          "Planejados",
+          "Coifa",
+          "Cooktop",
+          "Forno de embutir",
+          "Micro-ondas",
+          "Bancada",
+          "Filtro de água",
+          "Exaustor"
+        ],
+        "piso": [
+          "Fogão",
+          "Geladeira",
+          "Lava-louças",
+          "Freezer",
+          "Máquina de lavar",
+          "Mesas e cadeiras"
+        ],
+        "teto": [
+          "Iluminação",
+          "Exaustor"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "ponto de gás",
+          "registro de gás",
+          "torneira de parede",
+          "tomada",
+          "tomada de 20 A",
+          "interruptor",
+          "ponto de água do filtro",
+          "revestimento sobre a pia",
+          "prateleira",
+          "suporte de micro-ondas"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "sanca"
+        ]
+      }
     },
     "Escadaria": {
       "itens": [
@@ -374,7 +882,33 @@
         "Ar-condicionado",
         "Persiana",
         "Cortinas"
-      ]
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ]
+      }
     },
     "Estoque": {
       "subitens": [
@@ -416,9 +950,33 @@
         "Jardim",
         "Interfone externo",
         "Motor do portão",
-        "Iluminação externa"
+        "Iluminação externa",
+        "Caixa d'água",
+        "Calhas e rufos"
       ],
-      "subitens": []
+      "subitens": [],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo",
+          "caixa de correspondência",
+          "quadro de medidores"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "caixa de inspeção",
+          "degrau"
+        ],
+        "teto": [
+          "calha",
+          "rufo",
+          "refletor"
+        ]
+      }
     },
     "Garagem": {
       "itens": [
@@ -484,7 +1042,33 @@
         "Planejados",
         "Painel de TV",
         "Eletrodomésticos"
-      ]
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ]
+      }
     },
     "Jardim": {
       "itens": [
@@ -516,8 +1100,65 @@
       "subitens_opcionais": [
         "Espelheira",
         "Acessórios",
-        "Planejados"
-      ]
+        "Planejados",
+        "Vaso sanitário",
+        "Bidê",
+        "Pia e gabinete",
+        "Nicho",
+        "Barra de apoio",
+        "Exaustor"
+      ],
+      "subitens_por_item": {
+        "piso": [
+          "Vaso sanitário",
+          "Bidê"
+        ],
+        "parede": [
+          "Pia e gabinete",
+          "Espelheira",
+          "Acessórios",
+          "Nicho",
+          "Barra de apoio",
+          "Exaustor"
+        ],
+        "teto": [
+          "Exaustor",
+          "Iluminação"
+        ]
+      },
+      "checklist_por_item": {
+        "piso": [
+          "ralo comum",
+          "ralo linear",
+          "ralo oculto",
+          "soleira",
+          "rodapé",
+          "degrau do box",
+          "base do box"
+        ],
+        "parede": [
+          "válvula de descarga (Hydra)",
+          "registro",
+          "ducha higiênica",
+          "porta-papel",
+          "porta-toalha",
+          "saboneteira",
+          "porta-shampoo",
+          "cabide",
+          "espelho",
+          "tomada",
+          "interruptor",
+          "nicho",
+          "revestimento da área de banho"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "exaustor",
+          "alçapão"
+        ]
+      }
     },
     "Lavanderia": {
       "subitens": [
@@ -531,8 +1172,46 @@
         "Eletrodomésticos",
         "Toldo",
         "Tela de proteção",
-        "Persiana"
-      ]
+        "Persiana",
+        "Secadora",
+        "Bancada"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Tanque",
+          "Aquecedor",
+          "Planejados",
+          "Varal"
+        ],
+        "piso": [
+          "Máquina de lavar",
+          "Tanque",
+          "Secadora"
+        ],
+        "teto": [
+          "Varal"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "torneira de parede",
+          "registro",
+          "ponto da máquina de lavar",
+          "tomada",
+          "ponto de gás",
+          "varal de parede"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "varal de teto",
+          "plafon",
+          "luminária"
+        ]
+      }
     },
     "Loja": {
       "subitens": [
@@ -599,14 +1278,18 @@
         }
       ],
       "subitens": [
-        "Motor e filtro"
+        "Motor e filtro",
+        "Casa de máquinas"
       ],
       "subitens_opcionais": [
         "Hidromassagem",
         "Aquecimento",
         "Iluminação da piscina",
         "Móveis",
-        "Cortina de vidro"
+        "Cortina de vidro",
+        "Deck",
+        "Chuveirão",
+        "Sauna"
       ]
     },
     "Playground": {
@@ -633,7 +1316,10 @@
         "Gradil",
         "Extintor",
         "Caixa de inspeção",
-        "Motor do portão"
+        "Motor do portão",
+        "Caixa d'água",
+        "Calhas e rufos",
+        "Interfone externo"
       ],
       "itens": [
         {
@@ -648,7 +1334,29 @@
         {
           "nome": "Cobertura"
         }
-      ]
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo",
+          "caixa de correspondência",
+          "quadro de medidores"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "caixa de inspeção",
+          "degrau"
+        ],
+        "teto": [
+          "calha",
+          "rufo",
+          "refletor"
+        ]
+      }
     },
     "Quarto de serviço": {
       "subitens": [
@@ -660,7 +1368,33 @@
         "Persiana",
         "Cortinas",
         "Eletrodomésticos"
-      ]
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ]
+      }
     },
     "Quintal": {
       "itens": [
@@ -688,9 +1422,34 @@
         "Gradil",
         "Caixa de inspeção",
         "Iluminação externa",
-        "Varal"
+        "Varal",
+        "Caixa d'água",
+        "Calhas e rufos",
+        "Interfone externo"
       ],
-      "subitens": []
+      "subitens": [],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo",
+          "caixa de correspondência",
+          "quadro de medidores"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "caixa de inspeção",
+          "degrau"
+        ],
+        "teto": [
+          "calha",
+          "rufo",
+          "refletor"
+        ]
+      }
     },
     "Recepção": {
       "subitens": [
@@ -782,8 +1541,57 @@
         "Eletrodomésticos",
         "Mesas e cadeiras",
         "Móveis",
-        "Utensílios domésticos"
-      ]
+        "Utensílios domésticos",
+        "Bancada",
+        "Lareira",
+        "Filtro de água",
+        "Iluminação"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Churrasqueira",
+          "Pia e gabinete",
+          "Bancada",
+          "Planejados",
+          "Coifa",
+          "Cooktop",
+          "Forno de pizza"
+        ],
+        "piso": [
+          "Churrasqueira",
+          "Geladeira",
+          "Mesas e cadeiras",
+          "Móveis"
+        ],
+        "teto": [
+          "Iluminação"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "ponto de gás",
+          "registro de gás",
+          "torneira de parede",
+          "tomada",
+          "tomada de 20 A",
+          "interruptor",
+          "ponto de água do filtro",
+          "revestimento sobre a pia",
+          "prateleira",
+          "suporte de micro-ondas"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "sanca"
+        ]
+      }
     },
     "Sala": {
       "subitens": [
@@ -797,8 +1605,35 @@
         "Planejados",
         "Mesas e cadeiras",
         "Eletrodomésticos",
-        "Utensílios domésticos"
-      ]
+        "Utensílios domésticos",
+        "Lareira"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ]
+      }
     },
     "Sala comercial": {
       "subitens": [
@@ -828,8 +1663,35 @@
         "Planejados",
         "Utensílios domésticos",
         "Eletrodomésticos",
-        "Painel de TV"
-      ]
+        "Painel de TV",
+        "Lareira"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ]
+      }
     },
     "Sala de reunião": {
       "subitens": [
@@ -877,13 +1739,42 @@
         "Painel de TV",
         "Eletrodomésticos",
         "Mesas e cadeiras"
-      ]
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ]
+      }
     },
     "Telhado/Cobertura": {
-      "subitens": [],
+      "subitens": [
+        "Calhas e rufos"
+      ],
       "subitens_opcionais": [
         "Caixa de inspeção",
-        "Iluminação externa"
+        "Iluminação externa",
+        "Caixa d'água"
       ],
       "itens": [
         {
@@ -950,8 +1841,76 @@
         "Planejados",
         "Espelheira",
         "Acessórios",
-        "Móveis"
-      ]
+        "Móveis",
+        "Vaso sanitário",
+        "Bidê",
+        "Banheira",
+        "Hidromassagem/ofurô",
+        "Box",
+        "Pia e gabinete",
+        "Chuveiro",
+        "Nicho",
+        "Aquecedor",
+        "Barra de apoio",
+        "Exaustor"
+      ],
+      "subitens_por_item": {
+        "piso": [
+          "Vaso sanitário",
+          "Bidê",
+          "Banheira",
+          "Hidromassagem/ofurô",
+          "Box"
+        ],
+        "parede": [
+          "Pia e gabinete",
+          "Box",
+          "Chuveiro",
+          "Espelheira",
+          "Acessórios",
+          "Nicho",
+          "Aquecedor",
+          "Barra de apoio",
+          "Exaustor"
+        ],
+        "teto": [
+          "Exaustor",
+          "Iluminação"
+        ]
+      },
+      "checklist_por_item": {
+        "piso": [
+          "ralo comum",
+          "ralo linear",
+          "ralo oculto",
+          "soleira",
+          "rodapé",
+          "degrau do box",
+          "base do box"
+        ],
+        "parede": [
+          "válvula de descarga (Hydra)",
+          "registro",
+          "ducha higiênica",
+          "porta-papel",
+          "porta-toalha",
+          "saboneteira",
+          "porta-shampoo",
+          "cabide",
+          "espelho",
+          "tomada",
+          "interruptor",
+          "nicho",
+          "revestimento da área de banho"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "exaustor",
+          "alçapão"
+        ]
+      }
     },
     "Área de produção": {
       "subitens": [
@@ -997,8 +1956,46 @@
         "Eletrodomésticos",
         "Toldo",
         "Tela de proteção",
-        "Persiana"
-      ]
+        "Persiana",
+        "Secadora",
+        "Bancada"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Tanque",
+          "Aquecedor",
+          "Planejados",
+          "Varal"
+        ],
+        "piso": [
+          "Máquina de lavar",
+          "Tanque",
+          "Secadora"
+        ],
+        "teto": [
+          "Varal"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "torneira de parede",
+          "registro",
+          "ponto da máquina de lavar",
+          "tomada",
+          "ponto de gás",
+          "varal de parede"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "varal de teto",
+          "plafon",
+          "luminária"
+        ]
+      }
     },
     "Área externa": {
       "subitens": [],
@@ -1008,7 +2005,10 @@
         "Tanque",
         "Toldo",
         "Iluminação externa",
-        "Caixa de inspeção"
+        "Caixa de inspeção",
+        "Caixa d'água",
+        "Calhas e rufos",
+        "Interfone externo"
       ],
       "itens": [
         {
@@ -1026,7 +2026,29 @@
         {
           "nome": "Piso externo"
         }
-      ]
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo",
+          "caixa de correspondência",
+          "quadro de medidores"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "caixa de inspeção",
+          "degrau"
+        ],
+        "teto": [
+          "calha",
+          "rufo",
+          "refletor"
+        ]
+      }
     },
     "Área gourmet": {
       "itens": [
@@ -1063,8 +2085,58 @@
         "Móveis",
         "Utensílios domésticos",
         "Toldo",
-        "Forno de pizza"
-      ]
+        "Forno de pizza",
+        "Bancada",
+        "Lareira",
+        "Filtro de água",
+        "Iluminação",
+        "Sauna"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Churrasqueira",
+          "Pia e gabinete",
+          "Bancada",
+          "Planejados",
+          "Coifa",
+          "Cooktop",
+          "Forno de pizza"
+        ],
+        "piso": [
+          "Churrasqueira",
+          "Geladeira",
+          "Mesas e cadeiras",
+          "Móveis"
+        ],
+        "teto": [
+          "Iluminação"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "ponto de gás",
+          "registro de gás",
+          "torneira de parede",
+          "tomada",
+          "tomada de 20 A",
+          "interruptor",
+          "ponto de água do filtro",
+          "revestimento sobre a pia",
+          "prateleira",
+          "suporte de micro-ondas"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "sanca"
+        ]
+      }
     }
   }
 }
