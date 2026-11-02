@@ -75,6 +75,36 @@ extension _ItemDetalhes on _AmbienteItemPageState {
     ));
   }
 
+  Widget _pedidoFotoDefeito(BuildContext folha) {
+    void fechar() {
+      _atualizar(() => _fotografarDefeito = '');
+      _versao.value++;
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      decoration: BoxDecoration(color: CoresRenova.avisoSuave, borderRadius: BorderRadius.circular(14)),
+      child: Row(children: [
+        Icon(Icons.photo_camera_rounded, size: 18, color: CoresRenova.aviso),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text('Fotografe o defeito: $_fotografarDefeito',
+              style: const TextStyle(fontWeight: FontWeight.w600)),
+        ),
+        TextButton(onPressed: fechar, child: const Text('Depois')),
+        FilledButton(
+          onPressed: () {
+            fechar();
+            Navigator.pop(folha);
+            _abrirFotos(camera: true);
+          },
+          child: const Text('Fotografar'),
+        ),
+      ]),
+    );
+  }
+
   Widget _linhaCopiar(Item item) {
     final vazio = estruturaDasRespostas(_respostas).isEmpty;
     final nomes = <String, int>{};
@@ -152,13 +182,23 @@ extension _ItemDetalhes on _AmbienteItemPageState {
                   child: TabBarView(children: [
                     ListView(controller: rolagem, padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
                       if (_usaFicha && _modelos.isNotEmpty) _linhaCopiar(item),
+                      if (_fotografarDefeito.isNotEmpty) _pedidoFotoDefeito(ctx),
                       _usaFicha
                           ? FichaCampos(
                               ficha: _ficha,
                               paletas: widget.servicos.fichas.paletas,
                               respostas: _respostas,
                               nomeItem: item.nome,
-                              aoMudar: (r) => _mudar(() => _respostas = r),
+                              aoMudar: (r) {
+                                // Defeito novo marcado: pede a foto dele (a prova na saída).
+                                List<String> lista(Object? v) => v is List ? [for (final x in v) '$x'] : const [];
+                                final antes = lista(_respostas['defeitos']).toSet();
+                                final novos = lista(r['defeitos']).where((d) => !antes.contains(d)).toList();
+                                _mudar(() {
+                                  _respostas = r;
+                                  if (novos.isNotEmpty) _fotografarDefeito = novos.last;
+                                });
+                              },
                               embutido: true,
                               preferidas: preferidas,
                             )

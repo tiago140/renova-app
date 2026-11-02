@@ -80,7 +80,9 @@ extension _VistoriaOrganizar on _VistoriaPageState {
       linhas.add(_LinhaPendencia('Medidores', Icons.speed_rounded, CoresRenova.pendente, f.descricao,
           () => _irAoMedidor(f.tipo)));
     }
-    final itens = _saida ? pendenciasSaida(_ambientes, _itens, _marcacoes) : pendencias(_ambientes, _itens, _marcacoes);
+    final itens = _saida
+        ? pendenciasSaida(_ambientes, _itens, _marcacoes)
+        : pendencias(_ambientes, _itens, _marcacoes, fichas: widget.servicos.fichas);
     for (final a in _ambientes) {
       for (final p in itens.where((p) => p.ambiente.id == a.id)) {
         final i = p.item;

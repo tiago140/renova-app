@@ -117,6 +117,9 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   /// mostrar primeiro as escolhas mais usadas). Lido ao abrir os Detalhes.
   List<ModeloDeItem> _modelos = const [];
 
+  /// Defeito acabado de marcar na ficha: os Detalhes pedem a foto dele.
+  String _fotografarDefeito = '';
+
   Item? get _item => _itens.isEmpty ? null : _itens[_indice];
 
   Ficha get _ficha => widget.servicos.fichas.fichaPara(_item?.nome ?? '');

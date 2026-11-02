@@ -226,7 +226,9 @@ extension _VistoriaConcluir on _VistoriaPageState {
     final faltas = _faltasMedidores;
     if (faltas.isNotEmpty) return _avisarFaltaMedidores(faltas);
     final lista = [
-      ...(_saida ? pendenciasSaida(_ambientes, _itens, _marcacoes) : pendencias(_ambientes, _itens, _marcacoes)),
+      ...(_saida
+          ? pendenciasSaida(_ambientes, _itens, _marcacoes)
+          : pendencias(_ambientes, _itens, _marcacoes, fichas: widget.servicos.fichas)),
     ];
     // Revisão geral do copiloto antes de concluir (opcional, precisa de internet).
     // Já passou pela Revisão padrão: não pergunta de novo.

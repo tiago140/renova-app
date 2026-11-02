@@ -1,7 +1,9 @@
+import 'coerencia.dart';
 import 'conferencia.dart';
+import 'fichas.dart';
 import 'modelos.dart';
 
-enum Falta { texto, foto, itens, fotoDoTexto, textoDaFoto, cantos, naoVerificado, alteracaoSemFoto, livre }
+enum Falta { texto, foto, itens, fotoDoTexto, textoDaFoto, cantos, naoVerificado, alteracaoSemFoto, coerencia, livre }
 
 class Pendencia {
   final Ambiente ambiente;
@@ -16,7 +18,7 @@ class Pendencia {
   /// Nenhuma pendência impede de concluir (o vistoriador nunca fica travado;
   /// a revisão no painel confere a qualidade). Isto só destaca a cor: texto,
   /// ambiente vazio e fotos × texto em vermelho; sem foto e cantos em laranja.
-  bool get importante => falta != Falta.foto && falta != Falta.cantos;
+  bool get importante => falta != Falta.foto && falta != Falta.cantos && falta != Falta.coerencia;
 
   String get descricao => switch (falta) {
         Falta.texto => '${ambiente.titulo} › ${item!.nome}: sem descrição',
@@ -27,14 +29,16 @@ class Pendencia {
         Falta.cantos => '${ambiente.titulo} › ${item!.nome}: fotos em X incompletas ($detalhe)',
         Falta.naoVerificado => '${ambiente.titulo} › ${item!.nome}: não verificado na saída',
         Falta.alteracaoSemFoto => '${ambiente.titulo} › ${item!.nome}: alteração sem foto',
+        Falta.coerencia => '${ambiente.titulo} › ${item!.nome}: $detalhe',
         Falta.livre => detalhe,
       };
 }
 
 /// Validação antes de concluir: todo item com texto e foto, fotos batendo com
-/// o texto, nenhum ambiente vazio.
+/// o texto, nenhum ambiente vazio. Com [fichas], também a coerência das escolhas
+/// (sem estado, "novo" com defeito, ponto de luz sem lâmpada…).
 List<Pendencia> pendencias(List<Ambiente> ambientes, Map<String, List<Item>> itensPorAmbiente,
-    Map<String, List<String?>> marcacoesPorItem) {
+    Map<String, List<String?>> marcacoesPorItem, {Fichas? fichas}) {
   final lista = <Pendencia>[];
   for (final a in ambientes) {
     final itens = itensPorAmbiente[a.id] ?? const [];
@@ -54,6 +58,11 @@ List<Pendencia> pendencias(List<Ambiente> ambientes, Map<String, List<Item>> ite
       }
       if (marcacoes.isNotEmpty && !c.cantosCompletos) {
         lista.add(Pendencia(a, i, Falta.cantos, '${c.cantosFeitos}/$cantosPorItem'));
+      }
+      if (fichas != null) {
+        for (final aviso in coerenciaDoItem(i, fichas)) {
+          lista.add(Pendencia(a, i, Falta.coerencia, aviso));
+        }
       }
     }
   }
