@@ -491,7 +491,7 @@ void main() {
           }
         }
       }
-      expect(total, 17);
+      expect(total, 18); // + bancada (entrega 4)
     });
 
     test('paletas sem marca existem e têm hex', () {
