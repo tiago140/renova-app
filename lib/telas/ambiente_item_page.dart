@@ -14,6 +14,7 @@ import '../dados/sincronizacao.dart';
 import '../dominio/catalogo.dart';
 import '../dominio/componentes.dart';
 import '../dominio/conferencia.dart';
+import '../dominio/copiar_item.dart';
 import '../dominio/estrutura.dart';
 import '../dominio/fichas.dart';
 import '../dominio/modelos.dart';
@@ -111,6 +112,10 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   List<String> _avisosIa = const [];
 
   final _prefs = Preferencias.instancia;
+
+  /// Mesmo tipo de item já preenchido em outros ambientes (para copiar e para
+  /// mostrar primeiro as escolhas mais usadas). Lido ao abrir os Detalhes.
+  List<ModeloDeItem> _modelos = const [];
 
   Item? get _item => _itens.isEmpty ? null : _itens[_indice];
 

@@ -22,6 +22,9 @@ class FichaCampos extends StatelessWidget {
   /// Sem cartão próprio (quando vai dentro de um bloco que abre e fecha).
   final bool embutido;
 
+  /// Escolha mais usada em cada campo nesta vistoria: aparece primeiro na lista.
+  final Map<String, String> preferidas;
+
   const FichaCampos({
     super.key,
     required this.ficha,
@@ -31,6 +34,7 @@ class FichaCampos extends StatelessWidget {
     this.direitaTitulo,
     this.nomeItem = '',
     this.embutido = false,
+    this.preferidas = const {},
   });
 
   void _definir(String id, Object? valor) {
@@ -78,8 +82,14 @@ class FichaCampos extends StatelessWidget {
     final v = respostas[c.id];
     switch (c.tipo) {
       case TipoCampo.escolha:
-        final ops = ficha.opcoesPara(c, nomeItem,
+        final todas = ficha.opcoesPara(c, nomeItem,
             aparelhoEscolhido: '${respostas['aparelho'] ?? ''}', respostas: respostas);
+        // A escolha mais usada nesta vistoria vem primeiro.
+        final pref = preferidas[c.id];
+        final ops = [
+          ...todas.where((o) => o.valor == pref),
+          ...todas.where((o) => o.valor != pref),
+        ];
         final escolhida = v is String ? c.opcao(v) : null;
         return _Rolagem(
           children: [

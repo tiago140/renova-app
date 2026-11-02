@@ -48,10 +48,74 @@ extension _ItemDetalhes on _AmbienteItemPageState {
     _salvar();
   }
 
+  /// Itens do mesmo tipo nos outros ambientes da vistoria (o deste ambiente vem da memória).
+  Future<void> _carregarModelos(Item item) async {
+    if (_saida) return;
+    try {
+      final banco = widget.servicos.banco;
+      final ambientes = await banco.ambientes(widget.vistoria.id);
+      final lista = <(String, List<Item>)>[];
+      for (final a in ambientes) {
+        final itens = a.id == widget.ambiente.id ? _itensDoAmbiente : await banco.itens(a.id);
+        lista.add((a.complemento.trim().isEmpty ? a.nome : '${a.nome} ${a.complemento.trim()}', itens));
+      }
+      _modelos = modelosParaCopiar(fichas: widget.servicos.fichas, atual: item, ambientes: lista);
+    } catch (_) {
+      _modelos = const [];
+    }
+  }
+
+  /// "Copiar de: Sala": traz a estrutura do mesmo item de outro ambiente; ficam as peças,
+  /// os defeitos e a observação deste.
+  void _copiarDe(ModeloDeItem m) {
+    _mudar(() => _respostas = aplicarCopia(_respostas, m.respostas));
+    _salvar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('Copiado de ${m.ambiente}. Confira e ajuste o que for diferente.'),
+    ));
+  }
+
+  Widget _linhaCopiar(Item item) {
+    final vazio = estruturaDasRespostas(_respostas).isEmpty;
+    final nomes = <String, int>{};
+    for (final m in _modelos) {
+      nomes[m.ambiente] = (nomes[m.ambiente] ?? 0) + 1;
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: vazio ? CoresRenova.azulSuave : CoresRenova.fundo,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.content_copy_rounded, size: 16, color: CoresRenova.azul),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(vazio ? 'Igual a outro ambiente? Copie e ajuste' : 'Copiar de outro ambiente',
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final m in _modelos)
+            ActionChip(
+              label: Text(m.rotulo(comItem: (nomes[m.ambiente] ?? 0) > 1)),
+              onPressed: () => _copiarDe(m),
+            ),
+        ]),
+      ]),
+    );
+  }
+
   /// Detalhes: Campos, Componentes e Dicas numa folha que sobe de baixo.
   Future<void> _abrirDetalhes() async {
     final item = _item;
     if (item == null) return;
+    await _carregarModelos(item);
+    if (!mounted) return;
+    final preferidas = escolhasMaisUsadas([for (final m in _modelos) m.respostas]);
     final temDicas = _ficha.dicas.isNotEmpty;
     await showModalBottomSheet<void>(
       context: context,
@@ -87,6 +151,7 @@ extension _ItemDetalhes on _AmbienteItemPageState {
                 Expanded(
                   child: TabBarView(children: [
                     ListView(controller: rolagem, padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
+                      if (_usaFicha && _modelos.isNotEmpty) _linhaCopiar(item),
                       _usaFicha
                           ? FichaCampos(
                               ficha: _ficha,
@@ -95,6 +160,7 @@ extension _ItemDetalhes on _AmbienteItemPageState {
                               nomeItem: item.nome,
                               aoMudar: (r) => _mudar(() => _respostas = r),
                               embutido: true,
+                              preferidas: preferidas,
                             )
                           : _cartaoCampos(item),
                     ]),
