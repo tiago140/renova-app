@@ -90,6 +90,46 @@ const destaquesPorCategoria = <String, List<String>>{
     'Midea', 'Samsung', 'LG', 'Gree', 'Elgin', 'Daikin', 'Springer', 'Consul', 'Electrolux',
     'Carrier', 'Philco', 'Fujitsu', 'Hisense', 'TCL',
   ],
+  // Tiago, 02/11/2026: as mais vistas em vistoria primeiro; o resto em "Mais marcas".
+  'Chuveiros e aquecedores': [
+    'Lorenzetti', 'Hydra', 'Fame', 'Zagonel', 'Corona', 'Cardal', 'Enerbras', 'Sintex', 'Deca', 'Docol', 'Fabrimar',
+  ],
+  'Louças e cubas': [
+    'Deca', 'Celite', 'Incepa', 'Roca', 'Icasa', 'Docol', 'Fabrimar', 'Logasa', 'Tramontina', 'Franke', 'Eternit', 'Fiori',
+  ],
+  'Torneiras e metais sanitários': [
+    'Deca', 'Docol', 'Lorenzetti', 'Fabrimar', 'Meber', 'Hydra', 'Tramontina', 'Perflex', 'Celite', 'Roca', 'Blukit', 'Astra',
+  ],
+  'Fechaduras e ferragens': ['Papaiz', 'Pado', 'Stam', 'La Fonte', 'Soprano', 'Yale', 'Arouca', 'Udinese', 'Haga', 'Assa Abloy'],
+  'Tintas e vernizes': [
+    'Suvinil', 'Coral', 'Sherwin-Williams', 'Lukscolor', 'Eucatex', 'Renner', 'Iquine', 'Montana', 'Sayerlack', 'Sparlack',
+  ],
+  'Pisos e revestimentos': [
+    'Portobello', 'Eliane', 'Cecrisa', 'Biancogres', 'Portinari', 'Incepa', 'Deca', 'Durafloor', 'Eucafloor', 'Tarkett',
+    'Ceusa', 'Delta', 'Embramaco', 'Elizabeth',
+  ],
+  'Iluminação e lâmpadas': [
+    'Philips', 'Osram', 'LEDVANCE', 'Avant', 'Taschibra', 'Ourolux', 'Elgin', 'Brilia', 'Blumenau', 'Stella', 'Kian', 'Sylvania',
+  ],
+  'Portas, janelas e vidros': [
+    'Blindex', 'Cebrace', 'Saint-Gobain', 'Guardian', 'Vivix', 'Pormade', 'Eucadoor', 'Alcoa', 'Hydro', 'Weiku',
+  ],
+  'Móveis e planejados': [
+    'Todeschini', 'Florense', 'Dell Anno', 'Italínea', 'Kappesberg', 'Itatiaia', 'Madesa', 'Bartira', 'Politorno', 'Tok&Stok',
+    'Etna', 'SCA',
+  ],
+  'Elétrica e iluminação técnica': [
+    'Tramontina', 'Pial Legrand', 'Legrand', 'Schneider Electric', 'Margirius', 'Fame', 'Alumbra', 'Steck', 'Siemens', 'WEG',
+    'Soprano', 'Ilumi',
+  ],
+  'TVs e eletrônicos': ['Samsung', 'LG', 'TCL', 'Philco', 'Sony', 'Philips', 'AOC', 'Semp', 'Hisense', 'Multilaser', 'Britânia'],
+  'Segurança e comunicação': ['Intelbras', 'HDL', 'Amelco', 'Hikvision', 'Ipec', 'PPA', 'Garen', 'Nice', 'Rossi', 'Peccinin'],
+  'Tubos e conexões': ['Tigre', 'Amanco Wavin', 'Krona', 'Astra', 'Blukit', 'Fortlev', 'Plastilit', 'Herc', 'Perflex'],
+};
+
+/// Destaques próprios da ficha, quando a categoria é dividida (chuveiro × aquecedor).
+const destaquesDaFicha = <String, List<String>>{
+  'aquecedor': ['Rinnai', 'Komeco', 'Lorenzetti', 'Bosch', 'Rheem', 'Orbis', 'Heliotek', 'Soletrol', 'Cumulus'],
 };
 
 class Marcas {
@@ -115,11 +155,14 @@ class Marcas {
 
   /// Marcas das [categorias] cujo nome (ou apelido) começa com [digitado] ou o
   /// contém; sem texto, as primeiras da lista. Marcas de nome comum ficam por último.
-  List<String> sugerir(List<String> categorias, String digitado, {int limite = 8}) {
+  List<String> sugerir(List<String> categorias, String digitado, {int limite = 8, List<String> destaques = const []}) {
     final q = _norm(digitado);
     final achadas = <(int, MarcaDicionario)>[];
     final destaque = <String, int>{};
     if (q.isEmpty) {
+      for (var i = 0; i < destaques.length; i++) {
+        destaque.putIfAbsent(destaques[i], () => -500 + i);
+      }
       // A categoria que vem primeiro na ficha manda: utensílios antes de eletroportáteis.
       for (var ci = 0; ci < categorias.length; ci++) {
         final l = destaquesPorCategoria[categorias[ci]] ?? const <String>[];

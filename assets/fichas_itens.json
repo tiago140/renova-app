@@ -4851,6 +4851,26 @@
           "sep": " "
         },
         {
+          "id": "voltagem",
+          "rotulo": "Voltagem",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": " ",
+          "opcoes": [
+            "127 V",
+            "220 V"
+          ]
+        },
+        {
+          "id": "potencia",
+          "rotulo": "Potência",
+          "tipo": "numero",
+          "frase": "de {v}",
+          "sep": " ",
+          "sufixo": " W",
+          "ajuda": "Na etiqueta do chuveiro (ex.: 5500, 7500)"
+        },
+        {
           "id": "cor",
           "rotulo": "Cor",
           "tipo": "cor",
@@ -5001,6 +5021,8 @@
       "ordem_frase": [
         "tipo",
         "marca",
+        "voltagem",
+        "potencia",
         "cor",
         "estado",
         "funcionamento",
@@ -6279,11 +6301,54 @@
           "outro": true
         },
         {
+          "id": "gas",
+          "rotulo": "Gás",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": " ",
+          "opcoes": [
+            "a gás",
+            "a gás de botijão",
+            "a gás encanado"
+          ],
+          "ajuda": "Fogão, forno, cooktop e aquecedor a gás"
+        },
+        {
           "id": "marca",
           "rotulo": "Marca",
           "tipo": "texto",
           "frase": "{v}",
           "sep": " "
+        },
+        {
+          "id": "modelo",
+          "rotulo": "Modelo",
+          "tipo": "texto",
+          "frase": "modelo {v}",
+          "sep": ", "
+        },
+        {
+          "id": "capacidade",
+          "rotulo": "Capacidade",
+          "tipo": "numero",
+          "frase": "de {v}",
+          "sep": " ",
+          "sufixo": " L",
+          "ajuda": "Geladeira, freezer, forno, micro-ondas (litros)"
+        },
+        {
+          "id": "portas",
+          "rotulo": "Portas",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "opcoes": [
+            "uma porta",
+            "duas portas",
+            "três portas",
+            "side by side",
+            "French door"
+          ]
         },
         {
           "id": "cor",
@@ -6300,8 +6365,7 @@
           "opcoes": [
             "110 V",
             "220 V",
-            "bivolt",
-            "a gás"
+            "bivolt"
           ],
           "frase": "{v}",
           "sep": ", "
@@ -6897,7 +6961,11 @@
       ],
       "ordem_frase": [
         "aparelho",
+        "gas",
         "marca",
+        "capacidade",
+        "portas",
+        "modelo",
         "cor",
         "voltagem",
         "estado",
@@ -8974,6 +9042,35 @@
           "sep": " "
         },
         {
+          "id": "capacidade",
+          "rotulo": "Capacidade (boiler)",
+          "tipo": "numero",
+          "frase": "de {v}",
+          "sep": " ",
+          "sufixo": " L",
+          "esconde_se": {
+            "tipo": [
+              "a gás de passagem",
+              "elétrico de passagem"
+            ]
+          }
+        },
+        {
+          "id": "vazao",
+          "rotulo": "Vazão",
+          "tipo": "numero",
+          "frase": "de {v}",
+          "sep": " ",
+          "sufixo": " L/min",
+          "esconde_se": {
+            "tipo": [
+              "elétrico de acumulação (boiler)",
+              "solar",
+              "bomba de calor"
+            ]
+          }
+        },
+        {
           "id": "estado",
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
@@ -9100,6 +9197,8 @@
       "ordem_frase": [
         "tipo",
         "marca",
+        "capacidade",
+        "vazao",
         "estado",
         "funcionamento",
         "temperatura",
@@ -9328,6 +9427,26 @@
       ],
       "campos": [
         {
+          "id": "tipo",
+          "rotulo": "Medidor de",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": " ",
+          "opcoes": [
+            "hidrômetro (água)",
+            "medidor de energia",
+            "medidor de gás"
+          ]
+        },
+        {
+          "id": "numero",
+          "rotulo": "Número do medidor",
+          "tipo": "texto",
+          "frase": "nº {v}",
+          "sep": ", ",
+          "ajuda": "Número gravado no medidor ou na conta"
+        },
+        {
           "id": "situacao",
           "rotulo": "Situação",
           "tipo": "escolha",
@@ -9336,15 +9455,35 @@
             "desligado"
           ],
           "frase": "{v}",
-          "sep": " "
+          "sep": ", "
         },
         {
           "id": "leitura",
           "rotulo": "Última leitura",
           "tipo": "texto",
-          "frase": "última leitura {v}",
+          "frase": "última leitura {v} {unidade}",
           "sep": ", ",
-          "ajuda": "Fotografe o visor do medidor"
+          "ajuda": "Fotografe o visor do medidor",
+          "embute": [
+            "unidade"
+          ]
+        },
+        {
+          "id": "unidade",
+          "rotulo": "Unidade da leitura",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": " ",
+          "opcoes": [
+            {
+              "valor": "m³",
+              "embutido": "m³"
+            },
+            {
+              "valor": "kWh",
+              "embutido": "kWh"
+            }
+          ]
         },
         {
           "id": "estado",
@@ -9448,8 +9587,11 @@
         }
       ],
       "ordem_frase": [
+        "tipo",
+        "numero",
         "situacao",
         "leitura",
+        "unidade",
         "estado",
         "defeitos",
         "observacao"
@@ -9523,7 +9665,8 @@
           ],
           "frase": "{v}",
           "sep": ", ",
-          "alerta": "chave ou controle não funciona"
+          "alerta": "chave ou controle não funciona",
+          "legado": true
         },
         {
           "id": "observacao",

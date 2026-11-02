@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../dominio/componentes.dart';
+import '../dominio/marcas.dart';
 import '../tema.dart';
 import 'ui.dart';
 
@@ -35,6 +36,86 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
   late String _completude = widget.inicial?.completude ?? '';
   late String _funcionamento = widget.inicial?.funcionamentoEfetivo ?? '';
   late String _lampada = widget.inicial?.lampada ?? '';
+  late int _lampadas = widget.inicial?.lampadas ?? 0;
+  late int _queimadas = widget.inicial?.queimadas ?? 0;
+  late String _tipo = widget.inicial?.tipo ?? '';
+  late String _marca = widget.inicial?.marca ?? '';
+  bool _todasMarcas = false;
+
+  PerfilPeca get _perfil => perfilDaPeca(_nome);
+
+  /// Total de lâmpadas da linha (por peça × peças); 0 = não informado.
+  int get _totalLampadas => _lampadas * _qtd;
+
+  Future<void> _digitarLivre(String titulo, String dica, ValueChanged<String> usar) async {
+    final c = TextEditingController();
+    final v = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(titulo),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(hintText: dica),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Usar')),
+        ],
+      ),
+    );
+    c.dispose();
+    if (v != null && v.isNotEmpty) setState(() => usar(v));
+  }
+
+  Widget _contador(String rotulo, int valor, ValueChanged<int> mudar, {int max = 99}) => Row(
+        children: [
+          Expanded(child: Text(rotulo, style: const TextStyle(fontWeight: FontWeight.w600))),
+          IconButton(onPressed: valor > 0 ? () => setState(() => mudar(valor - 1)) : null, icon: const Icon(Icons.remove_rounded)),
+          SizedBox(
+            width: 34,
+            child: Text(valor == 0 ? '–' : '$valor',
+                textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          ),
+          IconButton(onPressed: valor < max ? () => setState(() => mudar(valor + 1)) : null, icon: const Icon(Icons.add_rounded)),
+        ],
+      );
+
+  List<Widget> _blocoMarca() {
+    final cats = _perfil.marcas;
+    final dic = Marcas.instancia;
+    if (cats.isEmpty) return const [];
+    final lista = dic == null ? const <String>[] : dic.sugerir(cats, '', limite: _todasMarcas ? 400 : 8);
+    return [
+      const Rotulo('Marca (opcional, só a visível)'),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final m in {...lista, if (_marca.isNotEmpty) _marca})
+            ChoiceChip(
+              label: Text(m),
+              selected: m == _marca,
+              showCheckmark: false,
+              onSelected: (_) => setState(() => _marca = m == _marca ? '' : m),
+            ),
+          if (dic != null && !_todasMarcas && lista.length >= 8)
+            ActionChip(
+              avatar: const Icon(Icons.expand_more_rounded, size: 16),
+              label: const Text('Mais marcas'),
+              onPressed: () => setState(() => _todasMarcas = true),
+            ),
+          ActionChip(
+            avatar: const Icon(Icons.edit_rounded, size: 16),
+            label: const Text('Digitar'),
+            onPressed: () => _digitarLivre('Marca', 'Ex.: Deca', (v) => _marca = v),
+          ),
+        ],
+      ),
+      const SizedBox(height: 14),
+    ];
+  }
   late final _obs = TextEditingController(text: widget.inicial?.obs ?? '');
   late List<ExcecaoComponente> _excecoes = [...?widget.inicial?.excecoes];
 
@@ -204,7 +285,10 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                         label: Text(o),
                         selected: o == _nome,
                         showCheckmark: false,
-                        onSelected: (_) => setState(() => _nome = o),
+                        onSelected: (_) => setState(() {
+                          _nome = o;
+                          if (_tipo.isNotEmpty && !_perfil.tipos.contains(_tipo)) _tipo = '';
+                        }),
                       ),
                     ActionChip(
                       avatar: const Icon(Icons.add, size: 16),
@@ -215,9 +299,26 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                 ),
               ],
               const SizedBox(height: 14),
-              const Rotulo('Material'),
-              _chips(materiaisDaPeca(_nome), _material, (v) => setState(() => _material = v)),
-              const SizedBox(height: 14),
+              if (_perfil.tipos.isNotEmpty) ...[
+                Rotulo(_perfil.rotuloTipo),
+                _chips({..._perfil.tipos, if (_tipo.isNotEmpty) _tipo}.toList(), _tipo, (v) => setState(() => _tipo = v)),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => _digitarLivre(_perfil.rotuloTipo, 'Outro tipo', (v) => _tipo = v),
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('Outro tipo'),
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
+              if (materiaisDaPeca(_nome).isNotEmpty) ...[
+                const Rotulo('Material'),
+                _chips({...materiaisDaPeca(_nome), if (_material.isNotEmpty) _material}.toList(), _material,
+                    (v) => setState(() => _material = v)),
+                const SizedBox(height: 14),
+              ],
+              ..._blocoMarca(),
               // Um chip por grupo; tocar de novo desmarca. Negativos em vermelho.
               const Rotulo('Conservação'),
               _chips(
@@ -233,21 +334,36 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                 const Rotulo('Lâmpada'),
                 _chips(tiposLampada, _lampada, (v) => setState(() {
                   _lampada = v;
-                  if (v == semLampada) _funcionamento = '';
+                  if (v == semLampada) {
+                    _funcionamento = '';
+                    _lampadas = 0;
+                    _queimadas = 0;
+                  }
                 })),
+                if (_lampada != semLampada) ...[
+                  const SizedBox(height: 6),
+                  _contador(_qtd > 1 ? 'Lâmpadas em cada peça' : 'Quantas lâmpadas', _lampadas, (v) {
+                    _lampadas = v;
+                    if (_totalLampadas > 0 && _queimadas > _totalLampadas) _queimadas = _totalLampadas;
+                  }),
+                  _contador('Queimadas (opcional)', _queimadas, (v) => _queimadas = v,
+                      max: _totalLampadas > 0 ? _totalLampadas : 99),
+                ],
                 const SizedBox(height: 14),
               ],
               if (!ehEstruturaFixa(_nome)) ...[
-              const Rotulo('Completo? (opcional)'),
-              _chips(
-                completudeComponente,
-                _completude,
-                (v) => setState(() => _completude = v),
-                corNegativa: CoresRenova.pendente,
-              ),
-              const SizedBox(height: 14),
-              // Sem lâmpada não dá para testar.
-              if (_lampada != semLampada) ...[
+              if (_perfil.completo) ...[
+                const Rotulo('Completo? (opcional)'),
+                _chips(
+                  completudeComponente,
+                  _completude,
+                  (v) => setState(() => _completude = v),
+                  corNegativa: CoresRenova.pendente,
+                ),
+                const SizedBox(height: 14),
+              ],
+              // Sem lâmpada não dá para testar; vidro, espelho, assento… não "funcionam".
+              if (_lampada != semLampada && _perfil.funciona) ...[
                 const Rotulo('Funcionamento (opcional)'),
                 _chips(
                   // Gaveta, trilho e porta de armário: se corre/abre bem, não "funcionando".
@@ -306,9 +422,14 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                                 quantidade: _qtd,
                                 material: _material,
                                 estado: _estado,
-                                completude: ehEstruturaFixa(_nome) ? '' : _completude,
-                                funcionamento: ehEstruturaFixa(_nome) || _lampada == semLampada ? '' : _funcionamento,
+                                completude: ehEstruturaFixa(_nome) || !_perfil.completo ? '' : _completude,
+                                funcionamento:
+                                    ehEstruturaFixa(_nome) || _lampada == semLampada || !_perfil.funciona ? '' : _funcionamento,
                                 lampada: ehIluminacao(_nome) ? _lampada : '',
+                                lampadas: ehIluminacao(_nome) && _lampada != semLampada ? _lampadas : 0,
+                                queimadas: ehIluminacao(_nome) && _lampada != semLampada ? _queimadas : 0,
+                                tipo: _tipo,
+                                marca: _marca,
                                 obs: _obs.text.trim(),
                                 excecoes: _excecoes,
                               ),

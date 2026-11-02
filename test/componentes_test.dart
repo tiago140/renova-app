@@ -277,4 +277,58 @@ void main() {
       expect(textoComComponentesTrocados('Texto todo reescrito.', const [a], const []), isNull);
     });
   });
+
+  group('biblioteca de peças (entrega 3)', () {
+    test('vidro tem tipo de vidro, não material geral, e não "funciona"', () {
+      final v = perfilDaPeca('vidro');
+      expect(v.tipos, containsAll(['jateado', 'canelado', 'mini boreal', 'temperado']));
+      expect(materiaisDaPeca('vidro'), isEmpty);
+      expect(v.funciona, isFalse);
+      expect(v.completo, isFalse);
+    });
+
+    test('cada peça com o seu vocabulário e marcas', () {
+      expect(perfilDaPeca('torneira').tipos, contains('monocomando'));
+      expect(perfilDaPeca('sifão').tipos, contains('sanfonado'));
+      expect(perfilDaPeca('assento').funciona, isFalse);
+      expect(perfilDaPeca('cuba').marcas, contains('Louças e cubas'));
+      expect(perfilDaPeca('torneira').marcas, contains('Torneiras e metais sanitários'));
+      expect(perfilDaPeca('fechadura').tipos, contains('tetra'));
+      expect(perfilDaPeca('ducha higiênica').tipos, contains('com registro'));
+      expect(perfilDaPeca('qualquer coisa').tipos, isEmpty);
+      expect(materiaisDaPeca('qualquer coisa'), materiaisComponente);
+    });
+
+    test('tipo e marca entram na frase', () {
+      expect(fraseComponentes(const [Componente(nome: 'vidro', tipo: 'jateado', estado: 'em bom estado')]),
+          'vidro jateado em bom estado');
+      expect(fraseComponentes(const [Componente(nome: 'cuba', material: 'louça', marca: 'Deca', estado: 'em bom estado')]),
+          'cuba de louça Deca em bom estado');
+      expect(tipoConcordado('jateado', 'vidro', 2), 'jateados');
+      expect(tipoConcordado('de mesa', 'torneira', 2), 'de mesa');
+    });
+
+    test('lâmpadas por peça e queimadas', () {
+      expect(
+        fraseComponentes(const [
+          Componente(nome: 'lustre', estado: 'em bom estado', lampada: 'LED', lampadas: 4, queimadas: 1, funcionamento: 'funcionando'),
+        ]),
+        'lustre em bom estado, com quatro lâmpadas de LED, três funcionando e uma queimada',
+      );
+      expect(
+        fraseComponentes(const [
+          Componente(nome: 'plafon', quantidade: 2, estado: 'em bom estado', lampada: 'LED', lampadas: 2, funcionamento: 'funcionando'),
+        ]),
+        'dois plafons em bom estado, com duas lâmpadas de LED cada, funcionando',
+      );
+      final q = defeitosDosComponentes(const [Componente(nome: 'lustre', lampada: 'LED', lampadas: 4, queimadas: 1)]);
+      expect(q.join(' '), contains('lâmpada queimada'));
+    });
+
+    test('tipo, marca e lâmpadas sobrevivem ao JSON', () {
+      const c = Componente(nome: 'lustre', tipo: 'pendente', marca: 'Philips', lampada: 'LED', lampadas: 3, queimadas: 1);
+      final d = Componente.deJson(c.paraJson());
+      expect([d.tipo, d.marca, d.lampadas, d.queimadas], ['pendente', 'Philips', 3, 1]);
+    });
+  });
 }

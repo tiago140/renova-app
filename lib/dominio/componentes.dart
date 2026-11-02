@@ -52,6 +52,16 @@ class Componente {
   /// Só em peça de iluminação ([ehIluminacao]): '' | LED | incandescente | fluorescente compacta |
   /// fluorescente tubular | dicroica | sem lâmpada (Tiago, 02/11/2026: todo ponto de luz diz a lâmpada).
   final String lampada;
+
+  /// Lâmpadas em cada peça (0 = não informado) e quantas estão queimadas, no total (Tiago, 02/11/2026).
+  final int lampadas;
+  final int queimadas;
+
+  /// Tipo próprio da peça ("jateado" no vidro, "monocomando" na torneira, "sanfonado" no sifão).
+  final String tipo;
+
+  /// Marca, só a que está visível na peça ("Deca", "Docol").
+  final String marca;
   final String obs;
 
   /// Problemas particulares de parte das unidades (ver [ExcecaoComponente]).
@@ -65,6 +75,10 @@ class Componente {
     this.completude = '',
     this.funcionamento = '',
     this.lampada = '',
+    this.lampadas = 0,
+    this.queimadas = 0,
+    this.tipo = '',
+    this.marca = '',
     this.obs = '',
     this.excecoes = const [],
   });
@@ -77,6 +91,10 @@ class Componente {
     completude: '${j['completude'] ?? ''}'.trim(),
     funcionamento: '${j['funcionamento'] ?? ''}'.trim(),
     lampada: '${j['lampada'] ?? ''}'.trim(),
+    lampadas: ((j['lampadas'] as num?)?.toInt() ?? 0).clamp(0, 99).toInt(),
+    queimadas: ((j['queimadas'] as num?)?.toInt() ?? 0).clamp(0, 999).toInt(),
+    tipo: '${j['tipo'] ?? ''}'.trim(),
+    marca: '${j['marca'] ?? ''}'.trim(),
     obs: '${j['obs'] ?? ''}'.trim(),
     excecoes: [
       for (final e in (j['excecoes'] as List?) ?? const [])
@@ -103,6 +121,10 @@ class Componente {
           completude: completude,
           funcionamento: funcionamentoEfetivo,
           lampada: lampada,
+          lampadas: lampadas,
+          queimadas: queimadas,
+          tipo: tipo,
+          marca: marca,
           obs: obs,
           excecoes: excecoes,
         );
@@ -117,6 +139,10 @@ class Componente {
       if (n.completude.isNotEmpty) 'completude': n.completude,
       if (n.funcionamento.isNotEmpty) 'funcionamento': n.funcionamento,
       if (n.lampada.isNotEmpty) 'lampada': n.lampada,
+      if (n.lampadas > 0) 'lampadas': n.lampadas,
+      if (n.queimadas > 0) 'queimadas': n.queimadas,
+      if (n.tipo.isNotEmpty) 'tipo': n.tipo,
+      if (n.marca.isNotEmpty) 'marca': n.marca,
       if (n.obs.isNotEmpty) 'obs': n.obs,
       if (n.excecoes.isNotEmpty) 'excecoes': [for (final e in n.excecoes) e.paraJson()],
     };
@@ -130,6 +156,10 @@ class Componente {
     String? completude,
     String? funcionamento,
     String? lampada,
+    int? lampadas,
+    int? queimadas,
+    String? tipo,
+    String? marca,
     String? obs,
     List<ExcecaoComponente>? excecoes,
   }) {
@@ -142,6 +172,10 @@ class Componente {
       completude: completude ?? n.completude,
       funcionamento: funcionamento ?? n.funcionamento,
       lampada: lampada ?? n.lampada,
+      lampadas: lampadas ?? n.lampadas,
+      queimadas: queimadas ?? n.queimadas,
+      tipo: tipo ?? n.tipo,
+      marca: marca ?? n.marca,
       obs: obs ?? n.obs,
       excecoes: excecoes ?? n.excecoes,
     ).normalizado;
@@ -149,6 +183,7 @@ class Componente {
 
   bool get temDefeito =>
       excecoes.isNotEmpty ||
+      queimadas > 0 ||
       estadosComDefeito.contains(conservacao) ||
       estadosComDefeito.contains(completude) ||
       estadosComDefeito.contains(funcionamentoEfetivo);
@@ -170,7 +205,11 @@ class Componente {
   /// "2 tomadas · plástico · em bom estado · completas · funcionando"
   String get resumo => [
     '$quantidade ${quantidade > 1 ? pluralizar(nome) : nome}',
+    if (tipo.isNotEmpty) tipo,
     if (material.isNotEmpty) material,
+    if (marca.isNotEmpty) marca,
+    if (lampadas > 0) '$lampadas lâmp./peça',
+    if (queimadas > 0) '$queimadas queimada${queimadas > 1 ? 's' : ''}',
     ...qualificadores(),
     if (excecoes.isNotEmpty) (quantidade == 1 ? concordarProblema(excecoes.first.problema, nome, 1) : 'sendo ${fraseExcecoes(this)}'),
     if (obs.isNotEmpty) obs,
@@ -246,6 +285,43 @@ String textoLampada(String tipo, int quantidade) {
   return 'com $l $t';
 }
 
+/// Com a quantidade por peça: "com quatro lâmpadas de LED"; várias peças: "com duas lâmpadas de LED cada".
+String textoLampadas(String tipo, int pecas, int porPeca) {
+  if (porPeca <= 0 || tipo == semLampada) return textoLampada(tipo, pecas);
+  final base = textoLampada(tipo, porPeca); // "com lâmpadas de LED"
+  final n = porExtenso(porPeca, feminino: true);
+  return '${base.replaceFirst('com ', 'com $n ')}${pecas > 1 ? ' cada' : ''}';
+}
+
+/// Funcionamento com lâmpadas queimadas: "três funcionando e uma queimada" (contando as lâmpadas).
+List<String> _funcionamentoComQueimadas(Componente c, int total, String Function(String) q) {
+  final f = c.funcionamentoNaFrase;
+  if (c.queimadas <= 0 || c.lampada == semLampada) return [if (f.isNotEmpty) q(f)];
+  final lampadas = c.lampadas > 0 ? c.lampadas * total : 0;
+  final queimadas = lampadas > 0 ? c.queimadas.clamp(0, lampadas).toInt() : c.queimadas;
+  final boas = lampadas - queimadas;
+  final txtQ = '${porExtenso(queimadas, feminino: true)} ${queimadas > 1 ? 'queimadas' : 'queimada'}';
+  if (lampadas > 0 && boas <= 0) return [queimadas > 1 ? 'todas queimadas' : 'queimada'];
+  if (lampadas > 0) return ['${porExtenso(boas, feminino: true)} funcionando e $txtQ'];
+  return [if (f.isNotEmpty) q(f), 'com $txtQ'];
+}
+
+/// Tipo concordado com a peça: "vidros jateados", "fechadura tetra"; expressões ficam como estão.
+String tipoConcordado(String tipo, String nome, int quantidade) {
+  final t = tipo.trim();
+  if (t.contains(' ') || t.isEmpty) return t;
+  var r = t;
+  if (_feminino(nome) && r.endsWith('o')) r = '${r.substring(0, r.length - 1)}a';
+  if (quantidade > 1) {
+    if (RegExp(r'[aeiouáéíóú]$').hasMatch(r)) {
+      r = '${r}s';
+    } else if (r.endsWith('r')) {
+      r = '${r}es';
+    }
+  }
+  return r;
+}
+
 /// Batente e guarnição são estrutura fixa: não "funcionam" nem "estão completos";
 /// descrevem-se por material e conservação, e podem seguir o padrão da porta.
 const padraoDaPorta = 'no mesmo padrão da porta';
@@ -257,10 +333,123 @@ bool ehEstruturaFixa(String nome) {
 
 const materiaisEstrutura = ['madeira', 'MDF', 'metal', 'alumínio', 'PVC'];
 
+/// O que cada peça pede na folha (Tiago, 02/11/2026: "cada item com a sua especificidade" —
+/// vidro tem tipo de vidro, não "plástico/louça"; vidro não "funciona" nem está "completo").
+class PerfilPeca {
+  final String rotuloTipo;
+  final List<String> tipos;
+
+  /// Materiais próprios; null = a lista geral; vazia = sem campo de material.
+  final List<String>? materiais;
+
+  /// Categorias do dicionário de marcas (vazia = sem marca).
+  final List<String> marcas;
+  final bool completo;
+  final bool funciona;
+
+  const PerfilPeca({
+    this.rotuloTipo = 'Tipo',
+    this.tipos = const [],
+    this.materiais,
+    this.marcas = const [],
+    this.completo = true,
+    this.funciona = true,
+  });
+}
+
+const _metais = ['Torneiras e metais sanitários'];
+const _loucas = ['Louças e cubas'];
+const _eletrica = ['Elétrica e iluminação técnica'];
+const _ferragens = ['Fechaduras e ferragens'];
+const _materiaisMetal = ['metal cromado', 'inox', 'latão', 'alumínio', 'plástico'];
+
+const _perfis = <(List<String>, PerfilPeca)>[
+  (['vidro'], PerfilPeca(rotuloTipo: 'Tipo de vidro', tipos: [
+    'incolor', 'liso', 'fosco', 'jateado', 'canelado', 'mini boreal', 'fumê', 'bronze', 'verde', 'espelhado', //
+    'temperado', 'laminado', 'aramado', 'com película',
+  ], materiais: [], marcas: ['Portas, janelas e vidros'], completo: false, funciona: false)),
+  (['espelho', 'espelheira'], PerfilPeca(tipos: ['bisotado', 'lapidado', 'com moldura', 'sem moldura', 'com iluminação', 'com armário'],
+      materiais: [], completo: false, funciona: false)),
+  (['fechadura'], PerfilPeca(tipos: ['de cilindro', 'tetra', 'digital', 'eletrônica', 'de sobrepor', 'tipo bico de papagaio', 'tipo tranqueta', 'com trava auxiliar'],
+      materiais: ['metal', 'inox', 'latão', 'cromado', 'alumínio'], marcas: _ferragens)),
+  (['maçaneta', 'macaneta'], PerfilPeca(tipos: ['tipo alavanca', 'tipo bola', 'com roseta', 'com espelho'],
+      materiais: ['metal', 'inox', 'latão', 'cromado', 'alumínio'], marcas: _ferragens)),
+  (['trinco', 'tranca', 'ferrolho', 'fecho'], PerfilPeca(tipos: ['de embutir', 'de sobrepor', 'tipo fecho concha', 'tipo cremona'],
+      materiais: ['metal', 'inox', 'alumínio', 'latão'], marcas: _ferragens)),
+  (['torneira', 'misturador'], PerfilPeca(tipos: ['de mesa', 'de parede', 'monocomando', 'com misturador', 'gourmet', 'com arejador', 'de jardim', 'elétrica', 'com sensor', 'de bica alta'],
+      materiais: _materiaisMetal, marcas: _metais)),
+  (['registro'], PerfilPeca(tipos: ['de gaveta', 'de pressão', 'monocomando', 'de esfera'], materiais: _materiaisMetal, marcas: _metais)),
+  (['ducha higiênica', 'ducha higienica'], PerfilPeca(tipos: ['com registro', 'com gatilho', 'com mangueira flexível'],
+      materiais: ['metal cromado', 'plástico', 'inox'], marcas: _metais)),
+  (['chuveiro', 'ducha'], PerfilPeca(tipos: ['elétrico', 'a gás', 'de teto', 'de parede', 'com desviador'], materiais: ['plástico', 'metal cromado', 'inox'],
+      marcas: ['Chuveiros e aquecedores'])),
+  (['sifão', 'sifao'], PerfilPeca(tipos: ['sanfonado', 'rígido', 'de copo', 'flexível', 'extensível'],
+      materiais: ['PVC', 'metal cromado', 'inox', 'plástico'], marcas: ['Tubos e conexões', ..._metais], completo: false)),
+  (['flexível', 'flexivel', 'engate'], PerfilPeca(tipos: ['trançado', 'de PVC', 'cromado'], materiais: [], marcas: _metais, completo: false)),
+  (['válvula', 'valvula', 'acionamento', 'caixa acoplada'], PerfilPeca(tipos: ['de descarga (Hydra)', 'de escoamento', 'click', 'americana', 'de pia', 'de duplo acionamento'],
+      materiais: _materiaisMetal, marcas: _metais)),
+  (['assento'], PerfilPeca(tipos: ['comum', 'almofadado', 'com fechamento lento', 'de encaixe', 'infantil'],
+      materiais: ['plástico', 'polipropileno', 'MDF', 'resina', 'madeira'], marcas: _loucas, funciona: false)),
+  (['cuba', 'pia', 'lavatório', 'lavatorio'], PerfilPeca(tipos: ['de embutir', 'de sobrepor', 'de semiencaixe', 'de apoio', 'esculpida', 'dupla'],
+      materiais: ['louça', 'inox', 'granito', 'mármore', 'vidro', 'resina', 'porcelanato'], marcas: _loucas, funciona: false)),
+  (['vaso', 'bacia', 'bidê', 'bide', 'mictório'], PerfilPeca(tipos: ['com caixa acoplada', 'convencional', 'suspenso', 'com válvula'],
+      materiais: ['louça'], marcas: _loucas)),
+  (['tanque'], PerfilPeca(tipos: ['simples', 'duplo', 'com coluna', 'suspenso'], materiais: ['louça', 'inox', 'plástico', 'granito', 'mármore sintético'], marcas: _loucas, funciona: false)),
+  (['puxador'], PerfilPeca(tipos: ['tipo alça', 'tipo concha', 'tipo botão', 'de perfil', 'cava', 'tipo ponto'],
+      materiais: ['inox', 'alumínio', 'metal', 'cromado', 'madeira', 'plástico', 'latão'], marcas: [..._ferragens, 'Móveis e planejados'], funciona: false)),
+  (['dobradiça', 'dobradica'], PerfilPeca(tipos: ['comum', 'com amortecedor', 'de pressão', 'invisível'], materiais: ['metal', 'inox', 'latão'], marcas: _ferragens)),
+  (['corrediça', 'corredica'], PerfilPeca(tipos: ['telescópica', 'oculta', 'com amortecedor', 'comum'], materiais: ['metal', 'nylon'], marcas: _ferragens)),
+  (['tomada'], PerfilPeca(tipos: ['10 A', '20 A', 'dupla', 'tripla', 'com USB', 'de TV', 'de rede', 'de telefone'],
+      materiais: ['plástico'], marcas: _eletrica)),
+  (['interruptor'], PerfilPeca(tipos: ['simples', 'duplo', 'triplo', 'paralelo', 'com tomada', 'dimmer', 'touch', 'com campainha'],
+      materiais: ['plástico'], marcas: _eletrica)),
+  (['porta-toalha', 'porta toalha', 'toalheiro'], PerfilPeca(tipos: ['de barra', 'de argola', 'de gancho', 'aquecido', 'de bancada'],
+      materiais: _materiaisMetal, marcas: _metais, completo: true, funciona: false)),
+  (['porta-papel', 'porta papel', 'papeleira'], PerfilPeca(tipos: ['de parede', 'com tampa', 'de rolo', 'de chão'],
+      materiais: [..._materiaisMetal, 'louça'], marcas: _metais, funciona: false)),
+  (['saboneteira', 'porta-shampoo', 'porta shampoo', 'cabide', 'gancho', 'porta-escova', 'cesto', 'barra de apoio'],
+      PerfilPeca(tipos: ['de parede', 'de canto', 'de embutir', 'de ventosa'], materiais: [..._materiaisMetal, 'louça', 'vidro'], marcas: _metais, funciona: false)),
+  (['ralo'], PerfilPeca(tipos: ['comum', 'linear', 'oculto', 'sifonado', 'seco', 'com grelha de inox', 'abre e fecha'],
+      materiais: ['PVC', 'inox', 'metal cromado', 'alumínio'], marcas: ['Tubos e conexões'], completo: false)),
+  (['tela'], PerfilPeca(tipos: ['mosquiteira', 'de proteção', 'retrátil', 'fixa'], materiais: ['nylon', 'fibra de vidro', 'alumínio', 'metal'], funciona: false)),
+  (['grade'], PerfilPeca(tipos: ['fixa', 'de abrir', 'de correr'], materiais: ['ferro', 'alumínio', 'metal'], funciona: false)),
+  (['trilho', 'roldana'], PerfilPeca(materiais: ['alumínio', 'nylon', 'metal', 'inox'])),
+  (['persiana', 'cortina'], PerfilPeca(tipos: ['horizontal', 'vertical', 'rolô', 'romana', 'double vision', 'blackout'],
+      materiais: ['tecido', 'PVC', 'alumínio', 'madeira', 'bambu'], marcas: ['Cortinas e persianas'])),
+  (['lâmpada', 'lampada'], PerfilPeca(tipos: ['LED', 'incandescente', 'fluorescente compacta', 'fluorescente tubular', 'dicroica', 'halógena'],
+      materiais: [], marcas: ['Iluminação e lâmpadas'], completo: false)),
+  (['campainha', 'interfone', 'porteiro'], PerfilPeca(tipos: ['com fio', 'sem fio', 'com vídeo'], materiais: ['plástico'], marcas: ['Segurança e comunicação'])),
+  (['quadro de disjuntores', 'quadro de luz', 'disjuntor'], PerfilPeca(tipos: ['de embutir', 'de sobrepor'], materiais: ['metal', 'plástico'], marcas: _eletrica)),
+  (['controle'], PerfilPeca(materiais: [], completo: false)),
+  (['chave'], PerfilPeca(tipos: ['tetra', 'simples', 'de cilindro', 'tag', 'cartão', 'controle de portão'], materiais: [], marcas: _ferragens, completo: false)),
+];
+
+/// Perfil da peça pelo nome (o mais específico primeiro); peça desconhecida usa o geral.
+PerfilPeca perfilDaPeca(String nome) {
+  final n = nome.trim().toLowerCase();
+  if (n.isEmpty) return const PerfilPeca();
+  if (ehIluminacao(n)) {
+    return const PerfilPeca(
+      tipos: ['de embutir', 'de sobrepor', 'pendente', 'de trilho', 'de parede'],
+      materiais: ['plástico', 'acrílico', 'vidro', 'metal', 'alumínio', 'madeira', 'cristal', 'gesso', 'tecido'],
+      marcas: ['Iluminação e lâmpadas'],
+      completo: false,
+    );
+  }
+  for (final (chaves, perfil) in _perfis) {
+    if (chaves.any((c) => n.startsWith(c))) return perfil;
+  }
+  for (final (chaves, perfil) in _perfis) {
+    if (chaves.any((c) => RegExp('(^|\\s)${RegExp.escape(c)}').hasMatch(n))) return perfil;
+  }
+  return const PerfilPeca();
+}
+
 List<String> conservacoesPara(String nome) =>
     ehEstruturaFixa(nome) ? [padraoDaPorta, ...conservacaoComponente] : conservacaoComponente;
 
-List<String> materiaisDaPeca(String nome) => ehEstruturaFixa(nome) ? materiaisEstrutura : materiaisComponente;
+List<String> materiaisDaPeca(String nome) =>
+    ehEstruturaFixa(nome) ? materiaisEstrutura : (perfilDaPeca(nome).materiais ?? materiaisComponente);
 
 /// Dreno, ralo e sifão: o que importa é se vaza ou entope.
 const funcionamentoEscoando = ['sem vazamento', 'vazando', 'entupido'];
@@ -294,7 +483,11 @@ List<String> problemasComuns(String nome) {
   if (tem(['fechadura', 'maçaneta', 'trinco', 'tranca'])) return ['solta', 'emperrada', 'sem chave', 'com ferrugem'];
   if (tem(['puxador', 'dobradiça', 'corrediça'])) return ['solto', 'quebrado', 'com ferrugem', 'faltando'];
   if (tem(['prateleira', 'nicho'])) return ['empenada', 'sem suporte', 'com marca de umidade', 'lascada'];
-  if (tem(['vidro'])) return ['trincado', 'riscado', 'quebrado', 'com mancha'];
+  if (tem(['vidro', 'espelho'])) return ['trincado', 'riscado', 'quebrado', 'com mancha', 'com película descolando'];
+  if (tem(['assento'])) return ['solto', 'quebrado', 'com dobradiça quebrada', 'manchado'];
+  if (tem(['cuba', 'vaso', 'bacia', 'tanque'])) return ['trincado', 'lascado', 'manchado', 'solto', 'com rejunte faltando'];
+  if (tem(['ralo'])) return ['entupido', 'sem grelha', 'com mau cheiro', 'com ferrugem'];
+  if (tem(['porta-toalha', 'toalheiro', 'porta-papel', 'saboneteira', 'cabide'])) return ['solto', 'torto', 'com ferrugem', 'faltando'];
   return ['quebrado', 'solto', 'faltando', 'com mancha', 'com ferrugem', 'sem funcionar'];
 }
 
@@ -305,7 +498,7 @@ List<String> problemasComuns(String nome) {
 const _camposDeComponentes = {'componentes', 'acessorios', 'luminarias', 'lampadas', 'compartimentos', 'pecas'};
 
 bool ehCampoDeComponentes(Ficha ficha, Campo c) =>
-    c.tipo == TipoCampo.contagem && (_camposDeComponentes.contains(c.id) || ficha.id == 'acessorios_banheiro');
+    c.tipo == TipoCampo.contagem && (_camposDeComponentes.contains(c.id) || ficha.id == 'acessorios_banheiro' || ficha.id == 'chaves');
 
 /// Contagem antiga (feita antes de as peças terem estado) continua visível e editável.
 bool temContagemAntiga(Campo c, Map<String, Object?> respostas) {
@@ -368,7 +561,7 @@ List<Componente> agrupar(List<Componente> lista) {
   final mapa = <String, Componente>{};
   for (final bruto in lista) {
     final c = bruto.normalizado;
-    final k = '${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.lampada}|${c.obs}|'
+    final k = '${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.lampada}|${c.lampadas}|${c.queimadas}|${c.tipo}|${c.marca}|${c.obs}|'
         '${c.excecoes.map((e) => e.chave).join(',')}';
     final atual = mapa[k];
     mapa[k] = atual == null ? c : atual.copiar(quantidade: atual.quantidade + c.quantidade);
@@ -391,7 +584,7 @@ String fraseComponentes(List<Componente> lista) {
   for (final c in _ordenar(agrupar(lista))) {
     mesmos
         .putIfAbsent(
-            '${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.lampada}|${c.obs}|'
+            '${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.lampada}|${c.lampadas}|${c.queimadas}|${c.tipo}|${c.marca}|${c.obs}|'
             '${c.excecoes.map((e) => e.chave).join(',')}',
             () => [])
         .add(c);
@@ -407,7 +600,7 @@ String fraseComponentes(List<Componente> lista) {
     }
     for (final c in m) {
       // Com exceções o componente sai sozinho: a(s) peça(s) ruim(ns) viram frase própria.
-      final k = '${_familia(c.nome)}|${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.lampada}|${c.obs}|'
+      final k = '${_familia(c.nome)}|${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.lampada}|${c.lampadas}|${c.queimadas}|${c.tipo}|${c.marca}|${c.obs}|'
           '${c.excecoes.isEmpty ? '' : '${c.nome}|${c.excecoes.map((e) => e.chave).join(',')}'}';
       if (!grupos.containsKey(k)) {
         posGrupo[k] = partes.length;
@@ -519,16 +712,19 @@ String _fraseGrupo(List<Componente> g) {
   final soLampadas = g.every((x) => x.nome.toLowerCase().startsWith('lâmpada'));
   String q(String v) => _concordarEstado(v, soLampadas ? 'lâmpada' : nomeConcorda, total);
   // Material logo depois do nome: "puxador de inox completo", "duas tomadas de plástico completas".
+  // Tipo colado ao nome ("vidro jateado", "torneira monocomando"), marca depois do material ("cuba de louça Deca").
   final antes = <String>[
     juntarLista([for (final x in g) g.length == 1 ? _qtdNome(x.quantidade, x.nome) : quantificar(x.quantidade, x.nome)]),
+    if (c.tipo.isNotEmpty) tipoConcordado(c.tipo, nomeConcorda, total),
     if (c.material.isNotEmpty) _material(c.material, nomeConcorda, total),
+    if (c.marca.isNotEmpty) c.marca,
     if (c.completude == 'completo') q('completo'),
     if (c.conservacao.isNotEmpty) q(c.conservacao),
   ];
   final depois = <String>[
     if (c.completude.isNotEmpty && c.completude != 'completo') q(c.completude),
-    if (c.lampada.isNotEmpty) textoLampada(c.lampada, total),
-    if (c.funcionamentoNaFrase.isNotEmpty) q(c.funcionamentoNaFrase),
+    if (c.lampada.isNotEmpty) textoLampadas(c.lampada, total, c.lampadas),
+    ..._funcionamentoComQueimadas(c, total, q),
   ];
   // Sem nenhum qualificador antes, o primeiro vem sem vírgula: "uma lâmpada que não acende".
   final inicio = antes.length == 1 && depois.isNotEmpty ? '${antes.first} ${depois.removeAt(0)}' : antes.join(' ');
@@ -606,6 +802,8 @@ List<String> defeitosDosComponentes(List<Componente> lista) => [
     for (final e in c.excecoes)
       '${e.quantidade > 1 ? '${e.quantidade} ' : ''}${e.quantidade > 1 ? pluralizar(c.nome) : c.nome} '
           '${concordarProblema(e.problema, c.nome, e.quantidade)}',
+    if (c.queimadas > 0)
+      '${c.queimadas > 1 ? '${c.queimadas} lâmpadas queimadas' : 'lâmpada queimada'} (${c.quantidade > 1 ? pluralizar(c.nome) : c.nome})',
   ],
 ];
 

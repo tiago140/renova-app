@@ -203,7 +203,8 @@ class FichaCampos extends StatelessWidget {
           numero: c.tipo == TipoCampo.numero,
           sufixo: c.unidade,
           sugerir: c.id == 'marca' && Marcas.instancia != null && categoriasDoItem(ficha.id, nomeItem) != null
-              ? (t) => Marcas.instancia!.sugerir(categoriasDoItem(ficha.id, nomeItem)!, t)
+              ? (t, limite) => Marcas.instancia!.sugerir(categoriasDoItem(ficha.id, nomeItem)!, t,
+                  limite: limite, destaques: destaquesDaFicha[ficha.id] ?? const [])
               : null,
           aoMudar: (t) => _definir(c.id, c.tipo == TipoCampo.numero ? num.tryParse(t.replaceAll(',', '.')) : t.trim()),
         );
@@ -459,7 +460,7 @@ class _CampoTexto extends StatefulWidget {
   final ValueChanged<String> aoMudar;
 
   /// Sugestões enquanto digita (marcas do dicionário); o vistoriador toca para usar.
-  final List<String> Function(String digitado)? sugerir;
+  final List<String> Function(String digitado, int limite)? sugerir;
 
   const _CampoTexto({super.key, required this.inicial, required this.numero, this.sufixo, required this.aoMudar, this.sugerir});
 
@@ -469,6 +470,9 @@ class _CampoTexto extends StatefulWidget {
 
 class _CampoTextoState extends State<_CampoTexto> {
   late final _c = TextEditingController(text: widget.inicial);
+
+  /// "Mais marcas": a lista toda da categoria, não só os destaques.
+  bool _todas = false;
 
   @override
   void dispose() {
@@ -493,7 +497,7 @@ class _CampoTextoState extends State<_CampoTexto> {
         widget.aoMudar(t);
       },
     );
-    final sugestoes = widget.sugerir?.call(_c.text) ?? const <String>[];
+    final sugestoes = widget.sugerir?.call(_c.text, _todas ? 400 : 8) ?? const <String>[];
     final jaEscolhida = sugestoes.length == 1 && sugestoes.first.toLowerCase() == _c.text.trim().toLowerCase();
     if (sugestoes.isEmpty || jaEscolhida) return campo;
     return Column(
@@ -510,6 +514,13 @@ class _CampoTextoState extends State<_CampoTexto> {
                 visualDensity: VisualDensity.compact,
                 label: Text(m, style: const TextStyle(fontSize: 12)),
                 onPressed: () => _usar(m),
+              ),
+            if (!_todas && sugestoes.length >= 8)
+              ActionChip(
+                visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.expand_more_rounded, size: 16),
+                label: const Text('Mais marcas', style: TextStyle(fontSize: 12)),
+                onPressed: () => setState(() => _todas = true),
               ),
           ],
         ),
