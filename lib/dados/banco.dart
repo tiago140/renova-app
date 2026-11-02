@@ -25,7 +25,7 @@ class Banco implements RegistroFotos {
     caminho ??= p.join(await getDatabasesPath(), 'renova_vistoria.db');
     final db = await openDatabase(
       caminho,
-      version: 13,
+      version: 14,
       onCreate: (db, _) async {
         await _criarV1(db);
         await _migrarV2(db);
@@ -40,6 +40,7 @@ class Banco implements RegistroFotos {
         await _migrarV11(db);
         await _migrarV12(db);
         await _migrarV13(db);
+        await _migrarV14(db);
       },
       onUpgrade: (db, de, _) async {
         if (de < 2) await _migrarV2(db);
@@ -54,6 +55,7 @@ class Banco implements RegistroFotos {
         if (de < 11) await _migrarV11(db);
         if (de < 12) await _migrarV12(db);
         if (de < 13) await _migrarV13(db);
+        if (de < 14) await _migrarV14(db);
       },
     );
     return Banco._(db);
@@ -320,6 +322,18 @@ class Banco implements RegistroFotos {
     }
   }
 
+  /// v14: garantia da locação (da agenda ou escolhida no app).
+  static Future<void> _migrarV14(Database db) async {
+    final colunas = {for (final c in await db.rawQuery('PRAGMA table_info(vistoria)')) c['name']};
+    if (colunas.isNotEmpty && !colunas.contains('garantia')) {
+      await db.execute("ALTER TABLE vistoria ADD COLUMN garantia TEXT NOT NULL DEFAULT ''");
+    }
+  }
+
+  /// Garantia da locação (agenda ou escolha do vistoriador).
+  Future<void> salvarGarantia(String id, String garantia) =>
+      db.update('vistoria', {'garantia': garantia.trim()}, where: 'id = ?', whereArgs: [id]);
+
   // ---------- Vistorias ----------
 
   Future<Vistoria?> vistoriaDaAgenda(String agendaId) async {
@@ -350,6 +364,7 @@ class Banco implements RegistroFotos {
     double? metragem,
     String? origemRemota,
     String? codigoRv,
+    String garantia = '',
     // Vistoria em equipe: o id vem do servidor (o mesmo nos celulares da equipe).
     String? id,
   }) async {
@@ -371,6 +386,7 @@ class Banco implements RegistroFotos {
       'metragem': metragem,
       'origem_remota': origemRemota,
       'codigo_rv': (codigoRv?.isEmpty ?? true) ? null : codigoRv,
+      'garantia': garantia.trim(),
     });
     return vistoria(id);
   }
@@ -489,6 +505,7 @@ class Banco implements RegistroFotos {
       observacoes: (l['observacoes'] as String?) ?? '',
       origemRemota: l['origem_remota'] as String?,
       codigoRv: l['codigo_rv'] as String?,
+      garantia: (l['garantia'] as String?) ?? '',
     );
   }
 

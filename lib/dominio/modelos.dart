@@ -80,6 +80,10 @@ class Vistoria {
   /// Código da vistoria no painel Renova ("RV-2026-00042"), vindo da agenda. Nulo = sem código.
   final String? codigoRv;
 
+  /// Garantia da locação (fianca, titulo, credaluga, garantidora…), da agenda ou escolhida
+  /// no app. Algumas pedem pintura nova em Teto, Paredes, Portas e Janelas. '' = nenhuma.
+  final String garantia;
+
   const Vistoria({
     required this.id,
     required this.endereco,
@@ -107,6 +111,7 @@ class Vistoria {
     this.observacoes = '',
     this.origemRemota,
     this.codigoRv,
+    this.garantia = '',
   });
 
   bool get chavesInformadas => comChaves != null;

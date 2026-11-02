@@ -187,6 +187,10 @@ extension _ItemIa on _AmbienteItemPageState {
       _trocarTexto(texto);
       if (defeitos.isNotEmpty) {
         _respostas = guardarDefeitosIa(_respostas, [for (final d in defeitos) (descricao: d.descricao, reparo: d.reparo)]);
+        // Novo não tem defeito: a Nova achou defeito, então "nova/novo" vira "em bom estado".
+        final regra = semNovoComDefeito(_respostas, temDefeito: true);
+        _respostas = regra.respostas;
+        if (regra.aviso.isNotEmpty) _avisoFicha = regra.aviso;
       }
     });
     _salvar();
@@ -229,7 +233,19 @@ extension _ItemIa on _AmbienteItemPageState {
   void _usarContagem() {
     final novos = [
       for (final c in _contagemIa)
-        Componente(nome: c.componente, quantidade: c.quantidade, material: c.material, estado: c.estado, obs: c.observacao),
+        Componente(
+          nome: c.componente,
+          quantidade: c.quantidade,
+          material: c.material,
+          // Novo não tem defeito: peça "nova" com problema na observação fica "em bom estado".
+          estado: c.estado == 'novo' && c.observacao.isNotEmpty && problemaNaObservacao(c.observacao) ? 'em bom estado' : c.estado,
+          obs: c.observacao,
+          tipo: c.tipo,
+          marca: c.marca,
+          lampada: ehIluminacao(c.componente) && tiposLampada.contains(c.lampada) ? c.lampada : '',
+          lampadas: ehIluminacao(c.componente) ? c.lampadasPorPeca : 0,
+          queimadas: ehIluminacao(c.componente) ? c.queimadas : 0,
+        ),
     ];
     final nomes = {for (final c in novos) c.nome.toLowerCase()};
     _trocarComponentes([

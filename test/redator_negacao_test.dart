@@ -21,4 +21,9 @@ void main() {
     final t = r.corrigir('Porta de madeira, com pintura esmalte com desgastes, em bom estado.').texto;
     expect(t, contains('em bom estado'));
   });
+  test('nomes de peças diferentes juntos concordam no plural', () {
+    expect(r.corrigir('Interruptor e tomada completo.').texto, 'Interruptor e tomada completos.');
+    expect(r.corrigir('Maçaneta e fechadura nova.').texto, 'Maçaneta e fechadura novas.');
+    expect(r.corrigir('Pintura branca e piso novo.').texto, 'Pintura branca e piso novo.');
+  });
 }

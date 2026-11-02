@@ -329,6 +329,31 @@ class _MedidorCardState extends State<_MedidorCard> {
 }
 
 extension _VistoriaGeral on _VistoriaPageState {
+  /// Garantia da locação: vem da agenda; sem agenda (ou para corrigir), o vistoriador escolhe.
+  Future<void> _escolherGarantia(Vistoria v) async {
+    final g = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text('Seguro fiança, Título, Credaluga e Garantidora pedem pintura nova em Teto, Paredes, Portas e Janelas.'),
+          ),
+          for (final (c, n) in opcoesDeGarantia)
+            ListTile(
+              title: Text(n),
+              trailing: c == v.garantia ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.pop(ctx, c),
+            ),
+        ]),
+      ),
+    );
+    if (g == null || g == v.garantia) return;
+    await widget.servicos.banco.salvarGarantia(v.id, g);
+    await _carregar();
+  }
+
   Widget _geral(Vistoria v) {
     final tempo = v.inicio == null ? '—' : Cronometro.formatar(Cronometro(inicio: v.inicio!, fim: v.fim).decorrido());
     Widget linha(IconData icone, String rotulo, String valor) => Padding(
@@ -354,6 +379,16 @@ extension _VistoriaGeral on _VistoriaPageState {
               linha(Icons.play_circle_outline_rounded, 'Início', '${formatarDataHora(v.inicio!)} · $tempo'),
             linha(Icons.person_outline_rounded, 'Vistoriador', v.vistoriador.isEmpty ? '—' : v.vistoriador),
             linha(Icons.apartment_rounded, 'Solicitante', v.solicitante.isEmpty ? '—' : v.solicitante),
+            InkWell(
+              onTap: () => _escolherGarantia(v),
+              child: linha(
+                Icons.verified_user_outlined,
+                'Garantia',
+                v.garantia.isEmpty
+                    ? 'não informada · tocar para escolher'
+                    : '${nomeDaGarantia(v.garantia)}${garantiaPedePinturaNova(v.garantia) ? ' · pintura nova' : ''}',
+              ),
+            ),
             if (v.excecaoLocal || v.temLocal)
               linha(Icons.my_location_rounded, 'Localização',
                   v.excecaoLocal ? 'liberada pelo gestor' : 'raio de ${v.raioMetros} m'),

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:renova_vistoria/dados/snapshot_vistoria.dart';
 import 'package:renova_vistoria/dominio/coerencia.dart';
 import 'package:renova_vistoria/dominio/componentes.dart';
 import 'package:renova_vistoria/dominio/fechamento.dart';
@@ -57,6 +58,12 @@ void main() {
       expect(r.aviso, contains('Novo não tem defeito'));
     });
 
+    test('defeito achado pela Nova também tira o "novo"', () {
+      final r = semNovoComDefeito({'pintura': 'nova'}, temDefeito: true);
+      expect(r.respostas['pintura'], 'em bom estado');
+      expect(semNovoComDefeito({'pintura': 'nova'}).respostas['pintura'], 'nova');
+    });
+
     test('estado novo com defeito vira "em bom estado"; sem defeito fica como está', () {
       expect(semNovoComDefeito({'estado': 'novo', 'defeitos': ['riscos']}).respostas['estado'], 'em bom estado');
       final sem = semNovoComDefeito({'estado': 'novo'});
@@ -90,6 +97,21 @@ void main() {
       expect(piso.visivel(rejunte, {'tipo': 'cerâmica'}), isTrue);
       expect(fichas.comporFrase(piso, {'tipo': 'cerâmica', 'estado': 'em bom estado', 'rejunte': 'em bom estado'}),
           contains('com rejunte em bom estado'));
+    });
+
+    test('conferência final avisa pintura fora da garantia', () {
+      expect(coerenciaDoItem(item('Paredes', {'material': 'alvenaria', 'pintura': 'em bom estado'}), fichas, garantia: 'fianca'),
+          contains('garantia Seguro fiança: a pintura deveria ser nova'));
+      expect(coerenciaDoItem(item('Paredes', {'material': 'alvenaria', 'pintura': 'nova'}), fichas, garantia: 'fianca'), isEmpty);
+      expect(coerenciaDoItem(item('Paredes', {'material': 'alvenaria', 'pintura': 'velha'}), fichas, garantia: 'caucao'), isEmpty);
+      expect(
+        coerenciaDoItem(
+            item('Paredes', {'material': 'alvenaria', 'pintura': 'velha', chavePinturaForaDaGarantia: true}), fichas,
+            garantia: 'fianca'),
+        ['pintura fora da garantia: confirmado que não é nova'],
+      );
+      expect(nomeDaGarantia('caucao'), 'Caução');
+      expect(vistoriaParaSnapshot(<String, Object?>{'id': 'v', 'garantia': ''}), {'id': 'v'});
     });
 
     test('box fixo não tem roldanas', () {

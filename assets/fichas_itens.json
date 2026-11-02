@@ -1205,13 +1205,15 @@
             ]
           },
           "opcoes": [
-            "padronizada",
-            "lisa",
-            "decorada",
-            "amadeirada",
+            "padronizado",
+            "liso",
+            "decorado",
+            "amadeirado",
             "com desenho",
             "tipo metrô"
-          ]
+          ],
+          "concorda": true,
+          "concorda_com": "rev_material"
         },
         {
           "id": "rev_altura",
@@ -1235,7 +1237,7 @@
         {
           "id": "rev_cor",
           "rotulo": "Cor do revestimento",
-          "tipo": "texto",
+          "tipo": "cor",
           "frase": "na cor {v}",
           "sep": " ",
           "esconde_se": {
@@ -1243,7 +1245,7 @@
               "!"
             ]
           },
-          "ajuda": "Ex.: cinza, branca, bege"
+          "paleta": "piso"
         },
         {
           "id": "rev_desenho",
@@ -1261,10 +1263,12 @@
             "com mescla marmorizada",
             "com veios",
             "com textura",
-            "acetinada",
+            "acetinado",
             "brilhante",
-            "fosca"
-          ]
+            "fosco"
+          ],
+          "concorda": true,
+          "concorda_com": "rev_material"
         },
         {
           "id": "rev_estado",
@@ -5340,7 +5344,7 @@
         },
         {
           "id": "estado",
-          "rotulo": "Estado de conservação",
+          "rotulo": "Estado (só sem peças informadas)",
           "tipo": "escolha",
           "opcoes": [
             {
@@ -5359,7 +5363,12 @@
           "sep": ", ",
           "concorda": true,
           "genero": "m",
-          "plural": true
+          "plural": true,
+          "esconde_se": {
+            "_componentes": [
+              "*"
+            ]
+          }
         },
         {
           "id": "defeitos",
@@ -5850,6 +5859,22 @@
           "legado": true
         },
         {
+          "id": "casa_maquinas",
+          "rotulo": "Casa de máquinas",
+          "tipo": "escolha",
+          "frase": "casa de máquinas {v}",
+          "sep": ", ",
+          "concorda": true,
+          "genero": "f",
+          "opcoes": [
+            "novo",
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ],
+          "ajuda": "Estado da casa de máquinas (bomba, filtro, quadro); peça com problema vai no checklist"
+        },
+        {
           "id": "aquecimento",
           "rotulo": "Aquecimento",
           "tipo": "escolha",
@@ -5864,8 +5889,28 @@
             }
           ],
           "frase": "aquecimento {v}",
-          "sep": ", ",
-          "legado": true
+          "sep": ", "
+        },
+        {
+          "id": "aquecimento_estado",
+          "rotulo": "Estado do aquecimento",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "genero": "m",
+          "esconde_se": {
+            "aquecimento": [
+              "sem aquecimento",
+              "!"
+            ]
+          },
+          "opcoes": [
+            "novo",
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ]
         },
         {
           "id": "aquecimento_funciona",
@@ -5877,12 +5922,16 @@
             "sem teste"
           ],
           "frase": "{v}",
-          "sep": " ",
+          "sep": ", ",
           "depende": {
             "aquecimento": "*"
           },
           "alerta": "aquecimento da piscina não funciona",
-          "legado": true
+          "esconde_se": {
+            "aquecimento": [
+              "sem aquecimento"
+            ]
+          }
         },
         {
           "id": "extras",
@@ -6020,7 +6069,9 @@
         "agua",
         "motor_filtro",
         "iluminacao",
+        "casa_maquinas",
         "aquecimento",
+        "aquecimento_estado",
         "aquecimento_funciona",
         "extras",
         "defeitos",
@@ -7365,7 +7416,7 @@
         },
         {
           "id": "estado",
-          "rotulo": "Estado de conservação",
+          "rotulo": "Estado (só sem peças informadas)",
           "tipo": "escolha",
           "opcoes": [
             {
@@ -7384,7 +7435,12 @@
           "sep": ", ",
           "concorda": true,
           "genero": "m",
-          "plural": true
+          "plural": true,
+          "esconde_se": {
+            "_componentes": [
+              "*"
+            ]
+          }
         },
         {
           "id": "higiene",
@@ -7594,7 +7650,7 @@
         },
         {
           "id": "estado",
-          "rotulo": "Estado de conservação",
+          "rotulo": "Estado (só sem peças informadas)",
           "tipo": "escolha",
           "opcoes": [
             {
@@ -7613,7 +7669,12 @@
           "sep": ", ",
           "concorda": true,
           "genero": "m",
-          "plural": true
+          "plural": true,
+          "esconde_se": {
+            "_componentes": [
+              "*"
+            ]
+          }
         },
         {
           "id": "defeitos",
@@ -8073,7 +8134,8 @@
           ],
           "frase": "com {v}",
           "sep": " ",
-          "outro": true
+          "outro": true,
+          "legado": true
         },
         {
           "id": "estado",
@@ -8120,7 +8182,8 @@
           "frase_singular": "{v} que não acende",
           "unidade": "lâmpada",
           "genero": "f",
-          "alerta": "trocar a lâmpada"
+          "alerta": "trocar a lâmpada",
+          "legado": true
         },
         {
           "id": "defeitos",
@@ -8211,6 +8274,7 @@
         "observacao"
       ],
       "dicas": [
+        "Lâmpadas: em cada peça (tipo, quantas por peça e queimadas), não em campo separado.",
         "Acenda cada ponto de luz e conte as lâmpadas que não acendem (o reparo é 'Trocar a lâmpada').",
         "LED é o padrão atual; incandescente é amarelada e esquenta; fluorescente tubular aparece em cozinha e garagem."
       ],

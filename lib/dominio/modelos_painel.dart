@@ -36,6 +36,27 @@ class ModelosPainel {
 
   ModelosPainel._(this._itensPadrao, this._opcionaisPadrao, this._ambientes);
 
+  /// Modelo vindo do painel por cima do que o app já tem ([base], o do asset): ambiente
+  /// sem `subitens_por_item`/`checklist_por_item` herda os do app, para um painel com
+  /// formato antigo não apagar os atalhos e o checklist de cada ambiente.
+  factory ModelosPainel.doPainel(String texto, ModelosPainel base) {
+    final m = ModelosPainel.deJson(texto);
+    final ambientes = {
+      for (final e in m._ambientes.entries)
+        e.key: (
+          itens: e.value.itens,
+          subitens: e.value.subitens,
+          opcionais: e.value.opcionais,
+          porItem: e.value.porItem.isNotEmpty ? e.value.porItem : (base._ambientes[e.key]?.porItem ?? const {}),
+          checklist: e.value.checklist.isNotEmpty ? e.value.checklist : (base._ambientes[e.key]?.checklist ?? const {}),
+        ),
+      // Ambiente que o painel não mandou continua valendo.
+      for (final e in base._ambientes.entries)
+        if (!m._ambientes.containsKey(e.key)) e.key: e.value,
+    };
+    return ModelosPainel._(m._itensPadrao, m._opcionaisPadrao, ambientes);
+  }
+
   factory ModelosPainel.deJson(String texto) {
     final j = jsonDecode(texto) as Map<String, dynamic>;
     List<ItemModelo> itens(List<dynamic> l) => [

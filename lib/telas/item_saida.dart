@@ -250,6 +250,40 @@ extension _ItemSaida on _AmbienteItemPageState {
         .ignore();
   }
 
+  /// Peças e área revestida da entrada (a saída guarda a ficha da entrada).
+  bool _temConferencia(Item item) {
+    if (_revistoria) return false;
+    final r = respostasDeJson(item.ficha);
+    return componentesDe(r).isNotEmpty || '${r['rev_onde'] ?? ''}'.trim().isNotEmpty;
+  }
+
+  /// Confere as peças com a entrada; o que mudou vira apontamento no texto da saída.
+  Future<void> _conferirPecas(Item item) async {
+    final r = respostasDeJson(item.ficha);
+    final apont = await showModalBottomSheet<List<String>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => ConferirPecasSheet(nomeItem: item.nome, pecas: componentesDe(r), fichaEntrada: r),
+    );
+    if (apont == null || apont.isEmpty || !mounted || _item?.id != item.id) return;
+    final atual = _descricao.text.trim();
+    final novos = apont.where((a) => !atual.contains(a)).toList();
+    if (novos.isEmpty) return;
+    _atualizar(() {
+      _situacao = 'alterado';
+      _trocarTexto([if (atual.isNotEmpty) atual, ...novos].join(' '));
+    });
+    _salvar();
+  }
+
+  Widget _botaoConferir(Item item) => TextButton.icon(
+        onPressed: () => _conferirPecas(item),
+        style: TextButton.styleFrom(foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
+        icon: const Icon(Icons.fact_check_rounded, size: 17),
+        label: const Text('Conferir peças', style: TextStyle(fontSize: 12.5)),
+      );
+
   /// Saída: sem alteração (um toque) ou com alteração (motivo + reparo).
   Widget _cartaoSaida(Item item) => AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -286,6 +320,7 @@ extension _ItemSaida on _AmbienteItemPageState {
               const SizedBox(width: 6),
               _botaoIa(aoTocar: _copiloto),
               const Spacer(),
+              if (_temConferencia(item)) _botaoConferir(item),
             ]),
           ] else
             Padding(
@@ -303,6 +338,7 @@ extension _ItemSaida on _AmbienteItemPageState {
                       style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
                 ),
                 const SizedBox(width: 6),
+                if (_temConferencia(item)) _botaoConferir(item),
                 _botaoIa(aoTocar: _copiloto),
               ]),
             ),

@@ -216,6 +216,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
           metragem: a.m2,
           origemRemota: a.origem?.paraTexto(),
           codigoRv: a.codigo,
+          garantia: a.garantia,
           // Vistoria em equipe: o mesmo id nos celulares da equipe.
           id: existente == null && a.equipe != null ? a.equipe!.vistoriaId : null,
         );
@@ -232,6 +233,10 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     // Código RV: o painel pode gerar depois que a vistoria já foi criada no celular.
     if (existente != null && a.codigo.isNotEmpty && a.codigo != existente.codigoRv) {
       await banco.salvarCodigoRv(v.id, a.codigo);
+    }
+    // Garantia: o painel pode informar ou trocar depois.
+    if (existente != null && a.garantia.isNotEmpty && a.garantia != existente.garantia) {
+      await banco.salvarGarantia(v.id, a.garantia);
     }
     await widget.aoAbrir(v.id);
   }

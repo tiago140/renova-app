@@ -16,6 +16,7 @@ import '../dados/localizacao.dart';
 import '../dados/rastreio.dart';
 import '../dados/sessao.dart';
 import '../dados/sincronizacao.dart';
+import '../dominio/coerencia.dart';
 import '../dominio/cronometro.dart';
 import '../dominio/modelos.dart';
 import '../dominio/organizacao.dart';
@@ -260,6 +261,7 @@ class _AgendaPageState extends State<AgendaPage> {
       vistoriador: dados.vistoriador,
       latitude: local?.latitude,
       longitude: local?.longitude,
+      garantia: dados.garantia,
     );
     _carregar();
   }
@@ -808,8 +810,9 @@ class _NovaVistoria {
   final String solicitante;
   final String vistoriador;
   final bool usarLocalAtual;
+  final String garantia;
 
-  const _NovaVistoria(this.endereco, this.tipo, this.solicitante, this.vistoriador, this.usarLocalAtual);
+  const _NovaVistoria(this.endereco, this.tipo, this.solicitante, this.vistoriador, this.usarLocalAtual, this.garantia);
 }
 
 /// Enquanto o painel não envia a agenda, a vistoria de teste é criada aqui.
@@ -826,6 +829,7 @@ class _DialogoNovaVistoriaState extends State<_DialogoNovaVistoria> {
   final _vistoriador = TextEditingController();
   var _tipo = TipoVistoria.entrada;
   var _localAtual = true;
+  var _garantia = '';
 
   @override
   void dispose() {
@@ -875,6 +879,21 @@ class _DialogoNovaVistoriaState extends State<_DialogoNovaVistoria> {
             decoration: const InputDecoration(labelText: 'Vistoriador'),
             textCapitalization: TextCapitalization.words,
           ),
+          const SizedBox(height: 10),
+          Align(alignment: Alignment.centerLeft, child: Text('Garantia', style: TextStyle(color: CoresRenova.apagado))),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final (c, n) in opcoesDeGarantia)
+                ChoiceChip(
+                  label: Text(c.isEmpty ? 'Nenhuma' : n),
+                  selected: _garantia == c,
+                  onSelected: (_) => setState(() => _garantia = c),
+                ),
+            ],
+          ),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             value: _localAtual,
@@ -892,7 +911,7 @@ class _DialogoNovaVistoriaState extends State<_DialogoNovaVistoria> {
           if (e.isEmpty) return;
           Navigator.pop(
             context,
-            _NovaVistoria(e, _tipo, _solicitante.text.trim(), _vistoriador.text.trim(), _localAtual),
+            _NovaVistoria(e, _tipo, _solicitante.text.trim(), _vistoriador.text.trim(), _localAtual, _garantia),
           );
         },
         child: const Text('Criar'),

@@ -331,4 +331,11 @@ void main() {
       expect([d.tipo, d.marca, d.lampadas, d.queimadas], ['pendente', 'Philips', 3, 1]);
     });
   });
+
+  test('observação com problema: peça não é nova', () {
+    expect(problemaNaObservacao('solta'), isTrue);
+    expect(problemaNaObservacao('com mancha no canto'), isTrue);
+    expect(problemaNaObservacao('não acende'), isTrue);
+    expect(problemaNaObservacao('ao lado da porta'), isFalse);
+  });
 }

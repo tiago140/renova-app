@@ -38,7 +38,7 @@ class Pendencia {
 /// o texto, nenhum ambiente vazio. Com [fichas], também a coerência das escolhas
 /// (sem estado, "novo" com defeito, ponto de luz sem lâmpada…).
 List<Pendencia> pendencias(List<Ambiente> ambientes, Map<String, List<Item>> itensPorAmbiente,
-    Map<String, List<String?>> marcacoesPorItem, {Fichas? fichas}) {
+    Map<String, List<String?>> marcacoesPorItem, {Fichas? fichas, String garantia = ''}) {
   final lista = <Pendencia>[];
   for (final a in ambientes) {
     final itens = itensPorAmbiente[a.id] ?? const [];
@@ -60,7 +60,7 @@ List<Pendencia> pendencias(List<Ambiente> ambientes, Map<String, List<Item>> ite
         lista.add(Pendencia(a, i, Falta.cantos, '${c.cantosFeitos}/$cantosPorItem'));
       }
       if (fichas != null) {
-        for (final aviso in coerenciaDoItem(i, fichas)) {
+        for (final aviso in coerenciaDoItem(i, fichas, garantia: garantia)) {
           lista.add(Pendencia(a, i, Falta.coerencia, aviso));
         }
       }

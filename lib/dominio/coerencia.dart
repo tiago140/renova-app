@@ -14,7 +14,7 @@ bool _tem(Object? v) =>
 const _camposDeEstado = ['pintura', 'estado', 'estado_material'];
 
 /// Avisos do item (vazio = tudo coerente). Só olha itens com ficha preenchida.
-List<String> coerenciaDoItem(Item item, Fichas fichas) {
+List<String> coerenciaDoItem(Item item, Fichas fichas, {String garantia = ''}) {
   final r = respostasDeJson(item.ficha);
   if (r.isEmpty) return const [];
   final ficha = fichas.fichaPara(item.nome);
@@ -42,6 +42,16 @@ List<String> coerenciaDoItem(Item item, Fichas fichas) {
     avisos.add('marcado como novo, mas tem defeito');
   }
 
+  // Garantia que pede pintura nova (Seguro fiança, Título, Credaluga, Garantidora).
+  if (r[chavePinturaForaDaGarantia] == true) {
+    avisos.add('pintura fora da garantia: confirmado que não é nova');
+  } else if (garantiaPedePinturaNova(garantia) &&
+      fichasDaPinturaNova.contains(ficha.id) &&
+      _tem(r['pintura']) &&
+      r['pintura'] != 'nova') {
+    avisos.add('garantia ${nomeDaGarantia(garantia)}: a pintura deveria ser nova');
+  }
+
   // Ponto de luz sem a lâmpada.
   for (final c in componentesDe(r)) {
     if (ehIluminacao(c.nome) && c.lampada.isEmpty) avisos.add('${c.nome}: falta dizer a lâmpada (ou "sem lâmpada")');
@@ -51,8 +61,10 @@ List<String> coerenciaDoItem(Item item, Fichas fichas) {
 
 /// Novo não tem defeito (Tiago, 02/11/2026): com defeito marcado, pintura "nova" e
 /// estado "novo" viram "em bom estado". Devolve as respostas e o aviso (vazio = nada mudou).
-({Map<String, Object?> respostas, String aviso}) semNovoComDefeito(Map<String, Object?> r) {
-  if (!_tem(r['defeitos'])) return (respostas: r, aviso: '');
+///
+/// [temDefeito]: defeito vindo de fora da ficha (a Nova achou defeitos no item).
+({Map<String, Object?> respostas, String aviso}) semNovoComDefeito(Map<String, Object?> r, {bool temDefeito = false}) {
+  if (!temDefeito && !_tem(r['defeitos'])) return (respostas: r, aviso: '');
   final novo = {...r};
   final mudou = <String>[];
   if (r['pintura'] == 'nova') {
@@ -70,7 +82,7 @@ List<String> coerenciaDoItem(Item item, Fichas fichas) {
 }
 
 /// Garantias em que Teto, Paredes, Portas e Janelas precisam de pintura nova (Tiago, 02/11/2026).
-const _garantiasPinturaNova = {
+const garantiasPinturaNova = {
   'fianca': 'Seguro fiança',
   'titulo': 'Título de capitalização',
   'credaluga': 'Credaluga',
@@ -83,6 +95,23 @@ const fichasDaPinturaNova = {'teto', 'parede', 'porta', 'janela'};
 /// Chave guardada no item quando o vistoriador confirma pintura que não é nova numa garantia que pede nova.
 const chavePinturaForaDaGarantia = '_pintura_fora_da_garantia';
 
-bool garantiaPedePinturaNova(String garantia) => _garantiasPinturaNova.containsKey(garantia.trim().toLowerCase());
+bool garantiaPedePinturaNova(String garantia) => garantiasPinturaNova.containsKey(garantia.trim().toLowerCase());
 
-String nomeDaGarantia(String garantia) => _garantiasPinturaNova[garantia.trim().toLowerCase()] ?? garantia;
+String nomeDaGarantia(String garantia) {
+  final g = garantia.trim().toLowerCase();
+  for (final (c, n) in opcoesDeGarantia) {
+    if (c == g) return n;
+  }
+  return garantiasPinturaNova[g] ?? garantia;
+}
+
+/// Garantias que o vistoriador escolhe na vistoria sem agenda (código, nome).
+const opcoesDeGarantia = <(String, String)>[
+  ('', 'Sem garantia / não informada'),
+  ('fianca', 'Seguro fiança'),
+  ('titulo', 'Título de capitalização'),
+  ('credaluga', 'Credaluga'),
+  ('garantidora', 'Garantidora'),
+  ('caucao', 'Caução'),
+  ('fiador', 'Fiador'),
+];

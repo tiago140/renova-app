@@ -117,6 +117,16 @@ class Redator {
   static final _pontos = RegExp(r'\.{2,}');
   static final _inicioFrase = RegExp(r'([.!?] )([a-zà-ú])', unicode: true);
   static final _fimFrase = RegExp(r'[.!?]$');
+  // "interruptor e tomada completo" › "completos": nomes diferentes juntos vão para o plural
+  // (masculino se houver um masculino). Só com nomes de peça, para não mexer em "branca e piso novo".
+  static const _pecasMasc = ['interruptor', 'puxador', 'espelho', 'registro', 'ralo', 'sifão', 'trinco', 'spot', 'plafon', 'batente', 'assento', 'vidro'];
+  static const _pecasFem = ['tomada', 'maçaneta', 'fechadura', 'dobradiça', 'torneira', 'porta', 'gaveta', 'luminária', 'tampa', 'tela', 'grade'];
+  static final _parDePecas = RegExp(
+    '\\b(${[..._pecasMasc, ..._pecasFem].join('|')}) e (${[..._pecasMasc, ..._pecasFem].join('|')}) '
+    '(complet|nov|danificad|quebrad|solt|instalad|limp|encardid)[oa]\\b',
+    caseSensitive: false,
+    unicode: true,
+  );
   static final _naoOficiaisRe = [
     for (final t in _naoOficiais) (t, RegExp('\\b$t\\b', caseSensitive: false, unicode: true)),
   ];
@@ -145,6 +155,13 @@ class Redator {
     t = t.replaceAllMapped(_pinturaNovaBomEstado, (m) {
       alteracoes.add('"${m.group(0)}" › "${m.group(1)}"');
       return m.group(1)!;
+    });
+
+    t = t.replaceAllMapped(_parDePecas, (m) {
+      final fem = _pecasFem.contains(m.group(1)!.toLowerCase()) && _pecasFem.contains(m.group(2)!.toLowerCase());
+      final novo = '${m.group(1)} e ${m.group(2)} ${m.group(3)}${fem ? 'as' : 'os'}';
+      alteracoes.add('"${m.group(0)}" › "$novo"');
+      return novo;
     });
 
     // Quantidade por extenso até dez: "2 tomadas" › "duas tomadas".

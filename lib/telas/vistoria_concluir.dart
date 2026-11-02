@@ -228,7 +228,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
     final lista = [
       ...(_saida
           ? pendenciasSaida(_ambientes, _itens, _marcacoes)
-          : pendencias(_ambientes, _itens, _marcacoes, fichas: widget.servicos.fichas)),
+          : pendencias(_ambientes, _itens, _marcacoes, fichas: widget.servicos.fichas, garantia: _vistoria?.garantia ?? '')),
     ];
     // Revisão geral do copiloto antes de concluir (opcional, precisa de internet).
     // Já passou pela Revisão padrão: não pergunta de novo.

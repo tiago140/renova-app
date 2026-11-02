@@ -215,6 +215,16 @@ void main() {
       expect(m.subitensPara('Lavabo', principal: 'Piso'), isNot(contains('Banheira')));
     });
 
+    test('painel com formato antigo não apaga atalhos nem checklist do app', () {
+      const antigo = '{"itens_padrao":[{"nome":"Teto"}],"subitens_opcionais_padrao":["Móveis"],'
+          '"ambientes":{"Banheiro":{"subitens":["Vaso sanitário","Box"]}}}';
+      final r = ModelosPainel.doPainel(antigo, m);
+      expect(r.subitensPara('Banheiro').take(2), ['Vaso sanitário', 'Box']);
+      expect(r.checklistPara('Banheiro', 'Paredes'), contains('ducha higiênica'));
+      expect(r.subitensPara('Banheiro', principal: 'Piso').first, 'Vaso sanitário');
+      expect(r.tiposDeAmbiente, contains('Cozinha'));
+    });
+
     test('ambiente desconhecido usa a lista geral', () {
       expect(m.subitensPara('Ateliê'), contains('Planejados'));
       expect(m.subitensPara('Piscina'), containsAll(['Casa de máquinas', 'Deck', 'Aquecimento']));

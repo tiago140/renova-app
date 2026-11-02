@@ -470,6 +470,13 @@ List<String> funcionamentosPara(String nome) {
   return funcionamentoComponente;
 }
 
+/// Observação que aponta problema ("solta", "com mancha", "não acende"…): peça assim não é "nova".
+bool problemaNaObservacao(String obs) => RegExp(
+      r'solt|quebrad|trincad|rachad|riscad|manch|amassad|ferrug|oxid|vaz|entup|emperr|faltand|sem (puxador|espelho|tampa|energia)|'
+      r'n[aã]o (funciona|acende|liga)|queimad|lascad|descascad|danific|desgast|encostand|empenad|furad|suj',
+      caseSensitive: false,
+    ).hasMatch(obs);
+
 /// Problemas mais comuns por tipo de peça, para o vistoriador tocar em vez de digitar.
 List<String> problemasComuns(String nome) {
   final n = nome.toLowerCase();
@@ -498,7 +505,7 @@ List<String> problemasComuns(String nome) {
 const _camposDeComponentes = {'componentes', 'acessorios', 'luminarias', 'lampadas', 'compartimentos', 'pecas'};
 
 bool ehCampoDeComponentes(Ficha ficha, Campo c) =>
-    c.tipo == TipoCampo.contagem && (_camposDeComponentes.contains(c.id) || ficha.id == 'acessorios_banheiro' || ficha.id == 'chaves');
+    c.tipo == TipoCampo.contagem && (_camposDeComponentes.contains(c.id) || const {'acessorios_banheiro', 'chaves', 'utensilios'}.contains(ficha.id));
 
 /// Contagem antiga (feita antes de as peças terem estado) continua visível e editável.
 bool temContagemAntiga(Campo c, Map<String, Object?> respostas) {
@@ -511,7 +518,8 @@ List<String> sugestoesComponentes(Ficha ficha, Ficha generica, {String nomeItem 
   final lista = <String>[
     ...ficha.checklist,
     for (final c in ficha.campos)
-      if (ehCampoDeComponentes(ficha, c)) ...ficha.opcoesPara(c, nomeItem).map((o) => o.valor),
+      // Campo antigo (lâmpadas da luminária: agora vão na peça) não sugere mais.
+      if (ehCampoDeComponentes(ficha, c) && !c.legado) ...ficha.opcoesPara(c, nomeItem).map((o) => o.valor),
   ];
   if (lista.isEmpty) {
     for (final c in generica.campos) {

@@ -351,6 +351,13 @@ class ContagemIa {
   final String certeza; // 'alta' | 'media' | 'baixa'
   final String observacao;
 
+  /// Tipo próprio da peça, marca visível, lâmpada e contagens (podem vir vazios).
+  final String tipo;
+  final String marca;
+  final String lampada;
+  final int lampadasPorPeca;
+  final int queimadas;
+
   const ContagemIa({
     required this.componente,
     required this.quantidade,
@@ -358,6 +365,11 @@ class ContagemIa {
     this.estado = '',
     this.certeza = 'media',
     this.observacao = '',
+    this.tipo = '',
+    this.marca = '',
+    this.lampada = '',
+    this.lampadasPorPeca = 0,
+    this.queimadas = 0,
   });
 
   bool get certezaBaixa => certeza == 'baixa';
@@ -545,6 +557,11 @@ RespostaIa lerRespostaIa(String corpo) {
       estado: str(c['estado']),
       certeza: const ['alta', 'media', 'baixa'].contains(certeza) ? certeza : 'media',
       observacao: str(c['observacao']),
+      tipo: str(c['tipo']),
+      marca: str(c['marca']),
+      lampada: str(c['lampada']),
+      lampadasPorPeca: (inteiro(c['lampadas_por_peca']) ?? 0).clamp(0, 99).toInt(),
+      queimadas: (inteiro(c['queimadas']) ?? 0).clamp(0, 999).toInt(),
     ));
   }
   return RespostaIa(

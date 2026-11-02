@@ -337,6 +337,21 @@ void main() {
       );
     });
 
+    test('piscina como conjunto: casa de máquinas e aquecimento com estado próprio', () {
+      final f = fichas.fichaPara('Piscina');
+      final t = comporFrase(f, {
+        'tipo': 'vinil',
+        'agua': 'limpa',
+        'casa_maquinas': 'em bom estado',
+        'aquecimento': 'solar',
+        'aquecimento_estado': 'em bom estado',
+        'aquecimento_funciona': 'funcionando',
+      });
+      expect(t, contains('casa de máquinas em bom estado'));
+      expect(t, contains('aquecimento solar em bom estado, funcionando'));
+      expect(f.visivel(f.campo('aquecimento_estado')!, {'aquecimento': 'sem aquecimento'}), isFalse);
+    });
+
     test('ar-condicionado: marca, modelo, BTUs, condições e funcionamento, nessa ordem', () {
       expect(
         comporFrase(fichas.fichaPara('Ar-condicionado'), {
@@ -491,7 +506,7 @@ void main() {
           }
         }
       }
-      expect(total, 18); // + bancada (entrega 4)
+      expect(total, 19); // + bancada e cor do revestimento da parede
     });
 
     test('paletas sem marca existem e têm hex', () {
@@ -588,7 +603,7 @@ void main() {
         'pintura': 'nova',
         'rev_onde': 'área de banho',
         'rev_material': 'cerâmica',
-        'rev_padrao': 'padronizada',
+        'rev_padrao': 'padronizado',
         'rev_altura': 'até o teto',
         'rev_cor': 'cinza',
         'rev_desenho': 'com mescla marmorizada',
@@ -597,6 +612,10 @@ void main() {
       });
       expect(f, contains('área de banho com cerâmica padronizada até o teto na cor cinza com mescla marmorizada'));
       expect(f, contains('com rejunte em bom estado'));
+      // Concorda com o material: porcelanato padronizado.
+      expect(
+          fichas.comporFrase(p, {'material': 'alvenaria', 'rev_onde': 'sobre a pia', 'rev_material': 'porcelanato', 'rev_padrao': 'padronizado'}),
+          contains('sobre a pia com porcelanato padronizado'));
       // Sem dizer onde, o bloco do revestimento não aparece.
       expect(p.visivel(p.campo('rev_material')!, {'material': 'alvenaria'}), isFalse);
     });

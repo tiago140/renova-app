@@ -238,6 +238,21 @@ void main() {
       expect(r.contagem[2].observacao, contains('testou'));
     });
 
+    test('contagem traz tipo, marca e lâmpadas da peça', () {
+      final r = lerRespostaIa(jsonEncode({
+        'texto': 'x',
+        'contagem': [
+          {'componente': 'lustre', 'quantidade': 1, 'estado': 'em bom estado', 'certeza': 'alta', 'observacao': '',
+            'tipo': 'pendente', 'marca': 'Philips', 'lampada': 'LED', 'lampadas_por_peca': 4, 'queimadas': '1'},
+          {'componente': 'tomada', 'quantidade': 2},
+        ],
+      }));
+      final l = r.contagem.first;
+      expect([l.tipo, l.marca, l.lampada, l.lampadasPorPeca, l.queimadas], ['pendente', 'Philips', 'LED', 4, 1]);
+      expect(r.contagem[1].lampadasPorPeca, 0);
+      expect(r.contagem[1].tipo, '');
+    });
+
     test('servidor antigo: contagem vazia', () {
       expect(lerRespostaIa('{"texto":"Sem divergências."}').contagem, isEmpty);
     });

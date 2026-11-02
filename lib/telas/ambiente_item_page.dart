@@ -28,6 +28,7 @@ import '../tema.dart';
 import 'camera_sequencia_page.dart';
 import 'comparar_fotos_page.dart';
 import 'componente_sheet.dart';
+import 'conferir_pecas_sheet.dart';
 import 'correcao_sheet.dart';
 import 'ficha_campos.dart';
 import 'fotos_item_page.dart';
@@ -139,6 +140,8 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   String _garantia = '';
 
   Future<String> _lerGarantia() async {
+    final propria = (await widget.servicos.banco.vistoria(widget.vistoria.id)).garantia;
+    if (propria.isNotEmpty) return propria;
     final agenda = widget.vistoria.agendaId;
     if (agenda == null) return '';
     try {

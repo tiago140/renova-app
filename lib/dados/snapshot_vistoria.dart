@@ -80,7 +80,10 @@ Future<Map<String, Object?>> exportarVistoria(Banco banco, String vistoriaId) as
 /// (`codigo_rv` nulo) e sem "onde estão as chaves" (`local_chaves` vazio), a
 /// chave fica de fora: vistorias antigas mantêm o mesmo hash (não reenviam à toa).
 Map<String, Object?> vistoriaParaSnapshot(Map<String, Object?> l) => Map<String, Object?>.of(l)
-  ..removeWhere((k, v) => (k == 'codigo_rv' && v == null) || (k == 'local_chaves' && (v == null || v == '')));
+  ..removeWhere((k, v) =>
+      (k == 'codigo_rv' && v == null) ||
+      (k == 'local_chaves' && (v == null || v == '')) ||
+      (k == 'garantia' && (v == null || v == '')));
 
 /// Puro (testável): medidor no snapshot. `sem_acesso` (1) e
 /// `motivo_sem_acesso` só vão quando o vistoriador marcou "Sem acesso": o

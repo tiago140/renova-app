@@ -182,6 +182,9 @@ class Campo {
   /// Em [TipoCampo.multi]: 'lista' (a, b e c) ou 'espaco' (a b c).
   final String juntar;
   final bool concorda;
+
+  /// Concorda com o gênero da resposta de outro campo ("cerâmica padronizada", "porcelanato padronizado").
+  final String? concordaCom;
   final String? genero;
   final bool plural;
   final Map<String, String> textos;
@@ -227,6 +230,7 @@ class Campo {
     this.sepGrupo,
     this.juntar = 'lista',
     this.concorda = false,
+    this.concordaCom,
     this.genero,
     this.plural = false,
     this.textos = const {},
@@ -263,6 +267,7 @@ class Campo {
     sepGrupo: j['sep_grupo'] as String?,
     juntar: (j['juntar'] as String?) ?? 'lista',
     concorda: (j['concorda'] as bool?) ?? false,
+    concordaCom: j['concorda_com'] as String?,
     genero: j['genero'] as String?,
     plural: (j['plural'] as bool?) ?? false,
     textos: ((j['textos'] as Map<String, dynamic>?) ?? const {}).cast<String, String>(),
@@ -564,7 +569,9 @@ String _compor(Ficha ficha, Map<String, Object?> respostas, Map<String, String> 
     })) {
       continue;
     }
-    var t = _valorNaFrase(campo, respostas[id], fem, sinonimos);
+    final outro = campo.concordaCom;
+    final femCampo = outro != null && _temValor(respostas[outro]) ? _palavraFeminina('${respostas[outro]}') : fem;
+    var t = _valorNaFrase(campo, respostas[id], femCampo, sinonimos);
     if (t.isEmpty) continue;
     var modelo = campo.frase;
     if (campo.fraseSingular != null && _numero(respostas[id]) == 1) modelo = campo.fraseSingular!;
