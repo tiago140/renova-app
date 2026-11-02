@@ -584,7 +584,8 @@ String _compor(Ficha ficha, Map<String, Object?> respostas, Map<String, String> 
         dentro = _textoEmbutido(outro, respostas[e], fem, sinonimos);
         if (dentro.isNotEmpty) usados.add(e);
       }
-      modelo = modelo.replaceAll('{$e}', dentro);
+      // "{,id}": entra depois de vírgula, só se tiver resposta ("com manchas, próximo à janela").
+      modelo = modelo.replaceAll('{,$e}', dentro.isEmpty ? '' : ', $dentro').replaceAll('{$e}', dentro);
     }
     final trecho = modelo.replaceAll('{v}', t).replaceAll(RegExp(r'\s+'), ' ').trim();
     if (trecho.isEmpty) continue;
@@ -798,6 +799,9 @@ Map<String, String> corEscolhida({required String marca, required String nome, S
 
 // ---------------------------------------------------------------- reparos
 
+/// Quanto tem e onde fica o defeito: detalham o defeito na frase, não são defeitos.
+const detalhesDoDefeito = {'defeitos_quanto', 'defeitos_local'};
+
 /// Defeitos marcados, para a seção "Sugestão de reparos".
 ///
 /// Sem [ficha]: lê as respostas cujo id é `defeitos` (ou começa com
@@ -815,6 +819,7 @@ List<String> defeitosDe(Map<String, Object?> respostas, {Ficha? ficha}) {
 
   if (ficha == null) {
     for (final e in respostas.entries) {
+      if (detalhesDoDefeito.contains(e.key)) continue;
       if (e.key == 'defeitos' || e.key.startsWith('defeitos') || e.key.endsWith('_defeitos')) add(e.value);
     }
     return saida;

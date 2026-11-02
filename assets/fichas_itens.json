@@ -705,11 +705,64 @@
             "falhas de acabamento",
             "umidade"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -1105,11 +1158,64 @@
             "falhas de acabamento",
             "umidade"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -1480,11 +1586,64 @@
             "marcas de uso",
             "estufada por umidade"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "fechadura",
@@ -2089,11 +2248,64 @@
             "falhas na pintura",
             "silicone escurecido"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -2471,11 +2683,64 @@
             "sujeira",
             "cupim"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -2807,11 +3072,64 @@
             "barulho no motor",
             "riscos"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -3207,11 +3525,64 @@
             "cupim",
             "sujeira"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -3697,11 +4068,64 @@
             "ralo entupido",
             "sifão solto"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -3926,11 +4350,64 @@
             "perfil solto",
             "porta desalinhada"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -4167,11 +4644,64 @@
             "tampa da caixa quebrada",
             "sujeira"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -4331,11 +4861,64 @@
             "água não esquenta",
             "pressão fraca"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -4498,11 +5081,64 @@
             "quebrado",
             "manchas"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -4701,11 +5337,64 @@
             "ralo com defeito",
             "sujeira"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -4961,11 +5650,64 @@
             "folhas e sujeira",
             "bomba com barulho"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -6016,11 +6758,64 @@
               ]
             }
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -6271,11 +7066,64 @@
             "molas quebradas",
             "pelos de animais"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -6430,11 +7278,64 @@
             "manchados",
             "sujos"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -6606,11 +7507,64 @@
             "mau cheiro",
             "filtro sujo"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -6831,11 +7785,64 @@
             "sujeira",
             "insetos dentro"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -7037,11 +8044,64 @@
             "motor sem funcionar",
             "desbotada"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -7256,11 +8316,64 @@
             "descascamento",
             "amassados"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -7411,11 +8524,64 @@
             "coifa amassada",
             "gordura"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -7602,11 +8768,64 @@
             "sifão solto",
             "tanque solto da parede"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -7734,11 +8953,64 @@
             "barulho",
             "não acende"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -7881,11 +9153,64 @@
             "folhas acumuladas",
             "danos por animais"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -7979,11 +9304,64 @@
             "fiação exposta",
             "ferrugem"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -8242,11 +9620,64 @@
             "vazamento",
             "mofo"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
           "defeito": true,
-          "ajuda": "Marque tudo o que viu e indique onde na observação (ex.: parede da esquerda)"
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",
@@ -8372,10 +9803,64 @@
             "sem manômetro",
             "fixação solta"
           ],
-          "frase": "com {v}",
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
           "outro": true,
-          "defeito": true
+          "defeito": true,
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ],
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica"
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "observacao",

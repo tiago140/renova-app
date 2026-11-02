@@ -93,4 +93,33 @@ void main() {
       expect(d('piso'), isNot(contains('rejunte escurecido')));
     });
   });
+  group('defeito com quanto e onde', () {
+    test('quanto tem e onde fica entram junto do defeito', () {
+      expect(
+        fichas.comporFrase(parede, {
+          'material': 'alvenaria',
+          'pintura': 'em bom estado',
+          'cor': 'branca',
+          'defeitos': ['manchas', 'furos de bucha'],
+          'defeitos_quanto': 'alguns pontos',
+          'defeitos_local': ['próximo à janela'],
+        }),
+        'Alvenaria com pintura em bom estado na cor branca, com manchas e furos de bucha em alguns pontos, próximo à janela.',
+      );
+      expect(
+        fichas.comporFrase(parede, {'material': 'alvenaria', 'pintura': 'velha', 'defeitos': ['mofo'], 'defeitos_quanto': 'pontual'}),
+        'Alvenaria com pintura velha, com mofo em pontos isolados.',
+      );
+    });
+
+    test('sem defeito, os detalhes não aparecem nem saem', () {
+      final r = {'material': 'alvenaria', 'pintura': 'nova', 'defeitos_local': ['nos cantos']};
+      expect(parede.visivel(parede.campo('defeitos_local')!, r), isFalse);
+      expect(fichas.comporFrase(parede, r), 'Alvenaria com pintura nova.');
+    });
+
+    test('quanto e onde não viram reparo', () {
+      expect(defeitosDe({'defeitos': ['manchas'], 'defeitos_quanto': 'pontual', 'defeitos_local': ['nos cantos']}), ['manchas']);
+    });
+  });
 }
