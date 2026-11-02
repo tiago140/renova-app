@@ -34,6 +34,7 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
   late String _estado = widget.inicial?.conservacao ?? 'em bom estado';
   late String _completude = widget.inicial?.completude ?? '';
   late String _funcionamento = widget.inicial?.funcionamentoEfetivo ?? '';
+  late String _lampada = widget.inicial?.lampada ?? '';
   late final _obs = TextEditingController(text: widget.inicial?.obs ?? '');
   late List<ExcecaoComponente> _excecoes = [...?widget.inicial?.excecoes];
 
@@ -220,6 +221,15 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                 corNegativa: CoresRenova.pendente,
               ),
               const SizedBox(height: 14),
+              // Todo ponto de luz diz a lâmpada (ou "sem lâmpada").
+              if (ehIluminacao(_nome)) ...[
+                const Rotulo('Lâmpada'),
+                _chips(tiposLampada, _lampada, (v) => setState(() {
+                  _lampada = v;
+                  if (v == semLampada) _funcionamento = '';
+                })),
+                const SizedBox(height: 14),
+              ],
               if (!ehEstruturaFixa(_nome)) ...[
               const Rotulo('Completo? (opcional)'),
               _chips(
@@ -229,15 +239,18 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                 corNegativa: CoresRenova.pendente,
               ),
               const SizedBox(height: 14),
-              const Rotulo('Funcionamento (opcional)'),
-              _chips(
-                // Gaveta, trilho e porta de armário: se corre/abre bem, não "funcionando".
-                {...funcionamentosPara(_nome), if (_funcionamento.isNotEmpty) _funcionamento}.toList(),
-                _funcionamento,
-                (v) => setState(() => _funcionamento = v),
-                corNegativa: CoresRenova.pendente,
-              ),
-              const SizedBox(height: 14),
+              // Sem lâmpada não dá para testar.
+              if (_lampada != semLampada) ...[
+                const Rotulo('Funcionamento (opcional)'),
+                _chips(
+                  // Gaveta, trilho e porta de armário: se corre/abre bem, não "funcionando".
+                  {...funcionamentosPara(_nome), if (_funcionamento.isNotEmpty) _funcionamento}.toList(),
+                  _funcionamento,
+                  (v) => setState(() => _funcionamento = v),
+                  corNegativa: CoresRenova.pendente,
+                ),
+                const SizedBox(height: 14),
+              ],
               ],
               const Rotulo('Problema em parte das unidades (opcional)'),
               for (final (i, e) in _excecoes.indexed)
@@ -287,7 +300,8 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                                 material: _material,
                                 estado: _estado,
                                 completude: ehEstruturaFixa(_nome) ? '' : _completude,
-                                funcionamento: ehEstruturaFixa(_nome) ? '' : _funcionamento,
+                                funcionamento: ehEstruturaFixa(_nome) || _lampada == semLampada ? '' : _funcionamento,
+                                lampada: ehIluminacao(_nome) ? _lampada : '',
                                 obs: _obs.text.trim(),
                                 excecoes: _excecoes,
                               ),

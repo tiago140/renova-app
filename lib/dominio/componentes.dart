@@ -48,6 +48,10 @@ class Componente {
 
   /// '' | funcionando | não funciona | sem teste.
   final String funcionamento;
+
+  /// Só em peça de iluminação ([ehIluminacao]): '' | LED | incandescente | fluorescente compacta |
+  /// fluorescente tubular | dicroica | sem lâmpada (Tiago, 02/11/2026: todo ponto de luz diz a lâmpada).
+  final String lampada;
   final String obs;
 
   /// Problemas particulares de parte das unidades (ver [ExcecaoComponente]).
@@ -60,6 +64,7 @@ class Componente {
     this.estado = '',
     this.completude = '',
     this.funcionamento = '',
+    this.lampada = '',
     this.obs = '',
     this.excecoes = const [],
   });
@@ -71,6 +76,7 @@ class Componente {
     estado: '${j['estado'] ?? ''}'.trim(),
     completude: '${j['completude'] ?? ''}'.trim(),
     funcionamento: '${j['funcionamento'] ?? ''}'.trim(),
+    lampada: '${j['lampada'] ?? ''}'.trim(),
     obs: '${j['obs'] ?? ''}'.trim(),
     excecoes: [
       for (final e in (j['excecoes'] as List?) ?? const [])
@@ -96,6 +102,7 @@ class Componente {
           estado: conservacao,
           completude: completude,
           funcionamento: funcionamentoEfetivo,
+          lampada: lampada,
           obs: obs,
           excecoes: excecoes,
         );
@@ -109,6 +116,7 @@ class Componente {
       if (n.estado.isNotEmpty) 'estado': n.estado,
       if (n.completude.isNotEmpty) 'completude': n.completude,
       if (n.funcionamento.isNotEmpty) 'funcionamento': n.funcionamento,
+      if (n.lampada.isNotEmpty) 'lampada': n.lampada,
       if (n.obs.isNotEmpty) 'obs': n.obs,
       if (n.excecoes.isNotEmpty) 'excecoes': [for (final e in n.excecoes) e.paraJson()],
     };
@@ -121,6 +129,7 @@ class Componente {
     String? estado,
     String? completude,
     String? funcionamento,
+    String? lampada,
     String? obs,
     List<ExcecaoComponente>? excecoes,
   }) {
@@ -132,6 +141,7 @@ class Componente {
       estado: estado ?? n.estado,
       completude: completude ?? n.completude,
       funcionamento: funcionamento ?? n.funcionamento,
+      lampada: lampada ?? n.lampada,
       obs: obs ?? n.obs,
       excecoes: excecoes ?? n.excecoes,
     ).normalizado;
@@ -147,9 +157,15 @@ class Componente {
   /// funcionamento: ["em bom estado", "completas", "funcionando"].
   /// Com [soDefeitos], só os que indicam problema.
   List<String> qualificadores({bool soDefeitos = false}) => [
-    for (final v in [conservacao, completude, funcionamentoEfetivo])
+    for (final v in [conservacao, completude])
       if (v.isNotEmpty && (!soDefeitos || estadosComDefeito.contains(v))) _concordarEstado(v, nome, quantidade),
+    if (!soDefeitos && lampada.isNotEmpty) textoLampada(lampada, quantidade),
+    if (funcionamentoNaFrase.isNotEmpty && (!soDefeitos || estadosComDefeito.contains(funcionamentoNaFrase)))
+      _concordarEstado(funcionamentoNaFrase, nome, quantidade),
   ];
+
+  /// Sem lâmpada não dá para testar: o funcionamento não sai.
+  String get funcionamentoNaFrase => lampada == semLampada ? '' : funcionamentoEfetivo;
 
   /// "2 tomadas · plástico · em bom estado · completas · funcionando"
   String get resumo => [
@@ -199,6 +215,36 @@ const estadosComDefeito = {
 /// não é "funcionando", é se corre/abre sem dificuldade.
 const funcionamentoCorrendo = ['correndo bem', 'enroscando', 'com dificuldade de uso'];
 const funcionamentoAbrindo = ['abrindo e fechando bem', 'arrastando', 'com dificuldade de uso'];
+
+/// Lâmpada da peça de iluminação (apostila: LED, incandescente, fluorescente compacta e tubular, dicroica).
+const semLampada = 'sem lâmpada';
+const tiposLampada = ['LED', 'incandescente', 'fluorescente compacta', 'fluorescente tubular', 'dicroica', semLampada];
+
+/// Ponto de luz que leva lâmpada: luminária, spot, plafon, lustre, pendente, arandela, ventilador de teto…
+bool ehIluminacao(String nome) {
+  final n = nome.toLowerCase();
+  if (n.startsWith('lâmpada') || n.startsWith('lampada') || n.startsWith('bocal')) return false;
+  return const [
+    'luminária', 'luminaria', 'spot', 'plafon', 'plafom', 'lustre', 'pendente', 'arandela', 'ventilador de teto',
+    'refletor', 'balizador', 'abajur', 'luz de', 'calha de luz', 'trilho eletrificado', 'painel de led', 'globo',
+  ].any(n.contains);
+}
+
+/// "com lâmpada de LED" / "com lâmpadas incandescentes" / "sem lâmpada" (concorda com a quantidade).
+String textoLampada(String tipo, int quantidade) {
+  final plural = quantidade > 1;
+  if (tipo == semLampada) return plural ? 'sem lâmpadas' : semLampada;
+  final l = plural ? 'lâmpadas' : 'lâmpada';
+  final t = switch (tipo) {
+    'LED' => 'de LED',
+    'incandescente' => plural ? 'incandescentes' : 'incandescente',
+    'fluorescente compacta' => plural ? 'fluorescentes compactas' : 'fluorescente compacta',
+    'fluorescente tubular' => plural ? 'fluorescentes tubulares' : 'fluorescente tubular',
+    'dicroica' => plural ? 'dicroicas' : 'dicroica',
+    _ => tipo,
+  };
+  return 'com $l $t';
+}
 
 /// Batente e guarnição são estrutura fixa: não "funcionam" nem "estão completos";
 /// descrevem-se por material e conservação, e podem seguir o padrão da porta.
@@ -322,7 +368,7 @@ List<Componente> agrupar(List<Componente> lista) {
   final mapa = <String, Componente>{};
   for (final bruto in lista) {
     final c = bruto.normalizado;
-    final k = '${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.obs}|'
+    final k = '${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.lampada}|${c.obs}|'
         '${c.excecoes.map((e) => e.chave).join(',')}';
     final atual = mapa[k];
     mapa[k] = atual == null ? c : atual.copiar(quantidade: atual.quantidade + c.quantidade);
@@ -344,7 +390,10 @@ String fraseComponentes(List<Componente> lista) {
   final mesmos = <String, List<Componente>>{};
   for (final c in _ordenar(agrupar(lista))) {
     mesmos
-        .putIfAbsent('${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.obs}|${c.excecoes.map((e) => e.chave).join(',')}', () => [])
+        .putIfAbsent(
+            '${c.nome.toLowerCase()}|${c.material}|${c.estado}|${c.completude}|${c.lampada}|${c.obs}|'
+            '${c.excecoes.map((e) => e.chave).join(',')}',
+            () => [])
         .add(c);
   }
   final partes = <List<String>>[];
@@ -352,13 +401,13 @@ String fraseComponentes(List<Componente> lista) {
   final posGrupo = <String, int>{};
   var temIsolada = false;
   for (final m in mesmos.values) {
-    if (m.length > 1 && m.every((c) => c.funcionamentoEfetivo.isNotEmpty && c.excecoes.isEmpty)) {
+    if (m.length > 1 && m.every((c) => c.funcionamentoNaFrase.isNotEmpty && c.excecoes.isEmpty)) {
       partes.add([_frasePorFuncionamento(m)]);
       continue;
     }
     for (final c in m) {
       // Com exceções o componente sai sozinho: a(s) peça(s) ruim(ns) viram frase própria.
-      final k = '${_familia(c.nome)}|${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.obs}|'
+      final k = '${_familia(c.nome)}|${c.material}|${c.estado}|${c.completude}|${c.funcionamento}|${c.lampada}|${c.obs}|'
           '${c.excecoes.isEmpty ? '' : '${c.nome}|${c.excecoes.map((e) => e.chave).join(',')}'}';
       if (!grupos.containsKey(k)) {
         posGrupo[k] = partes.length;
@@ -424,7 +473,7 @@ String _familia(String nome) {
   if (r <= 6) return 'ferragem';
   if (r < 100) return 'compartimento';
   final n = nome.toLowerCase();
-  if (n.startsWith('lâmpada') || n.startsWith('luminária')) return 'iluminação';
+  if (n.startsWith('lâmpada') || ehIluminacao(n)) return 'iluminação';
   return 'outros';
 }
 
@@ -472,7 +521,8 @@ String _fraseGrupo(List<Componente> g) {
   ];
   final depois = <String>[
     if (c.completude.isNotEmpty && c.completude != 'completo') q(c.completude),
-    if (c.funcionamentoEfetivo.isNotEmpty) q(c.funcionamentoEfetivo),
+    if (c.lampada.isNotEmpty) textoLampada(c.lampada, total),
+    if (c.funcionamentoNaFrase.isNotEmpty) q(c.funcionamentoNaFrase),
   ];
   // Sem nenhum qualificador antes, o primeiro vem sem vírgula: "uma lâmpada que não acende".
   final inicio = antes.length == 1 && depois.isNotEmpty ? '${antes.first} ${depois.removeAt(0)}' : antes.join(' ');

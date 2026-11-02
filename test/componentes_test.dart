@@ -218,4 +218,35 @@ void main() {
           'sete dobradiças de MDF em bom estado; e dobradiça em bom estado');
     });
   });
+  group('lâmpada em toda peça de iluminação', () {
+    test('quais peças levam lâmpada', () {
+      expect(ehIluminacao('spot de embutir'), isTrue);
+      expect(ehIluminacao('plafon'), isTrue);
+      expect(ehIluminacao('luminária de cristal'), isTrue);
+      expect(ehIluminacao('ventilador de teto'), isTrue);
+      expect(ehIluminacao('lâmpada de LED'), isFalse);
+      expect(ehIluminacao('tomada'), isFalse);
+    });
+
+    test('com lâmpada, no singular e no plural', () {
+      const s = Componente(nome: 'spot de embutir', quantidade: 2, estado: 'em bom estado', lampada: 'LED', funcionamento: 'funcionando');
+      expect(fraseComponentes([s]), 'dois spots de embutir em bom estado, com lâmpadas de LED, funcionando');
+      const p = Componente(nome: 'plafon', estado: 'em bom estado', lampada: 'fluorescente compacta', funcionamento: 'funcionando');
+      expect(fraseComponentes([p]), 'plafon em bom estado, com lâmpada fluorescente compacta, funcionando');
+      expect(textoLampada('fluorescente tubular', 3), 'com lâmpadas fluorescentes tubulares');
+      expect(textoLampada('incandescente', 1), 'com lâmpada incandescente');
+    });
+
+    test('sem lâmpada: não sai funcionamento', () {
+      const p = Componente(nome: 'plafon', estado: 'em bom estado', lampada: 'sem lâmpada', funcionamento: 'funcionando');
+      expect(fraseComponentes([p]), 'plafon em bom estado, sem lâmpada');
+      expect(fraseComponentes([p.copiar(quantidade: 2)]), 'dois plafons em bom estado, sem lâmpadas');
+    });
+
+    test('lâmpada diferente não junta; json leva e traz', () {
+      const a = Componente(nome: 'spot de embutir', estado: 'em bom estado', lampada: 'LED');
+      expect(agrupar([a, a.copiar(lampada: 'dicroica')]).length, 2);
+      expect(Componente.deJson(a.paraJson()).lampada, 'LED');
+    });
+  });
 }
