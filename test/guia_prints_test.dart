@@ -2,8 +2,10 @@
 //   GUIA_PRINTS=1 flutter test --update-goldens test/guia_prints_test.dart
 // As telas são as do app de verdade (mesmo código, mesma fonte), num celular de 360 × 780.
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:renova_vistoria/dados/banco.dart';
@@ -49,6 +51,7 @@ Future<void> _carregarFontes() async {
 }
 
 void _celular(WidgetTester tester, {double altura = 780}) {
+  _atual = tester;
   tester.view.physicalSize = Size(1080, altura * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
@@ -73,7 +76,19 @@ Future<void> _rolarAte(WidgetTester tester, Finder alvo, {double passo = 250}) a
   await _esperar(tester, 3);
 }
 
-Future<void> _print(String nome) => expectLater(find.byKey(_tela), matchesGoldenFile('guia/$nome.png'));
+/// Print em alta (3×, como o celular): para caber nítido no slide.
+WidgetTester? _atual;
+Future<void> _print(String nome) async {
+  final tester = _atual!;
+  await tester.runAsync(() async {
+    final ro = tester.renderObject<RenderRepaintBoundary>(find.byKey(_tela));
+    final img = await ro.toImage(pixelRatio: 3);
+    final dados = await img.toByteData(format: ui.ImageByteFormat.png);
+    final f = File('test/guia/$nome.png');
+    await f.parent.create(recursive: true);
+    await f.writeAsBytes(dados!.buffer.asUint8List());
+  });
+}
 
 final _fichas = Fichas.deJson(File('assets/fichas_itens.json').readAsStringSync());
 
