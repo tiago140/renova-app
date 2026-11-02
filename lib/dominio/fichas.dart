@@ -41,6 +41,12 @@ class Opcao {
   /// Nomes de item a que a opção NÃO serve ("funcionando" não serve à geladeira: lá é "gelando").
   final List<String> exceto;
 
+  /// Troca a frase do campo quando esta é a resposta ("sem pintura" não vira "com pintura sem pintura").
+  final String? frase;
+
+  /// Some da lista quando outra resposta casa (ver [casaRegras]): "novo" some quando há defeito marcado.
+  final Map<String, List<String>> escondeSe;
+
   const Opcao(
     this.valor, {
     this.texto,
@@ -51,6 +57,8 @@ class Opcao {
     this.embutido,
     this.itens = const [],
     this.exceto = const [],
+    this.frase,
+    this.escondeSe = const {},
   });
 
   factory Opcao.deJson(Object? j) {
@@ -66,6 +74,8 @@ class Opcao {
       embutido: m['embutido'] as String?,
       itens: ((m['itens'] as List<dynamic>?) ?? const []).cast<String>(),
       exceto: ((m['exceto'] as List<dynamic>?) ?? const []).cast<String>(),
+      frase: m['frase'] as String?,
+      escondeSe: lerRegras(m['esconde_se']),
     );
   }
 
@@ -92,23 +102,36 @@ class RegraPaleta {
 
   const RegraPaleta(this.se, this.paleta);
 
-  factory RegraPaleta.deJson(Map<String, dynamic> j) => RegraPaleta(
-    ((j['se'] as Map<String, dynamic>?) ?? const {}).map(
-      (k, v) => MapEntry(k, v is List ? v.map((e) => '$e').toList() : ['$v']),
-    ),
-    (j['paleta'] as String?) ?? paletaTinta,
-  );
+  factory RegraPaleta.deJson(Map<String, dynamic> j) => RegraPaleta(lerRegras(j['se']), (j['paleta'] as String?) ?? paletaTinta);
 
-  bool casa(Map<String, Object?> respostas) {
-    for (final e in se.entries) {
-      final v = respostas[e.key];
-      if (!_temValor(v)) return false;
-      if (e.value.contains('*')) continue;
-      if (!e.value.any((x) => _chave(x) == _chave('$v'))) return false;
-    }
-    return true;
-  }
+  bool casa(Map<String, Object?> respostas) => se.entries.every((e) => respostaCasa(respostas[e.key], e.value));
 }
+
+/// Respostas que dizem "não tem" (o campo foi respondido, mas a coisa não existe):
+/// "sem pintura" não conta como pintura em '*' (depende, paleta, esconde_se).
+const respostasAusentes = {'sem pintura'};
+
+bool _ausente(Object? v) => !_temValor(v) || respostasAusentes.contains(_chave('$v'));
+
+/// Lê `{"pintura": "*"}` ou `{"material": ["vidro", "aço"]}`.
+Map<String, List<String>> lerRegras(Object? j) => ((j as Map<String, dynamic>?) ?? const {}).map(
+  (k, v) => MapEntry(k, v is List ? v.map((e) => '$e').toList() : ['$v']),
+);
+
+/// A resposta casa com algum dos valores? '*' = respondida (e não "sem pintura");
+/// '!' = sem resposta ou "sem pintura"; o resto compara sem acento/maiúscula.
+bool respostaCasa(Object? v, List<String> valores) {
+  for (final x in valores) {
+    if (x == '*' && !_ausente(v)) return true;
+    if (x == '!' && _ausente(v)) return true;
+    if (x != '*' && x != '!' && _temValor(v) && _chave(x) == _chave('$v')) return true;
+  }
+  return false;
+}
+
+/// Alguma das regras casa com as respostas? (vazio = nenhuma)
+bool casaRegras(Map<String, List<String>> regras, Map<String, Object?> respostas) =>
+    regras.entries.any((e) => respostaCasa(respostas[e.key], e.value));
 
 /// Paleta com as marcas de tinta (Suvinil, Coral, Glasu, Sherwin-Williams) + genéricas.
 const paletaTinta = 'tinta';
@@ -167,6 +190,10 @@ class Campo {
   final String? unidadePlural;
   final String sufixo;
   final Map<String, String> depende;
+
+  /// O campo some (da tela e da frase) quando outra resposta casa: o estado do material
+  /// some quando a pintura tem estado — o item tem um estado só (Tiago, 02/11/2026).
+  final Map<String, List<String>> escondeSe;
   final List<String> omiteSe;
   final bool defeito;
   final String? alerta;
@@ -208,6 +235,7 @@ class Campo {
     this.unidadePlural,
     this.sufixo = '',
     this.depende = const {},
+    this.escondeSe = const {},
     this.omiteSe = const [],
     this.defeito = false,
     this.alerta,
@@ -243,6 +271,7 @@ class Campo {
     unidadePlural: j['plural_unidade'] as String?,
     sufixo: (j['sufixo'] as String?) ?? '',
     depende: ((j['depende'] as Map<String, dynamic>?) ?? const {}).cast<String, String>(),
+    escondeSe: lerRegras(j['esconde_se']),
     omiteSe: ((j['omite_se'] as List<dynamic>?) ?? const []).cast<String>(),
     defeito: (j['defeito'] as bool?) ?? false,
     alerta: j['alerta'] as String?,
@@ -342,32 +371,41 @@ class Ficha {
   bool visivel(Campo c, Map<String, Object?> respostas) {
     if (c.tipo == TipoCampo.cor && paletaDe(c, respostas) == null) return false;
     for (final e in c.depende.entries) {
-      final v = respostas[e.key];
-      if (!_temValor(v)) return false;
-      if (e.value != '*' && _chave('$v') != _chave(e.value)) return false;
+      if (!respostaCasa(respostas[e.key], [e.value])) return false;
     }
+    if (casaRegras(c.escondeSe, respostas)) return false;
     return true;
   }
 
   /// Opções do campo que fazem sentido para o item com este nome: ventilador
   /// não mostra geladeira. Só filtra quando o nome é reconhecido por alguma
   /// opção do campo `aparelho`; nome genérico ("Eletrodomésticos") mostra tudo.
-  List<Opcao> opcoesPara(Campo c, String nomeItem, {String aparelhoEscolhido = ''}) {
+  ///
+  /// Com [respostas], tira também as opções cuja regra `esconde_se` casa
+  /// ("novo" com defeito marcado; acabamento de tinta numa porta sem pintura).
+  List<Opcao> opcoesPara(Campo c, String nomeItem,
+      {String aparelhoEscolhido = '', Map<String, Object?> respostas = const {}}) {
+    List<Opcao> semEscondidas(List<Opcao> l) => [
+      for (final o in l)
+        if (!casaRegras(o.escondeSe, respostas)) o,
+    ];
     // Com o aparelho já escolhido, as opções dos outros campos (funcionamento…) seguem ele.
     if (aparelhoEscolhido.trim().isNotEmpty && c.id != 'aparelho') {
-      return [
+      return semEscondidas([
         for (final o in c.opcoes)
           if (o.serveA(aparelhoEscolhido) && !o.excluidaPara(aparelhoEscolhido)) o,
-      ];
+      ]);
     }
-    if (nomeItem.trim().isEmpty || !campos.any((x) => x.opcoes.any((o) => o.itens.isNotEmpty))) return c.opcoes;
+    if (nomeItem.trim().isEmpty || !campos.any((x) => x.opcoes.any((o) => o.itens.isNotEmpty))) {
+      return semEscondidas(c.opcoes);
+    }
     final aparelho = campo('aparelho');
     final reconhecido = aparelho != null && aparelho.opcoes.any((o) => o.itens.isNotEmpty && o.serveA(nomeItem));
-    if (!reconhecido) return c.opcoes;
-    return [
+    if (!reconhecido) return semEscondidas(c.opcoes);
+    return semEscondidas([
       for (final o in c.opcoes)
         if (o.serveA(nomeItem)) o,
-    ];
+    ]);
   }
 
   /// Aparece na tela? Vale [visivel], e campo legado só com resposta já dada.
@@ -525,6 +563,11 @@ String _compor(Ficha ficha, Map<String, Object?> respostas, Map<String, String> 
     if (t.isEmpty) continue;
     var modelo = campo.frase;
     if (campo.fraseSingular != null && _numero(respostas[id]) == 1) modelo = campo.fraseSingular!;
+    if (campo.tipo == TipoCampo.escolha) {
+      final s = '${respostas[id]}'.trim();
+      final propria = campo.opcao(sinonimos[s.toLowerCase()] ?? s)?.frase;
+      if (propria != null) modelo = propria;
+    }
     // Irmão com a mesma resposta sai junto, no plural: "maçaneta e fechadura novas".
     final irmao = campo.juntaIgual;
     if (irmao != null && campo.fraseJunta != null && valendo(irmao) &&
@@ -562,7 +605,7 @@ String _compor(Ficha ficha, Map<String, Object?> respostas, Map<String, String> 
       .replaceAllMapped(RegExp(r'\s+([,;.])'), (m) => m.group(1)!)
       .replaceAll(RegExp(r'([,;])\s*[,;]'), r'$1')
       .trim();
-  frase = frase.replaceAll(RegExp(r'^[,;]\s*'), '');
+  frase = frase.replaceAll(RegExp(r'^[,;]\s*'), '').replaceAll(RegExp(r'\s*[,;]+$'), '');
   if (frase.isEmpty) return '';
   frase = frase[0].toUpperCase() + frase.substring(1);
   if (!RegExp(r'[.!?]$').hasMatch(frase)) frase = '$frase.';
@@ -583,7 +626,8 @@ String _valorNaFrase(Campo c, Object? v, bool femFicha, Map<String, String> sino
   switch (c.tipo) {
     case TipoCampo.escolha:
     case TipoCampo.texto:
-      var s = '$v'.trim();
+      // Resposta antiga em lista (o campo era de várias escolhas): junta com espaço.
+      var s = v is List ? _listaAntiga(c, v) : '$v'.trim();
       if (_ehPadrao(s)) return '';
       s = sinonimos[s.toLowerCase()] ?? s;
       final o = c.opcao(s);
@@ -646,6 +690,18 @@ String _valorNaFrase(Campo c, Object? v, bool femFicha, Map<String, String> sino
       final s = n == n.roundToDouble() ? '${n.round()}' : '$n'.replaceAll('.', ',');
       return '$s${c.sufixo}';
   }
+}
+
+/// Resposta antiga em lista num campo de uma escolha só: na ordem das opções, separada por espaço
+/// (["premium", "látex"] → "látex premium").
+String _listaAntiga(Campo c, List<dynamic> v) {
+  int pos(String s) {
+    final i = c.opcoes.indexWhere((o) => _chave(o.valor) == _chave(s));
+    return i < 0 ? c.opcoes.length : i;
+  }
+
+  final l = [for (final x in v) if (_temValor(x)) '$x'.trim()]..sort((a, b) => pos(a).compareTo(pos(b)));
+  return l.join(' ');
 }
 
 /// "a", "a e b", "a, b e c".

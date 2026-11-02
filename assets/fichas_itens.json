@@ -33,7 +33,8 @@
     "pintura": [
       "nova",
       "em bom estado",
-      "velha"
+      "velha",
+      "sem pintura"
     ],
     "conservacao": [
       "novo",
@@ -44,7 +45,6 @@
     "funcionamento": [
       "funcionando",
       "não funciona",
-      "danificado",
       "sem teste"
     ]
   },
@@ -469,11 +469,44 @@
           "opcoes": [
             "nova",
             "em bom estado",
-            "velha"
+            "velha",
+            {
+              "valor": "sem pintura",
+              "frase": ", sem pintura,",
+              "dica": "Material aparente: aí vale o estado do material"
+            }
           ],
           "frase": "com pintura {v}",
           "sep": " ",
-          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada"
+          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente"
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado do material (só quando não tem pintura)",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "sep_palavra": ", ",
+          "concorda": true,
+          "genero": "m",
+          "esconde_se": {
+            "pintura": [
+              "*"
+            ]
+          }
         },
         {
           "id": "cor",
@@ -486,6 +519,9 @@
                 "material": [
                   "telha exposta",
                   "concreto aparente"
+                ],
+                "pintura": [
+                  "!"
                 ]
               },
               "paleta": "nenhuma"
@@ -510,39 +546,53 @@
           "sep": " "
         },
         {
-          "id": "estado",
-          "rotulo": "Estado do material (quando não tem pintura)",
-          "tipo": "escolha",
-          "opcoes": [
-            "novo",
-            "em bom estado",
-            "com desgastes",
-            "danificado"
-          ],
-          "frase": "{v}",
-          "sep": " ",
-          "sep_palavra": ", ",
-          "concorda": true,
-          "genero": "m"
-        },
-        {
           "id": "tinta",
           "rotulo": "Tipo de tinta",
-          "tipo": "multi",
+          "tipo": "escolha",
           "opcoes": [
             "látex",
             "acrílica",
             "epóxi",
             "esmalte",
-            "premium",
-            "standard",
-            "econômica",
             "emborrachada"
+          ],
+          "frase": "tinta {v} {linha}",
+          "sep": ", ",
+          "outro": true,
+          "esconde_se": {
+            "pintura": [
+              "sem pintura"
+            ]
+          },
+          "embute": [
+            "linha"
+          ]
+        },
+        {
+          "id": "linha",
+          "rotulo": "Linha da tinta",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "premium",
+              "embutido": "premium"
+            },
+            {
+              "valor": "standard",
+              "embutido": "standard"
+            },
+            {
+              "valor": "econômica",
+              "embutido": "econômica"
+            }
           ],
           "frase": "tinta {v}",
           "sep": ", ",
-          "juntar": "espaco",
-          "outro": true
+          "esconde_se": {
+            "pintura": [
+              "sem pintura"
+            ]
+          }
         },
         {
           "id": "acabamento",
@@ -553,12 +603,16 @@
             "acetinado",
             "semibrilho",
             "brilhante",
-            "texturizado",
-            "grafiato"
+            "texturizado"
           ],
           "frase": "acabamento {v}",
           "sep": ", ",
-          "outro": true
+          "outro": true,
+          "esconde_se": {
+            "pintura": [
+              "sem pintura"
+            ]
+          }
         },
         {
           "id": "componentes",
@@ -671,6 +725,7 @@
         "pintura",
         "cor",
         "tinta",
+        "linha",
         "acabamento",
         "estado",
         "defeitos",
@@ -758,11 +813,44 @@
           "opcoes": [
             "nova",
             "em bom estado",
-            "velha"
+            "velha",
+            {
+              "valor": "sem pintura",
+              "frase": ", sem pintura,",
+              "dica": "Material aparente: aí vale o estado do material"
+            }
           ],
           "frase": "com pintura {v}",
           "sep": " ",
-          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada"
+          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente"
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado do material (só quando não tem pintura)",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "sep_palavra": ", ",
+          "concorda": true,
+          "genero": "m",
+          "esconde_se": {
+            "pintura": [
+              "*"
+            ]
+          }
         },
         {
           "id": "cor",
@@ -777,6 +865,9 @@
                   "tijolinho aparente",
                   "revestimento de pedra",
                   "concreto aparente"
+                ],
+                "pintura": [
+                  "!"
                 ]
               },
               "paleta": "nenhuma"
@@ -809,39 +900,53 @@
           "sep": " "
         },
         {
-          "id": "estado",
-          "rotulo": "Estado do material (quando não tem pintura)",
-          "tipo": "escolha",
-          "opcoes": [
-            "novo",
-            "em bom estado",
-            "com desgastes",
-            "danificado"
-          ],
-          "frase": "{v}",
-          "sep": " ",
-          "sep_palavra": ", ",
-          "concorda": true,
-          "genero": "m"
-        },
-        {
           "id": "tinta",
           "rotulo": "Tipo de tinta",
-          "tipo": "multi",
+          "tipo": "escolha",
           "opcoes": [
             "látex",
             "acrílica",
             "epóxi",
             "esmalte",
-            "premium",
-            "standard",
-            "econômica",
             "emborrachada"
+          ],
+          "frase": "tinta {v} {linha}",
+          "sep": ", ",
+          "outro": true,
+          "esconde_se": {
+            "pintura": [
+              "sem pintura"
+            ]
+          },
+          "embute": [
+            "linha"
+          ]
+        },
+        {
+          "id": "linha",
+          "rotulo": "Linha da tinta",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "premium",
+              "embutido": "premium"
+            },
+            {
+              "valor": "standard",
+              "embutido": "standard"
+            },
+            {
+              "valor": "econômica",
+              "embutido": "econômica"
+            }
           ],
           "frase": "tinta {v}",
           "sep": ", ",
-          "juntar": "espaco",
-          "outro": true
+          "esconde_se": {
+            "pintura": [
+              "sem pintura"
+            ]
+          }
         },
         {
           "id": "acabamento",
@@ -851,13 +956,16 @@
             "fosco",
             "acetinado",
             "semibrilho",
-            "brilhante",
-            "texturizado",
-            "grafiato"
+            "brilhante"
           ],
           "frase": "acabamento {v}",
           "sep": ", ",
-          "outro": true
+          "outro": true,
+          "esconde_se": {
+            "pintura": [
+              "sem pintura"
+            ]
+          }
         },
         {
           "id": "componentes",
@@ -952,7 +1060,8 @@
           "plural": true,
           "depende": {
             "componentes": "*"
-          }
+          },
+          "legado": true
         },
         {
           "id": "componentes_funcionam",
@@ -961,7 +1070,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "{v}",
@@ -969,7 +1077,8 @@
           "alerta": "tomada ou interruptor sem funcionar",
           "depende": {
             "componentes": "*"
-          }
+          },
+          "legado": true
         },
         {
           "id": "defeitos",
@@ -1014,6 +1123,7 @@
         "pintura",
         "cor",
         "tinta",
+        "linha",
         "acabamento",
         "estado",
         "defeitos",
@@ -1119,34 +1229,51 @@
           "outro": true
         },
         {
-          "id": "estado_material",
-          "rotulo": "Estado do material",
-          "tipo": "escolha",
-          "opcoes": [
-            "novo",
-            "em bom estado",
-            "com desgastes",
-            "danificado"
-          ],
-          "frase": "{v}",
-          "sep": " ",
-          "concorda": true
-        },
-        {
           "id": "pintura",
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
           "opcoes": [
             "nova",
             "em bom estado",
-            "velha"
+            "velha",
+            {
+              "valor": "sem pintura",
+              "frase": ", sem pintura,",
+              "dica": "Material aparente: aí vale o estado do material"
+            }
           ],
           "frase": "com pintura {acabamento} {v}",
           "sep": " ",
-          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada",
+          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente",
           "embute": [
             "acabamento"
           ]
+        },
+        {
+          "id": "estado_material",
+          "rotulo": "Estado do material (só quando não tem pintura)",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "esconde_se": {
+            "pintura": [
+              "*"
+            ]
+          }
         },
         {
           "id": "acabamento",
@@ -1156,43 +1283,88 @@
             {
               "valor": "esmalte",
               "texto": "com pintura esmalte",
-              "embutido": "esmalte"
+              "embutido": "esmalte",
+              "esconde_se": {
+                "pintura": [
+                  "sem pintura"
+                ]
+              }
             },
             {
               "valor": "verniz",
-              "texto": "envernizado"
+              "texto": "envernizado",
+              "esconde_se": {
+                "pintura": [
+                  "*"
+                ]
+              }
             },
             {
               "valor": "laca",
-              "texto": "laqueado"
+              "texto": "laqueado",
+              "esconde_se": {
+                "pintura": [
+                  "sem pintura"
+                ]
+              }
             },
             {
               "valor": "PU",
               "texto": "com pintura PU",
-              "embutido": "PU"
+              "embutido": "PU",
+              "esconde_se": {
+                "pintura": [
+                  "sem pintura"
+                ]
+              }
             },
             {
               "valor": "eletrostática",
               "texto": "com pintura eletrostática",
-              "embutido": "eletrostática"
+              "embutido": "eletrostática",
+              "esconde_se": {
+                "pintura": [
+                  "sem pintura"
+                ]
+              }
             },
             {
               "valor": "látex",
               "texto": "com pintura látex",
-              "embutido": "látex"
+              "embutido": "látex",
+              "esconde_se": {
+                "pintura": [
+                  "sem pintura"
+                ]
+              }
             },
             {
               "valor": "acrílica",
               "texto": "com pintura acrílica",
-              "embutido": "acrílica"
+              "embutido": "acrílica",
+              "esconde_se": {
+                "pintura": [
+                  "sem pintura"
+                ]
+              }
             },
             {
               "valor": "laminado melamínico",
-              "texto": "com revestimento melamínico"
+              "texto": "com revestimento melamínico",
+              "esconde_se": {
+                "pintura": [
+                  "*"
+                ]
+              }
             },
             {
               "valor": "natural",
-              "texto": "com acabamento natural"
+              "texto": "com acabamento natural",
+              "esconde_se": {
+                "pintura": [
+                  "*"
+                ]
+              }
             }
           ],
           "frase": "{v}",
@@ -1606,20 +1778,6 @@
           "outro": true
         },
         {
-          "id": "estado_material",
-          "rotulo": "Estado do material",
-          "tipo": "escolha",
-          "opcoes": [
-            "novo",
-            "em bom estado",
-            "com desgastes",
-            "danificado"
-          ],
-          "frase": "{v}",
-          "sep": " ",
-          "concorda": true
-        },
-        {
           "id": "folhas",
           "rotulo": "Folhas (quantas)",
           "tipo": "numero",
@@ -1635,14 +1793,45 @@
           "opcoes": [
             "nova",
             "em bom estado",
-            "velha"
+            "velha",
+            {
+              "valor": "sem pintura",
+              "frase": ", sem pintura,",
+              "dica": "Material aparente: aí vale o estado do material"
+            }
           ],
           "frase": "com pintura {acabamento} {v}",
           "sep": " ",
-          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada",
+          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente",
           "embute": [
             "acabamento"
           ]
+        },
+        {
+          "id": "estado_material",
+          "rotulo": "Estado do material (só quando não tem pintura)",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "esconde_se": {
+            "pintura": [
+              "*"
+            ]
+          }
         },
         {
           "id": "acabamento",
@@ -1652,24 +1841,49 @@
             {
               "valor": "eletrostática",
               "texto": "com pintura eletrostática",
-              "embutido": "eletrostática"
+              "embutido": "eletrostática",
+              "esconde_se": {
+                "pintura": [
+                  "sem pintura"
+                ]
+              }
             },
             {
               "valor": "esmalte",
               "texto": "com pintura esmalte",
-              "embutido": "esmalte"
+              "embutido": "esmalte",
+              "esconde_se": {
+                "pintura": [
+                  "sem pintura"
+                ]
+              }
             },
             {
               "valor": "verniz",
-              "texto": "envernizado"
+              "texto": "envernizado",
+              "esconde_se": {
+                "pintura": [
+                  "*"
+                ]
+              }
             },
             {
               "valor": "anodizado",
-              "texto": "com acabamento anodizado"
+              "texto": "com acabamento anodizado",
+              "esconde_se": {
+                "pintura": [
+                  "*"
+                ]
+              }
             },
             {
               "valor": "natural",
-              "texto": "com acabamento natural"
+              "texto": "com acabamento natural",
+              "esconde_se": {
+                "pintura": [
+                  "*"
+                ]
+              }
             }
           ],
           "frase": "{v}",
@@ -1798,7 +2012,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "trinco {v}",
@@ -1985,7 +2198,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -2241,7 +2461,6 @@
             "peças ocas",
             "lascas",
             "manchas",
-            "rejunte escurecido",
             "respingos de tinta",
             "estufado",
             "desnível",
@@ -2350,34 +2569,51 @@
           "outro": true
         },
         {
-          "id": "estado_material",
-          "rotulo": "Estado do material",
-          "tipo": "escolha",
-          "opcoes": [
-            "novo",
-            "em bom estado",
-            "com desgastes",
-            "danificado"
-          ],
-          "frase": "{v}",
-          "sep": " ",
-          "concorda": true
-        },
-        {
           "id": "pintura",
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
           "opcoes": [
             "nova",
             "em bom estado",
-            "velha"
+            "velha",
+            {
+              "valor": "sem pintura",
+              "frase": ", sem pintura,",
+              "dica": "Material aparente: aí vale o estado do material"
+            }
           ],
           "frase": "com pintura {acabamento} {v}",
           "sep": " ",
-          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada",
+          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente",
           "embute": [
             "acabamento"
           ]
+        },
+        {
+          "id": "estado_material",
+          "rotulo": "Estado do material (só quando não tem pintura)",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "esconde_se": {
+            "pintura": [
+              "*"
+            ]
+          }
         },
         {
           "id": "acabamento",
@@ -2387,20 +2623,40 @@
             {
               "valor": "eletrostática",
               "texto": "com pintura eletrostática",
-              "embutido": "eletrostática"
+              "embutido": "eletrostática",
+              "esconde_se": {
+                "pintura": [
+                  "sem pintura"
+                ]
+              }
             },
             {
               "valor": "esmalte",
               "texto": "com pintura esmalte",
-              "embutido": "esmalte"
+              "embutido": "esmalte",
+              "esconde_se": {
+                "pintura": [
+                  "sem pintura"
+                ]
+              }
             },
             {
               "valor": "verniz",
-              "texto": "envernizado"
+              "texto": "envernizado",
+              "esconde_se": {
+                "pintura": [
+                  "*"
+                ]
+              }
             },
             {
               "valor": "natural",
-              "texto": "com acabamento natural"
+              "texto": "com acabamento natural",
+              "esconde_se": {
+                "pintura": [
+                  "*"
+                ]
+              }
             }
           ],
           "frase": "{v}",
@@ -2469,7 +2725,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "motor {v}",
@@ -2778,7 +3033,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -2901,7 +3163,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "dobradiças e corrediças {v}",
@@ -3190,7 +3451,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "{v}",
@@ -3602,7 +3862,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -3619,7 +3886,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "roldanas {v}",
@@ -3756,7 +4022,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -3837,7 +4110,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "descarga {v}",
@@ -3990,7 +4262,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -4007,7 +4286,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "{v}",
@@ -4030,7 +4308,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "registro {v}",
@@ -4190,7 +4467,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -4333,7 +4617,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -4349,7 +4640,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "motor {v}",
@@ -4373,7 +4663,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "aquecedor {v}",
@@ -4556,7 +4845,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "motor e filtro {v}",
@@ -4571,7 +4859,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "iluminação {v}",
@@ -4604,7 +4891,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "{v}",
@@ -4640,7 +4926,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -5205,7 +5498,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -5252,7 +5552,6 @@
               ],
               "negativo": true
             },
-            "danificado",
             "sem teste"
           ],
           "frase": "{v}",
@@ -5924,7 +6223,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -6093,7 +6399,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -6210,7 +6523,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -6237,8 +6557,11 @@
           "tipo": "escolha",
           "opcoes": [
             "funcionando",
+            {
+              "valor": "não gela",
+              "negativo": true
+            },
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "{v}",
@@ -6277,12 +6600,9 @@
           "opcoes": [
             "carenagem amarelada",
             "aleta quebrada",
-            "pingando",
             "barulho",
             "mau cheiro",
-            "filtro sujo",
-            "sem controle",
-            "não gela"
+            "filtro sujo"
           ],
           "frase": "com {v}",
           "sep": ", ",
@@ -6456,7 +6776,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -6474,7 +6801,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "{v}",
@@ -6497,11 +6823,9 @@
           "rotulo": "Defeitos",
           "tipo": "multi",
           "opcoes": [
-            "lâmpada queimada",
             "luminária solta",
             "vidro quebrado",
             "fiação aparente",
-            "bocal sem lâmpada",
             "sujeira",
             "insetos dentro"
           ],
@@ -6667,7 +6991,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -6683,7 +7014,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "{v}",
@@ -6812,6 +7142,50 @@
           "outro": true
         },
         {
+          "id": "pintura",
+          "rotulo": "Estado da pintura",
+          "tipo": "escolha",
+          "opcoes": [
+            "nova",
+            "em bom estado",
+            "velha",
+            {
+              "valor": "sem pintura",
+              "frase": ", sem pintura,",
+              "dica": "Material aparente: aí vale o estado do material"
+            }
+          ],
+          "frase": "com pintura {v}",
+          "sep": " ",
+          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente"
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado de conservação (só quando não tem pintura)",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ],
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true,
+          "esconde_se": {
+            "pintura": [
+              "*"
+            ]
+          }
+        },
+        {
           "id": "cor",
           "rotulo": "Cor",
           "tipo": "cor",
@@ -6847,33 +7221,6 @@
           ],
           "frase": "na cor {v}",
           "sep": " "
-        },
-        {
-          "id": "pintura",
-          "rotulo": "Estado da pintura",
-          "tipo": "escolha",
-          "opcoes": [
-            "nova",
-            "em bom estado",
-            "velha"
-          ],
-          "frase": "com pintura {v}",
-          "sep": " ",
-          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada"
-        },
-        {
-          "id": "estado",
-          "rotulo": "Estado de conservação",
-          "tipo": "escolha",
-          "opcoes": [
-            "novo",
-            "em bom estado",
-            "com desgastes",
-            "danificado"
-          ],
-          "frase": "{v}",
-          "sep": ", ",
-          "concorda": true
         },
         {
           "id": "fixacao",
@@ -6925,8 +7272,8 @@
       "ordem_frase": [
         "tipo",
         "material",
-        "cor",
         "pintura",
+        "cor",
         "estado",
         "fixacao",
         "defeitos",
@@ -7020,7 +7367,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -7172,7 +7526,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -7202,7 +7563,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "{v}",
@@ -7321,7 +7681,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -7338,7 +7705,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "{v}",
@@ -7583,14 +7949,22 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
           ],
           "frase": "{v}",
           "sep": ", ",
-          "concorda": true
+          "concorda": true,
+          "legado": true
         },
         {
           "id": "defeitos",
@@ -7690,7 +8064,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "{v}",
@@ -7752,11 +8125,42 @@
           "opcoes": [
             "nova",
             "em bom estado",
-            "velha"
+            "velha",
+            {
+              "valor": "sem pintura",
+              "frase": ", sem pintura,",
+              "dica": "Material aparente: aí vale o estado do material"
+            }
           ],
           "frase": "com pintura {v}",
           "sep": " ",
-          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada"
+          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente"
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado de conservação (só quando não tem pintura)",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ],
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true,
+          "esconde_se": {
+            "pintura": [
+              "*"
+            ]
+          }
         },
         {
           "id": "cor",
@@ -7784,27 +8188,12 @@
           "sep": " "
         },
         {
-          "id": "estado",
-          "rotulo": "Estado de conservação",
-          "tipo": "escolha",
-          "opcoes": [
-            "novo",
-            "em bom estado",
-            "com desgastes",
-            "danificado"
-          ],
-          "frase": "{v}",
-          "sep": ", ",
-          "concorda": true
-        },
-        {
           "id": "funcionamento",
           "rotulo": "Funcionamento",
           "tipo": "escolha",
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "{v}",
@@ -7939,7 +8328,14 @@
           "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
-            "novo",
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "com desgastes",
             "danificado"
@@ -7956,7 +8352,6 @@
           "opcoes": [
             "funcionando",
             "não funciona",
-            "danificado",
             "sem teste"
           ],
           "frase": "{v}",

@@ -72,9 +72,9 @@ void main() {
     });
 
     test('estados usam só os termos oficiais', () {
-      expect(fichas.estadosOficiais['pintura'], ['nova', 'em bom estado', 'velha']);
+      expect(fichas.estadosOficiais['pintura'], ['nova', 'em bom estado', 'velha', 'sem pintura']);
       expect(fichas.estadosOficiais['conservacao'], ['novo', 'em bom estado', 'com desgastes', 'danificado']);
-      expect(fichas.estadosOficiais['funcionamento'], ['funcionando', 'não funciona', 'danificado', 'sem teste']);
+      expect(fichas.estadosOficiais['funcionamento'], ['funcionando', 'não funciona', 'sem teste']);
       expect(fichas.sinonimos['usado'], 'em bom estado');
     });
 
@@ -189,7 +189,7 @@ void main() {
       };
       expect(
         comporFrase(f, r),
-        'De madeira com pintura esmalte nova em bom estado; fechadura em bom estado, funcionando, com duas chaves funcionando.',
+        'De madeira com pintura esmalte nova; fechadura em bom estado, funcionando, com duas chaves funcionando.',
       );
     });
 
@@ -355,9 +355,9 @@ void main() {
       final f = fichas.fichaPara('Eletrodomésticos');
       final campo = f.campo('funcionamento')!;
       final frio = f.opcoesPara(campo, 'Eletrodomésticos', aparelhoEscolhido: 'geladeira').map((o) => o.valor).toList();
-      expect(frio, ['gelando', 'não funciona', 'não gela', 'danificado', 'sem teste']);
+      expect(frio, ['gelando', 'não funciona', 'não gela', 'sem teste']);
       final fogao = f.opcoesPara(campo, 'Eletrodomésticos', aparelhoEscolhido: 'fogão de quatro bocas').map((o) => o.valor).toList();
-      expect(fogao, ['funcionando', 'não funciona', 'danificado', 'sem teste']);
+      expect(fogao, ['funcionando', 'não funciona', 'sem teste']);
     });
 
     test('ar-condicionado, iluminação e eletrodoméstico', () {

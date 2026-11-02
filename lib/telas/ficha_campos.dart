@@ -78,9 +78,15 @@ class FichaCampos extends StatelessWidget {
     final v = respostas[c.id];
     switch (c.tipo) {
       case TipoCampo.escolha:
+        final ops = ficha.opcoesPara(c, nomeItem,
+            aparelhoEscolhido: '${respostas['aparelho'] ?? ''}', respostas: respostas);
+        final escolhida = v is String ? c.opcao(v) : null;
         return _Rolagem(
           children: [
-            for (final o in ficha.opcoesPara(c, nomeItem, aparelhoEscolhido: '${respostas['aparelho'] ?? ''}'))
+            // Escolha que deixou de valer (ex.: "novo" depois de marcar defeito): continua à vista para desmarcar.
+            if (escolhida != null && !ops.contains(escolhida))
+              _Chip(rotulo: escolhida.valor, marcado: true, negativo: true, aoTocar: () => _definir(c.id, null)),
+            for (final o in ops)
               _Chip(
                 rotulo: o.valor,
                 marcado: '$v' == o.valor,
@@ -106,7 +112,8 @@ class FichaCampos extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final o in ficha.opcoesPara(c, nomeItem, aparelhoEscolhido: '${respostas['aparelho'] ?? ''}'))
+            for (final o in ficha.opcoesPara(c, nomeItem,
+                aparelhoEscolhido: '${respostas['aparelho'] ?? ''}', respostas: respostas))
               _Chip(
                 rotulo: o.valor,
                 marcado: lista.contains(o.valor),
