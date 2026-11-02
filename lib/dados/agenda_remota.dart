@@ -66,6 +66,9 @@ class AgendaItem {
   /// recusar; 'aceita' = já está na agenda dele. Atribuições antigas vêm como aceitas.
   final String aceite;
 
+  /// Garantia da locação vinda do painel (fianca, titulo, credaluga, garantidora, caucao, fiador, sem).
+  final String garantia;
+
   const AgendaItem({
     required this.id,
     required this.dia,
@@ -85,6 +88,7 @@ class AgendaItem {
     this.codigo = '',
     this.equipe,
     this.aceite = 'aceita',
+    this.garantia = '',
   });
 
   /// Ainda não aceita: aparece em "Novas vistorias para aceitar" e não pode ser iniciada.
@@ -135,6 +139,7 @@ class AgendaItem {
     codigo: _txt(j['codigo'] ?? j['codigo_rv']),
     equipe: EquipeAgenda.deJson(j['equipe']),
     aceite: _txt(j['aceite']).toLowerCase() == 'pendente' ? 'pendente' : 'aceita',
+    garantia: _txt(j['garantia']).toLowerCase(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -156,6 +161,7 @@ class AgendaItem {
     if (codigo.isNotEmpty) 'codigo': codigo,
     if (equipe != null) 'equipe': equipe!.toJson(),
     if (aceite != 'aceita') 'aceite': aceite,
+    if (garantia.isNotEmpty) 'garantia': garantia,
   };
 }
 

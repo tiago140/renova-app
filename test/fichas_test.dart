@@ -333,7 +333,7 @@ void main() {
           'extras': ['deck', 'cascata'],
           'estado': 'em bom estado',
         }),
-        'De vinil na cor azul, borda de pedra São Tomé, água limpa, motor e filtro funcionando, com cascata e deck, em bom estado.',
+        'De vinil na cor azul, em bom estado, borda de pedra São Tomé, água limpa, motor e filtro funcionando, com cascata e deck.',
       );
     });
 

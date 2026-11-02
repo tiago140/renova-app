@@ -108,6 +108,68 @@ extension _ItemDetalhes on _AmbienteItemPageState {
     ));
   }
 
+  /// Mudança nos campos da ficha, com as regras: garantia que pede pintura nova
+  /// (pergunta antes de trocar), novo sem defeito e pedido da foto do defeito.
+  Future<void> _mudarFicha(BuildContext folha, Map<String, Object?> r) async {
+    var novo = r;
+    final pinturaAntes = _respostas['pintura'];
+    final pintura = novo['pintura'];
+    final pedeNova = garantiaPedePinturaNova(_garantia) && fichasDaPinturaNova.contains(_ficha.id);
+    if (pedeNova && pintura != pinturaAntes && pintura != null && pintura != 'nova') {
+      final ok = await showDialog<bool>(
+        context: folha,
+        builder: (c) => AlertDialog(
+          icon: Icon(Icons.warning_amber_rounded, color: CoresRenova.aviso),
+          title: Text('Garantia ${nomeDaGarantia(_garantia)}'),
+          content: const Text('Nesta garantia a pintura deve ser NOVA. Só altere se estiver realmente danificada. '
+              'Tem certeza que deseja alterar?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Manter nova')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Alterar mesmo assim')),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) {
+        _versao.value++;
+        return;
+      }
+      novo = {...novo, chavePinturaForaDaGarantia: true};
+    } else if (pintura == 'nova') {
+      novo = {...novo}..remove(chavePinturaForaDaGarantia);
+    }
+    // Novo não tem defeito: com defeito marcado, nova/novo vira "em bom estado".
+    final regra = semNovoComDefeito(novo);
+    novo = regra.respostas;
+    if (pedeNova && novo['pintura'] != 'nova' && novo['pintura'] != null) novo = {...novo, chavePinturaForaDaGarantia: true};
+    // Defeito novo marcado: pede a foto dele (a prova na saída).
+    List<String> lista(Object? v) => v is List ? [for (final x in v) '$x'] : const [];
+    final antes = lista(_respostas['defeitos']).toSet();
+    final novos = lista(novo['defeitos']).where((d) => !antes.contains(d)).toList();
+    _mudar(() {
+      _respostas = novo;
+      if (novos.isNotEmpty) _fotografarDefeito = novos.last;
+      if (regra.aviso.isNotEmpty) _avisoFicha = regra.aviso;
+    });
+  }
+
+  Widget _avisoDaFicha() => Container(
+        margin: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+        decoration: BoxDecoration(color: CoresRenova.azulSuave, borderRadius: BorderRadius.circular(14)),
+        child: Row(children: [
+          Icon(Icons.info_outline_rounded, size: 18, color: CoresRenova.azul),
+          const SizedBox(width: 8),
+          Expanded(child: Text(_avisoFicha, style: const TextStyle(fontWeight: FontWeight.w600))),
+          IconButton(
+            icon: const Icon(Icons.close_rounded, size: 18),
+            onPressed: () {
+              _atualizar(() => _avisoFicha = '');
+              _versao.value++;
+            },
+          ),
+        ]),
+      );
+
   Widget _pedidoFotoDefeito(BuildContext folha) {
     void fechar() {
       _atualizar(() => _fotografarDefeito = '');
@@ -216,6 +278,7 @@ extension _ItemDetalhes on _AmbienteItemPageState {
                   child: TabBarView(children: [
                     ListView(controller: rolagem, padding: const EdgeInsets.fromLTRB(16, 14, 16, 30), children: [
                       if (_usaFicha && _modelos.isNotEmpty) _linhaCopiar(item),
+                      if (_avisoFicha.isNotEmpty) _avisoDaFicha(),
                       if (_fotografarDefeito.isNotEmpty) _pedidoFotoDefeito(ctx),
                       _usaFicha
                           ? FichaCampos(
@@ -223,16 +286,7 @@ extension _ItemDetalhes on _AmbienteItemPageState {
                               paletas: widget.servicos.fichas.paletas,
                               respostas: _respostas,
                               nomeItem: item.nome,
-                              aoMudar: (r) {
-                                // Defeito novo marcado: pede a foto dele (a prova na saída).
-                                List<String> lista(Object? v) => v is List ? [for (final x in v) '$x'] : const [];
-                                final antes = lista(_respostas['defeitos']).toSet();
-                                final novos = lista(r['defeitos']).where((d) => !antes.contains(d)).toList();
-                                _mudar(() {
-                                  _respostas = r;
-                                  if (novos.isNotEmpty) _fotografarDefeito = novos.last;
-                                });
-                              },
+                              aoMudar: (r) => _mudarFicha(ctx, r),
                               embutido: true,
                               preferidas: escolhasMaisUsadas([for (final m in _modelos) m.respostas]),
                             )

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import '../dados/agenda_remota.dart';
 import '../dados/cofre_fotos.dart';
 import '../dados/copiloto_regras.dart';
 import '../dados/ditado.dart';
@@ -12,6 +13,7 @@ import '../dados/registro_copiloto.dart';
 import '../dados/sessao.dart';
 import '../dados/sincronizacao.dart';
 import '../dominio/catalogo.dart';
+import '../dominio/coerencia.dart';
 import '../dominio/componentes.dart';
 import '../dominio/conferencia.dart';
 import '../dominio/copiar_item.dart';
@@ -129,6 +131,25 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   /// Defeito acabado de marcar na ficha: os Detalhes pedem a foto dele.
   String _fotografarDefeito = '';
 
+  /// Aviso de regra aplicada na ficha ("Novo não tem defeito…"), mostrado nos Detalhes.
+  String _avisoFicha = '';
+
+  /// Garantia da locação (vem da agenda do painel): Seguro fiança, Título, Credaluga e
+  /// Garantidora pedem pintura nova em Teto, Paredes, Portas e Janelas.
+  String _garantia = '';
+
+  Future<String> _lerGarantia() async {
+    final agenda = widget.vistoria.agendaId;
+    if (agenda == null) return '';
+    try {
+      final c = await AgendaRemota.lerCache();
+      for (final a in c?.itens ?? const <AgendaItem>[]) {
+        if (a.id == agenda) return a.garantia;
+      }
+    } catch (_) {}
+    return '';
+  }
+
   Item? get _item => _itens.isEmpty ? null : _itens[_indice];
 
   Ficha get _ficha => widget.servicos.fichas.fichaPara(_item?.nome ?? '');
@@ -203,6 +224,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
       final ambientes = await widget.servicos.banco.ambientes(widget.vistoria.id);
       _numeroAmbiente = ambientes.indexWhere((a) => a.id == widget.ambiente.id) + 1;
     }
+    if (_garantia.isEmpty) _garantia = await _lerGarantia();
     final todos = await widget.servicos.banco.itens(widget.ambiente.id);
     final contagem = await widget.servicos.banco.fotosPorItem(widget.vistoria.id);
     final ajustes = widget.ajustes;
@@ -227,7 +249,15 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     _cor = item.cor;
     _estado = item.estado;
     _respostas = respostasDeJson(item.ficha);
+    // Garantia que pede pintura nova: item ainda em branco já começa com pintura nova.
+    if (!_saida &&
+        _respostas.isEmpty &&
+        garantiaPedePinturaNova(_garantia) &&
+        fichasDaPinturaNova.contains(widget.servicos.fichas.fichaPara(item.nome).id)) {
+      _respostas = {'pintura': 'nova'};
+    }
     _fotografarDefeito = '';
+    _avisoFicha = '';
     _modelos = const [];
     _contagemIa = const [];
     _avisosIa = const [];

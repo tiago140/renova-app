@@ -48,3 +48,41 @@ List<String> coerenciaDoItem(Item item, Fichas fichas) {
   }
   return avisos;
 }
+
+/// Novo não tem defeito (Tiago, 02/11/2026): com defeito marcado, pintura "nova" e
+/// estado "novo" viram "em bom estado". Devolve as respostas e o aviso (vazio = nada mudou).
+({Map<String, Object?> respostas, String aviso}) semNovoComDefeito(Map<String, Object?> r) {
+  if (!_tem(r['defeitos'])) return (respostas: r, aviso: '');
+  final novo = {...r};
+  final mudou = <String>[];
+  if (r['pintura'] == 'nova') {
+    novo['pintura'] = 'em bom estado';
+    mudou.add('a pintura');
+  }
+  for (final k in const ['estado', 'estado_material']) {
+    if (r[k] == 'novo') {
+      novo[k] = 'em bom estado';
+      if (!mudou.contains('o estado')) mudou.add('o estado');
+    }
+  }
+  if (mudou.isEmpty) return (respostas: r, aviso: '');
+  return (respostas: novo, aviso: 'Novo não tem defeito: ${mudou.join(' e ')} passou para "em bom estado".');
+}
+
+/// Garantias em que Teto, Paredes, Portas e Janelas precisam de pintura nova (Tiago, 02/11/2026).
+const _garantiasPinturaNova = {
+  'fianca': 'Seguro fiança',
+  'titulo': 'Título de capitalização',
+  'credaluga': 'Credaluga',
+  'garantidora': 'Garantidora',
+};
+
+/// Fichas em que a garantia pede pintura nova.
+const fichasDaPinturaNova = {'teto', 'parede', 'porta', 'janela'};
+
+/// Chave guardada no item quando o vistoriador confirma pintura que não é nova numa garantia que pede nova.
+const chavePinturaForaDaGarantia = '_pintura_fora_da_garantia';
+
+bool garantiaPedePinturaNova(String garantia) => _garantiasPinturaNova.containsKey(garantia.trim().toLowerCase());
+
+String nomeDaGarantia(String garantia) => _garantiasPinturaNova[garantia.trim().toLowerCase()] ?? garantia;

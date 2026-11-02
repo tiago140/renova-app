@@ -82,12 +82,12 @@ void main() {
       );
     });
 
-    test('"completo" vem logo depois do nome e concorda', () {
+    test('material logo depois do nome; "completo" concorda', () {
       expect(
         fraseComponentes([
           const Componente(nome: 'tomada', quantidade: 2, material: 'plástico', estado: 'em bom estado', completude: 'completo'),
         ]),
-        'duas tomadas completas de plástico em bom estado',
+        'duas tomadas de plástico completas em bom estado',
       );
     });
 
@@ -284,14 +284,19 @@ void main() {
     test('box de correr em blindex', () {
       expect(
         laudo('Box', {'material': 'blindex', 'abertura': 'de correr', 'vidro': 'incolor', 'estado': 'em bom estado', 'puxador': 'em bom estado'}),
-        'De correr em blindex com vidro incolor em bom estado, puxador em bom estado.',
+        'De correr em blindex em bom estado, com vidro incolor, puxador em bom estado.',
+      );
+      // Estado colado no material; vidro e perfis juntos.
+      expect(
+        laudo('Box', {'material': 'blindex', 'abertura': 'de correr', 'vidro': 'incolor', 'perfis': 'alumínio branco', 'estado': 'novo'}),
+        'De correr em blindex novo, com vidro incolor e perfis de alumínio branco.',
       );
     });
 
     test('chuveiro aquecendo com a temperatura medida', () {
       expect(
         laudo('Chuveiro', {'tipo': 'elétrico comum', 'marca': 'Lorenzetti', 'estado': 'em bom estado', 'funcionamento': 'funcionando', 'temperatura': 38}),
-        'Elétrico comum da marca Lorenzetti em bom estado, funcionando, aquecendo a 38 °C.',
+        'Elétrico comum Lorenzetti em bom estado, funcionando, aquecendo a 38 °C.',
       );
     });
   });

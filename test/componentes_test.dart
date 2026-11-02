@@ -45,7 +45,7 @@ void main() {
     );
 
     test('frase com concordância nos três estados', () {
-      expect(fraseComponentes([boas]), 'duas tomadas completas de plástico em bom estado, funcionando');
+      expect(fraseComponentes([boas]), 'duas tomadas de plástico completas em bom estado, funcionando');
       expect(fraseComponentes([const Componente(nome: 'tomada', estado: 'danificado', funcionamento: 'não funciona')]),
           'tomada danificada, que não funciona');
       expect(fraseComponentes([const Componente(nome: 'interruptor', quantidade: 3, completude: 'incompleto')]),
@@ -146,7 +146,7 @@ void main() {
     );
 
     test('frase: o conjunto em bom estado e, depois, a parte com problema', () {
-      expect(fraseComponentes([gavetas]), 'oito gavetas em bom estado; e duas gavetas encostando nos trilhos');
+      expect(fraseComponentes([gavetas]), 'oito gavetas em bom estado; e duas encostando nos trilhos');
     });
 
     test('várias exceções', () {
@@ -154,7 +154,7 @@ void main() {
         ExcecaoComponente(quantidade: 2, problema: 'encostando nos trilhos'),
         ExcecaoComponente(quantidade: 1, problema: 'sem puxador'),
       ]);
-      expect(fraseComponentes([c]), 'sete gavetas em bom estado; duas gavetas encostando nos trilhos; e gaveta sem puxador');
+      expect(fraseComponentes([c]), 'sete gavetas em bom estado; duas encostando nos trilhos; e uma sem puxador');
     });
 
     test('o problema concorda com a peça em gênero e número', () {
@@ -173,7 +173,7 @@ void main() {
         estado: 'em bom estado',
         excecoes: [ExcecaoComponente(quantidade: 2, problema: 'quebrada')],
       );
-      expect(fraseComponentes([c]), 'dois interruptores em bom estado; e dois interruptores quebrados');
+      expect(fraseComponentes([c]), 'dois interruptores em bom estado; e dois quebrados');
       expect(defeitosDosComponentes([c]), ['2 interruptores quebrados']);
     });
 
@@ -202,7 +202,7 @@ void main() {
     test('componente com exceção não se mistura com o vizinho', () {
       const portas = Componente(nome: 'porta', quantidade: 3, estado: 'em bom estado');
       expect(fraseComponentes([gavetas, portas]),
-          'três portas em bom estado; oito gavetas em bom estado; e duas gavetas encostando nos trilhos');
+          'três portas em bom estado; oito gavetas em bom estado; e duas encostando nos trilhos');
     });
 
     test('ordem lógica e famílias: portas, gavetas, ferragens; não mistura porta com dobradiça', () {

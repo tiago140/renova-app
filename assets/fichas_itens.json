@@ -467,7 +467,14 @@
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
           "opcoes": [
-            "nova",
+            {
+              "valor": "nova",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "velha",
             {
@@ -866,7 +873,14 @@
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
           "opcoes": [
-            "nova",
+            {
+              "valor": "nova",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "velha",
             {
@@ -1341,7 +1355,14 @@
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
           "opcoes": [
-            "nova",
+            {
+              "valor": "nova",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "velha",
             {
@@ -1952,7 +1973,14 @@
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
           "opcoes": [
-            "nova",
+            {
+              "valor": "nova",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "velha",
             {
@@ -2541,10 +2569,26 @@
             "escurecido",
             "faltando em alguns pontos"
           ],
-          "frase": "rejunte {v}",
+          "frase": "com rejunte {v}",
           "sep": ", ",
           "concorda": true,
-          "genero": "m"
+          "genero": "m",
+          "esconde_se": {
+            "tipo": [
+              "laminado",
+              "vinílico",
+              "taco",
+              "tábua corrida",
+              "assoalho de madeira",
+              "carpete",
+              "cimento queimado",
+              "epóxi",
+              "deck de madeira",
+              "grama sintética",
+              "concreto",
+              "granilite"
+            ]
+          }
         },
         {
           "id": "rodape",
@@ -2840,7 +2884,14 @@
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
           "opcoes": [
-            "nova",
+            {
+              "valor": "nova",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "velha",
             {
@@ -3346,7 +3397,12 @@
             }
           ],
           "frase": "na cor {v}",
-          "sep": " "
+          "sep": " ",
+          "esconde_se": {
+            "padrao_madeira": [
+              "*"
+            ]
+          }
         },
         {
           "id": "estado",
@@ -4246,8 +4302,11 @@
             "serigrafado",
             "com película"
           ],
-          "frase": "com vidro {v}",
-          "sep": " "
+          "frase": "com vidro {v}{e perfis}",
+          "sep": ", ",
+          "embute": [
+            "perfis"
+          ]
         },
         {
           "id": "perfis",
@@ -4256,27 +4315,33 @@
           "opcoes": [
             {
               "valor": "alumínio branco",
-              "texto": "perfis de alumínio branco"
+              "texto": "perfis de alumínio branco",
+              "embutido": "perfis de alumínio branco"
             },
             {
               "valor": "alumínio brilhante",
-              "texto": "perfis de alumínio brilhante"
+              "texto": "perfis de alumínio brilhante",
+              "embutido": "perfis de alumínio brilhante"
             },
             {
               "valor": "alumínio fosco",
-              "texto": "perfis de alumínio fosco"
+              "texto": "perfis de alumínio fosco",
+              "embutido": "perfis de alumínio fosco"
             },
             {
               "valor": "preto",
-              "texto": "perfis pretos"
+              "texto": "perfis pretos",
+              "embutido": "perfis pretos"
             },
             {
               "valor": "dourado",
-              "texto": "perfis dourados"
+              "texto": "perfis dourados",
+              "embutido": "perfis dourados"
             },
             {
               "valor": "inox",
-              "texto": "ferragens de inox"
+              "texto": "ferragens de inox",
+              "embutido": "ferragens de inox"
             }
           ],
           "frase": "{v}",
@@ -4302,8 +4367,7 @@
           ],
           "frase": "{v}",
           "sep": " ",
-          "concorda": true,
-          "sep_palavra": ", "
+          "concorda": true
         },
         {
           "id": "roldanas",
@@ -4317,7 +4381,12 @@
           "frase": "roldanas {v}",
           "sep": ", ",
           "alerta": "roldana do box com defeito",
-          "legado": true
+          "legado": true,
+          "esconde_se": {
+            "abertura": [
+              "fixo"
+            ]
+          }
         },
         {
           "id": "puxador",
@@ -4421,9 +4490,9 @@
       "ordem_frase": [
         "abertura",
         "material",
+        "estado",
         "vidro",
         "perfis",
-        "estado",
         "roldanas",
         "puxador",
         "defeitos",
@@ -4778,7 +4847,7 @@
           "id": "marca",
           "rotulo": "Marca",
           "tipo": "texto",
-          "frase": "da marca {v}",
+          "frase": "{v}",
           "sep": " "
         },
         {
@@ -5722,6 +5791,7 @@
         "tipo",
         "revestimento",
         "cor",
+        "estado",
         "borda",
         "dimensoes",
         "agua",
@@ -5730,7 +5800,6 @@
         "aquecimento",
         "aquecimento_funciona",
         "extras",
-        "estado",
         "defeitos",
         "observacao"
       ],
@@ -8208,7 +8277,14 @@
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
           "opcoes": [
-            "nova",
+            {
+              "valor": "nova",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "velha",
             {
@@ -8894,7 +8970,7 @@
           "id": "marca",
           "rotulo": "Marca / capacidade",
           "tipo": "texto",
-          "frase": "da marca {v}",
+          "frase": "{v}",
           "sep": " "
         },
         {
@@ -9148,7 +9224,6 @@
           "rotulo": "Defeitos",
           "tipo": "multi",
           "opcoes": [
-            "mato",
             "pragas",
             "folhas acumuladas",
             "danos por animais"
@@ -9503,7 +9578,14 @@
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
           "opcoes": [
-            "nova",
+            {
+              "valor": "nova",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
             "em bom estado",
             "velha",
             {

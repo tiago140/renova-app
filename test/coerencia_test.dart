@@ -49,4 +49,53 @@ void main() {
     expect(p.single.detalhe, 'sem estado (da pintura ou do material)');
     expect(p.single.importante, isFalse);
   });
+
+  group('regras do Tiago (02/11): novo sem defeito e garantia', () {
+    test('pintura nova com defeito vira "em bom estado" com aviso', () {
+      final r = semNovoComDefeito({'pintura': 'nova', 'defeitos': ['manchas']});
+      expect(r.respostas['pintura'], 'em bom estado');
+      expect(r.aviso, contains('Novo não tem defeito'));
+    });
+
+    test('estado novo com defeito vira "em bom estado"; sem defeito fica como está', () {
+      expect(semNovoComDefeito({'estado': 'novo', 'defeitos': ['riscos']}).respostas['estado'], 'em bom estado');
+      final sem = semNovoComDefeito({'estado': 'novo'});
+      expect(sem.respostas['estado'], 'novo');
+      expect(sem.aviso, isEmpty);
+    });
+
+    test('garantias que pedem pintura nova', () {
+      for (final g in ['fianca', 'titulo', 'credaluga', 'garantidora', 'Credaluga']) {
+        expect(garantiaPedePinturaNova(g), isTrue, reason: g);
+      }
+      expect(garantiaPedePinturaNova('caucao'), isFalse);
+      expect(garantiaPedePinturaNova(''), isFalse);
+      expect(nomeDaGarantia('fianca'), 'Seguro fiança');
+      expect(fichasDaPinturaNova, {'teto', 'parede', 'porta', 'janela'});
+    });
+
+    test('ficha esconde "nova" quando há defeito marcado', () {
+      final teto = fichas.fichaPara('Teto');
+      final pintura = teto.campo('pintura')!;
+      final com = teto.opcoesPara(pintura, 'Teto', respostas: {'defeitos': ['manchas']}).map((o) => o.valor);
+      final sem = teto.opcoesPara(pintura, 'Teto').map((o) => o.valor);
+      expect(sem, contains('nova'));
+      expect(com, isNot(contains('nova')));
+    });
+
+    test('piso sem rejunte não mostra rejunte; cerâmica mostra "com rejunte"', () {
+      final piso = fichas.fichaPara('Piso');
+      final rejunte = piso.campo('rejunte')!;
+      expect(piso.visivel(rejunte, {'tipo': 'laminado'}), isFalse);
+      expect(piso.visivel(rejunte, {'tipo': 'cerâmica'}), isTrue);
+      expect(fichas.comporFrase(piso, {'tipo': 'cerâmica', 'estado': 'em bom estado', 'rejunte': 'em bom estado'}),
+          contains('com rejunte em bom estado'));
+    });
+
+    test('box fixo não tem roldanas', () {
+      final box = fichas.fichaPara('Box');
+      expect(box.visivel(box.campo('roldanas')!, {'abertura': 'fixo'}), isFalse);
+      expect(box.visivel(box.campo('roldanas')!, {'abertura': 'de correr'}), isTrue);
+    });
+  });
 }

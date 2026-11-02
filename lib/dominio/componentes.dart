@@ -441,9 +441,14 @@ String fraseComponentes(List<Componente> lista) {
 List<String> _fraseIsolando(Componente c) {
   final ruins = c.excecoes.fold<int>(0, (s, e) => s + e.quantidade);
   final boas = c.quantidade - ruins;
+  // Com o conjunto bom antes, a parte com problema não repete o nome: "e uma solta", "e duas encostando nos trilhos".
+  final fem = _feminino(c.nome);
   return [
     if (boas > 0) _fraseGrupo([c.copiar(quantidade: boas, excecoes: const [])]),
-    for (final e in c.excecoes) '${_qtdNome(e.quantidade, c.nome)} ${concordarProblema(e.problema, c.nome, e.quantidade)}',
+    for (final e in c.excecoes)
+      boas > 0
+          ? '${porExtenso(e.quantidade, feminino: fem)} ${concordarProblema(e.problema, c.nome, e.quantidade)}'
+          : '${_qtdNome(e.quantidade, c.nome)} ${concordarProblema(e.problema, c.nome, e.quantidade)}',
   ];
 }
 
@@ -513,10 +518,11 @@ String _fraseGrupo(List<Componente> g) {
   final nomeConcorda = g.every((x) => _feminino(x.nome)) ? g.first.nome : 'item';
   final soLampadas = g.every((x) => x.nome.toLowerCase().startsWith('lâmpada'));
   String q(String v) => _concordarEstado(v, soLampadas ? 'lâmpada' : nomeConcorda, total);
+  // Material logo depois do nome: "puxador de inox completo", "duas tomadas de plástico completas".
   final antes = <String>[
     juntarLista([for (final x in g) g.length == 1 ? _qtdNome(x.quantidade, x.nome) : quantificar(x.quantidade, x.nome)]),
-    if (c.completude == 'completo') q('completo'),
     if (c.material.isNotEmpty) _material(c.material, nomeConcorda, total),
+    if (c.completude == 'completo') q('completo'),
     if (c.conservacao.isNotEmpty) q(c.conservacao),
   ];
   final depois = <String>[

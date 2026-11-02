@@ -129,7 +129,13 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
       ),
     );
     texto.dispose();
-    if (r != null) setState(() => _excecoes = [..._excecoes, r]);
+    if (r != null) {
+      setState(() {
+        _excecoes = [..._excecoes, r];
+        // Novo é novo: com problema em parte das peças, o conjunto fica "em bom estado".
+        if (_estado == 'novo') _estado = 'em bom estado';
+      });
+    }
   }
 
   Widget _chips(List<String> opcoes, String valor, ValueChanged<String> aoMudar, {Color? corNegativa}) => Wrap(
@@ -215,7 +221,8 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
               // Um chip por grupo; tocar de novo desmarca. Negativos em vermelho.
               const Rotulo('Conservação'),
               _chips(
-                conservacoesPara(_nome),
+                // Com problema em parte das peças não existe "novo".
+                [for (final c in conservacoesPara(_nome)) if (c != 'novo' || _excecoes.isEmpty || _estado == 'novo') c],
                 _estado,
                 (v) => setState(() => _estado = v),
                 corNegativa: CoresRenova.pendente,

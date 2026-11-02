@@ -590,7 +590,11 @@ String _compor(Ficha ficha, Map<String, Object?> respostas, Map<String, String> 
         if (dentro.isNotEmpty) usados.add(e);
       }
       // "{,id}": entra depois de vírgula, só se tiver resposta ("com manchas, próximo à janela").
-      modelo = modelo.replaceAll('{,$e}', dentro.isEmpty ? '' : ', $dentro').replaceAll('{$e}', dentro);
+      // "{e id}": entra com "e", só se tiver resposta ("com vidro incolor e perfis de alumínio").
+      modelo = modelo
+          .replaceAll('{,$e}', dentro.isEmpty ? '' : ', $dentro')
+          .replaceAll('{e $e}', dentro.isEmpty ? '' : ' e $dentro')
+          .replaceAll('{$e}', dentro);
     }
     final trecho = modelo.replaceAll('{v}', t).replaceAll(RegExp(r'\s+'), ' ').trim();
     if (trecho.isEmpty) continue;
