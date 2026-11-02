@@ -484,7 +484,7 @@ void main() {
             for (final e in r.se.entries) {
               final outro = f.campo(e.key);
               expect(outro, isNotNull, reason: '${f.id}.${e.key}');
-              for (final v in e.value.where((v) => v != '*')) {
+              for (final v in e.value.where((v) => v != '*' && v != '!')) {
                 expect(outro!.opcao(v), isNotNull, reason: '${f.id}.${e.key}=$v');
               }
             }

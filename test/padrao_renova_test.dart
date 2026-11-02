@@ -127,7 +127,7 @@ void main() {
   });
 
   group('porta', () {
-    test('não repete o nome do item; pintura com o tipo de tinta; estado depois da cor', () {
+    test('não repete o nome do item; pintura com o tipo de tinta; um estado só', () {
       expect(
         laudo('Porta', {
           'material': 'madeira',
@@ -136,7 +136,7 @@ void main() {
           'cor': 'branca',
           'estado_material': 'em bom estado',
         }),
-        'De madeira com pintura esmalte em bom estado na cor branca em bom estado.',
+        'De madeira com pintura esmalte em bom estado na cor branca.',
       );
     });
 
