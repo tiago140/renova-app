@@ -91,7 +91,13 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   /// Ditado em andamento: texto de antes + trechos falados (nada é sobrescrito).
   SessaoDitado? _sessaoDitado;
   final _focoDescricao = FocusNode();
-  bool _iaTrabalhando = false;
+  /// Item em que a Nova está trabalhando: o botão gira só nele, e a resposta volta só para ele.
+  String? _iaItemId;
+  bool get _iaTrabalhando => _iaItemId != null && _iaItemId == _item?.id;
+
+  /// Respostas da Nova que chegaram depois de o vistoriador mudar de item: ficam
+  /// guardadas para o item que pediu e aparecem quando ele volta (nunca caem em outro item).
+  final Map<String, void Function()> _iaPendente = {};
   List<ContagemIa> _contagemIa = const [];
 
   /// Avisa a folha de Detalhes (aberta por cima) que algo mudou.
@@ -116,6 +122,9 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   /// Mesmo tipo de item já preenchido em outros ambientes (para copiar e para
   /// mostrar primeiro as escolhas mais usadas). Lido ao abrir os Detalhes.
   List<ModeloDeItem> _modelos = const [];
+
+  /// Itens dos outros ambientes (não mudam enquanto esta tela está aberta): lidos uma vez só.
+  List<(String, List<Item>)>? _outrosAmbientes;
 
   /// Defeito acabado de marcar na ficha: os Detalhes pedem a foto dele.
   String _fotografarDefeito = '';
@@ -241,6 +250,13 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
       _trocarTexto(_auto ? _fraseDosCampos(item.copyWith(descricao: '')) : item.descricao);
     }
     if (mounted) setState(() {});
+    // Resposta da Nova que chegou enquanto o vistoriador estava em outro item.
+    final pendente = _iaPendente.remove(item.id);
+    if (pendente != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _item?.id == item.id) pendente();
+      });
+    }
     await _lerFotos(item);
     // O vizinho da frente (e o de trás) já ficam com as fotos prontas.
     for (final d in const [1, -1]) {
@@ -340,8 +356,10 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   Timer? _gravacao;
   void _salvarEmInstantes() {
     _gravacao?.cancel();
+    final alvo = _item?.id;
     _gravacao = Timer(const Duration(milliseconds: 400), () {
-      if (mounted) _salvar();
+      // Só grava se a tela ainda está no mesmo item (a troca de item já grava na hora).
+      if (mounted && _item?.id == alvo) _salvar();
     });
   }
 
@@ -385,10 +403,18 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   void _irPara(int indice) {
     if (indice < 0 || indice >= _itens.length || indice == _indice) return;
     _pararDitado();
+    _limparFimDoTexto();
     _salvar();
     _corrigirAoSair();
     setState(() => _indice = indice);
     _preencher();
+  }
+
+  /// Ao sair do item, o texto não termina em ";" ou "," solto ("rejunte novo;" → "rejunte novo.").
+  void _limparFimDoTexto() {
+    final t = _descricao.text;
+    final limpo = textoSemPontuacaoSolta(t);
+    if (limpo != t) _trocarTexto(limpo);
   }
 
   /// Ao sair do item, a IA corrige a escrita por trás (sem o vistoriador tocar
@@ -541,6 +567,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
       onPopInvokedWithResult: (saiu, _) {
         if (!saiu) return;
         _pararDitado();
+        _limparFimDoTexto();
         _salvar();
         _corrigirAoSair();
       },
@@ -575,9 +602,9 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
                             _cartaoFotos(),
                             if (_saida && item.alterado) ...[const SizedBox(height: 10), _blocoReparoSaida(item)],
                             ..._linhaConfira(item),
-                            if (item.paiId == null && widget.ajustes == null) ...[
+                            if (widget.ajustes == null) ...[
                               const SizedBox(height: 10),
-                              _linhaSubitens(item, cor),
+                              _linhaSubitens(_principalDe(item), cor),
                             ],
                             _resumoAmbiente(item, cor),
                           ],

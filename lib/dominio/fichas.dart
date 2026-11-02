@@ -498,7 +498,12 @@ class Fichas {
   /// sem acento/maiúscula e sem número no fim), depois por palavra-chave
   /// contida no nome (a mais longa vence: "Portão" antes de "Porta"),
   /// e por fim a genérica.
-  Ficha fichaPara(String nomeItem) {
+  Ficha fichaPara(String nomeItem) => _fichaPorNome[nomeItem] ??= _acharFicha(nomeItem);
+
+  /// A tela pergunta a ficha do item muitas vezes por toque: guarda a resposta por nome.
+  final Map<String, Ficha> _fichaPorNome = {};
+
+  Ficha _acharFicha(String nomeItem) {
     final n = _chave(nomeItem.replaceAll(RegExp(r'\s+\d+$'), ''));
     if (n.isEmpty) return generica;
     for (final f in fichas.values) {

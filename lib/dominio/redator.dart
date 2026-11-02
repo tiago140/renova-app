@@ -104,13 +104,29 @@ class Redator {
 
   static const _naoOficiais = ['regular', 'ruim', 'péssimo', 'pessimo', 'razoável', 'mais ou menos'];
 
+  // Montadas uma vez só (antes eram montadas a cada toque e deixavam a tela lenta).
+  static final _trocasRe = [
+    for (final (de, para) in _trocas) (RegExp('\\b$de\\b', caseSensitive: false, unicode: true), para),
+  ];
+  static final _espacos = RegExp(r'\s+');
+  static final _pinturaNovaBomEstado =
+      RegExp(r'(pintura\s[^,;.]*\bnov[ao]s?)\s*,?\s*em bom estado\b', caseSensitive: false, unicode: true);
+  static final _numeroPalavra = RegExp(r'(?<![\d,.])\b(10|[1-9]) ([a-zà-ú]{3,})', caseSensitive: false, unicode: true);
+  static final _espacoAntesPontuacao = RegExp(r'\s+([,.;:])');
+  static final _pontuacaoSemEspaco = RegExp(r'([,;:])(?=[^\s\d])');
+  static final _pontos = RegExp(r'\.{2,}');
+  static final _inicioFrase = RegExp(r'([.!?] )([a-zà-ú])', unicode: true);
+  static final _fimFrase = RegExp(r'[.!?]$');
+  static final _naoOficiaisRe = [
+    for (final t in _naoOficiais) (t, RegExp('\\b$t\\b', caseSensitive: false, unicode: true)),
+  ];
+
   /// Corrige português e termos, sem inventar conteúdo.
   RevisaoTexto corrigir(String original) {
     final alteracoes = <String>[];
-    var t = original.replaceAll(RegExp(r'\s+'), ' ').trim();
+    var t = original.replaceAll(_espacos, ' ').trim();
 
-    for (final (de, para) in _trocas) {
-      final re = RegExp('\\b$de\\b', caseSensitive: false, unicode: true);
+    for (final (re, para) in _trocasRe) {
       t = t.replaceAllMapped(re, (m) {
         var novo = para;
         for (var g = 1; g <= m.groupCount; g++) {
@@ -126,15 +142,13 @@ class Redator {
     }
 
     // "pintura esmalte nova, em bom estado": pintura nova já diz o estado; o "em bom estado" sobra.
-    t = t.replaceAllMapped(
-        RegExp(r'(pintura\s[^,;.]*\bnov[ao]s?)\s*,?\s*em bom estado\b', caseSensitive: false, unicode: true),
-        (m) {
+    t = t.replaceAllMapped(_pinturaNovaBomEstado, (m) {
       alteracoes.add('"${m.group(0)}" › "${m.group(1)}"');
       return m.group(1)!;
     });
 
     // Quantidade por extenso até dez: "2 tomadas" › "duas tomadas".
-    t = t.replaceAllMapped(RegExp(r'(?<![\d,.])\b(10|[1-9]) ([a-zà-ú]{3,})', caseSensitive: false, unicode: true), (m) {
+    t = t.replaceAllMapped(_numeroPalavra, (m) {
       final n = int.parse(m.group(1)!);
       final palavra = m.group(2)!;
       final novo = '${porExtenso(n, feminino: _feminino(palavra))} $palavra';
@@ -144,15 +158,15 @@ class Redator {
 
     // Pontuação e espaços.
     t = t
-        .replaceAllMapped(RegExp(r'\s+([,.;:])'), (m) => m.group(1)!)
-        .replaceAllMapped(RegExp(r'([,;:])(?=[^\s\d])'), (m) => '${m.group(1)} ')
-        .replaceAll(RegExp(r'\.{2,}'), '.')
-        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAllMapped(_espacoAntesPontuacao, (m) => m.group(1)!)
+        .replaceAllMapped(_pontuacaoSemEspaco, (m) => '${m.group(1)} ')
+        .replaceAll(_pontos, '.')
+        .replaceAll(_espacos, ' ')
         .trim();
-    t = t.replaceAllMapped(RegExp(r'([.!?] )([a-zà-ú])', unicode: true), (m) => '${m.group(1)}${m.group(2)!.toUpperCase()}');
+    t = t.replaceAllMapped(_inicioFrase, (m) => '${m.group(1)}${m.group(2)!.toUpperCase()}');
     if (t.isNotEmpty) {
       t = _maiusculaInicial(t);
-      if (!RegExp(r'[.!?]$').hasMatch(t)) t = '$t.';
+      if (!_fimFrase.hasMatch(t)) t = '$t.';
     }
 
     return RevisaoTexto(t, alteracoes: alteracoes, avisos: avisos(t));
@@ -171,8 +185,8 @@ class Redator {
         avisos.add('Palavra sem sentido: "$p"');
       }
     }
-    for (final termo in _naoOficiais) {
-      if (RegExp('\\b$termo\\b', caseSensitive: false, unicode: true).hasMatch(texto)) {
+    for (final (termo, re) in _naoOficiaisRe) {
+      if (re.hasMatch(texto)) {
         avisos.add('"$termo" não é termo oficial — use novo, em bom estado, com desgastes ou danificado');
       }
     }

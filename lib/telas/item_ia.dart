@@ -89,7 +89,7 @@ extension _ItemIa on _AmbienteItemPageState {
       return;
     }
     final antes = _descricao.text.trim();
-    _atualizar(() => _iaTrabalhando = true);
+    _atualizar(() => _iaItemId = item.id);
     try {
       // Fotos grandes já liberadas do celular voltam da nuvem para a Nova ler.
       final caminhos = <String>[];
@@ -131,39 +131,57 @@ extension _ItemIa on _AmbienteItemPageState {
       // Mesmo vindo da IA, passa pelo corretor de termos oficiais.
       final rev = _AmbienteItemPageState._redator.corrigir(r.texto);
       if (!mounted) return;
-      _atualizar(() {
-        _contagemIa = [for (final c in r.contagem) if (c.quantidade > 0) c];
-        _avisosIa = [...r.avisos, ...rev.avisos];
-      });
-      final fatos = r.alteracoes.where((a) => a.ehFato).toList();
-      // Meio-termo: correção só de escrita entra sozinha (com "Desfazer");
-      // texto novo pelas fotos ou mudança de fato pergunta antes.
-      if (corrigir && fatos.isEmpty) {
-        _aplicarTexto(rev.texto, r.defeitos, desfazerPara: antes);
+      void usar() => _usarRespostaIa(r, rev, corrigir: corrigir, antes: antes, fotosLidas: fotos.length);
+      // O vistoriador já está em outro item: a resposta espera pelo item que pediu.
+      if (_item?.id != item.id) {
+        _iaPendente[item.id] = usar;
+        _avisar('A Nova terminou "${item.nome}". O resultado aparece quando você voltar a esse item.');
         return;
       }
-      _mostrarProposta(PropostaIa(
-        antes: antes,
-        texto: rev.texto,
-        alteracoes: [
-          ...fatos,
-          ...r.alteracoes.where((a) => !a.ehFato),
-          for (final x in rev.alteracoes) Alteracao(de: '', para: x, motivo: 'termo oficial'),
-        ],
-        avisos: _avisosIa,
-        defeitos: r.defeitos,
-        fotosLidas: fotos.length,
-      ));
+      usar();
     } on ErroIa catch (e) {
       _avisar(e.toString());
     } finally {
-      if (mounted) _atualizar(() => _iaTrabalhando = false);
+      if (mounted) {
+        _atualizar(() {
+          if (_iaItemId == item.id) _iaItemId = null;
+        });
+      }
     }
+  }
+
+  /// Resposta da Nova aplicada no item que está na tela (que é o que pediu).
+  void _usarRespostaIa(RespostaIa r, RevisaoTexto rev,
+      {required bool corrigir, required String antes, required int fotosLidas}) {
+    _atualizar(() {
+      _contagemIa = [for (final c in r.contagem) if (c.quantidade > 0) c];
+      _avisosIa = [...r.avisos, ...rev.avisos];
+    });
+    final fatos = r.alteracoes.where((a) => a.ehFato).toList();
+    // Meio-termo: correção só de escrita entra sozinha (com "Desfazer"), se o texto
+    // não mudou desde o pedido; texto novo pelas fotos ou mudança de fato pergunta antes.
+    if (corrigir && fatos.isEmpty && _descricao.text.trim() == antes) {
+      _aplicarTexto(rev.texto, r.defeitos, desfazerPara: antes);
+      return;
+    }
+    _mostrarProposta(PropostaIa(
+      antes: antes,
+      texto: rev.texto,
+      alteracoes: [
+        ...fatos,
+        ...r.alteracoes.where((a) => !a.ehFato),
+        for (final x in rev.alteracoes) Alteracao(de: '', para: x, motivo: 'termo oficial'),
+      ],
+      avisos: _avisosIa,
+      defeitos: r.defeitos,
+      fotosLidas: fotosLidas,
+    ));
   }
 
   /// Usa o texto da IA e guarda os defeitos dela para a Sugestão de reparos.
   void _aplicarTexto(String texto, List<DefeitoIa> defeitos, {String? desfazerPara}) {
     final antesRespostas = _respostas;
+    final alvo = _item?.id;
     _atualizar(() {
       _auto = false;
       _trocarTexto(texto);
@@ -182,6 +200,8 @@ extension _ItemIa on _AmbienteItemPageState {
           ? SnackBarAction(
               label: 'Desfazer',
               onPressed: () {
+                // "Desfazer" só vale no item em que a correção entrou.
+                if (_item?.id != alvo) return;
                 _atualizar(() {
                   _trocarTexto(desfazerPara);
                   _respostas = antesRespostas;
@@ -194,13 +214,15 @@ extension _ItemIa on _AmbienteItemPageState {
   }
 
   Future<void> _mostrarProposta(PropostaIa p) async {
+    final alvo = _item?.id;
     final texto = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       builder: (_) => CorrecaoSheet(proposta: p),
     );
-    if (texto != null && mounted) _aplicarTexto(texto, p.defeitos);
+    // Só aplica no mesmo item em que a proposta foi aberta.
+    if (texto != null && mounted && _item?.id == alvo) _aplicarTexto(texto, p.defeitos);
   }
 
   /// A contagem da IA vira componentes (substitui os do mesmo nome).
@@ -210,13 +232,11 @@ extension _ItemIa on _AmbienteItemPageState {
         Componente(nome: c.componente, quantidade: c.quantidade, material: c.material, estado: c.estado, obs: c.observacao),
     ];
     final nomes = {for (final c in novos) c.nome.toLowerCase()};
-    _mudar(() {
-      _respostas = comComponentes(_respostas, [
-        ..._componentes.where((c) => !nomes.contains(c.nome.toLowerCase())),
-        ...novos,
-      ]);
-      _contagemIa = [];
-    });
+    _trocarComponentes([
+      ..._componentes.where((c) => !nomes.contains(c.nome.toLowerCase())),
+      ...novos,
+    ]);
+    _atualizar(() => _contagemIa = []);
     _salvar();
   }
 

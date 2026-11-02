@@ -4,8 +4,19 @@ part of 'ambiente_item_page.dart';
 // fotos, confira, subitens e renomear.
 
 extension _ItemWidgets on _AmbienteItemPageState {
+  /// Item principal do item na tela (ele mesmo, se já for o principal).
+  Item _principalDe(Item i) {
+    if (i.paiId == null) return i;
+    for (final x in _itensDoAmbiente) {
+      if (x.id == i.paiId) return x;
+    }
+    return i;
+  }
+
+  /// Novo subitem: mesmo estando num subitem, ele vai sempre para o item principal
+  /// (no Box, "+ Subitem" cria "Paredes › Chuveiro").
   Future<void> _novoSubitem() async {
-    final pai = _item!;
+    final pai = _principalDe(_item!);
     final existentes = _itens.where((i) => i.paiId == pai.id).map((i) => i.nome).toSet();
     final escolha = await showModalBottomSheet<String>(
       context: context,
@@ -703,9 +714,12 @@ extension _ItemWidgets on _AmbienteItemPageState {
         child: Padding(
           padding: EdgeInsets.fromLTRB(i.paiId == null ? 6 : 18, 5, 6, 5),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // Largura pelo tamanho do número: "2.2.1" não quebra em duas linhas.
             SizedBox(
-              width: 34,
+              width: numero.length <= 3 ? 34 : 14.0 + numero.length * 7,
               child: Text(numero,
+                  maxLines: 1,
+                  softWrap: false,
                   style: TextStyle(fontSize: 11, color: CoresRenova.apagado, fontFamily: fonteMono, height: 1.5)),
             ),
             Expanded(

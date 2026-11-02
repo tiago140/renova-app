@@ -249,4 +249,32 @@ void main() {
       expect(Componente.deJson(a.paraJson()).lampada, 'LED');
     });
   });
+
+  group('texto escrito à mão e componentes', () {
+    test('sem ";" ou "," solto no fim', () {
+      expect(textoSemPontuacaoSolta('Porcelanato novo, rejunte novo;'), 'Porcelanato novo, rejunte novo.');
+      expect(textoSemPontuacaoSolta('Laje nova.'), 'Laje nova.');
+      expect(textoSemPontuacaoSolta('Laje nova, '), 'Laje nova.');
+    });
+
+    test('componente novo entra depois de ";" e o texto escrito fica', () {
+      const ralo = Componente(nome: 'ralo', estado: 'em bom estado');
+      expect(textoComComponentesTrocados('Porcelanato polido, novo;', const [], const [ralo]),
+          'Porcelanato polido, novo; ralo em bom estado.');
+    });
+
+    test('troca só o trecho dos componentes', () {
+      const a = Componente(nome: 'ralo', estado: 'em bom estado');
+      const b = Componente(nome: 'soleira', material: 'granito', estado: 'em bom estado');
+      final antes = juntarFraseEComponentes('Porcelanato novo, escrito à mão', const [a]);
+      expect(textoComComponentesTrocados(antes, const [a], const [a, b]),
+          'Porcelanato novo, escrito à mão; ralo em bom estado e soleira de granito em bom estado.');
+      expect(textoComComponentesTrocados(antes, const [a], const []), 'Porcelanato novo, escrito à mão.');
+    });
+
+    test('não achou o trecho: null (a tela oferece Refazer)', () {
+      const a = Componente(nome: 'ralo', estado: 'em bom estado');
+      expect(textoComComponentesTrocados('Texto todo reescrito.', const [a], const []), isNull);
+    });
+  });
 }

@@ -44,24 +44,57 @@ extension _ItemDetalhes on _AmbienteItemPageState {
     } else if (r.componente != null) {
       indice == null ? nova.add(r.componente!) : nova[indice] = r.componente!;
     }
-    _mudar(() => _respostas = comComponentes(_respostas, nova));
+    _trocarComponentes(nova);
     _salvar();
+  }
+
+  /// Troca os componentes. Com o texto escrito à mão, atualiza só o trecho dos
+  /// componentes (o resto fica); se não achar o trecho, oferece "Refazer".
+  void _trocarComponentes(List<Componente> nova) {
+    final antes = _componentes;
+    _mudar(() => _respostas = comComponentes(_respostas, nova));
+    if (_auto) return;
+    final t = textoComComponentesTrocados(_descricao.text, antes, _componentes);
+    if (t == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('O texto foi escrito à mão e não foi atualizado com os componentes.'),
+        action: SnackBarAction(
+          label: 'Refazer',
+          onPressed: () => _atualizar(() {
+            _auto = true;
+            _trocarTexto(_fraseDosCampos(_doFormulario().copyWith(descricao: '')));
+          }),
+        ),
+      ));
+    } else if (t != _descricao.text.trim()) {
+      _trocarTexto(t);
+      _salvarEmInstantes();
+    }
   }
 
   /// Itens do mesmo tipo nos outros ambientes da vistoria (o deste ambiente vem da memória).
   Future<void> _carregarModelos(Item item) async {
     if (_saida) return;
     try {
-      final banco = widget.servicos.banco;
-      final ambientes = await banco.ambientes(widget.vistoria.id);
-      final lista = <(String, List<Item>)>[];
-      for (final a in ambientes) {
-        final itens = a.id == widget.ambiente.id ? _itensDoAmbiente : await banco.itens(a.id);
-        lista.add((a.complemento.trim().isEmpty ? a.nome : '${a.nome} ${a.complemento.trim()}', itens));
+      var outros = _outrosAmbientes;
+      if (outros == null) {
+        final banco = widget.servicos.banco;
+        final lidos = <(String, List<Item>)>[];
+        for (final a in await banco.ambientes(widget.vistoria.id)) {
+          if (a.id == widget.ambiente.id) continue;
+          lidos.add((a.complemento.trim().isEmpty ? a.nome : '${a.nome} ${a.complemento.trim()}', await banco.itens(a.id)));
+        }
+        outros = _outrosAmbientes = lidos;
       }
-      _modelos = modelosParaCopiar(fichas: widget.servicos.fichas, atual: item, ambientes: lista);
+      final titulo = widget.ambiente.complemento.trim().isEmpty
+          ? widget.ambiente.nome
+          : '${widget.ambiente.nome} ${widget.ambiente.complemento.trim()}';
+      final modelos = modelosParaCopiar(
+          fichas: widget.servicos.fichas, atual: item, ambientes: [(titulo, _itensDoAmbiente), ...outros]);
+      // Só vale para o item que ainda está na tela.
+      if (_item?.id == item.id) _modelos = modelos;
     } catch (_) {
-      _modelos = const [];
+      if (_item?.id == item.id) _modelos = const [];
     }
   }
 
@@ -143,9 +176,10 @@ extension _ItemDetalhes on _AmbienteItemPageState {
   Future<void> _abrirDetalhes() async {
     final item = _item;
     if (item == null) return;
-    await _carregarModelos(item);
-    if (!mounted) return;
-    final preferidas = escolhasMaisUsadas([for (final m in _modelos) m.respostas]);
+    // Abre na hora; as sugestões de "Copiar de" chegam por trás e a folha se atualiza.
+    _carregarModelos(item).then((_) {
+      if (mounted) _versao.value++;
+    });
     final temDicas = _ficha.dicas.isNotEmpty;
     await showModalBottomSheet<void>(
       context: context,
@@ -200,7 +234,7 @@ extension _ItemDetalhes on _AmbienteItemPageState {
                                 });
                               },
                               embutido: true,
-                              preferidas: preferidas,
+                              preferidas: escolhasMaisUsadas([for (final m in _modelos) m.respostas]),
                             )
                           : _cartaoCampos(item),
                     ]),
@@ -326,6 +360,9 @@ extension _ItemDetalhes on _AmbienteItemPageState {
             label: Text(n),
             selected: tem(n),
             showCheckmark: true,
+            // Marcado: letra e ✓ brancos sobre o fundo escuro (antes ficava ilegível).
+            labelStyle: tem(n) ? const TextStyle(color: Colors.white, fontWeight: FontWeight.w600) : null,
+            checkmarkColor: Colors.white,
             onSelected: (_) {
               final i = lista.indexWhere((c) => c.nome.toLowerCase() == n.toLowerCase());
               _editarComponente(i >= 0 ? i : null, i >= 0 ? null : n);

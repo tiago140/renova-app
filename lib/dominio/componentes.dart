@@ -602,3 +602,35 @@ List<String> defeitosDosComponentes(List<Componente> lista) => [
           '${concordarProblema(e.problema, c.nome, e.quantidade)}',
   ],
 ];
+
+/// Texto que termina em ";" ou "," solto ganha ponto final ("rejunte novo;" → "rejunte novo.").
+String textoSemPontuacaoSolta(String t) {
+  final s = t.trimRight();
+  if (s.isEmpty) return t;
+  final m = RegExp(r'[\s;,]+$').firstMatch(s);
+  if (m == null) return t;
+  final base = s.substring(0, m.start).trimRight();
+  return base.isEmpty ? '' : (RegExp(r'[.!?]$').hasMatch(base) ? base : '$base.');
+}
+
+/// Componentes mudaram com o texto escrito à mão: troca só o trecho dos componentes
+/// (depois do ";") e mantém o que o vistoriador escreveu. `null` = não deu para achar o
+/// trecho (a tela oferece "Refazer").
+String? textoComComponentesTrocados(String texto, List<Componente> antes, List<Componente> depois) {
+  final t = texto.trim();
+  final velho = antes.isEmpty ? '' : fraseComponentes(antes);
+  final novo = depois.isEmpty ? '' : fraseComponentes(depois);
+  if (velho == novo) return t;
+  if (velho.isEmpty) {
+    // Ainda não havia componentes no texto: entram no fim, depois de ";".
+    return juntarFraseEComponentes(t.isEmpty ? '' : textoSemPontuacaoSolta(t), depois);
+  }
+  final i = t.toLowerCase().indexOf(velho.toLowerCase());
+  if (i < 0) return null;
+  var r = t.substring(0, i) + novo + t.substring(i + velho.length);
+  // Sem componentes agora: tira o ";" que ficou sobrando.
+  r = r.replaceAll(RegExp(r';\s*\.'), '.').replaceAll(RegExp(r';\s*$'), '').trim();
+  if (r.isNotEmpty && !RegExp(r'[.!?]$').hasMatch(r)) r = '$r.';
+  if (r.isNotEmpty) r = r[0].toUpperCase() + r.substring(1);
+  return r;
+}

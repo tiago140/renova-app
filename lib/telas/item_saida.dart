@@ -17,7 +17,7 @@ extension _ItemSaida on _AmbienteItemPageState {
       _avisar('Nova não configurada neste aparelho.');
       return;
     }
-    _atualizar(() => _iaTrabalhando = true);
+    _atualizar(() => _iaItemId = item.id);
     try {
       final textoSaida = _descricao.text.trim();
       final decisao = decidirCopiloto(
@@ -79,11 +79,23 @@ extension _ItemSaida on _AmbienteItemPageState {
         );
       }
       if (!mounted) return;
-      await _mostrarCopiloto(r, fotosIa: [for (final f in fotosIa) f.id], reaproveitado: reaproveitado);
+      final resposta = r;
+      void mostrar() => _mostrarCopiloto(resposta, fotosIa: [for (final f in fotosIa) f.id], reaproveitado: reaproveitado);
+      // Já em outro item: o resultado espera pelo item que pediu.
+      if (_item?.id != item.id) {
+        _iaPendente[item.id] = mostrar;
+        _avisar('A Nova terminou "${item.nome}". O resultado aparece quando você voltar a esse item.');
+        return;
+      }
+      await _mostrarCopiloto(resposta, fotosIa: [for (final f in fotosIa) f.id], reaproveitado: reaproveitado);
     } on ErroIa catch (e) {
       _avisar(e.toString());
     } finally {
-      if (mounted) _atualizar(() => _iaTrabalhando = false);
+      if (mounted) {
+        _atualizar(() {
+          if (_iaItemId == item.id) _iaItemId = null;
+        });
+      }
     }
   }
 
