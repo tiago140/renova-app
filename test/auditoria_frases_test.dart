@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:renova_vistoria/dominio/componentes.dart';
 import 'package:renova_vistoria/dominio/fichas.dart';
+import 'package:renova_vistoria/dominio/modelos_painel.dart';
 import 'package:renova_vistoria/dominio/reparos.dart';
 
 final _ligado = Platform.environment['AUDITORIA'] == '1';
@@ -91,5 +92,24 @@ void main() {
     }
     Directory('test/auditoria').createSync(recursive: true);
     File('test/auditoria/reparos.txt').writeAsStringSync(b.toString());
+  });
+
+  test('ambientes: subitens e checklist por item', skip: !_ligado, () {
+    final m = ModelosPainel.deJson(File('assets/modelos_painel.json').readAsStringSync());
+    final b = StringBuffer();
+    for (final a in m.tiposDeAmbiente) {
+      b.writeln('== $a');
+      b.writeln('  subitens: ${m.subitensPara(a).join(', ')}');
+      for (final p in ['Teto', 'Paredes', 'Piso']) {
+        b.writeln('  $p › atalhos: ${m.subitensPara(a, principal: p).take(10).join(', ')}');
+        b.writeln('  $p › checklist: ${m.checklistPara(a, p).join(', ')}');
+      }
+      for (final s in m.subitensPara(a)) {
+        final f = fichas.fichaPara(s);
+        if (f.id == 'generica') b.writeln('  !! subitem sem ficha: $s');
+      }
+    }
+    Directory('test/auditoria').createSync(recursive: true);
+    File('test/auditoria/ambientes.txt').writeAsStringSync(b.toString());
   });
 }
