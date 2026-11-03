@@ -329,6 +329,7 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                   FilterChip(
                     label: const Text('Vários tipos'),
                     selected: _variosTipos,
+                    labelStyle: _variosTipos ? const TextStyle(color: Colors.white, fontWeight: FontWeight.w600) : null,
                     onSelected: (v) => setState(() {
                       _variosTipos = v;
                       if (v && _tipo.isNotEmpty && _porTipo.isEmpty) _porTipo[_tipo] = _qtd;

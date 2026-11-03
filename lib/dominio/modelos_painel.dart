@@ -206,6 +206,26 @@ class ModelosPainel {
     'Air fryer': {'piso'},
     'Frigobar': {'piso'},
     'Adega': {'piso', 'parede'},
+    // Planejados um a um: aéreo e paneleiro são de parede.
+    'Armário aéreo': {'parede'},
+    'Paneleiro': {'parede', 'piso'},
+    'Torre quente': {'parede', 'piso'},
+    'Armário inferior': {'parede', 'piso'},
+    'Armário': {'parede', 'piso'},
+    'Cabeceira': {'parede'},
+    'Rack': {'piso', 'parede'},
+    'Home theater': {'parede', 'piso'},
+    'Sapateira': {'piso', 'parede'},
+    'Lustre': {'teto'},
+    'Pendente': {'teto'},
+    'Luminária': {'teto', 'parede', 'piso'},
+    'Arandela': {'parede'},
+    'Fita de LED': {'teto', 'parede'},
+    'Trilho de spots': {'teto'},
+    'Refletor': {'parede', 'teto', 'piso'},
+    'Poste de luz': {'piso'},
+    'Balizador': {'piso', 'parede'},
+    'Espeto de jardim': {'piso'},
   };
 
   static const _noPiso = [

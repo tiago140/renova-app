@@ -40,6 +40,7 @@ Future<List<String>?> escolherSubitens(
                           FilterChip(
                             label: Text(existentes.contains(o) ? '$o ✓' : o),
                             selected: marcados.contains(o),
+                            labelStyle: marcados.contains(o) ? const TextStyle(color: Colors.white, fontWeight: FontWeight.w600) : null,
                             onSelected: (v) => setS(() => v ? marcados.add(o) : marcados.remove(o)),
                           ),
                         ActionChip(
