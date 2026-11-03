@@ -747,6 +747,18 @@ class Banco implements RegistroFotos {
         }
       });
 
+  /// Nova ordem para um grupo de itens irmãos (subitens do mesmo principal): reaproveita
+  /// as posições que eles já ocupam, então nada fora do grupo muda de lugar.
+  Future<void> reordenarItens(List<String> ids) => db.transaction((txn) async {
+        if (ids.length < 2) return;
+        final linhas = await txn.query('item',
+            columns: ['id', 'ordem'], where: 'id IN (${List.filled(ids.length, '?').join(',')})', whereArgs: ids);
+        final posicoes = [for (final l in linhas) (l['ordem'] as num).toInt()]..sort();
+        for (var n = 0; n < ids.length && n < posicoes.length; n++) {
+          await txn.update('item', {'ordem': posicoes[n]}, where: 'id = ?', whereArgs: [ids[n]]);
+        }
+      });
+
   /// Itens na ordem do ambiente, cada subitem logo abaixo do seu item principal.
   Future<List<Item>> itens(String ambienteId) async {
     final linhas = await db.query('item', where: 'ambiente_id = ?', whereArgs: [ambienteId], orderBy: 'ordem');

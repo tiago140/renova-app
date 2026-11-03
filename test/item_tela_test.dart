@@ -225,4 +225,20 @@ void main() {
     expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Dano · cobrar')).selected, isTrue);
     expect(find.text('REPARO · A CARGO DO LOCADOR'), findsNothing);
   });
+
+  testWidgets('checklist rápido: 30 toques seguidos e o texto acompanha (Tiago, 02/11)', (tester) async {
+    await _montar(tester);
+    await tester.tap(find.text('Detalhes').first);
+    await _esperarBanco(tester);
+    final opcoes = ['nova', 'velha', 'em bom estado'];
+    for (var i = 0; i < 30; i++) {
+      await tester.tap(find.widgetWithText(ChoiceChip, opcoes[i % 3]).first);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pump();
+    // O 30º toque foi "em bom estado": o texto já está com ele, sem atraso.
+    expect(find.textContaining('pintura em bom estado'), findsWidgets);
+    expect(find.textContaining('pintura velha'), findsNothing);
+    await _esperarBanco(tester);
+  });
 }

@@ -41,6 +41,10 @@ const categoriasDaFicha = <String, List<String>>{
   'cortina_persiana': ['Cortinas e persianas'],
   'piso': ['Pisos e revestimentos'],
   'teto': ['Tintas e vernizes'],
+  'piscina': ['Piscinas e banheiras', 'Tubos e conexões'],
+  'banheira': ['Piscinas e banheiras', 'Louças e cubas'],
+  'caixa_dagua': ['Tubos e conexões'],
+  'lareira': ['Chuveiros e aquecedores'],
   'parede': ['Tintas e vernizes'],
 };
 
@@ -124,7 +128,8 @@ const destaquesPorCategoria = <String, List<String>>{
   ],
   'TVs e eletrônicos': ['Samsung', 'LG', 'TCL', 'Philco', 'Sony', 'Philips', 'AOC', 'Semp', 'Hisense', 'Multilaser', 'Britânia'],
   'Segurança e comunicação': ['Intelbras', 'HDL', 'Amelco', 'Hikvision', 'Ipec', 'PPA', 'Garen', 'Nice', 'Rossi', 'Peccinin'],
-  'Tubos e conexões': ['Tigre', 'Amanco Wavin', 'Krona', 'Astra', 'Blukit', 'Fortlev', 'Plastilit', 'Herc', 'Perflex'],
+  'Tubos e conexões': ['Tigre', 'Amanco Wavin', 'Fortlev', 'Acqualimp', 'Bakof', 'Krona', 'Astra', 'Blukit', 'Plastilit', 'Herc', 'Perflex'],
+  'Piscinas e banheiras': ['Jacuzzi', 'Sodramar', 'Dancor', 'Nautilus', 'Hayward', 'Pentair', 'Ouro Fino', 'Albacete', 'Igui', 'Fibratec'],
 };
 
 /// Destaques próprios da ficha, quando a categoria é dividida (chuveiro × aquecedor).

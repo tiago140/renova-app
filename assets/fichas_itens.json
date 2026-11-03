@@ -3494,20 +3494,13 @@
             },
             "nichos",
             {
-              "valor": "bancada"
-            },
-            {
               "valor": "cabeceira"
-            },
-            {
-              "valor": "espelheira"
             },
             {
               "valor": "sapateira"
             },
             "armário aéreo",
             "balcão",
-            "gabinete",
             "escrivaninha"
           ],
           "frase": "{v}",
@@ -3677,7 +3670,8 @@
             "de vidro"
           ],
           "frase": "com portas {v}",
-          "sep": ", "
+          "sep": ", ",
+          "legado": true
         },
         {
           "id": "puxadores",
@@ -4019,7 +4013,8 @@
           ],
           "frase": "cuba {v}",
           "sep": ", ",
-          "outro": true
+          "outro": true,
+          "legado": true
         },
         {
           "id": "cuba_estado",
@@ -4037,7 +4032,8 @@
           "genero": "f",
           "depende": {
             "cuba": "*"
-          }
+          },
+          "legado": true
         },
         {
           "id": "torneira",
@@ -4472,7 +4468,7 @@
             },
             {
               "valor": "cortina",
-              "texto": "com cortina"
+              "frase": "de cortina"
             }
           ],
           "frase": "{v}",
@@ -4488,11 +4484,21 @@
             "de abrir",
             "de canto",
             "fixo",
-            "articulado",
-            "até o teto"
+            "articulado"
           ],
           "frase": "{v}",
           "sep": " "
+        },
+        {
+          "id": "altura",
+          "rotulo": "Altura",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": " ",
+          "opcoes": [
+            "até o teto",
+            "padrão (até 1,90 m)"
+          ]
         },
         {
           "id": "vidro",
@@ -4693,6 +4699,7 @@
       ],
       "ordem_frase": [
         "abertura",
+        "altura",
         "material",
         "estado",
         "vidro",
@@ -5506,6 +5513,13 @@
           "outro": true
         },
         {
+          "id": "marca",
+          "rotulo": "Marca",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": " "
+        },
+        {
           "id": "material",
           "rotulo": "Material",
           "tipo": "escolha",
@@ -5700,6 +5714,7 @@
       ],
       "ordem_frase": [
         "tipo",
+        "marca",
         "material",
         "cor",
         "estado",
@@ -5760,6 +5775,13 @@
           "outro": true
         },
         {
+          "id": "marca",
+          "rotulo": "Marca (equipamento ou casco)",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": " "
+        },
+        {
           "id": "revestimento",
           "rotulo": "Revestimento",
           "tipo": "escolha",
@@ -5767,7 +5789,6 @@
             "azulejo",
             "pastilha de vidro",
             "pastilha cerâmica",
-            "vinil",
             "fibra",
             "pedra"
           ],
@@ -5809,6 +5830,14 @@
           "ajuda": "Ex.: 8 x 4 m; use a trena a laser"
         },
         {
+          "id": "profundidade",
+          "rotulo": "Profundidade",
+          "tipo": "texto",
+          "frase": "com profundidade de {v}",
+          "sep": ", ",
+          "ajuda": "Ex.: 1,40 m (ou 1,20 a 1,80 m)"
+        },
+        {
           "id": "agua",
           "rotulo": "Água",
           "tipo": "escolha",
@@ -5824,6 +5853,21 @@
           ],
           "frase": "água {v}",
           "sep": ", "
+        },
+        {
+          "id": "tratamento",
+          "rotulo": "Tratamento da água",
+          "tipo": "escolha",
+          "frase": "tratamento {v}",
+          "sep": ", ",
+          "outro": true,
+          "opcoes": [
+            "com cloro",
+            "com sal (eletrólise)",
+            "com ozônio",
+            "com ionizador",
+            "sem tratamento"
+          ]
         },
         {
           "id": "motor_filtro",
@@ -6056,12 +6100,15 @@
       ],
       "ordem_frase": [
         "tipo",
+        "marca",
         "revestimento",
         "cor",
         "estado",
         "borda",
         "dimensoes",
+        "profundidade",
         "agua",
+        "tratamento",
         "motor_filtro",
         "iluminacao",
         "casa_maquinas",
@@ -7856,7 +7903,7 @@
             "nao": "sem controle remoto"
           },
           "sep": ", ",
-          "legado": false
+          "legado": true
         },
         {
           "id": "funcionamento",
@@ -7898,7 +7945,7 @@
           "frase": "dreno {v}",
           "sep": ", ",
           "alerta": "dreno do ar-condicionado pingando",
-          "legado": false
+          "legado": true
         },
         {
           "id": "defeitos",
@@ -8406,7 +8453,8 @@
             "trilho suíço"
           ],
           "frase": "com {v}",
-          "sep": ", "
+          "sep": ", ",
+          "legado": true
         },
         {
           "id": "estado",
@@ -8835,8 +8883,7 @@
       "aplica": [
         "Churrasqueira",
         "Churrasqueiras",
-        "Forno de pizza",
-        "Área gourmet"
+        "Forno de pizza"
       ],
       "palavras": [
         "churrasqueira",
@@ -9947,6 +9994,78 @@
           "legado": true
         },
         {
+          "id": "defeitos",
+          "rotulo": "Defeitos",
+          "tipo": "multi",
+          "opcoes": [
+            "chave não abre",
+            "chave quebrada",
+            "chave torta",
+            "controle sem pilhas",
+            "controle não funciona",
+            "tag sem leitura",
+            "faltando"
+          ],
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
+          "sep": ", ",
+          "outro": true,
+          "defeito": true,
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
+        },
+        {
           "id": "observacao",
           "rotulo": "Observação / localização",
           "tipo": "texto",
@@ -9958,6 +10077,7 @@
       "ordem_frase": [
         "itens",
         "funcionamento",
+        "defeitos",
         "observacao"
       ],
       "dicas": [
@@ -9984,6 +10104,7 @@
       ],
       "ordem_frase": [
         "material",
+        "marca",
         "capacidade",
         "tampa",
         "estado",
@@ -10018,6 +10139,13 @@
             "inox",
             "metal"
           ]
+        },
+        {
+          "id": "marca",
+          "rotulo": "Marca",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": " "
         },
         {
           "id": "capacidade",

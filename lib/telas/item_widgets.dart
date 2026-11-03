@@ -100,6 +100,64 @@ extension _ItemWidgets on _AmbienteItemPageState {
   }
 
   /// Exclui o item aberto (com os subitens e as fotos, se for principal) e vai para o vizinho.
+  /// Subitens do mesmo item principal (a partir do principal ou de um subitem).
+  List<Item> _irmaosDe(Item? item) {
+    if (item == null) return const [];
+    final pai = item.paiId ?? item.id;
+    return [for (final i in _itensDoAmbiente) if (i.paiId == pai) i];
+  }
+
+  /// Arrasta os subitens para a ordem que quiser (Tiago, 02/11/2026); a numeração acompanha.
+  Future<void> _reordenarSubitens() async {
+    final item = _item;
+    final ordem = [..._irmaosDe(item)];
+    if (item == null || ordem.length < 2) return;
+    final pai = _itensDoAmbiente.where((i) => i.id == (item.paiId ?? item.id)).firstOrNull;
+    final salvar = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('Subitens de ${pai?.nome ?? ''}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            Text('Segure e arraste. A numeração acompanha.', style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
+            const SizedBox(height: 8),
+            Flexible(
+              child: ReorderableListView(
+                shrinkWrap: true,
+                buildDefaultDragHandles: false,
+                onReorderItem: (de, para) => setLocal(() => ordem.insert(para, ordem.removeAt(de))),
+                children: [
+                  for (final (n, s) in ordem.indexed)
+                    ReorderableDelayedDragStartListener(
+                      key: ValueKey(s.id),
+                      index: n,
+                      child: ListTile(
+                        leading: CircleAvatar(radius: 14, child: Text('${n + 1}', style: const TextStyle(fontSize: 12))),
+                        title: Text(s.nome, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        trailing: ReorderableDragStartListener(
+                            index: n, child: Icon(Icons.drag_handle_rounded, color: CoresRenova.apagado)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Salvar ordem')),
+          ]),
+        ),
+      ),
+    );
+    if (salvar != true || !mounted) return;
+    _salvar();
+    await _filaGravacao;
+    await widget.servicos.banco.reordenarItens([for (final s in ordem) s.id]);
+    if (mounted) await _carregar(item.id);
+  }
+
   Future<void> _excluirItem() async {
     final item = _item;
     if (item == null) return;
@@ -226,10 +284,13 @@ extension _ItemWidgets on _AmbienteItemPageState {
                   if (v == 'renomear') _renomear();
                   if (v == 'favoritas') _favoritas();
                   if (v == 'excluir') _excluirItem();
+                  if (v == 'reordenar') _reordenarSubitens();
                 },
                 itemBuilder: (_) => [
                   const PopupMenuItem(value: 'favoritas', child: Text('Frases favoritas')),
                   const PopupMenuItem(value: 'renomear', child: Text('Renomear item')),
+                  if (widget.ajustes == null && _irmaosDe(_item).length > 1)
+                    const PopupMenuItem(value: 'reordenar', child: Text('Reordenar subitens')),
                   // Em ajuste pedido pelo escritório a lista de itens é fixa: não exclui.
                   if (widget.ajustes == null)
                     PopupMenuItem(value: 'excluir', child: Text('Excluir item', style: TextStyle(color: CoresRenova.pendente))),
@@ -311,7 +372,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
   /// disso, rola dentro e aparece o botão de tela cheia.
   Widget _caixaTexto(Item item, {required String dica, required bool escuro}) {
     final alturaMax = _alturaUtil * (_saida ? 0.3 : 0.55);
-    final longo = _descricao.text.length > 320;
+    // Tela cheia sempre à mão (Tiago, 02/11/2026), não só com texto longo.
     return Stack(
       children: [
         ConstrainedBox(
@@ -332,7 +393,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
             decoration: InputDecoration(
               filled: false,
               isDense: true,
-              contentPadding: EdgeInsets.fromLTRB(0, 4, longo ? 32 : 6, 4),
+              contentPadding: const EdgeInsets.fromLTRB(0, 4, 32, 4),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
@@ -343,8 +404,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
             ),
           ),
         ),
-        if (longo)
-          Positioned(
+        Positioned(
             top: 0,
             right: 0,
             child: IconButton(

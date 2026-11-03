@@ -17,6 +17,7 @@ import '../dominio/coerencia.dart';
 import '../dominio/componentes.dart';
 import '../dominio/conferencia.dart';
 import '../dominio/copiar_item.dart';
+import '../dominio/correcao.dart';
 import '../dominio/estrutura.dart';
 import '../dominio/fichas.dart';
 import '../dominio/modelos.dart';
@@ -377,10 +378,27 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   }
 
   /// Um toque num chip: atualiza o campo e, se a descrição está no automático, a frase.
+  ///
+  /// Toques seguidos (checklist rápido) viram UM cálculo da frase e UM redesenho da tela,
+  /// no fim do quadro: o toque responde na hora e o texto não fica para trás (Tiago, 02/11/2026).
   void _mudar(void Function() mudanca) {
-    setState(mudanca);
+    mudanca();
     _versao.value++;
+    if (_mudancaPendente) return;
+    _mudancaPendente = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _aplicarMudancaPendente());
+    WidgetsBinding.instance.scheduleFrame();
+  }
+
+  bool _mudancaPendente = false;
+
+  /// Monta a frase e redesenha uma vez só (também chamado antes de gravar ou trocar de item).
+  void _aplicarMudancaPendente() {
+    if (!_mudancaPendente) return;
+    _mudancaPendente = false;
+    if (!mounted) return;
     if (_auto) _trocarTexto(_fraseDosCampos(_doFormulario().copyWith(descricao: '')));
+    setState(() {});
     _salvarEmInstantes();
   }
 
@@ -410,6 +428,10 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   /// Salva sem perguntar a cada troca de tela: nada se perde. Fotografa o
   /// formulário agora (memória atualizada na hora) e grava na fila, por trás.
   Future<void> _salvar() {
+    if (_mudancaPendente) {
+      _mudancaPendente = false;
+      if (_auto && _item != null) _trocarTexto(_fraseDosCampos(_doFormulario().copyWith(descricao: '')));
+    }
     _gravacao?.cancel();
     if (_item == null) return _filaGravacao;
     final item = _doFormulario();
@@ -526,6 +548,47 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
         ]),
       );
 
+  /// Dúvidas que mudam o sentido ("nova acende" × "não acende"): um toque troca, outro mantém.
+  List<Troca> _duvidas(Item item) {
+    final texto = _descricao.text;
+    final salvas = duvidasDeTexto(_prefs.lerTexto('nova.duvidas.${item.id}'));
+    return [
+      for (final d in {...salvas, ...duvidasDeDitado(texto)})
+        if (texto.contains(d.de) && _prefs.lerTexto('nova.manter.${item.id}.${d.de}') != '1') d,
+    ];
+  }
+
+  List<Widget> _faixasDuvida(Item item) => [
+        for (final d in _duvidas(item))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 12, 4),
+            child: Row(children: [
+              Icon(Icons.help_outline_rounded, size: 16, color: CoresRenova.aviso),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('“${d.de}” ou “${d.para}”?',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ),
+              TextButton(
+                onPressed: () {
+                  _auto = false;
+                  _trocarTexto(aplicarSoEscrita(_descricao.text, [(de: d.de, para: d.para, fato: false)]));
+                  _salvarEmInstantes();
+                  setState(() {});
+                },
+                child: Text(d.para.split(' ').first),
+              ),
+              TextButton(
+                onPressed: () {
+                  _prefs.gravarTexto('nova.manter.${item.id}.${d.de}', '1');
+                  setState(() {});
+                },
+                child: const Text('Manter'),
+              ),
+            ]),
+          ),
+      ];
+
   void _avisar(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
   // ---------- Voz ----------
@@ -625,6 +688,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
                       child: _saida ? _cartaoSaida(item) : _cartaoFrase(item),
                     ),
                     if (_textoAntesDaNova case final antes?) _faixaCorrigidoPelaNova(item, antes),
+                    ..._faixasDuvida(item),
                     // Com o teclado aberto a tela foca só na descrição.
                     if (!teclado)
                       Expanded(
@@ -682,12 +746,24 @@ Future<void> corrigirEmSegundoPlano(Servicos servicos, Item item,
   try {
     final r = await IaRemota.corrigir(
         texto: item.descricao, item: item.nome, ambiente: ambiente, tipoVistoria: tipoVistoria);
-    if (r.alteracoes.any((a) => a.ehFato)) return; // fato: só com o vistoriador, pelo ✨
-    final daIa = r.texto.trim();
+    // Ortografia entra sempre; o que muda o fato vira dúvida para o vistoriador (Tiago, 02/11/2026).
+    final fatos = [
+      for (final a in r.alteracoes)
+        if (a.ehFato && a.de.trim().isNotEmpty) (de: a.de, para: a.para, fato: true),
+    ];
+    final daIa = (fatos.isEmpty
+            ? r.texto
+            : aplicarSoEscrita(item.descricao, [for (final a in r.alteracoes) (de: a.de, para: a.para, fato: a.ehFato)]))
+        .trim();
+    final duvidas = [...fatos, ...duvidasDeDitado(daIa)];
+    Preferencias.instancia.gravarTexto('nova.duvidas.${item.id}', duvidasParaTexto(duvidas));
     final redigido = const Redator().corrigir(daIa).texto.trim();
     // O corretor do celular nunca pode mexer numa negação da resposta da IA.
     final corrigido = negacoes(redigido) == negacoes(daIa) ? redigido : daIa;
-    if (corrigido.isEmpty || corrigido == item.descricao.trim()) return;
+    if (corrigido.isEmpty || corrigido == item.descricao.trim()) {
+      if (duvidas.isNotEmpty) aoCorrigir?.call(item, item.descricao.trim());
+      return;
+    }
     final atual = (await servicos.banco.itens(item.ambienteId)).where((i) => i.id == item.id).firstOrNull;
     if (atual == null || atual.descricao.trim() != item.descricao.trim()) return;
     await servicos.banco.salvarItem(atual.copyWith(descricao: corrigido));
