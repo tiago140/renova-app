@@ -403,7 +403,7 @@ void main() {
           'estado': 'novo',
           'funcionamento': 'funcionando',
         }),
-        'Geladeira Brastemp na cor inox, nova, funcionando.',
+        'Geladeira Brastemp em inox, nova, funcionando.',
       );
     });
 
@@ -506,7 +506,7 @@ void main() {
           }
         }
       }
-      expect(total, 19); // + bancada e cor do revestimento da parede
+      expect(total, 20); // + bancada, cor do revestimento da parede e brinquedos
     });
 
     test('paletas sem marca existem e têm hex', () {

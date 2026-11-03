@@ -8150,8 +8150,7 @@
           ],
           "frase": "{v}",
           "sep": ", ",
-          "concorda": true,
-          "genero": "m"
+          "concorda": true
         },
         {
           "id": "higiene",
@@ -8164,8 +8163,7 @@
           ],
           "frase": "{v}",
           "sep": ", ",
-          "concorda": true,
-          "genero": "m"
+          "concorda": true
         },
         {
           "id": "defeitos",
@@ -12462,8 +12460,7 @@
           ],
           "frase": "{v}",
           "sep": ", ",
-          "concorda": true,
-          "genero": "m"
+          "concorda": true
         },
         {
           "id": "componentes",
