@@ -100,6 +100,8 @@ Future<void> _abrirItem(
   String garantia = '',
   Map<String, Map<String, Object?>> fichas = const {},
   Map<String, String> entradaTexto = const {},
+  String ambienteTipo = 'Banheiro',
+  Map<String, List<String>> subitens = const {},
 }) async {
   late Servicos servicos;
   late Vistoria vistoria;
@@ -123,9 +125,16 @@ Future<void> _abrirItem(
         endereco: 'Rua das Flores, 120 · ap. 42', tipo: tipo, agendadaPara: DateTime(2026, 11, 3), garantia: garantia);
     ambiente = await banco.adicionarAmbiente(
         vistoriaId: vistoria.id,
-        tipo: 'Banheiro',
+        tipo: ambienteTipo,
         itens: const [ItemModelo('Teto'), ItemModelo('Paredes'), ItemModelo('Piso')]);
     var itens = await banco.itens(ambiente.id);
+    for (final e in subitens.entries) {
+      final pai = itens.firstWhere((i) => i.nome == e.key);
+      for (final n in e.value) {
+        await banco.adicionarItem(ambiente.id, n, paiId: pai.id);
+      }
+    }
+    itens = await banco.itens(ambiente.id);
     for (final i in itens) {
       final r = fichas[i.nome];
       if (r == null) continue;
@@ -315,5 +324,112 @@ void main() {
               'cinza com mescla marmorizada, em bom estado, com rejunte em bom estado; dois registros de metal cromado em bom estado, funcionando.',
         });
     await _print('12_saida_item');
+  });
+
+  // ---- Versão 137/138 (Tiago, 03/11/2026)
+
+  testWidgets('13 vários subitens de uma vez', skip: !_guia, (tester) async {
+    await _abrirItem(tester, abrir: 'Piso', ambienteTipo: 'Cozinha', fichas: {
+      'Piso': {'tipo': 'porcelanato', 'estado': 'em bom estado', 'cor': 'bege', 'rejunte': 'em bom estado'},
+    });
+    await tester.tap(find.text('Subitem').first);
+    await _esperar(tester);
+    for (final n in ['Geladeira', 'Fogão', 'Lava-louças']) {
+      final chip = find.widgetWithText(FilterChip, n);
+      if (chip.evaluate().isNotEmpty) await tester.tap(chip.first);
+      await tester.pump();
+    }
+    await _esperar(tester, 2);
+    await _print('13_subitens_varios');
+  });
+
+  testWidgets('14 peça com vários tipos', skip: !_guia, (tester) async {
+    await _abrirFolha(
+        tester,
+        const ComponenteSheet(
+          inicial: Componente(
+              nome: 'porta-toalha', quantidade: 3, material: 'metal cromado', marca: 'Deca', estado: 'em bom estado',
+              porTipo: {'de barra': 1, 'de argola': 1, 'de gancho': 1}),
+          sugestoes: ['porta-toalha', 'porta-papel', 'saboneteira'],
+        ),
+        altura: 1500);
+    await _print('14_peca_varios_tipos');
+  });
+
+  testWidgets('15 puxador do box', skip: !_guia, (tester) async {
+    await _abrirFolha(
+        tester,
+        const ComponenteSheet(
+          inicial: Componente(nome: 'puxador', tipo: 'em H', material: 'inox', estado: 'em bom estado'),
+          sugestoes: ['folha', 'roldana', 'trilho', 'puxador'],
+          fichaId: 'box',
+          nomeItem: 'Box',
+        ));
+    await _print('15_puxador_box');
+  });
+
+  testWidgets('16 porta do gabinete', skip: !_guia, (tester) async {
+    await _abrirFolha(
+        tester,
+        const ComponenteSheet(
+          inicial: Componente(nome: 'porta', quantidade: 2, tipo: 'de giro', material: 'MDF', marca: 'Cozimax', estado: 'em bom estado'),
+          sugestoes: ['cuba', 'porta', 'gaveta', 'puxador'],
+          fichaId: 'pia_gabinete',
+          nomeItem: 'Pia e gabinete',
+        ));
+    await _print('16_porta_gabinete');
+  });
+
+  testWidgets('17 sofá com o tipo e as peças', skip: !_guia, (tester) async {
+    await _abrirItem(tester, abrir: 'Sofá', ambienteTipo: 'Sala', subitens: {
+      'Piso': ['Sofá'],
+    }, fichas: {
+      'Sofá': {
+        'aparelho': 'sofá de três lugares',
+        'material': ['tecido'],
+        'cor': 'cinza',
+        'estado': 'em bom estado',
+        chaveComponentes: [
+          {'nome': 'almofada', 'quantidade': 4, 'material': 'tecido', 'estado': 'em bom estado'},
+          {'nome': 'pé', 'quantidade': 4, 'material': 'madeira', 'estado': 'em bom estado'},
+        ],
+      },
+    });
+    await _print('17_sofa_item');
+    await tester.tap(find.text('Detalhes').first);
+    await _esperar(tester);
+    await _print('17b_sofa_detalhes');
+  });
+
+  testWidgets('18 enxoval peça a peça', skip: !_guia, (tester) async {
+    await _abrirItem(tester, abrir: 'Enxoval', ambienteTipo: 'Dormitório', subitens: {
+      'Piso': ['Enxoval'],
+    }, fichas: {
+      'Enxoval': {
+        chaveComponentes: [
+          {'nome': 'toalha de banho', 'quantidade': 4, 'material': 'algodão', 'estado': 'em bom estado'},
+          {'nome': 'lençol', 'quantidade': 2, 'material': 'percal', 'estado': 'novo'},
+          {'nome': 'fronha', 'quantidade': 4, 'material': 'percal', 'estado': 'novo'},
+          {'nome': 'edredom', 'quantidade': 1, 'estado': 'em bom estado', 'excecoes': [
+            {'quantidade': 1, 'problema': 'manchado'},
+          ]},
+        ],
+      },
+    });
+    await _print('18_enxoval_item');
+    await tester.tap(find.text('Detalhes').first);
+    await _esperar(tester);
+    await _rolarAte(tester, find.text('travesseiro'));
+    await _print('18b_enxoval_checklist');
+  });
+
+  testWidgets('19 acabamento da superfície', skip: !_guia, (tester) async {
+    await _abrirItem(tester, abrir: 'Paredes', ambienteTipo: 'Sala', fichas: {
+      'Paredes': {'material': 'alvenaria', 'superficie': 'massa corrida', 'pintura': 'nova', 'cor': 'branca'},
+    });
+    await _print('19_superficie_item');
+    await tester.tap(find.text('Detalhes').first);
+    await _esperar(tester);
+    await _print('19b_superficie_campos');
   });
 }
