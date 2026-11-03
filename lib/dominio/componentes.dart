@@ -396,7 +396,6 @@ const _materiaisMetal = ['metal cromado', 'inox', 'latão', 'alumínio', 'plást
 const _materiaisMovel = ['MDF', 'MDP', 'madeira maciça', 'laca', 'fórmica', 'vidro', 'espelho', 'alumínio'];
 const _ferragensMovel = ['Fechaduras e ferragens', 'Móveis e planejados'];
 
-const _semUso = PerfilPeca(materiais: [], completo: false, funciona: false);
 const _textil = PerfilPeca(
     materiais: ['algodão', 'percal', 'microfibra', 'malha', 'poliéster', 'linho', 'felpudo', 'plush'],
     marcas: ['Cama, mesa e banho'], completo: false, funciona: false);
