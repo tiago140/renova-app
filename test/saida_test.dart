@@ -139,5 +139,17 @@ void main() {
     expect(await b.ambientes(v.id), isEmpty);
     expect(await b.vistoriaDaAgenda('ag-1'), isNull);
   });
+
+  test('reordenar os itens principais leva os subitens junto', () async {
+    final b = await Banco.abrir(caminho: inMemoryDatabasePath);
+    final v = await b.criarVistoria(endereco: 'Rua C, 3', tipo: TipoVistoria.entrada, agendadaPara: DateTime(2026));
+    final a = await b.adicionarAmbiente(vistoriaId: v.id, tipo: 'Sala', itens: const [ItemModelo('Teto'), ItemModelo('Paredes'), ItemModelo('Piso')]);
+    var itens = await b.itens(a.id);
+    await b.adicionarItem(a.id, 'Sofá', paiId: itens[2].id);
+    itens = await b.itens(a.id);
+    final principais = itens.where((i) => i.paiId == null).toList();
+    await b.reordenarItens([principais[2].id, principais[0].id, principais[1].id]);
+    expect((await b.itens(a.id)).map((i) => i.nome), ['Piso', 'Sofá', 'Teto', 'Paredes']);
+  });
 }
 

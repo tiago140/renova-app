@@ -84,12 +84,17 @@ extension _ItemWidgets on _AmbienteItemPageState {
     return [for (final i in _itensDoAmbiente) if (i.paiId == pai) i];
   }
 
-  /// Arrasta os subitens para a ordem que quiser (Tiago, 02/11/2026); a numeração acompanha.
-  Future<void> _reordenarSubitens() async {
+  /// Itens principais do ambiente (Teto, Paredes, Porta…), na ordem de agora.
+  List<Item> get _principais => [for (final i in _itensDoAmbiente) if (i.paiId == null) i];
+
+  /// Arrasta os subitens (Tiago, 02/11/2026) ou os itens principais (03/11/2026) para a ordem que quiser;
+  /// a numeração acompanha e cada subitem vai junto com o seu item.
+  Future<void> _reordenarSubitens({bool principais = false}) async {
     final item = _item;
-    final ordem = [..._irmaosDe(item)];
+    final ordem = principais ? [..._principais] : [..._irmaosDe(item)];
     if (item == null || ordem.length < 2) return;
     final pai = _itensDoAmbiente.where((i) => i.id == (item.paiId ?? item.id)).firstOrNull;
+    final titulo = principais ? 'Itens de ${widget.ambiente.titulo}' : 'Subitens de ${pai?.nome ?? ''}';
     final salvar = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -99,8 +104,8 @@ extension _ItemWidgets on _AmbienteItemPageState {
         builder: (ctx, setLocal) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Subitens de ${pai?.nome ?? ''}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            Text('Segure e arraste. A numeração acompanha.', style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
+            Text(titulo, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            Text(principais ? 'Segure e arraste. Os subitens vão junto com o seu item.' : 'Segure e arraste. A numeração acompanha.', style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
             const SizedBox(height: 8),
             Flexible(
               child: ReorderableListView(
@@ -262,12 +267,15 @@ extension _ItemWidgets on _AmbienteItemPageState {
                   if (v == 'favoritas') _favoritas();
                   if (v == 'excluir') _excluirItem();
                   if (v == 'reordenar') _reordenarSubitens();
+                  if (v == 'reordenar_itens') _reordenarSubitens(principais: true);
                 },
                 itemBuilder: (_) => [
                   const PopupMenuItem(value: 'favoritas', child: Text('Frases favoritas')),
                   const PopupMenuItem(value: 'renomear', child: Text('Renomear item')),
                   if (widget.ajustes == null && _irmaosDe(_item).length > 1)
                     const PopupMenuItem(value: 'reordenar', child: Text('Reordenar subitens')),
+                  if (widget.ajustes == null && _principais.length > 1)
+                    const PopupMenuItem(value: 'reordenar_itens', child: Text('Reordenar itens do ambiente')),
                   // Em ajuste pedido pelo escritório a lista de itens é fixa: não exclui.
                   if (widget.ajustes == null)
                     PopupMenuItem(value: 'excluir', child: Text('Excluir item', style: TextStyle(color: CoresRenova.pendente))),
