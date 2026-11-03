@@ -357,7 +357,7 @@ String? reparoEspecifico(String defeito, [String item = '']) {
   // Ferrugem em peça pequena de metal (torneira, puxador, ferragem) é troca, não pintura.
   if (RegExp(r'ferrugem|enferrujad|oxida', caseSensitive: false).hasMatch(d) &&
       RegExp(r'torneira|registro|misturador|puxador|dobradi|fechadura|ma[cç]aneta|trinco|sif[aã]o|ralo|grelha|parafuso|'
-              r'ferragem|chuveiro|ducha|porta-toalha|porta-papel|saboneteira|cabide|toalheiro|acess[oó]rio|v[aá]lvula|engate|'
+              r'ferragem|tranca|ferrolho|chuveiro|ducha|porta-toalha|porta-papel|saboneteira|cabide|toalheiro|acess[oó]rio|v[aá]lvula|engate|'
               r'flex[ií]vel|corredi|roldana|metais',
               caseSensitive: false)
           .hasMatch('$d $item')) {

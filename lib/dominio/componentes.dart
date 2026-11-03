@@ -538,7 +538,9 @@ List<String> problemasComuns(String nome) {
   if (tem(['cuba', 'vaso', 'bacia', 'tanque'])) return ['trincado', 'lascado', 'manchado', 'solto', 'com rejunte faltando'];
   if (tem(['ralo'])) return ['entupido', 'sem grelha', 'com mau cheiro', 'com ferrugem'];
   if (tem(['porta-toalha', 'toalheiro', 'porta-papel', 'saboneteira', 'cabide'])) return ['solto', 'torto', 'com ferrugem', 'faltando'];
-  return ['quebrado', 'solto', 'faltando', 'com mancha', 'com ferrugem', 'sem funcionar'];
+  // "com ferrugem" só em peça de metal (não em xícara, travesseiro, tapete…).
+  final metal = tem(['grade', 'portão', 'portao', 'varão', 'varao', 'tranca', 'ferrolho', 'suporte', 'trilho', 'gancho', 'barra', 'corrimão', 'motor']);
+  return ['quebrado', 'solto', 'faltando', 'com mancha', if (metal) 'com ferrugem', 'sem funcionar'];
 }
 
 /// Ids dos campos de contagem da ficha que viram a lista de componentes.
