@@ -97,7 +97,7 @@ const coresComuns = [
 const _materiaisPorItem = <String, List<String>>{
   'teto': ['laje', 'alvenaria', 'drywall/gesso acartonado', 'gesso', 'telha exposta',
       'forro de isopor (EPS)', 'forro de PVC', 'forro de madeira'],
-  'parede': ['alvenaria', 'massa corrida', 'gesso', 'bloco à vista', 'gesso decorativo',
+  'parede': ['alvenaria', 'gesso', 'drywall', 'bloco à vista', 'gesso decorativo',
       'azulejo', 'cerâmica', 'porcelanato'],
   'porta': ['madeira maciça', 'madeira compensada', 'aço', 'alumínio', 'vidro temperado',
       'vidro laminado', 'de giro em madeira', 'de correr em alumínio', 'camarão', 'pivotante',

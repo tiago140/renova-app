@@ -463,6 +463,30 @@
           "outro": true
         },
         {
+          "id": "superficie",
+          "rotulo": "Acabamento da superfície",
+          "tipo": "escolha",
+          "opcoes": [
+            "massa corrida",
+            "textura",
+            "textura projetada",
+            "grafiato",
+            "reboco"
+          ],
+          "frase": "com {v}",
+          "sep": " ",
+          "outro": true,
+          "esconde_se": {
+            "material": [
+              "telha exposta",
+              "forro de isopor (EPS)",
+              "forro de PVC",
+              "forro de madeira (lambri)"
+            ]
+          },
+          "ajuda": "O que está por cima do material, debaixo da tinta: alvenaria com massa corrida, gesso com textura"
+        },
+        {
           "id": "pintura",
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
@@ -782,6 +806,7 @@
       ],
       "ordem_frase": [
         "material",
+        "superficie",
         "pintura",
         "cor",
         "tinta",
@@ -831,17 +856,14 @@
       "campos": [
         {
           "id": "material",
-          "rotulo": "Material / acabamento",
+          "rotulo": "Material",
           "tipo": "escolha",
           "opcoes": [
             "alvenaria",
-            "massa corrida",
             "gesso",
             "drywall",
             "bloco à vista",
             "gesso decorativo (3D)",
-            "textura",
-            "grafiato",
             "tijolinho aparente",
             {
               "valor": "azulejo",
@@ -867,6 +889,36 @@
           "frase": "{v}",
           "sep": " ",
           "outro": true
+        },
+        {
+          "id": "superficie",
+          "rotulo": "Acabamento da superfície",
+          "tipo": "escolha",
+          "opcoes": [
+            "massa corrida",
+            "textura",
+            "textura projetada",
+            "grafiato",
+            "reboco",
+            "chapisco"
+          ],
+          "frase": "com {v}",
+          "sep": " ",
+          "outro": true,
+          "esconde_se": {
+            "material": [
+              "gesso decorativo (3D)",
+              "tijolinho aparente",
+              "azulejo",
+              "cerâmica",
+              "porcelanato",
+              "pastilha",
+              "revestimento de pedra",
+              "papel de parede",
+              "lambri de madeira"
+            ]
+          },
+          "ajuda": "O que está por cima do material, debaixo da tinta: alvenaria com massa corrida, gesso com textura"
         },
         {
           "id": "pintura",
@@ -1434,6 +1486,7 @@
       ],
       "ordem_frase": [
         "material",
+        "superficie",
         "pintura",
         "cor",
         "tinta",

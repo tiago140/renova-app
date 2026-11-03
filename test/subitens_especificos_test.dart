@@ -89,4 +89,21 @@ void main() {
     expect(perfilDaPeca('porta', ficha: 'planejado', item: 'Rack').tipos, isNot(contains('com espelho')));
     expect(problemasComuns('porta-toalha'), contains('torto'));
   });
+
+  test('massa corrida, textura e grafiato são acabamento da superfície, não material', () {
+    final p = fichas.fichaPara('Paredes');
+    final mat = p.campo('material')!.opcoes.map((o) => o.valor);
+    expect(mat, isNot(contains('massa corrida')));
+    expect(p.campo('superficie')!.opcoes.map((o) => o.valor), containsAll(['massa corrida', 'textura', 'grafiato']));
+    expect(fichas.comporFrase(p, {'material': 'alvenaria', 'superficie': 'massa corrida', 'pintura': 'nova', 'cor': 'branca'}),
+        startsWith('Alvenaria com massa corrida e pintura nova'));
+    final sem = fichas.comporFrase(p, {'material': 'drywall', 'superficie': 'grafiato', 'pintura': 'sem pintura', 'estado': 'danificado'});
+    expect(sem, startsWith('Drywall com grafiato, sem pintura, danificado'));
+    // Revestimento cerâmico não tem massa corrida por cima.
+    expect(p.visivel(p.campo('superficie')!, {'material': 'azulejo'}), isFalse);
+    // Vistoria antiga com "massa corrida" no material continua saindo.
+    expect(fichas.comporFrase(p, {'material': 'massa corrida', 'pintura': 'nova'}), startsWith('Massa corrida com pintura nova'));
+    expect(fichas.comporFrase(fichas.fichaPara('Teto'), {'material': 'laje', 'superficie': 'textura', 'pintura': 'em bom estado'}),
+        startsWith('Laje com textura e pintura em bom estado'));
+  });
 }

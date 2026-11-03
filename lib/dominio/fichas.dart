@@ -623,6 +623,9 @@ String _compor(Ficha ficha, Map<String, Object?> respostas, Map<String, String> 
       .replaceAllMapped(RegExp(r'\s+([,;.])'), (m) => m.group(1)!)
       // (replaceAll com r'\$1' escrevia "\$1" no texto: a troca precisa de replaceAllMapped.)
       .replaceAllMapped(RegExp(r'([,;])\s*[,;]'), (m) => m.group(1)!)
+      // "Alvenaria com massa corrida e pintura nova", não "com massa corrida com pintura nova".
+      .replaceAllMapped(RegExp(r'\bcom (massa corrida|textura projetada|textura|grafiato|reboco|chapisco) com pintura\b'),
+          (m) => 'com ${m.group(1)} e pintura')
       // Inox é material, não cor (Tiago, 02/11/2026: "geladeira em inox", não "na cor inox").
       .replaceAllMapped(RegExp(r'\bna cor (inox|aço inox|inox escovado|aço escovado)\b', caseSensitive: false), (m) => 'em ${m.group(1)}')
       .trim();
