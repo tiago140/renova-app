@@ -101,10 +101,14 @@ String pluralNome(String s) {
 
   final saida = <String>[nucleo(palavras.first)];
   var adjetivos = true;
-  for (final w in palavras.skip(1)) {
+  final resto = palavras.skip(1).toList();
+  for (var i = 0; i < resto.length; i++) {
+    final w = resto[i];
     final l = w.toLowerCase();
     if (_preposicoes.contains(l) || w.startsWith('(')) adjetivos = false;
-    saida.add(adjetivos ? pluralPalavra(w) : w);
+    // Particípio no fim concorda com o núcleo mesmo depois de "de": "caixas de som embutidas".
+    final participioFinal = i == resto.length - 1 && RegExp(r'(ad|id)[oa]$').hasMatch(l) && !adjetivos;
+    saida.add(adjetivos || participioFinal ? pluralPalavra(w) : w);
   }
   return saida.join(' ');
 }

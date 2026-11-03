@@ -32,6 +32,8 @@ void main() {
     expect(pluralNome('skimmer'), 'skimmers');
     expect(pluralNome('plafon redondo'), 'plafons redondos');
     expect(pluralNome('ar-condicionado'), 'ares-condicionados');
+    expect(pluralNome('caixa de som embutida'), 'caixas de som embutidas');
+    expect(pluralNome('spot de embutir'), 'spots de embutir');
   });
 
   test('quantidade por extenso no gênero certo', () {
@@ -56,6 +58,8 @@ void main() {
     expect(reparoParaTexto('ralo entupido', 'Piso'), 'Fazer desentupimento');
     expect(reparoParaTexto('rejunte faltando', 'Piso'), 'Fazer reparo no rejunte');
     expect(reparoParaTexto('cupim', 'Porta'), 'Fazer descupinização e reparo');
+    expect(reparoParaTexto('torneira com ferrugem', 'Pia'), 'Fazer substituição');
+    expect(reparoParaTexto('ferrugem', 'Portão'), 'Fazer reparo (tratar a ferrugem) e pintura');
     expect(reparoParaTexto('Lâmpada queimada', 'Teto'), 'Trocar a lâmpada');
   });
 

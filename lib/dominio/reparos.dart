@@ -160,7 +160,7 @@ String? _componente(String defeito, String trecho, String item) {
 /// Reparo sugerido para o defeito ([defeito] = categoria: mancha, trinca, não funciona…), com o vocabulário da
 /// apostila, pelo que o [trecho] descreve.
 String reparoPara(String defeito, String item, [String trecho = '']) {
-  final especifico = reparoEspecifico(trecho.isEmpty ? defeito : trecho);
+  final especifico = reparoEspecifico(trecho.isEmpty ? defeito : trecho, item);
   if (especifico != null) return especifico;
   final t = trecho.toLowerCase();
   final comp = _componente(defeito, t, item);
@@ -351,9 +351,18 @@ const _especificos = <(String, String)>[
 final _reEspecificos = [for (final (p, r) in _especificos) (RegExp(p, caseSensitive: false, unicode: true), r)];
 
 /// Reparo próprio do defeito, quando há (senão null e vale a regra geral).
-String? reparoEspecifico(String defeito) {
+String? reparoEspecifico(String defeito, [String item = '']) {
   final d = defeito.toLowerCase();
   if (d.contains('lâmpada') || d.contains('lampada')) return null;
+  // Ferrugem em peça pequena de metal (torneira, puxador, ferragem) é troca, não pintura.
+  if (RegExp(r'ferrugem|enferrujad|oxida', caseSensitive: false).hasMatch(d) &&
+      RegExp(r'torneira|registro|misturador|puxador|dobradi|fechadura|ma[cç]aneta|trinco|sif[aã]o|ralo|grelha|parafuso|'
+              r'ferragem|chuveiro|ducha|porta-toalha|porta-papel|saboneteira|cabide|toalheiro|acess[oó]rio|v[aá]lvula|engate|'
+              r'flex[ií]vel|corredi|roldana|metais',
+              caseSensitive: false)
+          .hasMatch('$d $item')) {
+    return 'Fazer substituição';
+  }
   for (final (re, r) in _reEspecificos) {
     if (re.hasMatch(d)) return r;
   }
@@ -361,7 +370,7 @@ String? reparoEspecifico(String defeito) {
 }
 
 String reparoParaTexto(String defeito, String item) {
-  final especifico = reparoEspecifico(defeito);
+  final especifico = reparoEspecifico(defeito, item);
   if (especifico != null) return especifico;
   final cats = defeitosNoTexto(defeito.toLowerCase());
   if (cats.isNotEmpty) return reparoPara(cats.first, item, defeito);

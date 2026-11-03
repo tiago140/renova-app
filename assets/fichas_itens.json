@@ -11014,6 +11014,339 @@
         }
       ]
     },
+    "caixa_inspecao": {
+      "nome": "Caixa de inspeção",
+      "icone": "category",
+      "sujeito": "Caixa de inspeção",
+      "genero": "f",
+      "aplica": [
+        "Caixa de inspeção",
+        "Caixa de gordura",
+        "Caixa de passagem"
+      ],
+      "palavras": [
+        "caixa de inspecao",
+        "caixa de gordura",
+        "caixa de passagem"
+      ],
+      "ordem_frase": [
+        "material",
+        "tampa",
+        "estado",
+        "escoamento",
+        "defeitos",
+        "observacao"
+      ],
+      "dicas": [
+        "Abra a tampa se possível e veja se há acúmulo de resíduos."
+      ],
+      "checklist": [
+        "tampa",
+        "grelha"
+      ],
+      "campos": [
+        {
+          "id": "material",
+          "rotulo": "Material",
+          "tipo": "escolha",
+          "frase": "de {v}",
+          "sep": " ",
+          "outro": true,
+          "opcoes": [
+            "concreto",
+            "alvenaria",
+            "PVC",
+            "ferro fundido"
+          ]
+        },
+        {
+          "id": "tampa",
+          "rotulo": "Tampa",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "opcoes": [
+            "com tampa de concreto",
+            "com tampa de ferro",
+            "com tampa de PVC",
+            "com grelha",
+            "sem tampa"
+          ]
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado de conservação",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true,
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ]
+        },
+        {
+          "id": "escoamento",
+          "rotulo": "Escoamento",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "alerta": "caixa de inspeção entupida",
+          "opcoes": [
+            "escoando bem",
+            "entupida",
+            "com mau cheiro",
+            "sem teste"
+          ]
+        },
+        {
+          "id": "defeitos",
+          "rotulo": "Defeitos",
+          "tipo": "multi",
+          "opcoes": [
+            "tampa quebrada",
+            "sem tampa",
+            "entupida",
+            "mau cheiro",
+            "trincas",
+            "resíduos acumulados"
+          ],
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
+          "sep": ", ",
+          "outro": true,
+          "defeito": true,
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
+        },
+        {
+          "id": "observacao",
+          "rotulo": "Observação / localização",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": "; ",
+          "ajuda": "Texto livre: posição (esquerda, direita, de trás), detalhes que a ficha não cobre"
+        }
+      ]
+    },
+    "caixa_correspondencia": {
+      "nome": "Caixa de correspondência",
+      "icone": "category",
+      "sujeito": "Caixa de correspondência",
+      "genero": "f",
+      "aplica": [
+        "Caixa de correspondência",
+        "Caixa de correio"
+      ],
+      "palavras": [
+        "caixa de correspondencia",
+        "caixa de correio"
+      ],
+      "ordem_frase": [
+        "material",
+        "estado",
+        "fechadura",
+        "defeitos",
+        "observacao"
+      ],
+      "dicas": [
+        "Teste a chave na fechadura e fotografe a portinhola aberta."
+      ],
+      "checklist": [
+        "fechadura",
+        "chave",
+        "portinhola"
+      ],
+      "campos": [
+        {
+          "id": "material",
+          "rotulo": "Material",
+          "tipo": "escolha",
+          "frase": "de {v}",
+          "sep": " ",
+          "outro": true,
+          "opcoes": [
+            "metal",
+            "alumínio",
+            "aço inox",
+            "alvenaria",
+            "madeira",
+            "plástico"
+          ]
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado de conservação",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true,
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ]
+        },
+        {
+          "id": "fechadura",
+          "rotulo": "Fechadura",
+          "tipo": "escolha",
+          "frase": "{v}",
+          "sep": ", ",
+          "opcoes": [
+            "com fechadura e chave",
+            "com fechadura, sem chave",
+            "sem fechadura"
+          ]
+        },
+        {
+          "id": "defeitos",
+          "rotulo": "Defeitos",
+          "tipo": "multi",
+          "opcoes": [
+            "ferrugem",
+            "amassada",
+            "portinhola solta",
+            "fechadura quebrada",
+            "sem chave"
+          ],
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
+          "sep": ", ",
+          "outro": true,
+          "defeito": true,
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
+        },
+        {
+          "id": "observacao",
+          "rotulo": "Observação / localização",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": "; ",
+          "ajuda": "Texto livre: posição (esquerda, direita, de trás), detalhes que a ficha não cobre"
+        }
+      ]
+    },
     "generica": {
       "nome": "Item (genérico)",
       "icone": "category",
