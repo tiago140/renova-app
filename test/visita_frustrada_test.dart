@@ -27,4 +27,18 @@ void main() {
     expect(p.caminhoNuvem, startsWith('frustradas/fr-9/'));
     expect(FrustradaPendente.deJson({'agenda_id': 'x', 'motivo': 'xx', 'foto': '/f'}), isNull);
   });
+
+  test('marca vale até reagendar; desfazer só nas 2 horas', () {
+    final m = MarcaFrustrada(DateTime(2026, 11, 3, 9, 10), '2026-11-03T09:00');
+    expect(marcaValePara(m, '2026-11-03T09:00'), isTrue);
+    expect(marcaValePara(m, '2026-11-05T14:00'), isFalse, reason: 'reagendado é visita nova');
+    expect(marcaValePara(MarcaFrustrada(DateTime(2026, 11, 3), ''), 'qualquer'), isTrue);
+    expect(marcaValePara(null, 'x'), isFalse);
+    expect(podeDesfazerFrustrada(m, agora: DateTime(2026, 11, 3, 11, 0)), isTrue);
+    expect(podeDesfazerFrustrada(m, agora: DateTime(2026, 11, 3, 11, 20)), isFalse);
+    final ida = MarcaFrustrada.deJson(m.paraJson())!;
+    expect(ida.inicio, m.inicio);
+    expect(ida.em, m.em);
+  });
 }
+

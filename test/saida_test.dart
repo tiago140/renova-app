@@ -130,4 +130,14 @@ void main() {
     expect(OrigemIndicada.ler('quebrado'), isNull);
     expect(OrigemIndicada.ler(null), isNull);
   });
+
+  test('visita frustrada: vistoria vazia sai do celular; com foto, não', () async {
+    final b = await Banco.abrir(caminho: inMemoryDatabasePath);
+    final v = await b.criarVistoria(endereco: 'Rua B, 2', tipo: TipoVistoria.entrada, agendadaPara: DateTime(2026), agendaId: 'ag-1');
+    await b.adicionarAmbiente(vistoriaId: v.id, tipo: 'Sala', itens: const [ItemModelo('Teto')]);
+    await b.excluirVistoriaVazia(v.id);
+    expect(await b.ambientes(v.id), isEmpty);
+    expect(await b.vistoriaDaAgenda('ag-1'), isNull);
+  });
 }
+

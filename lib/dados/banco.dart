@@ -839,6 +839,26 @@ class Banco implements RegistroFotos {
   /// Exclui o item, os subitens dele e as fotos (arquivo + registro).
   Future<void> excluirItem(String itemId, {CofreFotos? cofre}) => _excluirItens([itemId], cofre: cofre);
 
+  /// Apaga do celular uma vistoria que não aconteceu (visita frustrada). Só se não tiver
+  /// nenhuma foto: assim nada de trabalho se perde. Lança [StateError] se tiver.
+  Future<void> excluirVistoriaVazia(String vistoriaId) async {
+    final fotos = await db.query('foto', columns: ['id'], where: 'vistoria_id = ?', whereArgs: [vistoriaId], limit: 1);
+    if (fotos.isNotEmpty) throw StateError('A vistoria tem fotos: não apago.');
+    final tabelas = {
+      for (final t in await db.rawQuery("SELECT name FROM sqlite_master WHERE type = 'table'")) '${t['name']}',
+    };
+    await db.transaction((txn) async {
+      final ambientes = await txn.query('ambiente', columns: ['id'], where: 'vistoria_id = ?', whereArgs: [vistoriaId]);
+      for (final a in ambientes) {
+        await txn.delete('item', where: 'ambiente_id = ?', whereArgs: [a['id']]);
+      }
+      for (final t in ['ambiente', 'medidor', 'refazer', 'revisao_remota', 'vistoria_versao']) {
+        if (tabelas.contains(t)) await txn.delete(t, where: 'vistoria_id = ?', whereArgs: [vistoriaId]);
+      }
+      await txn.delete('vistoria', where: 'id = ?', whereArgs: [vistoriaId]);
+    });
+  }
+
   Future<void> _excluirItens(List<String> raizes, {CofreFotos? cofre, String? ambienteId}) async {
     // Junta os itens com todos os subitens (qualquer profundidade).
     final ids = <String>[];

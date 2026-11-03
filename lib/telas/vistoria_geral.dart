@@ -369,6 +369,11 @@ extension _VistoriaGeral on _VistoriaPageState {
       controller: _rolagemGeral,
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
       children: [
+        // Antes dos medidores: se não tem vistoria, não tem medidor (Tiago, 03/11/2026).
+        if (_podeFrustrar(v)) ...[
+          _cartaoFrustrada(v),
+          const SizedBox(height: 12),
+        ],
         Cartao(
           child: Column(children: [
             if (v.codigoRv != null) linha(Icons.tag_rounded, 'Código', v.codigoRv!),
@@ -762,5 +767,60 @@ extension _VistoriaGeral on _VistoriaPageState {
         ],
       ]),
     );
+  }
+}
+
+// Visita frustrada de dentro da vistoria (antes dos medidores).
+extension _VistoriaFrustrada on _VistoriaPageState {
+  /// Vistoria da agenda que ainda não começou de verdade: nenhuma foto (nem de medidor) e nenhum
+  /// item escrito. Em equipe, não aparece (a vistoria é de todos).
+  bool _podeFrustrar(Vistoria v) =>
+      v.agendaId != null &&
+      v.status == StatusVistoria.emAndamento &&
+      !_emAjuste &&
+      _equipe == null &&
+      _marcacoes.values.every((m) => m.isEmpty) &&
+      _itens.values.every((l) => l.every((i) => i.descricao.trim().isEmpty));
+
+  Widget _cartaoFrustrada(Vistoria v) => Cartao(
+        cor: Color.alphaBlend(CoresRenova.aviso.withValues(alpha: 0.10), CoresRenova.painel),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.no_meeting_room_rounded, color: CoresRenova.aviso),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Não conseguiu entrar no imóvel?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+          ]),
+          const SizedBox(height: 4),
+          Text('Ninguém apareceu, chave não abre, imóvel impedido ou cancelada na hora. Registre a visita frustrada antes dos medidores.',
+              style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () => _registrarFrustrada(v),
+            icon: const Icon(Icons.report_gmailerrorred_rounded),
+            label: const Text('Visita frustrada'),
+          ),
+        ]),
+      );
+
+  /// Mesma folha da agenda. Registrada, a vistoria vazia sai do celular e o app volta para a
+  /// agenda (o cartão fica apagado, com o selo). A prova (foto, GPS, hora) fica na fila até subir.
+  Future<void> _registrarFrustrada(Vistoria v) async {
+    final cache = await AgendaRemota.lerCache();
+    final a = cache?.itens.where((x) => x.id == v.agendaId).firstOrNull;
+    if (!mounted) return;
+    if (a == null) {
+      _avisar('Não achei este agendamento na sua agenda. Abra a Agenda com internet e tente de novo.');
+      return;
+    }
+    final msg = await registrarVisitaFrustrada(context, a);
+    if (msg == null || !mounted) return;
+    try {
+      await widget.servicos.banco.excluirVistoriaVazia(v.id);
+    } catch (e) {
+      debugPrint('Visita frustrada: vistoria ${v.id} não saiu do celular: $e');
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    Navigator.of(context).pop();
   }
 }

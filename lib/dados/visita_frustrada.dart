@@ -70,6 +70,32 @@ class FrustradaPendente {
 bool podeRegistrarFrustrada({required String? motivo, required String? foto}) =>
     motivo != null && motivosFrustrada.containsKey(motivo) && foto != null && foto.isNotEmpty;
 
+/// Marca de visita frustrada guardada no aparelho (sobrevive a fechar o app): quando foi
+/// registrada e o horário do agendamento naquele momento (reagendou = visita nova).
+class MarcaFrustrada {
+  final DateTime em;
+  final String inicio;
+  const MarcaFrustrada(this.em, this.inicio);
+
+  Map<String, Object?> paraJson() => {'em': em.toUtc().toIso8601String(), 'inicio': inicio};
+
+  static MarcaFrustrada? deJson(Object? j) {
+    if (j is! Map) return null;
+    final em = DateTime.tryParse('${j['em'] ?? ''}');
+    return em == null ? null : MarcaFrustrada(em.toLocal(), '${j['inicio'] ?? ''}');
+  }
+}
+
+/// Prazo para o vistoriador desfazer sozinho ("o morador chegou"). Depois, só a Renova corrige.
+const prazoDesfazerFrustrada = Duration(hours: 2);
+
+/// Puro: a marca ainda vale para este agendamento? Reagendado (outro horário) é visita nova.
+bool marcaValePara(MarcaFrustrada? m, String inicioAgora) => m != null && (m.inicio.isEmpty || m.inicio == inicioAgora);
+
+/// Puro: ainda dá para desfazer?
+bool podeDesfazerFrustrada(MarcaFrustrada? m, {DateTime? agora}) =>
+    m != null && (agora ?? DateTime.now()).difference(m.em) <= prazoDesfazerFrustrada;
+
 /// Puro: a última marcação de cada agendamento vale.
 List<FrustradaPendente> enfileirarFrustrada(List<FrustradaPendente> fila, FrustradaPendente p) =>
     [for (final x in fila) if (x.agendaId != p.agendaId) x, p];
@@ -82,13 +108,100 @@ class VisitaFrustradaApp {
   /// Muda quando a fila ou as já enviadas mudam (a agenda se redesenha).
   static final versao = ValueNotifier<int>(0);
 
-  /// Agendamentos já marcados como frustrados (enviados ou na fila): o cartão mostra o selo.
-  static final Set<String> marcadas = {};
+  static const _arquivoMarcas = 'frustrada_marcas.json';
+
+  /// Agendamentos já marcados como frustrados (enviados ou na fila), guardados no aparelho:
+  /// o cartão mostra o selo, sem "Iniciar vistoria", e vai para o fim do dia.
+  static final Map<String, MarcaFrustrada> marcas = {};
+  static bool _marcasLidas = false;
+
+  /// Compatível com quem só pergunta "está marcada?".
+  static Set<String> get marcadas => marcas.keys.toSet();
+
+  /// A marca deste agendamento, se ainda vale (reagendado para outro horário não vale).
+  static MarcaFrustrada? marcaDe(String agendaId, String inicio) {
+    final m = marcas[agendaId];
+    return marcaValePara(m, inicio) ? m : null;
+  }
+
+  /// Lê as marcas guardadas (uma vez por abertura do app).
+  static Future<void> carregarMarcas() async {
+    if (_marcasLidas) return;
+    _marcasLidas = true;
+    try {
+      final f = await _arquivoDeMarcas();
+      if (!await f.exists()) return;
+      final j = jsonDecode(await f.readAsString());
+      if (j is! Map || '${j['email'] ?? ''}' != (Sessao.email ?? '').trim().toLowerCase()) return;
+      final m = j['marcas'];
+      if (m is Map) {
+        final limite = DateTime.now().subtract(const Duration(days: 30));
+        for (final e in m.entries) {
+          final x = MarcaFrustrada.deJson(e.value);
+          if (x != null && x.em.isAfter(limite)) marcas['${e.key}'] = x;
+        }
+      }
+      versao.value++;
+    } catch (_) {}
+  }
+
+  static Future<void> _salvarMarcas() async {
+    try {
+      final f = await _arquivoDeMarcas();
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(
+          jsonEncode({
+            'versao': 1,
+            'email': (Sessao.email ?? '').trim().toLowerCase(),
+            'marcas': {for (final e in marcas.entries) e.key: e.value.paraJson()},
+          }),
+          flush: true);
+      await tmp.rename(f.path);
+    } catch (e) {
+      debugPrint('VisitaFrustrada: não salvou as marcas: $e');
+    }
+  }
+
+  static Future<void> _marcar(String agendaId, String inicio, DateTime em) async {
+    marcas[agendaId] = MarcaFrustrada(em, inicio);
+    await _salvarMarcas();
+    versao.value++;
+  }
+
+  static Future<void> _desmarcar(String agendaId) async {
+    if (marcas.remove(agendaId) != null) {
+      await _salvarMarcas();
+      versao.value++;
+    }
+  }
+
+  /// "O morador chegou": desfaz em até [prazoDesfazerFrustrada]. Na fila (sem internet), só sai
+  /// da fila; já enviada, avisa o servidor (`rv_app_frustrada_desfazer`). Lança [ErroPainel].
+  static Future<void> desfazer(String agendaId) async {
+    final fila = await _ler();
+    final naFila = fila.where((p) => p.agendaId == agendaId).toList();
+    if (naFila.isNotEmpty) {
+      await _salvar([for (final x in fila) if (x.agendaId != agendaId) x]);
+      for (final p in naFila) {
+        await _apagar(p.foto);
+      }
+    } else {
+      try {
+        await PainelRemoto.frustradaDesfazer(agendaId);
+      } on ErroPainel catch (e) {
+        if (e.temporario) throw const ErroPainel('Sem internet: conecte para desfazer a visita frustrada.');
+        if (e.indisponivel) throw const ErroPainel('O painel ainda não aceita desfazer pelo app: peça à Renova para anular.');
+        rethrow;
+      }
+    }
+    await _desmarcar(agendaId);
+  }
 
   /// Guarda a prova no aparelho e tenta enviar. Verdadeiro = o painel já recebeu;
   /// falso = ficou na fila (sem internet). Lança [ErroPainel] se o servidor recusou (regra).
   static Future<bool> registrar({
     required String agendaId,
+    String inicio = '',
     required String motivo,
     String? obs,
     required String fotoTemporaria,
@@ -98,8 +211,7 @@ class VisitaFrustradaApp {
     final foto = await _guardarFoto(agendaId, fotoTemporaria);
     final p = FrustradaPendente(agendaId: agendaId, motivo: motivo, obs: obs, foto: foto, lat: lat, lng: lng, em: DateTime.now());
     await _salvar(enfileirarFrustrada(await _ler(), p));
-    marcadas.add(agendaId);
-    versao.value++;
+    await _marcar(agendaId, inicio, p.em);
     try {
       await _enviar(p);
       await _salvar([for (final x in await _ler()) if (x.agendaId != agendaId) x]);
@@ -109,8 +221,7 @@ class VisitaFrustradaApp {
     } on ErroPainel catch (e) {
       if (e.indisponivel || e.temporario) return false;
       await _salvar([for (final x in await _ler()) if (x.agendaId != agendaId) x]);
-      marcadas.remove(agendaId);
-      versao.value++;
+      await _desmarcar(agendaId);
       rethrow;
     } on _SemInternet {
       return false;
@@ -119,9 +230,10 @@ class VisitaFrustradaApp {
 
   /// Manda o que ficou na fila (ao abrir/puxar a agenda). Devolve quantas subiram.
   static Future<int> enviarPendentes() async {
+    await carregarMarcas();
     final fila = await _ler();
     for (final p in fila) {
-      marcadas.add(p.agendaId);
+      marcas.putIfAbsent(p.agendaId, () => MarcaFrustrada(p.em, ''));
     }
     if (fila.isEmpty) return 0;
     var n = 0;
@@ -136,7 +248,7 @@ class VisitaFrustradaApp {
           resto.add(p);
         } else {
           debugPrint('VisitaFrustrada: ${p.agendaId} descartada: $e');
-          marcadas.remove(p.agendaId);
+          await _desmarcar(p.agendaId);
           await _apagar(p.foto);
         }
       } on _SemInternet {
@@ -151,10 +263,13 @@ class VisitaFrustradaApp {
   }
 
   static Future<void> limpar() async {
-    marcadas.clear();
+    marcas.clear();
+    _marcasLidas = false;
     try {
       final f = await _arquivoFila();
       if (await f.exists()) await f.delete();
+      final m = await _arquivoDeMarcas();
+      if (await m.exists()) await m.delete();
     } catch (_) {}
     versao.value++;
   }
@@ -231,6 +346,11 @@ class VisitaFrustradaApp {
   static Future<File> _arquivoFila() async {
     final base = await getApplicationSupportDirectory();
     return File('${base.path}${Platform.pathSeparator}$_arquivo');
+  }
+
+  static Future<File> _arquivoDeMarcas() async {
+    final base = await getApplicationSupportDirectory();
+    return File('${base.path}${Platform.pathSeparator}$_arquivoMarcas');
   }
 
   static Future<List<FrustradaPendente>> _ler() async {

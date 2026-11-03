@@ -12,6 +12,9 @@ import '../tema.dart';
 /// "Visita frustrada": o vistoriador foi e a vistoria não aconteceu. Pede o motivo, uma foto
 /// (da porta/local) e anota sozinho o GPS e a hora. Devolve o texto para avisar o vistoriador,
 /// ou nulo se ele desistiu.
+///
+/// Vale da agenda (antes de iniciar) e de dentro da vistoria, antes dos medidores (Tiago,
+/// 03/11/2026: "se não tem vistoria, não tem medidor").
 Future<String?> registrarVisitaFrustrada(BuildContext context, AgendaItem a) {
   return showModalBottomSheet<String>(
     context: context,
@@ -94,6 +97,7 @@ class _FolhaFrustradaState extends State<_FolhaFrustrada> {
     try {
       final enviada = await VisitaFrustradaApp.registrar(
         agendaId: widget.a.id,
+        inicio: widget.a.inicio,
         motivo: _motivo!,
         obs: _obs.text.trim(),
         fotoTemporaria: _foto!,

@@ -99,6 +99,10 @@ class PainelRemoto {
         'lng': lng,
       });
 
+  /// Desfaz a visita frustrada ("o morador chegou"; `rv_app_frustrada_desfazer`; só quem
+  /// registrou, em até 2 horas; idempotente). Lança [ErroPainel].
+  static Future<Object?> frustradaDesfazer(String agendaId) => _rpc('rv_app_frustrada_desfazer', {'agenda_id': agendaId});
+
   /// O que este login pode fazer no app (`rv_app_perfil` → {master, gestor, pode_criar_vistoria}).
   /// Guarda a última resposta por e-mail: sem internet vale a última; sem nenhuma, é
   /// vistoriador padrão (não cria vistoria). Nulo só sem login.
