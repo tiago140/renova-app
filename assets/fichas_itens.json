@@ -12463,8 +12463,7 @@
           "frase": "{v}",
           "sep": ", ",
           "concorda": true,
-          "genero": "m",
-          "plural": true
+          "genero": "m"
         },
         {
           "id": "componentes",

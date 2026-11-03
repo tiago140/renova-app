@@ -12,7 +12,7 @@ void main() {
   final fichas = Fichas.deJson(File('assets/fichas_itens.json').readAsStringSync());
 
   test('gênero das palavras que a regra da última letra errava', () {
-    for (final f in ['chave', 'chave tetra', 'haste', 'vedação', 'hélice', 'pá', 'chaminé', 'central', 'árvore', 'laje', 'parede', 'estante', 'base do box', 'luz', 'tomada', 'lava-louças']) {
+    for (final f in ['chave', 'chave tetra', 'haste', 'vedação', 'hélice', 'pá', 'chaminé', 'central', 'árvore', 'laje', 'parede', 'estante', 'base do box', 'luz', 'tomada', 'lava-louças', 'colher', 'corrente']) {
       expect(palavraFeminina(f), isTrue, reason: f);
     }
     for (final m in ['sofá', 'spa', 'porta-toalha', 'porta-papel', 'guarda-roupa', 'guarda-corpo', 'sifão', 'botão', 'chuveiro', 'registro']) {
@@ -34,6 +34,8 @@ void main() {
     expect(pluralNome('ar-condicionado'), 'ares-condicionados');
     expect(pluralNome('caixa de som embutida'), 'caixas de som embutidas');
     expect(pluralNome('spot de embutir'), 'spots de embutir');
+    expect(pluralNome('mecanismo retrátil'), 'mecanismos retráteis');
+    expect(pluralNome('funil'), 'funis');
   });
 
   test('quantidade por extenso no gênero certo', () {

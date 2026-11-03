@@ -8,6 +8,7 @@ const _femininas = {
   'central', 'luz', 'cruz', 'tag', 'árvore', 'arvore', 'torre', 'lente', 'fonte', 'laje', 'tv', 'cor', 'flor', 'superfície',
   'superficie', 'série', 'serie', 'pele', 'neve', 'grade', 'tomada', 'mesa', 'vez', 'foz', 'voz', 'nuvem', 'garagem',
   'vagem', 'imagem', 'abertura', 'lareira', 'cerca', 'trave', 'água', 'agua', 'boia', 'bóia', 'estrutura', 'calha',
+  'colher', 'corrente', 'mulher', 'tampa', 'gaiola',
 };
 
 /// Masculinas que terminam em "a" (sofá, sistema, spa…).
@@ -75,6 +76,9 @@ String pluralPalavra(String p) {
   if (l.endsWith('el')) return '${p.substring(0, p.length - 2)}éis';
   if (l.endsWith('ol')) return '${p.substring(0, p.length - 2)}óis';
   if (l.endsWith('al') || l.endsWith('ul')) return '${p.substring(0, p.length - 1)}is';
+  // Paroxítona com acento faz -eis ("retrátil" → "retráteis", "portátil" → "portáteis");
+  // oxítona faz -is ("funil" → "funis").
+  if (l.endsWith('il') && RegExp('[áéíóúâêô]').hasMatch(l.substring(0, l.length - 2))) return '${p.substring(0, p.length - 2)}eis';
   if (l.endsWith('il')) return '${p.substring(0, p.length - 1)}s';
   if (l.endsWith('r') || l.endsWith('z')) return '${p}es';
   return '${p}s';
