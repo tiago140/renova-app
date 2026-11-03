@@ -23,10 +23,19 @@ const _amostras = <String, Color>{
 extension _ItemDetalhes on _AmbienteItemPageState {
   List<Componente> get _componentes => componentesDe(_respostas);
 
-  List<String> get _sugestoesComponentes => {
-        ...widget.servicos.modelos.checklistPara(widget.ambiente.nome, _item?.paiId == null ? _item?.nome : null),
-        ...sugestoesComponentes(_ficha, widget.servicos.fichas.generica, nomeItem: _item?.nome ?? ''),
-      }.toList();
+  /// Checklist do item: o do ambiente, quando existe, é o que vale (Tiago, 02/11/2026: no
+  /// banheiro as paredes não sugerem ponto de TV nem interfone); senão o da ficha, com as
+  /// peças próprias do item (Sofá: almofada, braço; Geladeira: porta-ovos, prateleira).
+  List<String> get _listaDoChecklist {
+    final doAmbiente = widget.servicos.modelos.checklistPara(widget.ambiente.nome, _item?.paiId == null ? _item?.nome : null);
+    if (doAmbiente.isNotEmpty) return doAmbiente;
+    return sugestoesComponentes(_ficha, _ficha, nomeItem: _item?.nome ?? '');
+  }
+
+  List<String> get _sugestoesComponentes {
+    final l = _listaDoChecklist;
+    return l.isNotEmpty ? l : sugestoesComponentes(_ficha, widget.servicos.fichas.generica, nomeItem: _item?.nome ?? '');
+  }
 
   Future<void> _editarComponente([int? indice, String? nomeInicial]) async {
     final lista = _componentes;
@@ -37,6 +46,8 @@ extension _ItemDetalhes on _AmbienteItemPageState {
         inicial: indice == null ? null : lista[indice],
         nomeInicial: nomeInicial,
         sugestoes: _sugestoesComponentes,
+        fichaId: _ficha.id,
+        nomeItem: _item?.nome ?? '',
       ),
     );
     if (r == null || !mounted) return;
@@ -399,11 +410,8 @@ extension _ItemDetalhes on _AmbienteItemPageState {
   /// Marcada = já informada; as outras, um toque informa quantidade e estado.
   /// O que não existe no imóvel simplesmente fica sem marcar.
   List<Widget> _checklist(List<Componente> lista) {
-    // O do ambiente primeiro (Banheiro › Paredes: registro, ducha higiênica…), depois o da ficha.
-    final itens = {
-      ...widget.servicos.modelos.checklistPara(widget.ambiente.nome, _item?.paiId == null ? _item?.nome : null),
-      ..._ficha.checklist,
-    }.toList();
+    // O do ambiente, quando existe, substitui o da ficha (ver [_listaDoChecklist]).
+    final itens = _listaDoChecklist;
     if (itens.isEmpty) return const [];
     bool tem(String n) => lista.any((c) => c.nome.toLowerCase() == n.toLowerCase());
     return [

@@ -159,7 +159,13 @@ void main() {
     test('cozinha e banheiro sugerem os subitens definidos (o vistoriador pendura no item)', () {
       expect(m.itensIniciais('Cozinha', ModeloAmbiente.painel).any((i) => i.subitem), isFalse);
       expect(m.subitensPara('Cozinha'), containsAll(['Pia e gabinete', 'Geladeira', 'Máquina de lavar', 'Fogão',
-          'Cooktop', 'Eletrodomésticos', 'Móveis', 'Utensílios domésticos']));
+          'Cooktop', 'Micro-ondas', 'Mesa de jantar', 'Utensílios domésticos', 'Enxoval']));
+      // Tiago, 02/11/2026: sem os genéricos (só Utensílios e Enxoval ficam agrupados).
+      for (final a in m.tiposDeAmbiente) {
+        for (final g in ['Eletrodomésticos', 'Móveis', 'Mesas e cadeiras', 'Iluminação', 'Iluminação externa', 'Acessórios', 'Planejados']) {
+          expect(m.subitensPara(a), isNot(contains(g)), reason: '$a: $g');
+        }
+      }
       expect(m.subitensPara('Banheiro 2').take(4), ['Vaso sanitário', 'Pia e gabinete', 'Box', 'Chuveiro']);
     });
 
@@ -171,7 +177,7 @@ void main() {
 
     test('áreas externas e subitens do Dormitório 2', () {
       expect(m.tiposDeAmbiente, containsAll(['Quintal', 'Garagem', 'Fachada', 'Piscina', 'Área gourmet']));
-      expect(m.subitensPara('Dormitório 2'), containsAll(['Persiana', 'Cortinas', 'Ar-condicionado', 'Planejados']));
+      expect(m.subitensPara('Dormitório 2'), containsAll(['Persiana', 'Cortinas', 'Ar-condicionado', 'Guarda-roupa', 'Cama', 'Criado-mudo', 'TV']));
       expect(m.itensIniciais('Sala', ModeloAmbiente.vazio), isEmpty);
     });
 
@@ -179,12 +185,12 @@ void main() {
       final noPiso = m.subitensPara('Sala', principal: 'Piso');
       final noTeto = m.subitensPara('Sala', principal: 'Teto');
       expect(noTeto, containsAll(['Ventilador de teto', 'Ar-condicionado']));
-      expect(noTeto, isNot(contains('Móveis')));
-      expect(noPiso, contains('Móveis'));
+      expect(noTeto, isNot(contains('Sofá')));
+      expect(noPiso, containsAll(['Sofá', 'Poltrona', 'Mesa de centro']));
       expect(noPiso, isNot(contains('Ventilador de teto')));
       expect(noPiso, isNot(contains('Cortinas')));
       expect(m.subitensPara('Sala', principal: 'Janela'), containsAll(['Persiana', 'Cortinas']));
-      expect(m.subitensPara('Sala', principal: 'Porta'), contains('Móveis'));
+      expect(m.subitensPara('Sala', principal: 'Porta'), contains('Sofá'));
     });
 
     test('cada ambiente só sugere o que combina com ele', () {
@@ -212,6 +218,13 @@ void main() {
       expect(m.checklistPara('Banheiro', 'Piso'), containsAll(['ralo linear', 'soleira']));
       expect(m.checklistPara('Cozinha', 'Paredes'), contains('ponto de gás'));
       expect(m.checklistPara('Banheiro', 'Box'), isEmpty);
+      // Porta e janela por ambiente: sem olho mágico no banheiro; com ele na entrada.
+      expect(m.checklistPara('Banheiro', 'Porta'), isNot(contains('olho mágico')));
+      expect(m.checklistPara('Banheiro', 'Porta'), containsAll(['fechadura', 'maçaneta', 'dobradiça']));
+      expect(m.checklistPara('Sala', 'Porta'), contains('olho mágico'));
+      expect(m.checklistPara('Dormitório', 'Porta'), isNot(contains('olho mágico')));
+      expect(m.checklistPara('Quintal', 'Janela'), contains('grade'));
+      expect(m.checklistPara('Banheiro', 'Paredes'), isNot(contains('ponto de TV')));
       expect(m.subitensPara('Lavabo', principal: 'Piso'), isNot(contains('Banheira')));
     });
 
@@ -226,7 +239,7 @@ void main() {
     });
 
     test('ambiente desconhecido usa a lista geral', () {
-      expect(m.subitensPara('Ateliê'), contains('Planejados'));
+      expect(m.subitensPara('Ateliê'), containsAll(['Armário', 'Sofá', 'Geladeira']));
       expect(m.subitensPara('Piscina'), containsAll(['Casa de máquinas', 'Deck', 'Aquecimento']));
       expect(m.subitensPara('Telhado/Cobertura'), contains('Calhas e rufos'));
     });
@@ -236,7 +249,7 @@ void main() {
           containsAll(['Sala comercial', 'Loja', 'Recepção', 'Sala de reunião', 'Estoque', 'Área de produção', 'Doca', 'Vestiário']));
       final loja = m.itensIniciais('Loja', ModeloAmbiente.painel).map((i) => i.nome);
       expect(loja, contains('Porta de enrolar'));
-      expect(m.subitensPara('Sala comercial'), containsAll(['Mesas e cadeiras', 'Ar-condicionado', 'Extintor']));
+      expect(m.subitensPara('Sala comercial'), containsAll(['Mesa de escritório', 'Cadeira', 'Computador', 'Ar-condicionado', 'Extintor']));
       expect(m.subitensPara('Área de produção'), contains('Estante'));
     });
 

@@ -40,6 +40,7 @@ import 'adicionar_ambiente_sheet.dart';
 import 'ambiente_item_page.dart';
 import 'chaves_sheet.dart';
 import 'equipe_ambientes.dart';
+import 'escolher_subitens.dart';
 import 'fotos_item_page.dart';
 import 'historico_imovel.dart';
 import 'nuvem_widgets.dart';

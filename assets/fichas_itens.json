@@ -3453,7 +3453,10 @@
         "Sapateira",
         "Cabeceira",
         "Home theater",
-        "Balcão"
+        "Balcão",
+        "Armário inferior",
+        "Paneleiro",
+        "Torre quente"
       ],
       "palavras": [
         "planejad",
@@ -6201,7 +6204,14 @@
         "Processador",
         "Mixer",
         "Aquecedor elétrico",
-        "Exaustor"
+        "Exaustor",
+        "Lava e seca",
+        "Secadora",
+        "Purificador de água",
+        "Esteira",
+        "Bicicleta ergométrica",
+        "Forno elétrico",
+        "Forno de micro-ondas"
       ],
       "palavras": [
         "eletrodomestico",
@@ -6751,7 +6761,9 @@
                 "refrigerador",
                 "freezer",
                 "frigobar",
-                "adega"
+                "adega",
+                "lava-louças",
+                "forno"
               ]
             },
             {
@@ -6783,9 +6795,9 @@
                 "freezer",
                 "frigobar",
                 "adega",
-                "fogão",
-                "cooktop",
-                "forno"
+                "micro-ondas",
+                "forno",
+                "air fryer"
               ]
             },
             {
@@ -6803,8 +6815,7 @@
                 "secadora",
                 "lava-louças",
                 "lava louças",
-                "micro-ondas",
-                "microondas"
+                "forno"
               ]
             },
             {
@@ -6822,6 +6833,7 @@
               "itens": [
                 "fogão",
                 "cooktop",
+                "forno",
                 "forno"
               ]
             },
@@ -6848,10 +6860,8 @@
                 "lava-louças",
                 "lava louças",
                 "micro-ondas",
-                "microondas",
-                "coifa",
-                "depurador",
-                "exaustor"
+                "cafeteira",
+                "air fryer"
               ]
             },
             {
@@ -6866,17 +6876,19 @@
             {
               "valor": "gaveta",
               "itens": [
-                "fogão",
-                "cooktop",
-                "forno"
+                "geladeira",
+                "refrigerador",
+                "freezer",
+                "frigobar",
+                "adega",
+                "fogão"
               ]
             },
             {
               "valor": "prato giratório",
               "plural": "pratos giratórios",
               "itens": [
-                "micro-ondas",
-                "microondas"
+                "micro-ondas"
               ]
             },
             {
@@ -6888,7 +6900,8 @@
                 "lava e seca",
                 "secadora",
                 "lava-louças",
-                "lava louças"
+                "lava louças",
+                "air fryer"
               ]
             },
             {
@@ -6903,7 +6916,9 @@
                 "lava louças",
                 "coifa",
                 "depurador",
-                "exaustor"
+                "exaustor",
+                "purificador",
+                "bebedouro"
               ]
             },
             {
@@ -6935,7 +6950,8 @@
               "itens": [
                 "ventilador",
                 "climatizador",
-                "umidificador"
+                "umidificador",
+                "exaustor"
               ]
             },
             {
@@ -6961,13 +6977,15 @@
               "valor": "suporte",
               "plural": "suportes",
               "itens": [
-                "ventilador",
-                "climatizador",
-                "umidificador",
                 "televisão",
                 "tv",
                 "monitor",
-                "projetor"
+                "projetor",
+                "caixa de som",
+                "soundbar",
+                "aparelho de som",
+                "micro-ondas",
+                "ventilador"
               ]
             },
             {
@@ -6989,7 +7007,10 @@
                 "televisão",
                 "tv",
                 "monitor",
-                "projetor"
+                "projetor",
+                "caixa de som",
+                "soundbar",
+                "aparelho de som"
               ]
             },
             {
@@ -6997,26 +7018,25 @@
               "itens": [
                 "coifa",
                 "depurador",
-                "exaustor",
-                "fogão",
-                "cooktop",
-                "forno"
+                "ventilador de teto"
               ]
             },
             {
               "valor": "controle remoto",
               "plural": "controles remotos",
               "itens": [
-                "ventilador",
-                "climatizador",
-                "umidificador",
                 "televisão",
                 "tv",
                 "monitor",
                 "projetor",
-                "ar-condicionado",
+                "caixa de som",
                 "soundbar",
-                "aparelho de som"
+                "aparelho de som",
+                "ventilador",
+                "climatizador",
+                "umidificador",
+                "motor de portão",
+                "ar-condicionado"
               ]
             },
             {
@@ -7295,7 +7315,33 @@
         "Cama",
         "Mesa",
         "Cadeiras",
-        "Mobília"
+        "Mobília",
+        "Poltrona",
+        "Mesa de centro",
+        "Mesa lateral",
+        "Mesa de jantar",
+        "Mesa externa",
+        "Mesa de escritório",
+        "Cadeira",
+        "Banqueta",
+        "Colchão",
+        "Criado-mudo",
+        "Cômoda",
+        "Penteadeira",
+        "Escrivaninha",
+        "Gaveteiro",
+        "Aparador",
+        "Buffet",
+        "Cristaleira",
+        "Tapete",
+        "Puff",
+        "Banco",
+        "Espreguiçadeira",
+        "Ombrelone",
+        "Berço",
+        "Espelho",
+        "Beliche",
+        "Arara de roupas"
       ],
       "palavras": [
         "movel",
@@ -7323,9 +7369,376 @@
         "mesa de centro",
         "escrivaninha",
         "prateleira solta",
-        "varal"
+        "varal",
+        "penteadeira",
+        "gaveteiro",
+        "espreguicadeira",
+        "ombrelone",
+        "arara",
+        "bicama"
       ],
       "campos": [
+        {
+          "id": "aparelho",
+          "rotulo": "Móvel",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "sofá de dois lugares",
+              "itens": [
+                "sofá",
+                "sofa"
+              ]
+            },
+            {
+              "valor": "sofá de três lugares",
+              "itens": [
+                "sofá",
+                "sofa"
+              ]
+            },
+            {
+              "valor": "sofá de quatro lugares",
+              "itens": [
+                "sofá",
+                "sofa"
+              ]
+            },
+            {
+              "valor": "sofá retrátil e reclinável",
+              "itens": [
+                "sofá",
+                "sofa"
+              ]
+            },
+            {
+              "valor": "sofá de canto",
+              "itens": [
+                "sofá",
+                "sofa"
+              ]
+            },
+            {
+              "valor": "sofá-cama",
+              "itens": [
+                "sofá",
+                "sofa"
+              ]
+            },
+            {
+              "valor": "poltrona",
+              "itens": [
+                "poltrona"
+              ]
+            },
+            {
+              "valor": "poltrona reclinável",
+              "itens": [
+                "poltrona"
+              ]
+            },
+            {
+              "valor": "poltrona giratória",
+              "itens": [
+                "poltrona"
+              ]
+            },
+            {
+              "valor": "mesa de centro",
+              "itens": [
+                "mesa de centro"
+              ]
+            },
+            {
+              "valor": "mesa lateral",
+              "itens": [
+                "mesa lateral"
+              ]
+            },
+            {
+              "valor": "mesa de jantar de quatro lugares",
+              "itens": [
+                "mesa de jantar"
+              ]
+            },
+            {
+              "valor": "mesa de jantar de seis lugares",
+              "itens": [
+                "mesa de jantar"
+              ]
+            },
+            {
+              "valor": "mesa de jantar de oito lugares",
+              "itens": [
+                "mesa de jantar"
+              ]
+            },
+            {
+              "valor": "mesa de jantar redonda",
+              "itens": [
+                "mesa de jantar"
+              ]
+            },
+            {
+              "valor": "mesa externa",
+              "itens": [
+                "mesa externa"
+              ]
+            },
+            {
+              "valor": "mesa de escritório",
+              "itens": [
+                "mesa de escritório"
+              ]
+            },
+            {
+              "valor": "cadeira",
+              "itens": [
+                "cadeira"
+              ]
+            },
+            {
+              "valor": "cadeira estofada",
+              "itens": [
+                "cadeira"
+              ]
+            },
+            {
+              "valor": "cadeira giratória",
+              "itens": [
+                "cadeira"
+              ]
+            },
+            {
+              "valor": "cadeira de escritório",
+              "itens": [
+                "cadeira"
+              ]
+            },
+            {
+              "valor": "banqueta",
+              "itens": [
+                "banqueta"
+              ]
+            },
+            {
+              "valor": "banqueta alta",
+              "itens": [
+                "banqueta"
+              ]
+            },
+            {
+              "valor": "cama de casal",
+              "itens": [
+                "cama",
+                "bicama",
+                "beliche"
+              ]
+            },
+            {
+              "valor": "cama queen",
+              "itens": [
+                "cama",
+                "bicama",
+                "beliche"
+              ]
+            },
+            {
+              "valor": "cama king",
+              "itens": [
+                "cama",
+                "bicama",
+                "beliche"
+              ]
+            },
+            {
+              "valor": "cama de solteiro",
+              "itens": [
+                "cama",
+                "bicama",
+                "beliche"
+              ]
+            },
+            {
+              "valor": "cama box de casal",
+              "itens": [
+                "cama",
+                "bicama",
+                "beliche"
+              ]
+            },
+            {
+              "valor": "cama box de solteiro",
+              "itens": [
+                "cama",
+                "bicama",
+                "beliche"
+              ]
+            },
+            {
+              "valor": "bicama",
+              "itens": [
+                "cama",
+                "bicama",
+                "beliche"
+              ]
+            },
+            {
+              "valor": "beliche",
+              "itens": [
+                "cama",
+                "bicama",
+                "beliche"
+              ]
+            },
+            {
+              "valor": "colchão de casal",
+              "itens": [
+                "colchão"
+              ]
+            },
+            {
+              "valor": "colchão queen",
+              "itens": [
+                "colchão"
+              ]
+            },
+            {
+              "valor": "colchão king",
+              "itens": [
+                "colchão"
+              ]
+            },
+            {
+              "valor": "colchão de solteiro",
+              "itens": [
+                "colchão"
+              ]
+            },
+            {
+              "valor": "criado-mudo",
+              "itens": [
+                "criado"
+              ]
+            },
+            {
+              "valor": "cômoda",
+              "itens": [
+                "cômoda"
+              ]
+            },
+            {
+              "valor": "penteadeira",
+              "itens": [
+                "penteadeira"
+              ]
+            },
+            {
+              "valor": "escrivaninha",
+              "itens": [
+                "escrivaninha"
+              ]
+            },
+            {
+              "valor": "gaveteiro",
+              "itens": [
+                "gaveteiro"
+              ]
+            },
+            {
+              "valor": "aparador",
+              "itens": [
+                "aparador"
+              ]
+            },
+            {
+              "valor": "buffet",
+              "itens": [
+                "buffet"
+              ]
+            },
+            {
+              "valor": "cristaleira",
+              "itens": [
+                "cristaleira"
+              ]
+            },
+            {
+              "valor": "tapete",
+              "itens": [
+                "tapete",
+                "passadeira"
+              ]
+            },
+            {
+              "valor": "tapete felpudo",
+              "itens": [
+                "tapete",
+                "passadeira"
+              ]
+            },
+            {
+              "valor": "passadeira",
+              "itens": [
+                "tapete",
+                "passadeira"
+              ]
+            },
+            {
+              "valor": "puff",
+              "itens": [
+                "puff"
+              ]
+            },
+            {
+              "valor": "banco",
+              "itens": [
+                "banco"
+              ]
+            },
+            {
+              "valor": "espreguiçadeira",
+              "itens": [
+                "espreguiçadeira"
+              ]
+            },
+            {
+              "valor": "ombrelone",
+              "itens": [
+                "ombrelone",
+                "guarda-sol"
+              ]
+            },
+            {
+              "valor": "berço",
+              "itens": [
+                "berço"
+              ]
+            },
+            {
+              "valor": "espelho de chão",
+              "itens": [
+                "espelho"
+              ]
+            },
+            {
+              "valor": "espelho de parede",
+              "itens": [
+                "espelho"
+              ]
+            },
+            {
+              "valor": "arara de roupas",
+              "itens": [
+                "arara"
+              ]
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "outro": true,
+          "ajuda": "O tipo do móvel abre as peças próprias dele (sofá: almofadas, braços; cama: cabeceira, estrado)"
+        },
         {
           "id": "pecas",
           "rotulo": "Peças",
@@ -7400,6 +7813,257 @@
           ],
           "frase": "{v}",
           "sep": " ",
+          "outro": true,
+          "legado": true
+        },
+        {
+          "id": "componentes",
+          "rotulo": "Peças do móvel",
+          "tipo": "contagem",
+          "opcoes": [
+            {
+              "valor": "almofada",
+              "itens": [
+                "sofá",
+                "sofa",
+                "poltrona",
+                "puff"
+              ]
+            },
+            {
+              "valor": "assento",
+              "itens": [
+                "sofá",
+                "sofa",
+                "poltrona",
+                "puff",
+                "cadeira",
+                "banqueta",
+                "banco"
+              ]
+            },
+            {
+              "valor": "encosto",
+              "itens": [
+                "sofá",
+                "sofa",
+                "poltrona",
+                "puff",
+                "cadeira",
+                "banqueta",
+                "banco",
+                "espreguiçadeira"
+              ]
+            },
+            {
+              "valor": "braço",
+              "itens": [
+                "sofá",
+                "sofa",
+                "poltrona",
+                "puff",
+                "cadeira"
+              ]
+            },
+            {
+              "valor": "mecanismo retrátil",
+              "itens": [
+                "sofá",
+                "sofa",
+                "poltrona"
+              ]
+            },
+            {
+              "valor": "capa",
+              "itens": [
+                "sofá",
+                "sofa",
+                "poltrona",
+                "puff",
+                "colchão"
+              ]
+            },
+            {
+              "valor": "cabeceira",
+              "itens": [
+                "cama",
+                "bicama",
+                "beliche"
+              ]
+            },
+            {
+              "valor": "estrado",
+              "itens": [
+                "cama",
+                "bicama",
+                "beliche",
+                "berço"
+              ]
+            },
+            {
+              "valor": "grade de proteção",
+              "itens": [
+                "beliche",
+                "berço"
+              ]
+            },
+            {
+              "valor": "escada",
+              "itens": [
+                "beliche"
+              ]
+            },
+            {
+              "valor": "tampo",
+              "itens": [
+                "mesa",
+                "criado",
+                "cômoda",
+                "penteadeira",
+                "escrivaninha",
+                "gaveteiro",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "mesa de escritório"
+              ]
+            },
+            {
+              "valor": "tampo de vidro",
+              "itens": [
+                "mesa"
+              ]
+            },
+            {
+              "valor": "extensor",
+              "itens": [
+                "mesa de jantar"
+              ]
+            },
+            {
+              "valor": "rodízio",
+              "itens": [
+                "cadeira",
+                "gaveteiro",
+                "arara"
+              ]
+            },
+            {
+              "valor": "gaveta",
+              "itens": [
+                "criado",
+                "cômoda",
+                "penteadeira",
+                "escrivaninha",
+                "gaveteiro",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "mesa de escritório",
+                "cama",
+                "bicama",
+                "beliche"
+              ]
+            },
+            {
+              "valor": "porta",
+              "itens": [
+                "cômoda",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "criado"
+              ]
+            },
+            {
+              "valor": "prateleira",
+              "itens": [
+                "cristaleira",
+                "aparador",
+                "buffet",
+                "escrivaninha"
+              ]
+            },
+            {
+              "valor": "puxador",
+              "itens": [
+                "criado",
+                "cômoda",
+                "penteadeira",
+                "escrivaninha",
+                "gaveteiro",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "mesa de escritório"
+              ]
+            },
+            {
+              "valor": "espelho",
+              "itens": [
+                "penteadeira"
+              ]
+            },
+            {
+              "valor": "vidro",
+              "itens": [
+                "cristaleira"
+              ]
+            },
+            {
+              "valor": "base",
+              "itens": [
+                "espreguiçadeira",
+                "ombrelone",
+                "guarda-sol",
+                "arara"
+              ]
+            },
+            {
+              "valor": "haste",
+              "itens": [
+                "ombrelone",
+                "guarda-sol",
+                "arara"
+              ]
+            },
+            {
+              "valor": "tecido",
+              "itens": [
+                "ombrelone",
+                "guarda-sol",
+                "espreguiçadeira"
+              ]
+            },
+            {
+              "valor": "pé",
+              "itens": [
+                "sofá",
+                "sofa",
+                "poltrona",
+                "puff",
+                "cama",
+                "bicama",
+                "beliche",
+                "mesa",
+                "cadeira",
+                "banqueta",
+                "banco",
+                "criado",
+                "cômoda",
+                "penteadeira",
+                "escrivaninha",
+                "gaveteiro",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "mesa de escritório",
+                "berço"
+              ]
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
           "outro": true
         },
         {
@@ -7416,7 +8080,18 @@
             "couro sintético",
             "rattan",
             "plástico",
-            "mármore"
+            "mármore",
+            "MDP",
+            "laca",
+            "fórmica",
+            "veludo",
+            "linho",
+            "suede",
+            "chenille",
+            "ferro",
+            "alumínio",
+            "fibra sintética",
+            "vime"
           ],
           "frase": "em {v}",
           "sep": " ",
@@ -7458,7 +8133,7 @@
         },
         {
           "id": "estado",
-          "rotulo": "Estado (só sem peças informadas)",
+          "rotulo": "Estado de conservação",
           "tipo": "escolha",
           "opcoes": [
             {
@@ -7476,25 +8151,21 @@
           "frase": "{v}",
           "sep": ", ",
           "concorda": true,
-          "genero": "m",
-          "plural": true,
-          "esconde_se": {
-            "_componentes": [
-              "*"
-            ]
-          }
+          "genero": "m"
         },
         {
           "id": "higiene",
           "rotulo": "Higienização",
           "tipo": "escolha",
           "opcoes": [
-            "higienizados",
+            "higienizado",
             "com sujeira",
-            "precisam de higienização"
+            "precisando de higienização"
           ],
           "frase": "{v}",
-          "sep": ", "
+          "sep": ", ",
+          "concorda": true,
+          "genero": "m"
         },
         {
           "id": "defeitos",
@@ -7581,6 +8252,7 @@
         }
       ],
       "ordem_frase": [
+        "aparelho",
         "pecas",
         "material",
         "cor",
@@ -7590,10 +8262,12 @@
         "observacao"
       ],
       "dicas": [
+        "Escolha o móvel exato (sofá de três lugares, cama de casal): as peças dele aparecem no checklist.",
         "Conte as peças (duas poltronas, seis cadeiras…) e escreva por extenso até dez.",
         "Sente nas cadeiras e no sofá: bambo, mola quebrada e espuma afundada vão em Defeitos.",
         "Fotografe manchas no estofado de perto e o móvel inteiro de longe."
-      ]
+      ],
+      "concorda_com": "aparelho"
     },
     "utensilios": {
       "nome": "Utensílios domésticos",
@@ -7602,12 +8276,12 @@
         "Utensílios domésticos",
         "Utensílios",
         "Louças",
-        "Enxoval"
+        "Talheres",
+        "Panelas"
       ],
       "palavras": [
         "utensilio",
         "loucas",
-        "enxoval",
         "talheres",
         "panelas",
         "panela",
@@ -7631,7 +8305,63 @@
           "tipo": "contagem",
           "opcoes": [
             {
-              "valor": "prato"
+              "valor": "garfo"
+            },
+            {
+              "valor": "faca"
+            },
+            {
+              "valor": "colher",
+              "plural": "colheres"
+            },
+            {
+              "valor": "colher de sobremesa",
+              "plural": "colheres de sobremesa"
+            },
+            {
+              "valor": "colher de chá",
+              "plural": "colheres de chá"
+            },
+            {
+              "valor": "concha"
+            },
+            {
+              "valor": "escumadeira"
+            },
+            {
+              "valor": "espátula"
+            },
+            {
+              "valor": "pegador"
+            },
+            {
+              "valor": "abridor de latas",
+              "plural": "abridores de latas"
+            },
+            {
+              "valor": "saca-rolhas",
+              "plural": "saca-rolhas"
+            },
+            {
+              "valor": "ralador"
+            },
+            {
+              "valor": "peneira"
+            },
+            {
+              "valor": "prato raso"
+            },
+            {
+              "valor": "prato fundo"
+            },
+            {
+              "valor": "prato de sobremesa"
+            },
+            {
+              "valor": "pires"
+            },
+            {
+              "valor": "tigela"
             },
             {
               "valor": "copo"
@@ -7643,24 +8373,80 @@
               "valor": "xícara"
             },
             {
-              "valor": "talher",
-              "plural": "talheres"
-            },
-            {
-              "valor": "panela"
-            },
-            {
-              "valor": "frigideira"
-            },
-            {
-              "valor": "travessa"
+              "valor": "caneca"
             },
             {
               "valor": "jarra"
             },
             {
+              "valor": "garrafa térmica"
+            },
+            {
+              "valor": "panela"
+            },
+            {
+              "valor": "panela de pressão"
+            },
+            {
+              "valor": "frigideira"
+            },
+            {
+              "valor": "leiteira"
+            },
+            {
+              "valor": "chaleira"
+            },
+            {
+              "valor": "forma"
+            },
+            {
+              "valor": "assadeira"
+            },
+            {
+              "valor": "travessa"
+            },
+            {
+              "valor": "saladeira"
+            },
+            {
               "valor": "tábua de corte",
               "plural": "tábuas de corte"
+            },
+            {
+              "valor": "escorredor de louça",
+              "plural": "escorredores de louça"
+            },
+            {
+              "valor": "escorredor de macarrão",
+              "plural": "escorredores de macarrão"
+            },
+            {
+              "valor": "porta-talheres"
+            },
+            {
+              "valor": "fruteira"
+            },
+            {
+              "valor": "açucareiro"
+            },
+            {
+              "valor": "pote"
+            },
+            {
+              "valor": "balde"
+            },
+            {
+              "valor": "vassoura"
+            },
+            {
+              "valor": "rodo"
+            },
+            {
+              "valor": "pá de lixo",
+              "plural": "pás de lixo"
+            },
+            {
+              "valor": "lixeira"
             },
             {
               "valor": "liquidificador",
@@ -7671,19 +8457,6 @@
             },
             {
               "valor": "sanduicheira"
-            },
-            {
-              "valor": "toalha"
-            },
-            {
-              "valor": "jogo de cama",
-              "plural": "jogos de cama"
-            },
-            {
-              "valor": "cobertor"
-            },
-            {
-              "valor": "travesseiro"
             }
           ],
           "frase": "{v}",
@@ -7724,7 +8497,11 @@
           "tipo": "multi",
           "opcoes": [
             "lascados",
+            "trincados",
             "quebrados",
+            "amassados",
+            "riscados",
+            "enferrujados",
             "faltando",
             "manchados",
             "sujos"
@@ -7804,7 +8581,7 @@
         "observacao"
       ],
       "dicas": [
-        "Conte tudo, peça por peça, e fotografe agrupado (pratos juntos, copos juntos).",
+        "Conte peça por peça (garfos, facas, colheres) e fotografe agrupado.",
         "Peças lascadas: separe e fotografe à parte."
       ]
     },
@@ -8062,7 +8839,16 @@
         "Luminárias",
         "Luminária",
         "Lustre",
-        "Lâmpadas"
+        "Lâmpadas",
+        "Pendente",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots",
+        "Refletor",
+        "Poste de luz",
+        "Balizador",
+        "Espeto de jardim",
+        "Plafon"
       ],
       "palavras": [
         "iluminacao",
@@ -9551,7 +10337,12 @@
         "Gramado",
         "Canteiros",
         "Plantas ornamentais",
-        "Quintal"
+        "Quintal",
+        "Canteiro",
+        "Árvore",
+        "Vaso de planta",
+        "Horta",
+        "Irrigação"
       ],
       "palavras": [
         "jardim",
@@ -11345,6 +12136,474 @@
           "sep": "; ",
           "ajuda": "Texto livre: posição (esquerda, direita, de trás), detalhes que a ficha não cobre"
         }
+      ]
+    },
+    "enxoval": {
+      "nome": "Enxoval",
+      "icone": "bed",
+      "aplica": [
+        "Enxoval",
+        "Roupa de cama",
+        "Roupa de banho",
+        "Cama, mesa e banho",
+        "Toalhas",
+        "Roupa de cama e banho"
+      ],
+      "palavras": [
+        "enxoval",
+        "lencol",
+        "fronha",
+        "edredom",
+        "cobertor",
+        "travesseiro",
+        "roupao",
+        "colcha",
+        "toalhas"
+      ],
+      "campos": [
+        {
+          "id": "itens",
+          "rotulo": "Itens",
+          "tipo": "contagem",
+          "opcoes": [
+            {
+              "valor": "toalha de banho",
+              "plural": "toalhas de banho"
+            },
+            {
+              "valor": "toalha de rosto",
+              "plural": "toalhas de rosto"
+            },
+            {
+              "valor": "toalha de piso",
+              "plural": "toalhas de piso"
+            },
+            {
+              "valor": "roupão",
+              "plural": "roupões"
+            },
+            {
+              "valor": "lençol",
+              "plural": "lençóis"
+            },
+            {
+              "valor": "fronha"
+            },
+            {
+              "valor": "edredom",
+              "plural": "edredons"
+            },
+            {
+              "valor": "cobertor"
+            },
+            {
+              "valor": "manta"
+            },
+            {
+              "valor": "colcha"
+            },
+            {
+              "valor": "travesseiro"
+            },
+            {
+              "valor": "protetor de colchão",
+              "plural": "protetores de colchão"
+            },
+            {
+              "valor": "saia de cama",
+              "plural": "saias de cama"
+            },
+            {
+              "valor": "jogo de cama",
+              "plural": "jogos de cama"
+            },
+            {
+              "valor": "almofada"
+            },
+            {
+              "valor": "capa de almofada",
+              "plural": "capas de almofada"
+            },
+            {
+              "valor": "pano de prato",
+              "plural": "panos de prato"
+            },
+            {
+              "valor": "toalha de mesa",
+              "plural": "toalhas de mesa"
+            },
+            {
+              "valor": "guardanapo de tecido",
+              "plural": "guardanapos de tecido"
+            },
+            {
+              "valor": "jogo americano",
+              "plural": "jogos americanos"
+            },
+            {
+              "valor": "tapete de banheiro",
+              "plural": "tapetes de banheiro"
+            },
+            {
+              "valor": "cortina de tecido",
+              "plural": "cortinas de tecido"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "outro": true
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado (só sem peças informadas)",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ],
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true,
+          "genero": "m",
+          "plural": true,
+          "esconde_se": {
+            "_componentes": [
+              "*"
+            ]
+          }
+        },
+        {
+          "id": "defeitos",
+          "rotulo": "Defeitos",
+          "tipo": "multi",
+          "opcoes": [
+            "manchados",
+            "rasgados",
+            "desfiados",
+            "puídos",
+            "desbotados",
+            "com bolinhas",
+            "com mofo",
+            "faltando",
+            "sujos"
+          ],
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
+          "sep": ", ",
+          "outro": true,
+          "defeito": true,
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
+        },
+        {
+          "id": "observacao",
+          "rotulo": "Observação / localização",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": "; ",
+          "ajuda": "Texto livre: posição (esquerda, direita, de trás), detalhes que a ficha não cobre"
+        }
+      ],
+      "ordem_frase": [
+        "itens",
+        "estado",
+        "defeitos",
+        "observacao"
+      ],
+      "dicas": [
+        "Conte peça por peça (toalhas de banho, de rosto, lençóis, fronhas) e fotografe dobrado e agrupado.",
+        "Manchas e rasgos: abra a peça e fotografe de perto."
+      ]
+    },
+    "brinquedos": {
+      "nome": "Brinquedos e equipamentos",
+      "icone": "toys",
+      "aplica": [
+        "Escorregador",
+        "Balanço",
+        "Gangorra",
+        "Casa de bonecas",
+        "Gira-gira",
+        "Trepa-trepa",
+        "Estação de musculação",
+        "Banco de exercícios",
+        "Brinquedos",
+        "Equipamentos de ginástica"
+      ],
+      "palavras": [
+        "escorregador",
+        "balanco",
+        "gangorra",
+        "brinquedo",
+        "musculacao",
+        "gira-gira"
+      ],
+      "concorda_com": "tipo",
+      "campos": [
+        {
+          "id": "tipo",
+          "rotulo": "Tipo",
+          "tipo": "escolha",
+          "opcoes": [
+            "escorregador",
+            "balanço",
+            "gangorra",
+            "casa de bonecas",
+            "gira-gira",
+            "trepa-trepa",
+            "estação de musculação",
+            "banco de exercícios"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "outro": true
+        },
+        {
+          "id": "material",
+          "rotulo": "Material",
+          "tipo": "multi",
+          "opcoes": [
+            "madeira",
+            "plástico",
+            "metal",
+            "ferro",
+            "aço",
+            "fibra de vidro",
+            "corda"
+          ],
+          "frase": "de {v}",
+          "sep": " ",
+          "outro": true
+        },
+        {
+          "id": "cor",
+          "rotulo": "Cor",
+          "tipo": "cor",
+          "paleta": "simples",
+          "frase": "na cor {v}",
+          "sep": " "
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado de conservação",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ],
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true,
+          "genero": "m",
+          "plural": true
+        },
+        {
+          "id": "componentes",
+          "rotulo": "Peças",
+          "tipo": "contagem",
+          "opcoes": [
+            {
+              "valor": "assento"
+            },
+            {
+              "valor": "corrente"
+            },
+            {
+              "valor": "corda"
+            },
+            {
+              "valor": "escada"
+            },
+            {
+              "valor": "rampa"
+            },
+            {
+              "valor": "corrimão"
+            },
+            {
+              "valor": "base"
+            },
+            {
+              "valor": "parafuso"
+            },
+            {
+              "valor": "pegador"
+            },
+            {
+              "valor": "estofado"
+            },
+            {
+              "valor": "cabo de aço"
+            },
+            {
+              "valor": "anilha"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "outro": true
+        },
+        {
+          "id": "defeitos",
+          "rotulo": "Defeitos",
+          "tipo": "multi",
+          "opcoes": [
+            "ferrugem",
+            "lascas",
+            "farpas",
+            "parafusos soltos",
+            "peça quebrada",
+            "desbotado",
+            "instável",
+            "estofado rasgado"
+          ],
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
+          "sep": ", ",
+          "outro": true,
+          "defeito": true,
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
+        },
+        {
+          "id": "observacao",
+          "rotulo": "Observação / localização",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": "; ",
+          "ajuda": "Texto livre: posição (esquerda, direita, de trás), detalhes que a ficha não cobre"
+        }
+      ],
+      "ordem_frase": [
+        "tipo",
+        "material",
+        "cor",
+        "estado",
+        "defeitos",
+        "observacao"
+      ],
+      "dicas": [
+        "Balance e empurre: base solta, parafuso frouxo e ferrugem vão em Defeitos.",
+        "Fotografe o brinquedo inteiro e a base de perto."
       ]
     },
     "generica": {

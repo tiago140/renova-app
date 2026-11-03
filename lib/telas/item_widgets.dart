@@ -18,47 +18,18 @@ extension _ItemWidgets on _AmbienteItemPageState {
   Future<void> _novoSubitem() async {
     final pai = _principalDe(_item!);
     final existentes = _itens.where((i) => i.paiId == pai.id).map((i) => i.nome).toSet();
-    final escolha = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Subitem de ${pai.nome}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              Text(
-                'Ex.: Paredes › Planejados · Piso › Vaso sanitário, Sofá',
-                style: TextStyle(fontSize: 12, color: CoresRenova.apagado),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final o in widget.servicos.modelos.subitensPara(widget.ambiente.nome, principal: pai.nome))
-                    ActionChip(
-                      label: Text(existentes.contains(o) ? '$o ✓' : o),
-                      onPressed: () => Navigator.pop(ctx, o),
-                    ),
-                  ActionChip(
-                    avatar: const Icon(Icons.add, size: 18),
-                    label: const Text('Outro…'),
-                    onPressed: () => Navigator.pop(ctx, ''),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    final escolha = await escolherSubitens(
+      context,
+      titulo: 'Subitem de ${pai.nome}',
+      subtitulo: 'Ex.: Piso › Geladeira, Fogão, Sofá',
+      opcoes: widget.servicos.modelos.subitensPara(widget.ambiente.nome, principal: pai.nome),
+      existentes: existentes,
     );
-    if (escolha == null || !mounted) return;
-    var nome = escolha;
-    if (nome.isEmpty) {
+    if (escolha == null || escolha.isEmpty || !mounted) return;
+    var nomes = escolha;
+    if (nomes.length == 1 && nomes.first.isEmpty) {
       final c = TextEditingController();
-      nome =
+      final nome =
           await showDialog<String>(
             context: context,
             builder: (ctx) => AlertDialog(
@@ -72,11 +43,17 @@ extension _ItemWidgets on _AmbienteItemPageState {
           ) ??
           '';
       c.dispose();
+      nomes = [if (nome.isNotEmpty) nome];
     }
-    if (nome.isEmpty) return;
+    if (nomes.isEmpty) return;
     await _salvar();
-    final novo = await widget.servicos.banco.adicionarItem(widget.ambiente.id, nome, paiId: pai.id);
-    await _carregar(novo.id);
+    // Um subitem para cada escolhido; abre o primeiro.
+    String? primeiro;
+    for (final n in nomes) {
+      final novo = await widget.servicos.banco.adicionarItem(widget.ambiente.id, n, paiId: pai.id);
+      primeiro ??= novo.id;
+    }
+    await _carregar(primeiro!);
   }
 
   Future<void> _renomear() async {

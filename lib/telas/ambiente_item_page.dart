@@ -31,6 +31,7 @@ import 'comparar_fotos_page.dart';
 import 'componente_sheet.dart';
 import 'conferir_pecas_sheet.dart';
 import 'correcao_sheet.dart';
+import 'escolher_subitens.dart';
 import 'ficha_campos.dart';
 import 'fotos_item_page.dart';
 import 'nuvem_widgets.dart';

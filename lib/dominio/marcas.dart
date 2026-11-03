@@ -38,6 +38,7 @@ const categoriasDaFicha = <String, List<String>>{
   'planejado': ['Móveis e planejados'],
   'moveis': ['Móveis e planejados', 'Colchões e estofados'],
   'utensilios': ['Utensílios e louças de mesa', 'Eletroportáteis e cozinha'],
+  'enxoval': ['Cama, mesa e banho'],
   'cortina_persiana': ['Cortinas e persianas'],
   'piso': ['Pisos e revestimentos'],
   'teto': ['Tintas e vernizes'],
@@ -88,6 +89,7 @@ const destaquesPorCategoria = <String, List<String>>{
   'Utensílios e louças de mesa': [
     'Tramontina', 'Tefal', 'Rochedo', 'Panelux', 'Brinox', 'Euro Home', 'Mimo Style', 'Oxford', 'Schmidt', 'Pyrex', 'Marinex',
   ],
+  'Cama, mesa e banho': ['Buddemeyer', 'Karsten', 'Santista', 'Teka', 'Altenburg', 'Trussardi', 'Döhler', 'Artex'],
   'Colchões e estofados': ['Ortobom', 'Castor', 'Herval', 'Probel', 'Simmons', 'Anjos', 'Americanflex'],
   'Cortinas e persianas': ['Hunter Douglas', 'Luxaflex', 'Sunflex', 'Bandalux', 'Somfy'],
   'Ar-condicionado e ventilação': [
@@ -119,7 +121,7 @@ const destaquesPorCategoria = <String, List<String>>{
     'Blindex', 'Cebrace', 'Saint-Gobain', 'Guardian', 'Vivix', 'Pormade', 'Eucadoor', 'Alcoa', 'Hydro', 'Weiku',
   ],
   'Móveis e planejados': [
-    'Todeschini', 'Florense', 'Dell Anno', 'Italínea', 'Kappesberg', 'Itatiaia', 'Madesa', 'Bartira', 'Politorno', 'Tok&Stok',
+    'Todeschini', 'Florense', 'Dell Anno', 'Italínea', 'Kappesberg', 'Itatiaia', 'Cozimax', 'Madesa', 'Bartira', 'Politorno', 'Tok&Stok',
     'Etna', 'SCA',
   ],
   'Elétrica e iluminação técnica': [

@@ -149,29 +149,23 @@ extension _VistoriaAmbientes on _VistoriaPageState {
   /// Subitem pendurado no item principal (o vistoriador escolhe onde).
   Future<void> _adicionarSubitem(Ambiente a, Item principal) async {
     final existentes = (_itens[a.id] ?? const <Item>[]).where((i) => i.paiId == principal.id).map((i) => i.nome).toSet();
-    final escolha = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Subitem de ${principal.nome}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-            Text(a.titulo, style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
-            const SizedBox(height: 12),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final o in widget.servicos.modelos.subitensPara(a.nome, principal: principal.nome))
-                ActionChip(label: Text(existentes.contains(o) ? '$o ✓' : o), onPressed: () => Navigator.pop(ctx, o)),
-              ActionChip(avatar: const Icon(Icons.add, size: 18), label: const Text('Outro…'), onPressed: () => Navigator.pop(ctx, '')),
-            ]),
-          ]),
-        ),
-      ),
+    final escolha = await escolherSubitens(
+      context,
+      titulo: 'Subitem de ${principal.nome}',
+      subtitulo: a.titulo,
+      opcoes: widget.servicos.modelos.subitensPara(a.nome, principal: principal.nome),
+      existentes: existentes,
     );
-    if (escolha == null) return;
-    final nome = escolha.isEmpty ? await _pedirNome('Subitem de ${principal.nome}', ambiente: a.titulo, itemPai: principal.nome) : escolha;
-    if (nome == null || nome.isEmpty) return;
-    await widget.servicos.banco.adicionarItem(a.id, nome, paiId: principal.id);
-    _avisarItemNovo(nome, ambiente: a.titulo, itemPai: principal.nome);
+    if (escolha == null || escolha.isEmpty) return;
+    var nomes = escolha;
+    if (nomes.length == 1 && nomes.first.isEmpty) {
+      final nome = await _pedirNome('Subitem de ${principal.nome}', ambiente: a.titulo, itemPai: principal.nome);
+      nomes = [if (nome != null && nome.isNotEmpty) nome];
+    }
+    for (final nome in nomes) {
+      await widget.servicos.banco.adicionarItem(a.id, nome, paiId: principal.id);
+      _avisarItemNovo(nome, ambiente: a.titulo, itemPai: principal.nome);
+    }
     _carregar();
   }
 

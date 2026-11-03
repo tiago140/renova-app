@@ -22,7 +22,12 @@ class ComponenteSheet extends StatefulWidget {
   /// Nome já escolhido (toque numa linha do checklist).
   final String? nomeInicial;
 
-  const ComponenteSheet({super.key, this.inicial, required this.sugestoes, this.nomeInicial});
+  /// Ficha e nome do item em que a peça está: o puxador do box não é o do armário.
+  final String fichaId;
+  final String nomeItem;
+
+  const ComponenteSheet(
+      {super.key, this.inicial, required this.sugestoes, this.nomeInicial, this.fichaId = '', this.nomeItem = ''});
 
   @override
   State<ComponenteSheet> createState() => _ComponenteSheetState();
@@ -42,7 +47,24 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
   late String _marca = widget.inicial?.marca ?? '';
   bool _todasMarcas = false;
 
-  PerfilPeca get _perfil => perfilDaPeca(_nome);
+  /// Vários tipos na mesma peça, cada um com o seu contador.
+  late final Map<String, int> _porTipo = {...?widget.inicial?.porTipo};
+  late bool _variosTipos = _porTipo.isNotEmpty;
+
+  PerfilPeca get _perfil => perfilDaPeca(_nome, ficha: widget.fichaId, item: widget.nomeItem);
+
+  List<String> get _materiais => materiaisDaPeca(_nome, ficha: widget.fichaId, item: widget.nomeItem);
+
+  int get _somaTipos => _porTipo.values.fold(0, (s, v) => s + v);
+
+  void _mudarTipo(String t, int v) {
+    if (v <= 0) {
+      _porTipo.remove(t);
+    } else {
+      _porTipo[t] = v;
+    }
+    if (_somaTipos > 0) _qtd = _somaTipos;
+  }
 
   /// Total de lâmpadas da linha (por peça × peças); 0 = não informado.
   int get _totalLampadas => _lampadas * _qtd;
@@ -263,11 +285,11 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          onPressed: _qtd > 1 && _qtd > _usadas ? () => setState(() => _qtd--) : null,
+                          onPressed: !_variosTipos && _qtd > 1 && _qtd > _usadas ? () => setState(() => _qtd--) : null,
                           icon: const Icon(Icons.remove_rounded),
                         ),
                         Text('$_qtd', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                        IconButton(onPressed: () => setState(() => _qtd++), icon: const Icon(Icons.add_rounded)),
+                        IconButton(onPressed: _variosTipos ? null : () => setState(() => _qtd++), icon: const Icon(Icons.add_rounded)),
                       ],
                     ),
                   ),
@@ -288,6 +310,7 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                         onSelected: (_) => setState(() {
                           _nome = o;
                           if (_tipo.isNotEmpty && !_perfil.tipos.contains(_tipo)) _tipo = '';
+                          _porTipo.removeWhere((t, _) => !_perfil.tipos.contains(t));
                         }),
                       ),
                     ActionChip(
@@ -300,21 +323,45 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
               ],
               const SizedBox(height: 14),
               if (_perfil.tipos.isNotEmpty) ...[
-                Rotulo(_perfil.rotuloTipo),
-                _chips({..._perfil.tipos, if (_tipo.isNotEmpty) _tipo}.toList(), _tipo, (v) => setState(() => _tipo = v)),
+                Row(children: [
+                  Expanded(child: Rotulo(_perfil.rotuloTipo)),
+                  // Ex.: três porta-toalhas, um de barra, um de argola e um de gancho.
+                  FilterChip(
+                    label: const Text('Vários tipos'),
+                    selected: _variosTipos,
+                    onSelected: (v) => setState(() {
+                      _variosTipos = v;
+                      if (v && _tipo.isNotEmpty && _porTipo.isEmpty) _porTipo[_tipo] = _qtd;
+                      if (!v) {
+                        _tipo = _porTipo.length == 1 ? _porTipo.keys.first : _tipo;
+                        _porTipo.clear();
+                      }
+                    }),
+                  ),
+                ]),
+                if (_variosTipos)
+                  ...[for (final t in {..._perfil.tipos, ..._porTipo.keys}) _contador(t, _porTipo[t] ?? 0, (v) => _mudarTipo(t, v))]
+                else
+                  _chips({..._perfil.tipos, if (_tipo.isNotEmpty) _tipo}.toList(), _tipo, (v) => setState(() => _tipo = v)),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
-                    onPressed: () => _digitarLivre(_perfil.rotuloTipo, 'Outro tipo', (v) => _tipo = v),
+                    onPressed: () => _digitarLivre(_perfil.rotuloTipo, 'Outro tipo', (v) {
+                      if (_variosTipos) {
+                        _mudarTipo(v, 1);
+                      } else {
+                        _tipo = v;
+                      }
+                    }),
                     icon: const Icon(Icons.add_rounded, size: 16),
                     label: const Text('Outro tipo'),
                   ),
                 ),
                 const SizedBox(height: 6),
               ],
-              if (materiaisDaPeca(_nome).isNotEmpty) ...[
+              if (_materiais.isNotEmpty) ...[
                 const Rotulo('Material'),
-                _chips({...materiaisDaPeca(_nome), if (_material.isNotEmpty) _material}.toList(), _material,
+                _chips({..._materiais, if (_material.isNotEmpty) _material}.toList(), _material,
                     (v) => setState(() => _material = v)),
                 const SizedBox(height: 14),
               ],
@@ -428,7 +475,8 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                                 lampada: ehIluminacao(_nome) ? _lampada : '',
                                 lampadas: ehIluminacao(_nome) && _lampada != semLampada ? _lampadas : 0,
                                 queimadas: ehIluminacao(_nome) && _lampada != semLampada ? _queimadas : 0,
-                                tipo: _tipo,
+                                tipo: _variosTipos ? (_porTipo.length == 1 ? _porTipo.keys.first : '') : _tipo,
+                                porTipo: _variosTipos && _porTipo.length > 1 ? {..._porTipo} : const {},
                                 marca: _marca,
                                 obs: _obs.text.trim(),
                                 excecoes: _excecoes,

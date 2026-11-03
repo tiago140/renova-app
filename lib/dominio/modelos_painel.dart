@@ -100,7 +100,8 @@ class ModelosPainel {
     final a = _ambientes[_tipoDe(nomeAmbiente)];
     final todas = a == null ? {..._opcionaisPadrao} : {...a.subitens, ...a.opcionais};
     final g = grupoDoPrincipal(principal);
-    if (g == null) return todas.toList();
+    // Porta tem checklist próprio, mas os subitens não se filtram por ela.
+    if (g == null || g == 'porta') return todas.toList();
     final atalhos = a?.porItem[g];
     return {
       ...?(atalhos ?? _extras[g]),
@@ -110,7 +111,8 @@ class ModelosPainel {
   }
 
   /// Checklist próprio do ambiente para o item (Banheiro › Paredes: registro, ducha higiênica,
-  /// porta-papel…); vem antes do checklist da ficha.
+  /// porta-papel…). Quando existe, é ele que vale, sem o da ficha (Tiago, 02/11/2026: no
+  /// banheiro não aparece ponto de TV nem interfone).
   List<String> checklistPara(String nomeAmbiente, String? nomeItem) {
     final g = grupoDoPrincipal(nomeItem);
     if (g == null) return const [];
@@ -118,7 +120,7 @@ class ModelosPainel {
   }
 
   /// Onde cada sugestão pode ser pendurada. Sugestão fora da tabela vale em qualquer item.
-  static const _onde = <String, Set<String>>{
+  static final _onde = <String, Set<String>>{
     'Planejados': {'parede', 'piso'},
     'Móveis': {'piso'},
     'Mesas e cadeiras': {'piso'},
@@ -185,11 +187,37 @@ class ModelosPainel {
     'Aquecimento': {'piso', 'parede'},
     'Iluminação da piscina': {'piso', 'parede'},
     'Interfone externo': {'parede', 'portão'},
+    // Móveis e eletrodomésticos um a um (Tiago, 02/11/2026: sem "Móveis"/"Eletrodomésticos").
+    for (final n in _noPiso) n: {'piso'},
+    'TV': {'parede', 'piso'},
+    'Ventilador': {'teto', 'parede', 'piso'},
+    'Espelho': {'parede', 'piso'},
+    'Depurador': {'parede'},
+    'Purificador de água': {'parede', 'piso'},
+    'Caixa de som': {'parede', 'piso'},
+    'Soundbar': {'parede', 'piso'},
+    'Climatizador': {'piso', 'parede'},
+    'Computador': {'piso'},
+    'Monitor': {'piso', 'parede'},
+    'Impressora': {'piso'},
+    'Roteador': {'parede', 'piso'},
+    'Ferro de passar': {'piso'},
+    'Liquidificador': {'piso'},
+    'Air fryer': {'piso'},
+    'Frigobar': {'piso'},
+    'Adega': {'piso', 'parede'},
   };
+
+  static const _noPiso = [
+    'Sofá', 'Poltrona', 'Mesa de centro', 'Mesa lateral', 'Mesa de jantar', 'Mesa externa', 'Mesa de escritório', 'Cadeira',
+    'Banqueta', 'Cama', 'Colchão', 'Criado-mudo', 'Cômoda', 'Penteadeira', 'Escrivaninha', 'Gaveteiro', 'Aparador', 'Buffet',
+    'Cristaleira', 'Tapete', 'Puff', 'Banco', 'Espreguiçadeira', 'Ombrelone', 'Berço', 'Arara de roupas', 'Enxoval',
+    'Lava e seca', 'Esteira', 'Bicicleta ergométrica',
+  ];
 
   /// Sugestões que só fazem sentido num tipo de item.
   static const _extras = <String, List<String>>{
-    'teto': ['Ventilador de teto', 'Lustre e luminárias'],
+    'teto': ['Ventilador de teto', 'Lustre', 'Pendente'],
     'parede': ['Ventilador de parede'],
     'piso': ['Ventilador de coluna'],
   };
@@ -205,6 +233,8 @@ class ModelosPainel {
     if (n.contains('parede') || n.contains('muro')) return 'parede';
     if (n.contains('piso') || n.contains('calçada')) return 'piso';
     if (n.contains('janela')) return 'janela';
+    // Porta (só o item principal): checklist por ambiente, sem olho mágico no banheiro.
+    if (n.startsWith('porta')) return 'porta';
     return null;
   }
 
