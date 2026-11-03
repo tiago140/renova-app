@@ -178,8 +178,14 @@ void main() {
     });
 
     test('gaveta e porta de armário têm funcionamento próprio (corre/abre), não "funcionando"', () {
-      expect(funcionamentosPara('gaveta'), ['correndo bem', 'enroscando', 'com dificuldade de uso']);
-      expect(funcionamentosPara('porta de armário'), ['abrindo e fechando bem', 'arrastando', 'com dificuldade de uso']);
+      expect(funcionamentosPara('gaveta').first, 'correndo bem nos trilhos');
+      expect(funcionamentosPara('porta de armário').first, 'abrindo e fechando bem');
+      expect(funcionamentosPara('fechadura').first, 'trancando e destrancando bem');
+      expect(funcionamentosPara('persiana').first, 'subindo e descendo bem');
+      expect(funcionamentosPara('torneira').first, 'abrindo e fechando, sem vazamento');
+      expect(funcionamentosPara('válvula de descarga (Hydra)').first, 'acionando bem');
+      expect(funcionamentosPara('controle remoto'), contains('sem pilhas'));
+      expect(funcionamentosPara('chave tetra').first, 'abrindo a fechadura');
       expect(funcionamentosPara('tomada'), ['funcionando', 'não funciona', 'sem teste']);
       const ok = Componente(nome: 'gaveta', quantidade: 4, estado: 'em bom estado', funcionamento: 'correndo bem');
       expect(fraseComponentes([ok]), 'quatro gavetas em bom estado, correndo bem');

@@ -8,6 +8,7 @@ library;
 
 import 'dart:convert';
 
+import 'genero.dart';
 import 'redator.dart' show porExtenso;
 
 /// Caminho do asset com as fichas padrão.
@@ -620,7 +621,8 @@ String _compor(Ficha ficha, Map<String, Object?> respostas, Map<String, String> 
       .toString()
       .replaceAll(RegExp(r'\s+'), ' ')
       .replaceAllMapped(RegExp(r'\s+([,;.])'), (m) => m.group(1)!)
-      .replaceAll(RegExp(r'([,;])\s*[,;]'), r'$1')
+      // (replaceAll com r'\$1' escrevia "\$1" no texto: a troca precisa de replaceAllMapped.)
+      .replaceAllMapped(RegExp(r'([,;])\s*[,;]'), (m) => m.group(1)!)
       .trim();
   frase = frase.replaceAll(RegExp(r'^[,;]\s*'), '').replaceAll(RegExp(r'\s*[,;]+$'), '');
   if (frase.isEmpty) return '';
@@ -737,28 +739,7 @@ String quantificar(int n, String palavra, {String? plural, String? genero}) {
 }
 
 /// Plural simples da primeira palavra ("spot de embutir" → "spots de embutir").
-String pluralizar(String s) {
-  final partes = s.trim().split(' ');
-  final p = partes.first;
-  final l = p.toLowerCase();
-  String r;
-  if (l.endsWith('s') || l.endsWith('x')) {
-    r = p;
-  } else if (l.endsWith('ão')) {
-    r = '${p.substring(0, p.length - 2)}ões';
-  } else if (l.endsWith('m')) {
-    r = '${p.substring(0, p.length - 1)}ns';
-  } else if (RegExp(r'[aeou]l$').hasMatch(l)) {
-    r = '${p.substring(0, p.length - 1)}is';
-  } else if (l.endsWith('il')) {
-    r = '${p.substring(0, p.length - 1)}s';
-  } else if (l.endsWith('r') || l.endsWith('z')) {
-    r = '${p}es';
-  } else {
-    r = '${p}s';
-  }
-  return [r, ...partes.skip(1)].join(' ');
-}
+String pluralizar(String s) => pluralNome(s);
 
 /// Concordância simples de estado/adjetivo de uma palavra: novo → nova(s),
 /// danificado → danificada(s), polido → polida. Expressões ("em bom estado",
@@ -926,11 +907,7 @@ bool _femininoDaFicha(Ficha f, Map<String, Object?> respostas) {
   return false;
 }
 
-bool _palavraFeminina(String s) {
-  final p = s.trim().toLowerCase().split(RegExp(r'[\s-]')).first;
-  if (p.endsWith('ão') || p.endsWith('ões')) return false;
-  return p.endsWith('a') || p.endsWith('as') || p.endsWith('ade') || p.endsWith('ades') || p.endsWith('agem');
-}
+bool _palavraFeminina(String s) => palavraFeminina(s);
 
 const _acentos = {
   'á': 'a',

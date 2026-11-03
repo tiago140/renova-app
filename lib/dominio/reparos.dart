@@ -160,6 +160,8 @@ String? _componente(String defeito, String trecho, String item) {
 /// Reparo sugerido para o defeito ([defeito] = categoria: mancha, trinca, não funciona…), com o vocabulário da
 /// apostila, pelo que o [trecho] descreve.
 String reparoPara(String defeito, String item, [String trecho = '']) {
+  final especifico = reparoEspecifico(trecho.isEmpty ? defeito : trecho);
+  if (especifico != null) return especifico;
   final t = trecho.toLowerCase();
   final comp = _componente(defeito, t, item);
   final vidro = t.contains('espelho') ? 'Trocar o espelho' : 'Trocar o vidro';
@@ -332,7 +334,35 @@ List<Reparo> sugestaoDeReparos(
 const textoFaxinaPadrao = 'Realizar faxina completa no ambiente e em todos os seus itens.';
 
 /// Reparo para um defeito escrito livre ("tomada danificada", "lâmpada que não acende").
+/// Defeitos que têm reparo próprio (Tiago, 02/11/2026: "resistência queimada" não é
+/// "Trocar a lâmpada"; calcário e limo são faxina; entupido é desentupimento).
+const _especificos = <(String, String)>[
+  (r'resist[eê]ncia (queimada|queimou)', 'Trocar a resistência'),
+  (r'sem pilhas?', 'Colocar pilhas no controle remoto'),
+  (r'controle.{0,20}(n[aã]o funciona|quebrado|faltando)|sem controle', 'Fazer substituição do controle remoto'),
+  (r'calc[aá]rio|limo|lodo', 'Fazer faxina'),
+  (r'rejunte (faltando|falhado|com falhas)|falta de rejunte|sem rejunte', 'Fazer reparo no rejunte'),
+  (r'entupid[oa]s?|obstru[ií]d[oa]', 'Fazer desentupimento'),
+  (r'cupim|cupins', 'Fazer descupinização e reparo'),
+  (r'ferrugem|enferrujad|oxida[cç][aã]o|oxidad', 'Fazer reparo (tratar a ferrugem) e pintura'),
+  (r'marcas? de queimad|queimado(?!.*l[aâ]mpada)', 'Fazer reparo'),
+  (r'tampa das pilhas', 'Fazer substituição da tampa'),
+];
+final _reEspecificos = [for (final (p, r) in _especificos) (RegExp(p, caseSensitive: false, unicode: true), r)];
+
+/// Reparo próprio do defeito, quando há (senão null e vale a regra geral).
+String? reparoEspecifico(String defeito) {
+  final d = defeito.toLowerCase();
+  if (d.contains('lâmpada') || d.contains('lampada')) return null;
+  for (final (re, r) in _reEspecificos) {
+    if (re.hasMatch(d)) return r;
+  }
+  return null;
+}
+
 String reparoParaTexto(String defeito, String item) {
+  final especifico = reparoEspecifico(defeito);
+  if (especifico != null) return especifico;
   final cats = defeitosNoTexto(defeito.toLowerCase());
   if (cats.isNotEmpty) return reparoPara(cats.first, item, defeito);
   if (defeito.toLowerCase().contains('faltando')) return 'Fazer substituição';

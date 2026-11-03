@@ -1,4 +1,5 @@
 import 'catalogo.dart';
+import 'genero.dart';
 import 'modelos.dart';
 
 /// Resultado do assistente de texto: o texto proposto, o que mudou e o que
@@ -219,11 +220,7 @@ String porExtenso(int n, {bool feminino = false}) {
   return m[n];
 }
 
-bool _feminino(String palavra) {
-  final p = palavra.trim().toLowerCase().split(' ').first;
-  if (p.endsWith('ão') || p.endsWith('ões')) return false;
-  return p.endsWith('a') || p.endsWith('as') || p.endsWith('ade') || p.endsWith('ades');
-}
+bool _feminino(String palavra) => palavraFeminina(palavra);
 
 bool _incontavel(String item) {
   final n = item.toLowerCase();
@@ -232,23 +229,7 @@ bool _incontavel(String item) {
       n.contains(' e ');
 }
 
-String _pluralizar(String s) {
-  final palavras = s.split(' ');
-  final p = palavras.first;
-  String plural;
-  if (p.endsWith('s')) {
-    plural = p;
-  } else if (p.endsWith('ão')) {
-    plural = '${p.substring(0, p.length - 2)}ões';
-  } else if (p.endsWith('l')) {
-    plural = '${p.substring(0, p.length - 1)}is';
-  } else if (p.endsWith('r') || p.endsWith('z')) {
-    plural = '${p}es';
-  } else {
-    plural = '${p}s';
-  }
-  return [plural, ...palavras.skip(1)].join(' ');
-}
+String _pluralizar(String s) => pluralNome(s);
 
 String _concordar(String estado, {required bool feminino, required bool plural}) {
   if (!estadosConservacao.contains(estado) && !estadosFuncionamento.contains(estado)) return estado;

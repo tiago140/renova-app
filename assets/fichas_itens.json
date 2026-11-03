@@ -508,12 +508,12 @@
           "sep": " ",
           "sep_palavra": ", ",
           "concorda": true,
-          "genero": "m",
           "esconde_se": {
             "pintura": [
               "*"
             ]
-          }
+          },
+          "concorda_com": "material"
         },
         {
           "id": "cor",
@@ -914,12 +914,12 @@
           "sep": " ",
           "sep_palavra": ", ",
           "concorda": true,
-          "genero": "m",
           "esconde_se": {
             "pintura": [
               "*"
             ]
-          }
+          },
+          "concorda_com": "material"
         },
         {
           "id": "cor",
@@ -1277,7 +1277,6 @@
           "frase": "{v}",
           "sep": ", ",
           "concorda": true,
-          "genero": "m",
           "esconde_se": {
             "rev_onde": [
               "!"
@@ -1295,7 +1294,8 @@
             "em bom estado",
             "com desgastes",
             "danificado"
-          ]
+          ],
+          "concorda_com": "rev_material"
         },
         {
           "id": "rev_rejunte",
@@ -2416,10 +2416,14 @@
           "frase": "{v}",
           "sep": ", ",
           "opcoes": [
-            "abrindo e fechando sem dificuldade",
-            "correndo nos trilhos sem dificuldade",
+            "abrindo e fechando bem",
+            "correndo bem nos trilhos",
             {
               "valor": "emperrando",
+              "negativo": true
+            },
+            {
+              "valor": "com dificuldade de uso",
               "negativo": true
             }
           ],
@@ -4741,7 +4745,8 @@
             "com caixa acoplada",
             "monobloco",
             "suspenso",
-            "com caixa alta"
+            "com caixa alta",
+            "bidê"
           ],
           "frase": "{v}",
           "sep": " "
@@ -5060,7 +5065,7 @@
           "frase": "{v}",
           "sep": " ",
           "opcoes": [
-            "127 V",
+            "110 V",
             "220 V"
           ]
         },
@@ -5317,26 +5322,12 @@
           "rotulo": "Material",
           "tipo": "escolha",
           "opcoes": [
-            {
-              "valor": "inox",
-              "texto": "de inox"
-            },
-            {
-              "valor": "cromados",
-              "texto": "cromados"
-            },
-            {
-              "valor": "plástico",
-              "texto": "de plástico"
-            },
-            {
-              "valor": "louça",
-              "texto": "de louça"
-            },
-            {
-              "valor": "pretos",
-              "texto": "pretos"
-            }
+            "inox",
+            "metal cromado",
+            "metal preto fosco",
+            "metal dourado",
+            "plástico",
+            "louça"
           ],
           "frase": "{v}",
           "sep": " ",
@@ -5570,7 +5561,8 @@
           ],
           "frase": "{v}",
           "sep": ", ",
-          "concorda": true
+          "concorda": true,
+          "concorda_com": "tipo"
         },
         {
           "id": "motor",
@@ -5758,7 +5750,10 @@
             "alvenaria",
             "fibra de vidro",
             "vinil",
-            "pré-moldada"
+            {
+              "valor": "pré-moldada",
+              "frase": "{v}"
+            }
           ],
           "frase": "de {v}",
           "sep": " ",
@@ -8158,7 +8153,12 @@
           "sep": ", ",
           "concorda": true,
           "genero": "f",
-          "plural": true
+          "plural": true,
+          "esconde_se": {
+            "_componentes": [
+              "*"
+            ]
+          }
         },
         {
           "id": "funcionamento",
@@ -8392,7 +8392,8 @@
           ],
           "frase": "{v}",
           "sep": ", ",
-          "concorda": true
+          "concorda": true,
+          "concorda_com": "tipo"
         },
         {
           "id": "suporte",
@@ -8426,7 +8427,8 @@
           ],
           "frase": "{v}",
           "sep": ", ",
-          "concorda": true
+          "concorda": true,
+          "concorda_com": "tipo"
         },
         {
           "id": "funcionamento",
@@ -8664,7 +8666,8 @@
             "pintura": [
               "*"
             ]
-          }
+          },
+          "concorda_com": "tipo"
         },
         {
           "id": "cor",
@@ -9287,7 +9290,6 @@
         "Aquecimento",
         "Boiler",
         "Aquecedor a gás",
-        "Aquecimento",
         "Aquecimento da piscina"
       ],
       "palavras": [
@@ -9781,8 +9783,7 @@
           ],
           "frase": "{v}",
           "sep": ", ",
-          "concorda": true,
-          "legado": true
+          "concorda": true
         },
         {
           "id": "defeitos",
@@ -10234,7 +10235,9 @@
             "em bom estado",
             "com desgastes",
             "danificado"
-          ]
+          ],
+          "genero": "m",
+          "plural": true
         },
         {
           "id": "escoamento",

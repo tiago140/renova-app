@@ -1,4 +1,5 @@
 import 'fichas.dart';
+import 'genero.dart';
 import 'redator.dart' show porExtenso;
 
 /// Itens na composição do item (tomadas, interruptores, luminárias, ralo…),
@@ -248,12 +249,26 @@ const estadosComponente = [...conservacaoComponente, ...completudeComponente, ..
 const estadosComDefeito = {
   'danificado', 'incompleto', 'faltando peça', 'não funciona', //
   'enroscando', 'arrastando', 'com dificuldade de uso', 'vazando', 'entupido', 'não gela',
+  'saindo do trilho', 'desalinhada', 'emperrada', 'emperrado', 'sem trancar', 'travando', 'com cordão arrebentado',
+  'pingando', 'descarga fraca', 'disparando', 'não aciona', 'não acende', 'piscando', 'com barulho', 'balançando',
+  'não abre', 'sem pilhas',
 };
 
 /// Funcionamento de peça que corre ou abre (gaveta, trilho, porta de armário…):
 /// não é "funcionando", é se corre/abre sem dificuldade.
-const funcionamentoCorrendo = ['correndo bem', 'enroscando', 'com dificuldade de uso'];
-const funcionamentoAbrindo = ['abrindo e fechando bem', 'arrastando', 'com dificuldade de uso'];
+const funcionamentoCorrendo = ['correndo bem nos trilhos', 'enroscando', 'saindo do trilho', 'com dificuldade de uso'];
+const funcionamentoAbrindo = ['abrindo e fechando bem', 'arrastando', 'desalinhada', 'com dificuldade de uso'];
+
+/// Palavra certa de cada peça (Tiago, 02/11/2026: "gaveta correndo bem nos trilhos").
+const funcionamentoTrancando = ['trancando e destrancando bem', 'emperrada', 'sem trancar', 'sem teste'];
+const funcionamentoSubindo = ['subindo e descendo bem', 'travando', 'com cordão arrebentado', 'sem teste'];
+const funcionamentoCortina = ['correndo bem no trilho', 'travando', 'saindo do trilho', 'sem teste'];
+const funcionamentoAbrindoAgua = ['abrindo e fechando, sem vazamento', 'vazando', 'pingando', 'emperrado', 'sem teste'];
+const funcionamentoDescarga = ['acionando bem', 'descarga fraca', 'disparando', 'não aciona', 'sem teste'];
+const funcionamentoAcendendo = ['acendendo', 'não acende', 'piscando', 'sem teste'];
+const funcionamentoVentilador = ['funcionando nas três velocidades', 'com barulho', 'balançando', 'não funciona', 'sem teste'];
+const funcionamentoChave = ['abrindo a fechadura', 'não abre', 'sem teste'];
+const funcionamentoControle = ['funcionando', 'sem pilhas', 'não funciona', 'sem teste'];
 
 /// Lâmpada da peça de iluminação (apostila: LED, incandescente, fluorescente compacta e tubular, dicroica).
 const semLampada = 'sem lâmpada';
@@ -362,8 +377,12 @@ const _loucas = ['Louças e cubas'];
 const _eletrica = ['Elétrica e iluminação técnica'];
 const _ferragens = ['Fechaduras e ferragens'];
 const _materiaisMetal = ['metal cromado', 'inox', 'latão', 'alumínio', 'plástico'];
+const _materiaisMovel = ['MDF', 'MDP', 'madeira maciça', 'laca', 'fórmica', 'vidro', 'espelho', 'alumínio'];
+const _ferragensMovel = ['Fechaduras e ferragens', 'Móveis e planejados'];
 
 const _perfis = <(List<String>, PerfilPeca)>[
+  (['espelho de tomada', 'espelho de interruptor'], PerfilPeca(tipos: ['4x2', '4x4', 'cego'], materiais: ['plástico', 'metal', 'vidro'],
+      marcas: _eletrica, funciona: false)),
   (['vidro'], PerfilPeca(rotuloTipo: 'Tipo de vidro', tipos: [
     'incolor', 'liso', 'fosco', 'jateado', 'canelado', 'mini boreal', 'fumê', 'bronze', 'verde', 'espelhado', //
     'temperado', 'laminado', 'aramado', 'com película',
@@ -420,7 +439,19 @@ const _perfis = <(List<String>, PerfilPeca)>[
       materiais: [], marcas: ['Iluminação e lâmpadas'], completo: false)),
   (['campainha', 'interfone', 'porteiro'], PerfilPeca(tipos: ['com fio', 'sem fio', 'com vídeo'], materiais: ['plástico'], marcas: ['Segurança e comunicação'])),
   (['quadro de disjuntores', 'quadro de luz', 'disjuntor'], PerfilPeca(tipos: ['de embutir', 'de sobrepor'], materiais: ['metal', 'plástico'], marcas: _eletrica)),
-  (['controle'], PerfilPeca(materiais: [], completo: false)),
+  (['controle'], PerfilPeca(tipos: ['do ar-condicionado', 'da TV', 'do portão', 'do ventilador', 'universal'],
+      materiais: [], marcas: ['Ar-condicionado e ventilação', 'TVs e eletrônicos', 'Segurança e comunicação'], completo: false)),
+  // Peças de móvel planejado (Tiago, 02/11/2026: a abertura das portas fica na peça, não na ficha).
+  (['gaveta'], PerfilPeca(tipos: ['comum', 'com corrediça telescópica', 'com amortecedor', 'interna', 'basculante'],
+      materiais: _materiaisMovel, marcas: _ferragensMovel)),
+  (['prateleira'], PerfilPeca(tipos: ['fixa', 'regulável', 'de vidro', 'aramada'], materiais: _materiaisMovel, funciona: false)),
+  (['cabideiro'], PerfilPeca(tipos: ['tubo oval', 'tubo redondo', 'basculante'], materiais: ['alumínio', 'aço cromado', 'inox', 'madeira'],
+      funciona: false)),
+  (['nicho'], PerfilPeca(tipos: ['aberto', 'com iluminação', 'de canto'], materiais: _materiaisMovel, funciona: false)),
+  (['maleiro', 'sapateira'], PerfilPeca(tipos: ['com porta', 'aberto', 'basculante'], materiais: _materiaisMovel, funciona: false)),
+  (['porta de armário', 'porta do armário', 'porta'], PerfilPeca(rotuloTipo: 'Abertura',
+      tipos: ['de giro', 'de correr', 'basculante', 'de vidro', 'com espelho', 'de abrir para cima'],
+      materiais: [..._materiaisMovel, 'madeira', 'aço', 'alumínio'], marcas: _ferragensMovel)),
   (['chave'], PerfilPeca(tipos: ['tetra', 'simples', 'de cilindro', 'tag', 'cartão', 'controle de portão'], materiais: [], marcas: _ferragens, completo: false)),
 ];
 
@@ -436,11 +467,13 @@ PerfilPeca perfilDaPeca(String nome) {
       completo: false,
     );
   }
+  // Palavra inteira: "porta" não pega "porta-ovos"; "vidro" pega "vidro temperado".
+  bool casa(String c) => n == c || n.startsWith('$c ') || n.startsWith('$c(');
   for (final (chaves, perfil) in _perfis) {
-    if (chaves.any((c) => n.startsWith(c))) return perfil;
+    if (chaves.any(casa)) return perfil;
   }
   for (final (chaves, perfil) in _perfis) {
-    if (chaves.any((c) => RegExp('(^|\\s)${RegExp.escape(c)}').hasMatch(n))) return perfil;
+    if (chaves.any((c) => RegExp('(^|\\s)${RegExp.escape(c)}(\$|\\s)').hasMatch(n))) return perfil;
   }
   return const PerfilPeca();
 }
@@ -465,6 +498,15 @@ List<String> funcionamentosPara(String nome) {
     return funcionamentoGelando;
   }
   if (tem(['dreno', 'ralo', 'sifão', 'calha'])) return funcionamentoEscoando;
+  if (tem(['controle'])) return funcionamentoControle;
+  if (n.startsWith('chave')) return funcionamentoChave;
+  if (tem(['fechadura', 'trinco', 'tranca', 'ferrolho', 'tranqueta'])) return funcionamentoTrancando;
+  if (tem(['persiana', 'toldo'])) return funcionamentoSubindo;
+  if (tem(['cortina', 'varão'])) return funcionamentoCortina;
+  if (tem(['válvula de descarga', 'acionamento', 'descarga', 'caixa acoplada', 'caixa de descarga'])) return funcionamentoDescarga;
+  if (tem(['torneira', 'registro', 'misturador', 'ducha higiênica'])) return funcionamentoAbrindoAgua;
+  if (tem(['ventilador'])) return funcionamentoVentilador;
+  if (n.startsWith('lâmpada') || n.startsWith('lampada') || n.startsWith('interruptor')) return funcionamentoAcendendo;
   if (tem(['gaveta', 'corrediça', 'trilho', 'roldana', 'correr'])) return funcionamentoCorrendo;
   if (tem(['porta', 'folha', 'dobradiça', 'janela'])) return funcionamentoAbrindo;
   return funcionamentoComponente;
@@ -491,6 +533,7 @@ List<String> problemasComuns(String nome) {
   if (tem(['puxador', 'dobradiça', 'corrediça'])) return ['solto', 'quebrado', 'com ferrugem', 'faltando'];
   if (tem(['prateleira', 'nicho'])) return ['empenada', 'sem suporte', 'com marca de umidade', 'lascada'];
   if (tem(['vidro', 'espelho'])) return ['trincado', 'riscado', 'quebrado', 'com mancha', 'com película descolando'];
+  if (tem(['controle'])) return ['sem pilhas', 'sem a tampa das pilhas', 'visor apagado', 'botões gastos', 'carcaça trincada'];
   if (tem(['assento'])) return ['solto', 'quebrado', 'com dobradiça quebrada', 'manchado'];
   if (tem(['cuba', 'vaso', 'bacia', 'tanque'])) return ['trincado', 'lascado', 'manchado', 'solto', 'com rejunte faltando'];
   if (tem(['ralo'])) return ['entupido', 'sem grelha', 'com mau cheiro', 'com ferrugem'];
@@ -545,11 +588,7 @@ Map<String, Object?> comComponentes(Map<String, Object?> respostas, List<Compone
   chaveComponentes: [for (final c in lista) c.paraJson()],
 }..removeWhere((k, v) => k == chaveComponentes && (v as List).isEmpty);
 
-bool _feminino(String palavra) {
-  final p = palavra.trim().toLowerCase().split(RegExp(r'[\s-]')).first;
-  if (p.endsWith('ão') || p == 'sofá') return false;
-  return p.endsWith('a') || p.endsWith('ade') || p.endsWith('agem');
-}
+bool _feminino(String palavra) => palavraFeminina(palavra);
 
 String _concordarEstado(String estado, String nome, int quantidade) {
   final plural = quantidade > 1;
