@@ -255,6 +255,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     _cor = item.cor;
     _estado = item.estado;
     _respostas = respostasDeJson(item.ficha);
+    if (!_saida) _respostas = comTipoPeloNome(widget.servicos.fichas.fichaPara(item.nome), item.nome, _respostas);
     // Garantia que pede pintura nova: item ainda em branco já começa com pintura nova.
     if (!_saida &&
         _respostas.isEmpty &&

@@ -451,7 +451,36 @@
               "texto": "gesso drywall"
             },
             "gesso",
-            "telha exposta",
+            {
+              "valor": "telha exposta",
+              "ambientes": [
+                "garagem",
+                "quintal",
+                "varanda",
+                "sacada",
+                "terraço",
+                "externa",
+                "externo",
+                "piscina",
+                "área de serviço",
+                "lavanderia",
+                "fachada",
+                "jardim",
+                "pátio",
+                "playground",
+                "edícula",
+                "gourmet",
+                "churrasqueira",
+                "depósito",
+                "estoque",
+                "doca",
+                "calçada",
+                "telhado",
+                "cobertura",
+                "galpão",
+                "produção"
+              ]
+            },
             "forro de isopor (EPS)",
             "forro de PVC",
             "forro de madeira (lambri)",
@@ -620,7 +649,26 @@
             "acrílica",
             "epóxi",
             "esmalte",
-            "emborrachada"
+            {
+              "valor": "emborrachada",
+              "ambientes": [
+                "fachada",
+                "muro",
+                "externa",
+                "externo",
+                "quintal",
+                "garagem",
+                "varanda",
+                "terraço",
+                "sacada",
+                "telhado",
+                "cobertura",
+                "pátio",
+                "playground",
+                "piscina",
+                "calçada"
+              ]
+            }
           ],
           "frase": "tinta {v} {linha}",
           "sep": ", ",
@@ -1118,7 +1166,27 @@
             "acrílica",
             "epóxi",
             "esmalte",
-            "emborrachada"
+            {
+              "valor": "emborrachada",
+              "ambientes": [
+                "fachada",
+                "muro",
+                "externa",
+                "externo",
+                "quintal",
+                "garagem",
+                "varanda",
+                "terraço",
+                "sacada",
+                "telhado",
+                "cobertura",
+                "pátio",
+                "playground",
+                "piscina",
+                "calçada",
+                "jardim"
+              ]
+            }
           ],
           "frase": "tinta {v} {linha}",
           "sep": ", ",
@@ -1344,7 +1412,7 @@
                 "cozinha",
                 "copa",
                 "lavanderia",
-                "serviço",
+                "área de serviço",
                 "vestiário",
                 "gourmet",
                 "edícula"
@@ -1363,7 +1431,7 @@
               "valor": "atrás do tanque",
               "ambientes": [
                 "lavanderia",
-                "serviço"
+                "área de serviço"
               ]
             },
             {
@@ -1378,9 +1446,78 @@
                 "quintal"
               ]
             },
-            "meia parede",
-            "faixa decorativa",
-            "parede inteira",
+            {
+              "valor": "meia parede",
+              "ambientes": [
+                "banheiro",
+                "lavabo",
+                "cozinha",
+                "copa",
+                "lavanderia",
+                "área de serviço",
+                "vestiário",
+                "gourmet",
+                "edícula",
+                "varanda",
+                "sacada",
+                "terraço",
+                "churrasqueira",
+                "quintal",
+                "externa",
+                "externo",
+                "garagem",
+                "fachada",
+                "piscina"
+              ]
+            },
+            {
+              "valor": "faixa decorativa",
+              "ambientes": [
+                "banheiro",
+                "lavabo",
+                "cozinha",
+                "copa",
+                "lavanderia",
+                "área de serviço",
+                "vestiário",
+                "gourmet",
+                "edícula",
+                "varanda",
+                "sacada",
+                "terraço",
+                "churrasqueira",
+                "quintal",
+                "externa",
+                "externo",
+                "garagem",
+                "fachada",
+                "piscina"
+              ]
+            },
+            {
+              "valor": "parede inteira",
+              "ambientes": [
+                "banheiro",
+                "lavabo",
+                "cozinha",
+                "copa",
+                "lavanderia",
+                "área de serviço",
+                "vestiário",
+                "gourmet",
+                "edícula",
+                "varanda",
+                "sacada",
+                "terraço",
+                "churrasqueira",
+                "quintal",
+                "externa",
+                "externo",
+                "garagem",
+                "fachada",
+                "piscina"
+              ]
+            },
             {
               "valor": "todas as paredes molhadas",
               "ambientes": [
@@ -1389,7 +1526,7 @@
                 "cozinha",
                 "copa",
                 "lavanderia",
-                "serviço",
+                "área de serviço",
                 "vestiário",
                 "gourmet",
                 "edícula"
@@ -1733,9 +1870,41 @@
             "pivotante",
             "camarão",
             "sanfonada",
-            "de enrolar",
-            "balcão",
-            "holandesa"
+            {
+              "valor": "de enrolar",
+              "ambientes": [
+                "garagem",
+                "loja",
+                "depósito",
+                "estoque",
+                "doca",
+                "comercial",
+                "produção",
+                "galpão"
+              ]
+            },
+            {
+              "valor": "balcão",
+              "ambientes": [
+                "loja",
+                "recepção",
+                "comercial",
+                "guarita"
+              ]
+            },
+            {
+              "valor": "holandesa",
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "área de serviço",
+                "lavanderia",
+                "externa",
+                "externo",
+                "quintal",
+                "edícula"
+              ]
+            }
           ],
           "frase": "{v}",
           "sep": " ",
@@ -2135,9 +2304,48 @@
             "falhas na pintura",
             "marcas de uso",
             "estufada por umidade",
-            "verniz desgastado",
-            "laca lascada",
-            "laca amarelada"
+            {
+              "valor": "verniz desgastado",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "laqueado",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            },
+            {
+              "valor": "laca lascada",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "verniz",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            },
+            {
+              "valor": "laca amarelada",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "verniz",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            }
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -2913,9 +3121,48 @@
             "emperrando",
             "falhas na pintura",
             "silicone escurecido",
-            "verniz desgastado",
-            "laca lascada",
-            "laca amarelada"
+            {
+              "valor": "verniz desgastado",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "laqueado",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            },
+            {
+              "valor": "laca lascada",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "verniz",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            },
+            {
+              "valor": "laca amarelada",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "verniz",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            }
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -3052,27 +3299,372 @@
           "opcoes": [
             "cerâmica",
             "porcelanato",
-            "laminado",
-            "vinílico",
-            "taco",
-            "tábua corrida",
-            "assoalho de madeira",
+            {
+              "valor": "laminado",
+              "fora_de": [
+                "garagem",
+                "quintal",
+                "varanda",
+                "sacada",
+                "terraço",
+                "externa",
+                "externo",
+                "piscina",
+                "fachada",
+                "jardim",
+                "pátio",
+                "playground",
+                "calçada",
+                "telhado",
+                "cobertura",
+                "doca",
+                "galpão",
+                "produção",
+                "estoque",
+                "depósito",
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "lavanderia",
+                "área de serviço"
+              ]
+            },
+            {
+              "valor": "vinílico",
+              "fora_de": [
+                "garagem",
+                "quintal",
+                "varanda",
+                "sacada",
+                "terraço",
+                "externa",
+                "externo",
+                "piscina",
+                "fachada",
+                "jardim",
+                "pátio",
+                "playground",
+                "calçada",
+                "telhado",
+                "cobertura",
+                "doca",
+                "galpão",
+                "produção",
+                "estoque",
+                "depósito",
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "lavanderia",
+                "área de serviço"
+              ]
+            },
+            {
+              "valor": "taco",
+              "fora_de": [
+                "garagem",
+                "quintal",
+                "varanda",
+                "sacada",
+                "terraço",
+                "externa",
+                "externo",
+                "piscina",
+                "fachada",
+                "jardim",
+                "pátio",
+                "playground",
+                "calçada",
+                "telhado",
+                "cobertura",
+                "doca",
+                "galpão",
+                "produção",
+                "estoque",
+                "depósito",
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "lavanderia",
+                "área de serviço"
+              ]
+            },
+            {
+              "valor": "tábua corrida",
+              "fora_de": [
+                "garagem",
+                "quintal",
+                "varanda",
+                "sacada",
+                "terraço",
+                "externa",
+                "externo",
+                "piscina",
+                "fachada",
+                "jardim",
+                "pátio",
+                "playground",
+                "calçada",
+                "telhado",
+                "cobertura",
+                "doca",
+                "galpão",
+                "produção",
+                "estoque",
+                "depósito",
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "lavanderia",
+                "área de serviço"
+              ]
+            },
+            {
+              "valor": "assoalho de madeira",
+              "fora_de": [
+                "garagem",
+                "quintal",
+                "varanda",
+                "sacada",
+                "terraço",
+                "externa",
+                "externo",
+                "piscina",
+                "fachada",
+                "jardim",
+                "pátio",
+                "playground",
+                "calçada",
+                "telhado",
+                "cobertura",
+                "doca",
+                "galpão",
+                "produção",
+                "estoque",
+                "depósito",
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "lavanderia",
+                "área de serviço"
+              ]
+            },
             "cimento queimado",
             "granito",
             "mármore",
             "ardósia",
             "pedra São Tomé",
             "pedra Miracema",
-            "carpete",
-            "piso intertravado",
-            "concreto",
-            "cimentício",
+            {
+              "valor": "carpete",
+              "fora_de": [
+                "garagem",
+                "quintal",
+                "varanda",
+                "sacada",
+                "terraço",
+                "externa",
+                "externo",
+                "piscina",
+                "fachada",
+                "jardim",
+                "pátio",
+                "playground",
+                "calçada",
+                "telhado",
+                "cobertura",
+                "doca",
+                "galpão",
+                "produção",
+                "estoque",
+                "depósito",
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "lavanderia",
+                "área de serviço",
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "churrasqueira",
+                "refeitório",
+                "academia"
+              ]
+            },
+            {
+              "valor": "piso intertravado",
+              "ambientes": [
+                "garagem",
+                "quintal",
+                "varanda",
+                "sacada",
+                "terraço",
+                "externa",
+                "externo",
+                "piscina",
+                "área de serviço",
+                "fachada",
+                "jardim",
+                "pátio",
+                "playground",
+                "edícula",
+                "gourmet",
+                "churrasqueira",
+                "depósito",
+                "estoque",
+                "doca",
+                "calçada",
+                "telhado",
+                "cobertura",
+                "galpão"
+              ]
+            },
+            {
+              "valor": "concreto",
+              "ambientes": [
+                "garagem",
+                "quintal",
+                "varanda",
+                "sacada",
+                "terraço",
+                "externa",
+                "externo",
+                "piscina",
+                "área de serviço",
+                "fachada",
+                "jardim",
+                "pátio",
+                "playground",
+                "edícula",
+                "gourmet",
+                "churrasqueira",
+                "depósito",
+                "estoque",
+                "doca",
+                "calçada",
+                "telhado",
+                "cobertura",
+                "galpão"
+              ]
+            },
+            {
+              "valor": "cimentício",
+              "ambientes": [
+                "garagem",
+                "quintal",
+                "varanda",
+                "sacada",
+                "terraço",
+                "externa",
+                "externo",
+                "piscina",
+                "área de serviço",
+                "fachada",
+                "jardim",
+                "pátio",
+                "playground",
+                "edícula",
+                "gourmet",
+                "churrasqueira",
+                "depósito",
+                "estoque",
+                "doca",
+                "calçada",
+                "telhado",
+                "cobertura",
+                "galpão"
+              ]
+            },
             "granilite",
-            "epóxi",
-            "deck de madeira",
+            {
+              "valor": "epóxi",
+              "ambientes": [
+                "garagem",
+                "quintal",
+                "varanda",
+                "sacada",
+                "terraço",
+                "externa",
+                "externo",
+                "piscina",
+                "área de serviço",
+                "fachada",
+                "jardim",
+                "pátio",
+                "playground",
+                "edícula",
+                "gourmet",
+                "churrasqueira",
+                "depósito",
+                "estoque",
+                "doca",
+                "calçada",
+                "telhado",
+                "cobertura",
+                "galpão",
+                "loja",
+                "produção",
+                "refeitório",
+                "academia"
+              ]
+            },
+            {
+              "valor": "deck de madeira",
+              "ambientes": [
+                "garagem",
+                "quintal",
+                "varanda",
+                "sacada",
+                "terraço",
+                "externa",
+                "externo",
+                "piscina",
+                "área de serviço",
+                "fachada",
+                "jardim",
+                "pátio",
+                "playground",
+                "edícula",
+                "gourmet",
+                "churrasqueira",
+                "depósito",
+                "estoque",
+                "doca",
+                "calçada",
+                "telhado",
+                "cobertura",
+                "galpão"
+              ]
+            },
             {
               "valor": "grama sintética",
-              "genero": "f"
+              "genero": "f",
+              "ambientes": [
+                "garagem",
+                "quintal",
+                "varanda",
+                "sacada",
+                "terraço",
+                "externa",
+                "externo",
+                "piscina",
+                "área de serviço",
+                "fachada",
+                "jardim",
+                "pátio",
+                "playground",
+                "edícula",
+                "gourmet",
+                "churrasqueira",
+                "depósito",
+                "estoque",
+                "doca",
+                "calçada",
+                "telhado",
+                "cobertura",
+                "galpão"
+              ]
             }
           ],
           "frase": "{v}",
@@ -3908,9 +4500,48 @@
             "trilho com defeito",
             "barulho no motor",
             "riscos",
-            "verniz desgastado",
-            "laca lascada",
-            "laca amarelada"
+            {
+              "valor": "verniz desgastado",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "laqueado",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            },
+            {
+              "valor": "laca lascada",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "verniz",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            },
+            {
+              "valor": "laca amarelada",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "verniz",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            }
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -4053,7 +4684,8 @@
         "Gaveteiro",
         "Bar",
         "Bancada de trabalho",
-        "Boiserie"
+        "Boiserie",
+        "Cabideiro"
       ],
       "palavras": [
         "planejad",
@@ -4082,42 +4714,506 @@
             "armário",
             {
               "valor": "guarda-roupa",
-              "genero": "m"
+              "genero": "m",
+              "itens": [
+                "guarda-roupa",
+                "guarda-roupas",
+                "roupeiro",
+                "closet",
+                "cabeceira",
+                "maleiro",
+                "gaveteiro",
+                "ilha de closet",
+                "sapateira",
+                "penteadeira",
+                "escrivaninha"
+              ]
             },
-            "closet",
-            "rack",
-            "painel de TV",
-            "home theater",
+            {
+              "valor": "closet",
+              "itens": [
+                "guarda-roupa",
+                "guarda-roupas",
+                "roupeiro",
+                "closet",
+                "cabeceira",
+                "maleiro",
+                "gaveteiro",
+                "ilha de closet",
+                "sapateira",
+                "penteadeira",
+                "escrivaninha"
+              ]
+            },
+            {
+              "valor": "rack",
+              "itens": [
+                "rack",
+                "painel de tv",
+                "painel ripado",
+                "home theater",
+                "estante",
+                "nicho",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "bancada de trabalho",
+                "boiserie"
+              ],
+              "exceto": [
+                "nicho de máquinas"
+              ]
+            },
+            {
+              "valor": "painel de TV",
+              "itens": [
+                "rack",
+                "painel de tv",
+                "painel ripado",
+                "home theater",
+                "estante",
+                "nicho",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "bancada de trabalho",
+                "boiserie"
+              ],
+              "exceto": [
+                "nicho de máquinas"
+              ]
+            },
+            {
+              "valor": "home theater",
+              "itens": [
+                "rack",
+                "painel de tv",
+                "painel ripado",
+                "home theater",
+                "estante",
+                "nicho",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "bancada de trabalho",
+                "boiserie"
+              ],
+              "exceto": [
+                "nicho de máquinas"
+              ]
+            },
             {
               "valor": "estante",
-              "genero": "f"
+              "genero": "f",
+              "itens": [
+                "rack",
+                "painel de tv",
+                "painel ripado",
+                "home theater",
+                "estante",
+                "nicho",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "bancada de trabalho",
+                "boiserie"
+              ],
+              "exceto": [
+                "nicho de máquinas"
+              ]
             },
-            "nichos",
             {
-              "valor": "cabeceira"
+              "valor": "nichos",
+              "itens": [
+                "rack",
+                "painel de tv",
+                "painel ripado",
+                "home theater",
+                "estante",
+                "nicho",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "bancada de trabalho",
+                "boiserie"
+              ],
+              "exceto": [
+                "nicho de máquinas"
+              ]
             },
             {
-              "valor": "sapateira"
+              "valor": "cabeceira",
+              "itens": [
+                "guarda-roupa",
+                "guarda-roupas",
+                "roupeiro",
+                "closet",
+                "cabeceira",
+                "maleiro",
+                "gaveteiro",
+                "ilha de closet",
+                "sapateira",
+                "penteadeira",
+                "escrivaninha"
+              ]
             },
-            "armário aéreo",
-            "balcão",
-            "escrivaninha",
-            "armário inferior",
-            "paneleiro",
-            "torre quente",
-            "ilha",
-            "bar",
-            "nicho de máquinas",
-            "armário de vassoura",
-            "painel ripado",
-            "maleiro",
-            "gaveteiro",
-            "penteadeira",
-            "aparador",
-            "buffet",
-            "cristaleira",
-            "bancada de trabalho",
-            "ilha de closet"
+            {
+              "valor": "sapateira",
+              "itens": [
+                "guarda-roupa",
+                "guarda-roupas",
+                "roupeiro",
+                "closet",
+                "cabeceira",
+                "maleiro",
+                "gaveteiro",
+                "ilha de closet",
+                "sapateira",
+                "penteadeira",
+                "escrivaninha"
+              ]
+            },
+            {
+              "valor": "armário aéreo",
+              "itens": [
+                "armário aéreo",
+                "armário inferior",
+                "paneleiro",
+                "torre quente",
+                "balcão",
+                "ilha",
+                "bar",
+                "armário de vassoura",
+                "nicho de máquinas"
+              ],
+              "exceto": [
+                "ilha de closet"
+              ]
+            },
+            {
+              "valor": "balcão",
+              "itens": [
+                "armário aéreo",
+                "armário inferior",
+                "paneleiro",
+                "torre quente",
+                "balcão",
+                "ilha",
+                "bar",
+                "armário de vassoura",
+                "nicho de máquinas"
+              ],
+              "exceto": [
+                "ilha de closet"
+              ]
+            },
+            {
+              "valor": "escrivaninha",
+              "itens": [
+                "guarda-roupa",
+                "guarda-roupas",
+                "roupeiro",
+                "closet",
+                "cabeceira",
+                "maleiro",
+                "gaveteiro",
+                "ilha de closet",
+                "sapateira",
+                "penteadeira",
+                "escrivaninha"
+              ]
+            },
+            {
+              "valor": "armário inferior",
+              "itens": [
+                "armário aéreo",
+                "armário inferior",
+                "paneleiro",
+                "torre quente",
+                "balcão",
+                "ilha",
+                "bar",
+                "armário de vassoura",
+                "nicho de máquinas"
+              ],
+              "exceto": [
+                "ilha de closet"
+              ]
+            },
+            {
+              "valor": "paneleiro",
+              "itens": [
+                "armário aéreo",
+                "armário inferior",
+                "paneleiro",
+                "torre quente",
+                "balcão",
+                "ilha",
+                "bar",
+                "armário de vassoura",
+                "nicho de máquinas"
+              ],
+              "exceto": [
+                "ilha de closet"
+              ]
+            },
+            {
+              "valor": "torre quente",
+              "itens": [
+                "armário aéreo",
+                "armário inferior",
+                "paneleiro",
+                "torre quente",
+                "balcão",
+                "ilha",
+                "bar",
+                "armário de vassoura",
+                "nicho de máquinas"
+              ],
+              "exceto": [
+                "ilha de closet"
+              ]
+            },
+            {
+              "valor": "ilha",
+              "itens": [
+                "armário aéreo",
+                "armário inferior",
+                "paneleiro",
+                "torre quente",
+                "balcão",
+                "ilha",
+                "bar",
+                "armário de vassoura",
+                "nicho de máquinas"
+              ],
+              "exceto": [
+                "ilha de closet"
+              ]
+            },
+            {
+              "valor": "bar",
+              "itens": [
+                "armário aéreo",
+                "armário inferior",
+                "paneleiro",
+                "torre quente",
+                "balcão",
+                "ilha",
+                "bar",
+                "armário de vassoura",
+                "nicho de máquinas"
+              ],
+              "exceto": [
+                "ilha de closet"
+              ]
+            },
+            {
+              "valor": "nicho de máquinas",
+              "itens": [
+                "armário aéreo",
+                "armário inferior",
+                "paneleiro",
+                "torre quente",
+                "balcão",
+                "ilha",
+                "bar",
+                "armário de vassoura",
+                "nicho de máquinas"
+              ],
+              "exceto": [
+                "ilha de closet"
+              ]
+            },
+            {
+              "valor": "armário de vassoura",
+              "itens": [
+                "armário aéreo",
+                "armário inferior",
+                "paneleiro",
+                "torre quente",
+                "balcão",
+                "ilha",
+                "bar",
+                "armário de vassoura",
+                "nicho de máquinas"
+              ],
+              "exceto": [
+                "ilha de closet"
+              ]
+            },
+            {
+              "valor": "painel ripado",
+              "itens": [
+                "rack",
+                "painel de tv",
+                "painel ripado",
+                "home theater",
+                "estante",
+                "nicho",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "bancada de trabalho",
+                "boiserie"
+              ],
+              "exceto": [
+                "nicho de máquinas"
+              ]
+            },
+            {
+              "valor": "maleiro",
+              "itens": [
+                "guarda-roupa",
+                "guarda-roupas",
+                "roupeiro",
+                "closet",
+                "cabeceira",
+                "maleiro",
+                "gaveteiro",
+                "ilha de closet",
+                "sapateira",
+                "penteadeira",
+                "escrivaninha"
+              ]
+            },
+            {
+              "valor": "gaveteiro",
+              "itens": [
+                "guarda-roupa",
+                "guarda-roupas",
+                "roupeiro",
+                "closet",
+                "cabeceira",
+                "maleiro",
+                "gaveteiro",
+                "ilha de closet",
+                "sapateira",
+                "penteadeira",
+                "escrivaninha"
+              ]
+            },
+            {
+              "valor": "penteadeira",
+              "itens": [
+                "guarda-roupa",
+                "guarda-roupas",
+                "roupeiro",
+                "closet",
+                "cabeceira",
+                "maleiro",
+                "gaveteiro",
+                "ilha de closet",
+                "sapateira",
+                "penteadeira",
+                "escrivaninha"
+              ]
+            },
+            {
+              "valor": "aparador",
+              "itens": [
+                "rack",
+                "painel de tv",
+                "painel ripado",
+                "home theater",
+                "estante",
+                "nicho",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "bancada de trabalho",
+                "boiserie"
+              ],
+              "exceto": [
+                "nicho de máquinas"
+              ]
+            },
+            {
+              "valor": "buffet",
+              "itens": [
+                "rack",
+                "painel de tv",
+                "painel ripado",
+                "home theater",
+                "estante",
+                "nicho",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "bancada de trabalho",
+                "boiserie"
+              ],
+              "exceto": [
+                "nicho de máquinas"
+              ]
+            },
+            {
+              "valor": "cristaleira",
+              "itens": [
+                "rack",
+                "painel de tv",
+                "painel ripado",
+                "home theater",
+                "estante",
+                "nicho",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "bancada de trabalho",
+                "boiserie"
+              ],
+              "exceto": [
+                "nicho de máquinas"
+              ]
+            },
+            {
+              "valor": "bancada de trabalho",
+              "itens": [
+                "rack",
+                "painel de tv",
+                "painel ripado",
+                "home theater",
+                "estante",
+                "nicho",
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "bancada de trabalho",
+                "boiserie"
+              ],
+              "exceto": [
+                "nicho de máquinas"
+              ]
+            },
+            {
+              "valor": "ilha de closet",
+              "itens": [
+                "guarda-roupa",
+                "guarda-roupas",
+                "roupeiro",
+                "closet",
+                "cabeceira",
+                "maleiro",
+                "gaveteiro",
+                "ilha de closet",
+                "sapateira",
+                "penteadeira",
+                "escrivaninha"
+              ]
+            },
+            {
+              "valor": "espelheira",
+              "itens": [
+                "espelheira"
+              ]
+            },
+            {
+              "valor": "cabideiro",
+              "itens": [
+                "cabideiro",
+                "closet"
+              ]
+            }
           ],
           "frase": "{v}",
           "sep": " ",
@@ -4635,8 +5731,32 @@
             "quartzo",
             "resina (sintética)",
             "porcelanato",
-            "inox",
-            "aço",
+            {
+              "valor": "inox",
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório"
+              ]
+            },
+            {
+              "valor": "aço",
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório"
+              ]
+            },
             "madeira",
             "concreto",
             "louça",
@@ -4697,7 +5817,17 @@
           "opcoes": [
             {
               "valor": "inox",
-              "texto": "de inox"
+              "texto": "de inox",
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório"
+              ]
             },
             {
               "valor": "louça",
@@ -4709,7 +5839,12 @@
             },
             {
               "valor": "esculpida",
-              "texto": "esculpida na pedra"
+              "texto": "esculpida na pedra",
+              "ambientes": [
+                "banheiro",
+                "lavabo",
+                "vestiário"
+              ]
             },
             {
               "valor": "porcelanato",
@@ -4717,7 +5852,17 @@
             },
             {
               "valor": "dupla de inox",
-              "texto": "dupla de inox"
+              "texto": "dupla de inox",
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório"
+              ]
             },
             {
               "valor": "de apoio",
@@ -5542,12 +6687,53 @@
           "rotulo": "Tipo",
           "tipo": "escolha",
           "opcoes": [
-            "comum",
-            "com caixa acoplada",
-            "monobloco",
-            "suspenso",
-            "com caixa alta",
-            "bidê"
+            {
+              "valor": "comum",
+              "itens": [
+                "vaso",
+                "bacia",
+                "sanitário"
+              ]
+            },
+            {
+              "valor": "com caixa acoplada",
+              "itens": [
+                "vaso",
+                "bacia",
+                "sanitário"
+              ]
+            },
+            {
+              "valor": "monobloco",
+              "itens": [
+                "vaso",
+                "bacia",
+                "sanitário"
+              ]
+            },
+            {
+              "valor": "suspenso",
+              "itens": [
+                "vaso",
+                "bacia",
+                "sanitário"
+              ]
+            },
+            {
+              "valor": "com caixa alta",
+              "itens": [
+                "vaso",
+                "bacia",
+                "sanitário"
+              ]
+            },
+            {
+              "valor": "bidê",
+              "itens": [
+                "bidê",
+                "bide"
+              ]
+            }
           ],
           "frase": "{v}",
           "sep": " "
@@ -5724,9 +6910,30 @@
             "trinca na louça",
             "manchas",
             "rejunte da base escurecido",
-            "assento solto",
-            "descarga fraca",
-            "tampa da caixa quebrada",
+            {
+              "valor": "assento solto",
+              "itens": [
+                "vaso",
+                "bacia",
+                "sanitário"
+              ]
+            },
+            {
+              "valor": "descarga fraca",
+              "itens": [
+                "vaso",
+                "bacia",
+                "sanitário"
+              ]
+            },
+            {
+              "valor": "tampa da caixa quebrada",
+              "itens": [
+                "vaso",
+                "bacia",
+                "sanitário"
+              ]
+            },
             "sujeira"
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
@@ -6558,14 +7765,10 @@
       "genero": "f",
       "aplica": [
         "Piscina",
-        "Piscinas",
-        "Motor e filtro",
-        "Casa de máquinas"
+        "Piscinas"
       ],
       "palavras": [
-        "piscina",
-        "motor e filtro",
-        "casa de maquinas"
+        "piscina"
       ],
       "campos": [
         {
@@ -7025,7 +8228,8 @@
         "Som ambiente",
         "Gerador",
         "Coifa de ilha",
-        "Depurador de ilha"
+        "Depurador de ilha",
+        "Motor e filtro"
       ],
       "palavras": [
         "eletrodomestico",
@@ -7118,56 +8322,42 @@
             {
               "valor": "fogão de quatro bocas",
               "itens": [
-                "fogão",
-                "cooktop",
-                "forno"
+                "fogão"
               ]
             },
             {
               "valor": "fogão de cinco bocas",
               "itens": [
-                "fogão",
-                "cooktop",
-                "forno"
+                "fogão"
               ]
             },
             {
               "valor": "fogão de seis bocas",
               "itens": [
-                "fogão",
-                "cooktop",
-                "forno"
+                "fogão"
               ]
             },
             {
               "valor": "cooktop a gás",
               "itens": [
-                "fogão",
-                "cooktop",
-                "forno"
+                "cooktop"
               ]
             },
             {
               "valor": "cooktop por indução",
               "itens": [
-                "fogão",
-                "cooktop",
-                "forno"
+                "cooktop"
               ]
             },
             {
               "valor": "forno de embutir",
               "itens": [
-                "fogão",
-                "cooktop",
                 "forno"
               ]
             },
             {
               "valor": "forno elétrico",
               "itens": [
-                "fogão",
-                "cooktop",
                 "forno"
               ]
             },
@@ -7183,44 +8373,26 @@
               "valor": "máquina de lavar",
               "itens": [
                 "máquina de lavar",
-                "lavadora",
-                "lava e seca",
-                "secadora",
-                "lava-louças",
-                "lava louças"
+                "lavadora"
               ]
             },
             {
               "valor": "lava e seca",
               "genero": "f",
               "itens": [
-                "máquina de lavar",
-                "lavadora",
-                "lava e seca",
-                "secadora",
-                "lava-louças",
-                "lava louças"
+                "lava e seca"
               ]
             },
             {
               "valor": "secadora",
               "itens": [
-                "máquina de lavar",
-                "lavadora",
-                "lava e seca",
-                "secadora",
-                "lava-louças",
-                "lava louças"
+                "secadora"
               ]
             },
             {
               "valor": "lava-louças",
               "genero": "f",
               "itens": [
-                "máquina de lavar",
-                "lavadora",
-                "lava e seca",
-                "secadora",
                 "lava-louças",
                 "lava louças"
               ]
@@ -7228,17 +8400,13 @@
             {
               "valor": "coifa",
               "itens": [
-                "coifa",
-                "depurador",
-                "exaustor"
+                "coifa"
               ]
             },
             {
               "valor": "depurador",
               "itens": [
-                "coifa",
-                "depurador",
-                "exaustor"
+                "depurador"
               ]
             },
             {
@@ -7259,7 +8427,13 @@
             {
               "valor": "motor de portão",
               "itens": [
-                "motor de portão"
+                "motor de portão",
+                "motor do portão",
+                "motor"
+              ],
+              "exceto": [
+                "motor e filtro",
+                "piscina"
               ]
             },
             {
@@ -7278,15 +8452,12 @@
             {
               "valor": "aquecedor a gás",
               "itens": [
-                "aquecedor a gás",
-                "aquecedor"
+                "aquecedor a gás"
               ]
             },
             {
               "valor": "exaustor",
               "itens": [
-                "coifa",
-                "depurador",
                 "exaustor"
               ]
             },
@@ -7300,53 +8471,41 @@
               "valor": "ventilador de teto",
               "genero": "m",
               "itens": [
-                "ventilador",
-                "climatizador",
-                "umidificador"
+                "ventilador"
               ]
             },
             {
               "valor": "ventilador de parede",
               "genero": "m",
               "itens": [
-                "ventilador",
-                "climatizador",
-                "umidificador"
+                "ventilador"
               ]
             },
             {
               "valor": "ventilador de coluna",
               "genero": "m",
               "itens": [
-                "ventilador",
-                "climatizador",
-                "umidificador"
+                "ventilador"
               ]
             },
             {
               "valor": "ventilador de mesa",
               "genero": "m",
               "itens": [
-                "ventilador",
-                "climatizador",
-                "umidificador"
+                "ventilador"
               ]
             },
             {
               "valor": "climatizador",
               "genero": "m",
               "itens": [
-                "ventilador",
-                "climatizador",
-                "umidificador"
+                "climatizador"
               ]
             },
             {
               "valor": "umidificador",
               "genero": "m",
               "itens": [
-                "ventilador",
-                "climatizador",
                 "umidificador"
               ]
             },
@@ -7464,6 +8623,86 @@
               "itens": [
                 "gerador"
               ]
+            },
+            {
+              "valor": "computador",
+              "itens": [
+                "computador"
+              ]
+            },
+            {
+              "valor": "ferro de passar",
+              "itens": [
+                "ferro de passar"
+              ]
+            },
+            {
+              "valor": "filtro de água",
+              "itens": [
+                "filtro de água"
+              ]
+            },
+            {
+              "valor": "esteira",
+              "itens": [
+                "esteira"
+              ]
+            },
+            {
+              "valor": "bicicleta ergométrica",
+              "itens": [
+                "bicicleta ergométrica"
+              ]
+            },
+            {
+              "valor": "sanduicheira",
+              "itens": [
+                "sanduicheira"
+              ]
+            },
+            {
+              "valor": "processador",
+              "itens": [
+                "processador"
+              ]
+            },
+            {
+              "valor": "mixer",
+              "itens": [
+                "mixer"
+              ]
+            },
+            {
+              "valor": "torradeira",
+              "itens": [
+                "torradeira"
+              ]
+            },
+            {
+              "valor": "chaleira elétrica",
+              "itens": [
+                "chaleira elétrica"
+              ]
+            },
+            {
+              "valor": "fritadeira elétrica",
+              "itens": [
+                "fritadeira elétrica"
+              ]
+            },
+            {
+              "valor": "aquecedor elétrico",
+              "itens": [
+                "aquecedor elétrico"
+              ]
+            },
+            {
+              "valor": "motobomba e filtro da piscina",
+              "itens": [
+                "motor e filtro",
+                "motobomba",
+                "bomba"
+              ]
             }
           ],
           "frase": "{v}",
@@ -7477,11 +8716,41 @@
           "frase": "{v}",
           "sep": " ",
           "opcoes": [
-            "a gás",
-            "a gás de botijão",
-            "a gás encanado"
+            {
+              "valor": "a gás",
+              "itens": [
+                "fogão",
+                "cooktop",
+                "forno",
+                "aquecedor"
+              ]
+            },
+            {
+              "valor": "a gás de botijão",
+              "itens": [
+                "fogão",
+                "cooktop",
+                "forno",
+                "aquecedor"
+              ]
+            },
+            {
+              "valor": "a gás encanado",
+              "itens": [
+                "fogão",
+                "cooktop",
+                "forno",
+                "aquecedor"
+              ]
+            }
           ],
-          "ajuda": "Fogão, forno, cooktop e aquecedor a gás"
+          "ajuda": "Fogão, forno, cooktop e aquecedor a gás",
+          "itens": [
+            "fogão",
+            "cooktop",
+            "forno",
+            "aquecedor"
+          ]
         },
         {
           "id": "marca",
@@ -7504,7 +8773,27 @@
           "frase": "de {v}",
           "sep": " ",
           "sufixo": " L",
-          "ajuda": "Geladeira, freezer, forno, micro-ondas (litros)"
+          "ajuda": "Geladeira, freezer, forno, micro-ondas (litros)",
+          "itens": [
+            "geladeira",
+            "refrigerador",
+            "freezer",
+            "frigobar",
+            "adega",
+            "forno",
+            "micro-ondas",
+            "microondas",
+            "máquina de lavar",
+            "lavadora",
+            "lava e seca",
+            "secadora",
+            "lava-louças",
+            "lava louças",
+            "purificador",
+            "filtro de água",
+            "bebedouro",
+            "air fryer"
+          ]
         },
         {
           "id": "portas",
@@ -7513,11 +8802,56 @@
           "frase": "{v}",
           "sep": ", ",
           "opcoes": [
-            "uma porta",
-            "duas portas",
-            "três portas",
-            "side by side",
-            "French door"
+            {
+              "valor": "uma porta",
+              "itens": [
+                "geladeira",
+                "refrigerador",
+                "freezer",
+                "frigobar",
+                "adega"
+              ]
+            },
+            {
+              "valor": "duas portas",
+              "itens": [
+                "geladeira",
+                "refrigerador",
+                "freezer",
+                "frigobar",
+                "adega"
+              ]
+            },
+            {
+              "valor": "três portas",
+              "itens": [
+                "geladeira",
+                "refrigerador",
+                "freezer",
+                "frigobar",
+                "adega"
+              ]
+            },
+            {
+              "valor": "side by side",
+              "itens": [
+                "geladeira",
+                "refrigerador",
+                "freezer",
+                "frigobar",
+                "adega"
+              ]
+            },
+            {
+              "valor": "French door",
+              "itens": [
+                "geladeira",
+                "refrigerador",
+                "freezer",
+                "frigobar",
+                "adega"
+              ]
+            }
           ]
         },
         {
@@ -8239,7 +9573,6 @@
         "mesa de centro",
         "escrivaninha",
         "prateleira solta",
-        "varal",
         "penteadeira",
         "gaveteiro",
         "espreguicadeira",
@@ -8633,7 +9966,26 @@
           ],
           "frase": "{v}",
           "sep": " ",
-          "concorda": true
+          "concorda": true,
+          "itens": [
+            "aparador",
+            "buffet",
+            "cristaleira",
+            "escrivaninha",
+            "penteadeira",
+            "cômoda",
+            "criado-mudo",
+            "gaveteiro",
+            "mesa",
+            "rack",
+            "estante",
+            "cama",
+            "berço",
+            "beliche",
+            "bicama",
+            "sapateira",
+            "arara"
+          ]
         },
         {
           "id": "pecas",
@@ -8721,12 +10073,97 @@
             "MDF",
             "metal",
             "vidro",
-            "tecido",
-            "couro",
-            "couro sintético",
-            "rattan",
+            {
+              "valor": "tecido",
+              "itens": [
+                "sofá",
+                "poltrona",
+                "cadeira",
+                "banqueta",
+                "puff",
+                "cama",
+                "colchão",
+                "banco",
+                "espreguiçadeira",
+                "berço",
+                "tapete",
+                "passadeira",
+                "ombrelone",
+                "beliche",
+                "bicama",
+                "chaise",
+                "recamier"
+              ]
+            },
+            {
+              "valor": "couro",
+              "itens": [
+                "sofá",
+                "poltrona",
+                "cadeira",
+                "banqueta",
+                "puff",
+                "cama",
+                "colchão",
+                "banco",
+                "espreguiçadeira",
+                "berço",
+                "tapete",
+                "passadeira",
+                "ombrelone",
+                "beliche",
+                "bicama",
+                "chaise",
+                "recamier"
+              ]
+            },
+            {
+              "valor": "couro sintético",
+              "itens": [
+                "sofá",
+                "poltrona",
+                "cadeira",
+                "banqueta",
+                "puff",
+                "cama",
+                "colchão",
+                "banco",
+                "espreguiçadeira",
+                "berço",
+                "tapete",
+                "passadeira",
+                "ombrelone",
+                "beliche",
+                "bicama",
+                "chaise",
+                "recamier"
+              ]
+            },
+            {
+              "valor": "rattan",
+              "itens": [
+                "cadeira",
+                "poltrona",
+                "banco",
+                "mesa",
+                "espreguiçadeira",
+                "puff",
+                "sofá",
+                "banqueta",
+                "cesto"
+              ]
+            },
             "plástico",
-            "mármore",
+            {
+              "valor": "mármore",
+              "itens": [
+                "mesa",
+                "aparador",
+                "buffet",
+                "cômoda",
+                "criado-mudo"
+              ]
+            },
             "MDP",
             {
               "valor": "laca",
@@ -8740,14 +10177,124 @@
                 "-"
               ]
             },
-            "veludo",
-            "linho",
-            "suede",
-            "chenille",
+            {
+              "valor": "veludo",
+              "itens": [
+                "sofá",
+                "poltrona",
+                "cadeira",
+                "banqueta",
+                "puff",
+                "cama",
+                "colchão",
+                "banco",
+                "espreguiçadeira",
+                "berço",
+                "tapete",
+                "passadeira",
+                "ombrelone",
+                "beliche",
+                "bicama",
+                "chaise",
+                "recamier"
+              ]
+            },
+            {
+              "valor": "linho",
+              "itens": [
+                "sofá",
+                "poltrona",
+                "cadeira",
+                "banqueta",
+                "puff",
+                "cama",
+                "colchão",
+                "banco",
+                "espreguiçadeira",
+                "berço",
+                "tapete",
+                "passadeira",
+                "ombrelone",
+                "beliche",
+                "bicama",
+                "chaise",
+                "recamier"
+              ]
+            },
+            {
+              "valor": "suede",
+              "itens": [
+                "sofá",
+                "poltrona",
+                "cadeira",
+                "banqueta",
+                "puff",
+                "cama",
+                "colchão",
+                "banco",
+                "espreguiçadeira",
+                "berço",
+                "tapete",
+                "passadeira",
+                "ombrelone",
+                "beliche",
+                "bicama",
+                "chaise",
+                "recamier"
+              ]
+            },
+            {
+              "valor": "chenille",
+              "itens": [
+                "sofá",
+                "poltrona",
+                "cadeira",
+                "banqueta",
+                "puff",
+                "cama",
+                "colchão",
+                "banco",
+                "espreguiçadeira",
+                "berço",
+                "tapete",
+                "passadeira",
+                "ombrelone",
+                "beliche",
+                "bicama",
+                "chaise",
+                "recamier"
+              ]
+            },
             "ferro",
             "alumínio",
-            "fibra sintética",
-            "vime"
+            {
+              "valor": "fibra sintética",
+              "itens": [
+                "cadeira",
+                "poltrona",
+                "banco",
+                "mesa",
+                "espreguiçadeira",
+                "puff",
+                "sofá",
+                "banqueta",
+                "cesto"
+              ]
+            },
+            {
+              "valor": "vime",
+              "itens": [
+                "cadeira",
+                "poltrona",
+                "banco",
+                "mesa",
+                "espreguiçadeira",
+                "puff",
+                "sofá",
+                "banqueta",
+                "cesto"
+              ]
+            }
           ],
           "frase": "em {v}",
           "sep": " ",
@@ -8786,7 +10333,26 @@
           "frase": "{v}",
           "sep": " ",
           "concorda": true,
-          "outro": true
+          "outro": true,
+          "itens": [
+            "aparador",
+            "buffet",
+            "cristaleira",
+            "escrivaninha",
+            "penteadeira",
+            "cômoda",
+            "criado-mudo",
+            "gaveteiro",
+            "mesa",
+            "rack",
+            "estante",
+            "cama",
+            "berço",
+            "beliche",
+            "bicama",
+            "sapateira",
+            "arara"
+          ]
         },
         {
           "id": "cor",
@@ -8846,7 +10412,26 @@
             "acabamento": [
               "laqueado"
             ]
-          }
+          },
+          "itens": [
+            "aparador",
+            "buffet",
+            "cristaleira",
+            "escrivaninha",
+            "penteadeira",
+            "cômoda",
+            "criado-mudo",
+            "gaveteiro",
+            "mesa",
+            "rack",
+            "estante",
+            "cama",
+            "berço",
+            "beliche",
+            "bicama",
+            "sapateira",
+            "arara"
+          ]
         },
         {
           "id": "estado",
@@ -8880,23 +10465,202 @@
           ],
           "frase": "{v}",
           "sep": ", ",
-          "concorda": true
+          "concorda": true,
+          "itens": [
+            "sofá",
+            "poltrona",
+            "cadeira",
+            "banqueta",
+            "puff",
+            "cama",
+            "colchão",
+            "banco",
+            "espreguiçadeira",
+            "berço",
+            "tapete",
+            "passadeira",
+            "ombrelone",
+            "beliche",
+            "bicama",
+            "chaise",
+            "recamier"
+          ]
         },
         {
           "id": "defeitos",
           "rotulo": "Defeitos",
           "tipo": "multi",
           "opcoes": [
-            "rasgos no tecido",
+            {
+              "valor": "rasgos no tecido",
+              "itens": [
+                "sofá",
+                "poltrona",
+                "cadeira",
+                "banqueta",
+                "puff",
+                "cama",
+                "colchão",
+                "banco",
+                "espreguiçadeira",
+                "berço",
+                "tapete",
+                "passadeira",
+                "ombrelone",
+                "beliche",
+                "bicama",
+                "chaise",
+                "recamier"
+              ]
+            },
             "manchas",
             "riscos",
-            "pés soltos",
-            "bambo",
+            {
+              "valor": "pés soltos",
+              "itens": [
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "escrivaninha",
+                "penteadeira",
+                "cômoda",
+                "criado-mudo",
+                "gaveteiro",
+                "mesa",
+                "rack",
+                "estante",
+                "cama",
+                "berço",
+                "beliche",
+                "bicama",
+                "sapateira",
+                "arara",
+                "sofá",
+                "poltrona",
+                "cadeira",
+                "banqueta",
+                "puff",
+                "cama",
+                "colchão",
+                "banco",
+                "espreguiçadeira",
+                "berço",
+                "tapete",
+                "passadeira",
+                "ombrelone",
+                "beliche",
+                "bicama",
+                "chaise",
+                "recamier"
+              ]
+            },
+            {
+              "valor": "bambo",
+              "itens": [
+                "aparador",
+                "buffet",
+                "cristaleira",
+                "escrivaninha",
+                "penteadeira",
+                "cômoda",
+                "criado-mudo",
+                "gaveteiro",
+                "mesa",
+                "rack",
+                "estante",
+                "cama",
+                "berço",
+                "beliche",
+                "bicama",
+                "sapateira",
+                "arara",
+                "sofá",
+                "poltrona",
+                "cadeira",
+                "banqueta",
+                "puff",
+                "cama",
+                "colchão",
+                "banco",
+                "espreguiçadeira",
+                "berço",
+                "tapete",
+                "passadeira",
+                "ombrelone",
+                "beliche",
+                "bicama",
+                "chaise",
+                "recamier"
+              ]
+            },
             "mofo",
             "descascamento",
-            "espuma deformada",
-            "molas quebradas",
-            "pelos de animais"
+            {
+              "valor": "espuma deformada",
+              "itens": [
+                "sofá",
+                "poltrona",
+                "cadeira",
+                "banqueta",
+                "puff",
+                "cama",
+                "colchão",
+                "banco",
+                "espreguiçadeira",
+                "berço",
+                "tapete",
+                "passadeira",
+                "ombrelone",
+                "beliche",
+                "bicama",
+                "chaise",
+                "recamier"
+              ]
+            },
+            {
+              "valor": "molas quebradas",
+              "itens": [
+                "sofá",
+                "poltrona",
+                "cadeira",
+                "banqueta",
+                "puff",
+                "cama",
+                "colchão",
+                "banco",
+                "espreguiçadeira",
+                "berço",
+                "tapete",
+                "passadeira",
+                "ombrelone",
+                "beliche",
+                "bicama",
+                "chaise",
+                "recamier"
+              ]
+            },
+            {
+              "valor": "pelos de animais",
+              "itens": [
+                "sofá",
+                "poltrona",
+                "cadeira",
+                "banqueta",
+                "puff",
+                "cama",
+                "colchão",
+                "banco",
+                "espreguiçadeira",
+                "berço",
+                "tapete",
+                "passadeira",
+                "ombrelone",
+                "beliche",
+                "bicama",
+                "chaise",
+                "recamier"
+              ]
+            }
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -10129,38 +11893,71 @@
           "opcoes": [
             {
               "valor": "persiana horizontal",
-              "genero": "f"
+              "genero": "f",
+              "itens": [
+                "persiana"
+              ]
             },
             {
               "valor": "persiana vertical",
-              "genero": "f"
+              "genero": "f",
+              "itens": [
+                "persiana"
+              ]
             },
             {
               "valor": "persiana rolô",
-              "genero": "f"
+              "genero": "f",
+              "itens": [
+                "persiana"
+              ]
             },
             {
               "valor": "persiana romana",
-              "genero": "f"
+              "genero": "f",
+              "itens": [
+                "persiana"
+              ]
             },
             {
               "valor": "persiana double vision",
-              "genero": "f"
+              "genero": "f",
+              "itens": [
+                "persiana"
+              ]
             },
             {
               "valor": "cortina de tecido",
-              "genero": "f"
+              "genero": "f",
+              "itens": [
+                "cortina"
+              ],
+              "exceto": [
+                "cortina de vidro"
+              ]
             },
             {
               "valor": "cortina blackout",
-              "genero": "f"
+              "genero": "f",
+              "itens": [
+                "cortina"
+              ],
+              "exceto": [
+                "cortina de vidro"
+              ]
             },
             {
               "valor": "cortina de vidro",
-              "genero": "f"
+              "genero": "f",
+              "itens": [
+                "cortina de vidro"
+              ]
             },
             {
-              "valor": "toldo"
+              "valor": "toldo",
+              "itens": [
+                "toldo"
+              ]
             }
           ],
           "frase": "{v}",
@@ -10180,14 +11977,64 @@
           "rotulo": "Material",
           "tipo": "escolha",
           "opcoes": [
-            "PVC",
-            "alumínio",
-            "tecido",
-            "madeira",
-            "bambu",
-            "vidro",
-            "lona",
-            "voil"
+            {
+              "valor": "PVC",
+              "itens": [
+                "persiana"
+              ]
+            },
+            {
+              "valor": "alumínio",
+              "itens": [
+                "persiana",
+                "toldo",
+                "cortina de vidro"
+              ]
+            },
+            {
+              "valor": "tecido",
+              "itens": [
+                "cortina",
+                "persiana",
+                "toldo"
+              ],
+              "exceto": [
+                "cortina de vidro"
+              ]
+            },
+            {
+              "valor": "madeira",
+              "itens": [
+                "persiana"
+              ]
+            },
+            {
+              "valor": "bambu",
+              "itens": [
+                "persiana"
+              ]
+            },
+            {
+              "valor": "vidro",
+              "itens": [
+                "cortina de vidro"
+              ]
+            },
+            {
+              "valor": "lona",
+              "itens": [
+                "toldo"
+              ]
+            },
+            {
+              "valor": "voil",
+              "itens": [
+                "cortina"
+              ],
+              "exceto": [
+                "cortina de vidro"
+              ]
+            }
           ],
           "frase": "em {v}",
           "sep": " ",
@@ -10208,8 +12055,20 @@
           "opcoes": [
             "manual",
             "motorizado",
-            "por cordão",
-            "por bastão"
+            {
+              "valor": "por cordão",
+              "itens": [
+                "persiana",
+                "cortina"
+              ]
+            },
+            {
+              "valor": "por bastão",
+              "itens": [
+                "persiana",
+                "cortina"
+              ]
+            }
           ],
           "frase": "{v}",
           "sep": ", ",
@@ -10270,15 +12129,60 @@
           "rotulo": "Defeitos",
           "tipo": "multi",
           "opcoes": [
-            "lâminas tortas",
-            "lâminas quebradas",
-            "cordão arrebentado",
-            "rasgos",
+            {
+              "valor": "lâminas tortas",
+              "itens": [
+                "persiana"
+              ]
+            },
+            {
+              "valor": "lâminas quebradas",
+              "itens": [
+                "persiana"
+              ]
+            },
+            {
+              "valor": "cordão arrebentado",
+              "itens": [
+                "persiana"
+              ]
+            },
+            {
+              "valor": "rasgos",
+              "itens": [
+                "cortina",
+                "toldo",
+                "persiana"
+              ],
+              "exceto": [
+                "cortina de vidro"
+              ]
+            },
             "manchas",
-            "mofo",
+            {
+              "valor": "mofo",
+              "itens": [
+                "cortina",
+                "toldo",
+                "persiana"
+              ],
+              "exceto": [
+                "cortina de vidro"
+              ]
+            },
             "trilho solto",
             "motor sem funcionar",
-            "desbotada"
+            {
+              "valor": "desbotada",
+              "itens": [
+                "cortina",
+                "toldo",
+                "persiana"
+              ],
+              "exceto": [
+                "cortina de vidro"
+              ]
+            }
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -10403,20 +12307,48 @@
           "rotulo": "Tipo",
           "tipo": "escolha",
           "opcoes": [
-            "guarda-corpo",
-            "corrimão",
-            "gradil",
+            {
+              "valor": "guarda-corpo",
+              "itens": [
+                "guarda-corpo",
+                "guarda corpo"
+              ]
+            },
+            {
+              "valor": "corrimão",
+              "itens": [
+                "corrimão"
+              ]
+            },
+            {
+              "valor": "gradil",
+              "itens": [
+                "gradil",
+                "grade"
+              ]
+            },
             {
               "valor": "grade",
-              "genero": "f"
+              "genero": "f",
+              "itens": [
+                "grade",
+                "gradil"
+              ]
             },
             {
               "valor": "tela de proteção",
-              "genero": "f"
+              "genero": "f",
+              "itens": [
+                "tela"
+              ]
             },
             {
               "valor": "cerca",
-              "genero": "f"
+              "genero": "f",
+              "itens": [
+                "cerca",
+                "alambrado"
+              ]
             }
           ],
           "frase": "{v}",
@@ -10428,13 +12360,62 @@
           "rotulo": "Material",
           "tipo": "escolha",
           "opcoes": [
-            "vidro temperado",
+            {
+              "valor": "vidro temperado",
+              "itens": [
+                "guarda-corpo",
+                "guarda corpo",
+                "corrimão",
+                "gradil",
+                "grade",
+                "cerca",
+                "alambrado"
+              ]
+            },
             "alumínio",
-            "aço inox",
+            {
+              "valor": "aço inox",
+              "itens": [
+                "guarda-corpo",
+                "guarda corpo",
+                "corrimão",
+                "gradil",
+                "grade",
+                "cerca",
+                "alambrado"
+              ]
+            },
             "ferro",
-            "madeira",
-            "alvenaria",
-            "nylon"
+            {
+              "valor": "madeira",
+              "itens": [
+                "guarda-corpo",
+                "guarda corpo",
+                "corrimão",
+                "gradil",
+                "grade",
+                "cerca",
+                "alambrado"
+              ]
+            },
+            {
+              "valor": "alvenaria",
+              "itens": [
+                "guarda-corpo",
+                "guarda corpo",
+                "corrimão",
+                "gradil",
+                "grade",
+                "cerca",
+                "alambrado"
+              ]
+            },
+            {
+              "valor": "nylon",
+              "itens": [
+                "tela"
+              ]
+            }
           ],
           "frase": "de {v}",
           "sep": " ",
@@ -10481,7 +12462,16 @@
           "frase": "{v}",
           "sep": " ",
           "concorda": true,
-          "ajuda": "Pintura, verniz, laca (cor lisa, sem veio), laminado ou o material natural"
+          "ajuda": "Pintura, verniz, laca (cor lisa, sem veio), laminado ou o material natural",
+          "itens": [
+            "guarda-corpo",
+            "guarda corpo",
+            "corrimão",
+            "gradil",
+            "grade",
+            "cerca",
+            "alambrado"
+          ]
         },
         {
           "id": "pintura",
@@ -10516,7 +12506,16 @@
               "anodizado",
               "natural / aparente"
             ]
-          }
+          },
+          "itens": [
+            "guarda-corpo",
+            "guarda corpo",
+            "corrimão",
+            "gradil",
+            "grade",
+            "cerca",
+            "alambrado"
+          ]
         },
         {
           "id": "estado",
@@ -10641,15 +12640,75 @@
           "tipo": "multi",
           "opcoes": [
             "ferrugem",
-            "vidro trincado",
-            "tela rasgada",
-            "tela ressecada",
+            {
+              "valor": "vidro trincado",
+              "itens": [
+                "guarda-corpo",
+                "guarda corpo",
+                "corrimão",
+                "gradil",
+                "grade",
+                "cerca",
+                "alambrado"
+              ]
+            },
+            {
+              "valor": "tela rasgada",
+              "itens": [
+                "tela"
+              ]
+            },
+            {
+              "valor": "tela ressecada",
+              "itens": [
+                "tela"
+              ]
+            },
             "parafusos faltando",
             "descascamento",
             "amassados",
-            "verniz desgastado",
-            "laca lascada",
-            "laca amarelada"
+            {
+              "valor": "verniz desgastado",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "laqueado",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            },
+            {
+              "valor": "laca lascada",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "verniz",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            },
+            {
+              "valor": "laca amarelada",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "verniz",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            }
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -10763,13 +12822,73 @@
           "rotulo": "Tipo",
           "tipo": "escolha",
           "opcoes": [
-            "de alvenaria",
-            "pré-moldada",
-            "a gás",
-            "elétrica",
-            "de embutir em inox",
-            "parrilla",
-            "a carvão"
+            {
+              "valor": "de alvenaria",
+              "itens": [
+                "churrasqueira",
+                "parrilla"
+              ]
+            },
+            {
+              "valor": "pré-moldada",
+              "itens": [
+                "churrasqueira",
+                "parrilla"
+              ]
+            },
+            {
+              "valor": "a gás",
+              "itens": [
+                "churrasqueira",
+                "parrilla"
+              ]
+            },
+            {
+              "valor": "elétrica",
+              "itens": [
+                "churrasqueira",
+                "parrilla"
+              ]
+            },
+            {
+              "valor": "de embutir em inox",
+              "itens": [
+                "churrasqueira",
+                "parrilla"
+              ]
+            },
+            {
+              "valor": "parrilla",
+              "itens": [
+                "churrasqueira",
+                "parrilla"
+              ]
+            },
+            {
+              "valor": "a carvão",
+              "itens": [
+                "churrasqueira",
+                "parrilla"
+              ]
+            },
+            {
+              "valor": "forno a lenha",
+              "itens": [
+                "forno"
+              ]
+            },
+            {
+              "valor": "forno a gás",
+              "itens": [
+                "forno"
+              ]
+            },
+            {
+              "valor": "forno elétrico",
+              "itens": [
+                "forno"
+              ]
+            }
           ],
           "frase": "{v}",
           "sep": " ",
@@ -10856,8 +12975,20 @@
             "fuligem",
             "tijolos soltos",
             "rachaduras",
-            "grelha enferrujada",
-            "coifa amassada",
+            {
+              "valor": "grelha enferrujada",
+              "itens": [
+                "churrasqueira",
+                "parrilla"
+              ]
+            },
+            {
+              "valor": "coifa amassada",
+              "itens": [
+                "churrasqueira",
+                "parrilla"
+              ]
+            },
             "gordura"
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
@@ -11220,14 +13351,80 @@
           "rotulo": "Tipo",
           "tipo": "escolha",
           "opcoes": [
-            "a gás de passagem",
-            "elétrico de acumulação (boiler)",
-            "solar",
-            "bomba de calor",
-            "elétrico de passagem",
-            "piso aquecido elétrico",
-            "piso aquecido hidrônico",
-            "aquecedor solar com boiler"
+            {
+              "valor": "a gás de passagem",
+              "itens": [
+                "aquecedor",
+                "boiler",
+                "aquecimento"
+              ],
+              "exceto": [
+                "solar",
+                "piso aquecido"
+              ]
+            },
+            {
+              "valor": "elétrico de acumulação (boiler)",
+              "itens": [
+                "aquecedor",
+                "boiler",
+                "aquecimento"
+              ],
+              "exceto": [
+                "solar",
+                "piso aquecido"
+              ]
+            },
+            {
+              "valor": "solar",
+              "itens": [
+                "solar",
+                "piscina"
+              ]
+            },
+            {
+              "valor": "bomba de calor",
+              "itens": [
+                "aquecedor",
+                "boiler",
+                "aquecimento"
+              ],
+              "exceto": [
+                "solar",
+                "piso aquecido"
+              ]
+            },
+            {
+              "valor": "elétrico de passagem",
+              "itens": [
+                "aquecedor",
+                "boiler",
+                "aquecimento"
+              ],
+              "exceto": [
+                "solar",
+                "piso aquecido"
+              ]
+            },
+            {
+              "valor": "piso aquecido elétrico",
+              "itens": [
+                "piso aquecido"
+              ]
+            },
+            {
+              "valor": "piso aquecido hidrônico",
+              "itens": [
+                "piso aquecido"
+              ]
+            },
+            {
+              "valor": "aquecedor solar com boiler",
+              "itens": [
+                "solar",
+                "piscina"
+              ]
+            }
           ],
           "frase": "{v}",
           "sep": " ",
@@ -11252,7 +13449,13 @@
               "a gás de passagem",
               "elétrico de passagem"
             ]
-          }
+          },
+          "itens": [
+            "aquecedor",
+            "boiler",
+            "aquecimento",
+            "solar"
+          ]
         },
         {
           "id": "vazao",
@@ -11267,7 +13470,11 @@
               "solar",
               "bomba de calor"
             ]
-          }
+          },
+          "itens": [
+            "aquecedor",
+            "aquecimento"
+          ]
         },
         {
           "id": "estado",
@@ -11318,12 +13525,33 @@
           "rotulo": "Defeitos",
           "tipo": "multi",
           "opcoes": [
-            "chama amarela",
-            "fumaça preta",
+            {
+              "valor": "chama amarela",
+              "itens": [
+                "aquecedor",
+                "aquecimento",
+                "boiler"
+              ]
+            },
+            {
+              "valor": "fumaça preta",
+              "itens": [
+                "aquecedor",
+                "aquecimento",
+                "boiler"
+              ]
+            },
             "vazamento",
             "ferrugem",
             "barulho",
-            "não acende"
+            {
+              "valor": "não acende",
+              "itens": [
+                "aquecedor",
+                "aquecimento",
+                "boiler"
+              ]
+            }
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -11483,29 +13711,82 @@
           ],
           "frase": "grama {v}",
           "sep": ", ",
-          "outro": true
+          "outro": true,
+          "itens": [
+            "gramado",
+            "grama",
+            "jardim",
+            "quintal"
+          ]
         },
         {
           "id": "estado",
           "rotulo": "Estado",
           "tipo": "escolha",
           "opcoes": [
-            "bem cuidado",
+            {
+              "valor": "bem cuidado",
+              "itens": [
+                "árvore",
+                "planta",
+                "canteiro",
+                "jardim",
+                "horta",
+                "vaso",
+                "quintal",
+                "gramado",
+                "irrigação"
+              ]
+            },
             {
               "valor": "com mato",
-              "negativo": true
+              "negativo": true,
+              "itens": [
+                "árvore",
+                "planta",
+                "canteiro",
+                "jardim",
+                "horta",
+                "vaso",
+                "quintal",
+                "gramado",
+                "irrigação"
+              ]
             },
             {
               "valor": "com falhas na grama",
-              "negativo": true
+              "negativo": true,
+              "itens": [
+                "gramado",
+                "grama",
+                "jardim",
+                "quintal"
+              ]
             },
             {
               "valor": "grama seca",
-              "negativo": true
+              "negativo": true,
+              "itens": [
+                "gramado",
+                "grama",
+                "jardim",
+                "quintal"
+              ]
             },
             {
               "valor": "precisa de poda",
-              "negativo": true
+              "negativo": true,
+              "itens": [
+                "árvore",
+                "planta",
+                "canteiro",
+                "jardim",
+                "horta",
+                "vaso",
+                "quintal",
+                "gramado",
+                "irrigação"
+              ]
             }
           ],
           "frase": "{v}",
@@ -11619,15 +13900,13 @@
         "Padrão de energia",
         "Medidores",
         "Relógio de luz",
-        "Medidor de gás",
-        "Quadro de energia"
+        "Medidor de gás"
       ],
       "palavras": [
         "hidrometro",
         "padrao de energia",
         "medidor",
-        "relogio",
-        "quadro de energia"
+        "relogio"
       ],
       "campos": [
         {
@@ -11637,9 +13916,27 @@
           "frase": "{v}",
           "sep": " ",
           "opcoes": [
-            "hidrômetro (água)",
-            "medidor de energia",
-            "medidor de gás"
+            {
+              "valor": "hidrômetro (água)",
+              "itens": [
+                "hidrômetro",
+                "água"
+              ]
+            },
+            {
+              "valor": "medidor de energia",
+              "itens": [
+                "energia",
+                "luz",
+                "relógio"
+              ]
+            },
+            {
+              "valor": "medidor de gás",
+              "itens": [
+                "gás"
+              ]
+            }
           ]
         },
         {
@@ -11681,11 +13978,21 @@
           "opcoes": [
             {
               "valor": "m³",
-              "embutido": "m³"
+              "embutido": "m³",
+              "itens": [
+                "hidrômetro",
+                "água",
+                "gás"
+              ]
             },
             {
               "valor": "kWh",
-              "embutido": "kWh"
+              "embutido": "kWh",
+              "itens": [
+                "energia",
+                "luz",
+                "relógio"
+              ]
             }
           ]
         },
@@ -13501,14 +15808,68 @@
           "rotulo": "Tipo",
           "tipo": "escolha",
           "opcoes": [
-            "escorregador",
-            "balanço",
-            "gangorra",
-            "casa de bonecas",
-            "gira-gira",
-            "trepa-trepa",
-            "estação de musculação",
-            "banco de exercícios"
+            {
+              "valor": "escorregador",
+              "itens": [
+                "escorregador",
+                "brinquedo",
+                "playground"
+              ]
+            },
+            {
+              "valor": "balanço",
+              "itens": [
+                "balanço",
+                "brinquedo",
+                "playground"
+              ]
+            },
+            {
+              "valor": "gangorra",
+              "itens": [
+                "gangorra",
+                "brinquedo",
+                "playground"
+              ]
+            },
+            {
+              "valor": "casa de bonecas",
+              "itens": [
+                "casa de bonecas",
+                "brinquedo",
+                "playground"
+              ]
+            },
+            {
+              "valor": "gira-gira",
+              "itens": [
+                "gira-gira",
+                "brinquedo",
+                "playground"
+              ]
+            },
+            {
+              "valor": "trepa-trepa",
+              "itens": [
+                "trepa-trepa",
+                "brinquedo",
+                "playground"
+              ]
+            },
+            {
+              "valor": "estação de musculação",
+              "itens": [
+                "musculação",
+                "ginástica"
+              ]
+            },
+            {
+              "valor": "banco de exercícios",
+              "itens": [
+                "banco de exercícios",
+                "ginástica"
+              ]
+            }
           ],
           "frase": "{v}",
           "sep": " ",
@@ -13533,7 +15894,14 @@
             "ferro",
             "aço",
             "fibra de vidro",
-            "corda"
+            {
+              "valor": "corda",
+              "itens": [
+                "balanço",
+                "trepa-trepa",
+                "brinquedo"
+              ]
+            }
           ],
           "frase": "de {v}",
           "sep": " ",
@@ -13580,7 +15948,14 @@
             "peça quebrada",
             "desbotado",
             "instável",
-            "estofado rasgado"
+            {
+              "valor": "estofado rasgado",
+              "itens": [
+                "musculação",
+                "banco de exercícios",
+                "ginástica"
+              ]
+            }
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -13712,7 +16087,13 @@
     "generica": {
       "nome": "Item (genérico)",
       "icone": "category",
-      "aplica": [],
+      "aplica": [
+        "Varal",
+        "Quadro de energia",
+        "Casa de máquinas",
+        "Faxina geral",
+        "Fotos gerais"
+      ],
       "palavras": [],
       "campos": [
         {
@@ -13944,9 +16325,48 @@
             "quebrado",
             "vazamento",
             "mofo",
-            "verniz desgastado",
-            "laca lascada",
-            "laca amarelada"
+            {
+              "valor": "verniz desgastado",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "laqueado",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            },
+            {
+              "valor": "laca lascada",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "verniz",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            },
+            {
+              "valor": "laca amarelada",
+              "esconde_se": {
+                "acabamento_base": [
+                  "!",
+                  "pintura",
+                  "verniz",
+                  "laminado",
+                  "natural / aparente",
+                  "anodizado",
+                  "galvanizado"
+                ]
+              }
+            }
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -14070,20 +16490,96 @@
           "rotulo": "Tipo",
           "tipo": "escolha",
           "opcoes": [
-            "extintor de pó (ABC)",
-            "extintor de CO2",
-            "extintor de água",
-            "placa de sinalização",
-            "detector de fumaça",
-            "alarme",
-            "câmera",
-            "cerca elétrica",
-            "barra de apoio",
-            "fechadura digital",
-            "vídeo porteiro",
-            "central de automação",
-            "sensor de presença",
-            "câmeras (CFTV)"
+            {
+              "valor": "extintor de pó (ABC)",
+              "itens": [
+                "extintor"
+              ]
+            },
+            {
+              "valor": "extintor de CO2",
+              "itens": [
+                "extintor"
+              ]
+            },
+            {
+              "valor": "extintor de água",
+              "itens": [
+                "extintor"
+              ]
+            },
+            {
+              "valor": "placa de sinalização",
+              "itens": [
+                "sinalização",
+                "placa"
+              ]
+            },
+            {
+              "valor": "detector de fumaça",
+              "itens": [
+                "detector"
+              ]
+            },
+            {
+              "valor": "alarme",
+              "itens": [
+                "alarme"
+              ]
+            },
+            {
+              "valor": "câmera",
+              "itens": [
+                "câmera",
+                "cftv"
+              ]
+            },
+            {
+              "valor": "cerca elétrica",
+              "itens": [
+                "cerca"
+              ]
+            },
+            {
+              "valor": "barra de apoio",
+              "itens": [
+                "barra"
+              ]
+            },
+            {
+              "valor": "fechadura digital",
+              "itens": [
+                "fechadura"
+              ]
+            },
+            {
+              "valor": "vídeo porteiro",
+              "itens": [
+                "vídeo porteiro",
+                "porteiro",
+                "interfone"
+              ]
+            },
+            {
+              "valor": "central de automação",
+              "itens": [
+                "automação",
+                "central"
+              ]
+            },
+            {
+              "valor": "sensor de presença",
+              "itens": [
+                "sensor"
+              ]
+            },
+            {
+              "valor": "câmeras (CFTV)",
+              "itens": [
+                "câmera",
+                "cftv"
+              ]
+            }
           ],
           "frase": "{v}",
           "sep": " ",
@@ -14103,7 +16599,10 @@
           "tipo": "texto",
           "frase": "com validade {v}",
           "sep": " ",
-          "ajuda": "Extintor: data da carga e do selo"
+          "ajuda": "Extintor: data da carga e do selo",
+          "itens": [
+            "extintor"
+          ]
         },
         {
           "id": "estado",
@@ -14137,19 +16636,47 @@
             "sem teste"
           ],
           "frase": "{v}",
-          "sep": ", "
+          "sep": ", ",
+          "itens": [
+            "alarme",
+            "câmera",
+            "cftv",
+            "sensor",
+            "detector",
+            "fechadura",
+            "porteiro",
+            "interfone",
+            "automação",
+            "central",
+            "cerca"
+          ]
         },
         {
           "id": "defeitos",
           "rotulo": "Defeitos",
           "tipo": "multi",
           "opcoes": [
-            "vencido",
-            "sem lacre",
+            {
+              "valor": "vencido",
+              "itens": [
+                "extintor"
+              ]
+            },
+            {
+              "valor": "sem lacre",
+              "itens": [
+                "extintor"
+              ]
+            },
             "sem suporte",
             "ferrugem",
             "amassado",
-            "sem manômetro",
+            {
+              "valor": "sem manômetro",
+              "itens": [
+                "extintor"
+              ]
+            },
             "fixação solta"
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",

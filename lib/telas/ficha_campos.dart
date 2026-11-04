@@ -59,9 +59,14 @@ class FichaCampos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Contagens de componentes (tomadas, luminárias…) ficam na lista de Componentes.
+    final aparelho = '${respostas['aparelho'] ?? ''}';
     final visiveis = [
       for (final c in ficha.campos)
-        if (ficha.mostrar(c, respostas) && (!ehCampoDeComponentes(ficha, c) || temContagemAntiga(c, respostas))) c,
+        if (ficha.mostrar(c, respostas) &&
+            (!ehCampoDeComponentes(ficha, c) || temContagemAntiga(c, respostas)) &&
+            ficha.campoServe(c, nomeItem, aparelhoEscolhido: aparelho) &&
+            !_semOpcaoAqui(c, aparelho))
+          c,
     ];
     final corpo = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -80,6 +85,16 @@ class FichaCampos extends StatelessWidget {
       ],
     );
     return embutido ? corpo : Cartao(child: corpo);
+  }
+
+  /// Campo de escolha sem nenhuma opção para este item/ambiente (gás na geladeira, área revestida no
+  /// dormitório) some da tela, a não ser que já tenha resposta (dado antigo continua à vista).
+  bool _semOpcaoAqui(Campo c, String aparelho) {
+    if (c.tipo != TipoCampo.escolha && c.tipo != TipoCampo.multi) return false;
+    if (c.opcoes.isEmpty) return false;
+    final v = respostas[c.id];
+    if (v != null && !(v is String && v.isEmpty) && !(v is List && v.isEmpty)) return false;
+    return ficha.opcoesPara(c, nomeItem, aparelhoEscolhido: aparelho, respostas: respostas, ambiente: nomeAmbiente).isEmpty;
   }
 
   Widget _campo(BuildContext context, Campo c) {

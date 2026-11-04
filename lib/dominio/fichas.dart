@@ -43,6 +43,9 @@ class Opcao {
   /// um nome que não existe ("-") esconde a opção em todos: fica só para dado antigo.
   final List<String> ambientes;
 
+  /// Ambientes em que a opção NÃO aparece (taco e carpete fora do banheiro e da área externa).
+  final List<String> foraDe;
+
   /// Nomes de item a que a opção NÃO serve ("funcionando" não serve à geladeira: lá é "gelando").
   final List<String> exceto;
 
@@ -62,6 +65,7 @@ class Opcao {
     this.embutido,
     this.itens = const [],
     this.ambientes = const [],
+    this.foraDe = const [],
     this.exceto = const [],
     this.frase,
     this.escondeSe = const {},
@@ -80,6 +84,7 @@ class Opcao {
       embutido: m['embutido'] as String?,
       itens: ((m['itens'] as List<dynamic>?) ?? const []).cast<String>(),
       ambientes: ((m['ambientes'] as List<dynamic>?) ?? const []).cast<String>(),
+      foraDe: ((m['fora_de'] as List<dynamic>?) ?? const []).cast<String>(),
       exceto: ((m['exceto'] as List<dynamic>?) ?? const []).cast<String>(),
       frase: m['frase'] as String?,
       escondeSe: lerRegras(m['esconde_se']),
@@ -95,9 +100,11 @@ class Opcao {
 
   /// A opção vale no ambiente com este nome? (sem `ambientes` ou sem ambiente: vale)
   bool valeNoAmbiente(String nomeAmbiente) {
-    if (ambientes.isEmpty || nomeAmbiente.trim().isEmpty) return true;
+    if (nomeAmbiente.trim().isEmpty) return true;
     final n = _chave(nomeAmbiente);
-    return ambientes.any((f) => RegExp('(^|[^a-z0-9])${RegExp.escape(_chave(f))}').hasMatch(n));
+    bool casa(String f) => RegExp('(^|[^a-z0-9])${RegExp.escape(_chave(f))}').hasMatch(n);
+    if (foraDe.any(casa)) return false;
+    return ambientes.isEmpty || ambientes.any(casa);
   }
 
   /// A opção fica de fora para o item com este nome? (ver [exceto])
@@ -218,6 +225,9 @@ class Campo {
   final String? ajuda;
   final Object? padrao;
 
+  /// Itens em que o campo aparece ("geladeira", "forno"). Vazio = em todos. Ver [Ficha.campoServe].
+  final List<String> itens;
+
   /// Peça que agora é componente (fechadura, puxador, torneira…): o campo some
   /// da tela, mas a resposta que já existe continua valendo na frase.
   final bool legado;
@@ -261,6 +271,7 @@ class Campo {
     this.ajuda,
     this.padrao,
     this.legado = false,
+    this.itens = const [],
     this.paleta = paletaTinta,
     this.paletaSe = const [],
   });
@@ -298,6 +309,7 @@ class Campo {
     ajuda: j['ajuda'] as String?,
     padrao: j['padrao'],
     legado: (j['legado'] as bool?) ?? false,
+    itens: ((j['itens'] as List<dynamic>?) ?? const []).cast<String>(),
     paleta: (j['paleta'] as String?) ?? paletaTinta,
     paletaSe: [
       for (final r in ((j['paleta_se'] as List<dynamic>?) ?? const []).cast<Map<String, dynamic>>())
@@ -419,13 +431,28 @@ class Ficha {
     if (nomeItem.trim().isEmpty || !campos.any((x) => x.opcoes.any((o) => o.itens.isNotEmpty))) {
       return semEscondidas(c.opcoes);
     }
-    final aparelho = campo('aparelho');
-    final reconhecido = aparelho != null && aparelho.opcoes.any((o) => o.itens.isNotEmpty && o.serveA(nomeItem));
-    if (!reconhecido) return semEscondidas(c.opcoes);
+    if (!reconhece(nomeItem)) return semEscondidas(c.opcoes);
     return semEscondidas([
       for (final o in c.opcoes)
-        if (o.serveA(nomeItem)) o,
+        if (o.serveA(nomeItem) && !o.excluidaPara(nomeItem)) o,
     ]);
+  }
+
+  /// O nome do item casa com alguma opção que tem `itens` (Tiago, 03/11/2026: vale em toda ficha, não só
+  /// no aparelho): "Persiana" reconhece as persianas, "Extintor" os extintores. Nome genérico não reconhece.
+  bool reconhece(String nomeItem) {
+    if (nomeItem.trim().isEmpty) return false;
+    return campos.any((x) => x.opcoes.any((o) => o.itens.isNotEmpty && o.serveA(nomeItem)));
+  }
+
+  /// O campo vale para este item? Campo com `itens` (capacidade, gás) só aparece quando o aparelho escolhido
+  /// ou o nome do item casa com eles.
+  bool campoServe(Campo c, String nomeItem, {String aparelhoEscolhido = ''}) {
+    if (c.itens.isEmpty) return true;
+    final teste = Opcao('', itens: c.itens);
+    if (aparelhoEscolhido.trim().isNotEmpty) return teste.serveA(aparelhoEscolhido);
+    // Nome genérico ("Eletrodomésticos"): o campo aparece depois de escolher o aparelho.
+    return teste.serveA(nomeItem);
   }
 
   /// Aparece na tela? Vale [visivel], e campo legado só com resposta já dada.
@@ -537,6 +564,21 @@ class Fichas {
 
   /// Frase usando os sinônimos deste arquivo ("usado" → "em bom estado").
   String comporFrase(Ficha ficha, Map<String, Object?> respostas) => _compor(ficha, respostas, sinonimos);
+}
+
+/// Item novo já começa com o tipo/aparelho do próprio nome (Tiago, 03/11/2026): "Armário aéreo" vem com
+/// "armário aéreo" marcado, "Geladeira" com "geladeira". Só preenche o que está vazio.
+Map<String, Object?> comTipoPeloNome(Ficha f, String nomeItem, Map<String, Object?> r) {
+  final n = _chave(nomeItem.replaceAll(RegExp(r'\s+\d+$'), ''));
+  if (n.isEmpty) return r;
+  for (final id in const ['aparelho', 'tipo']) {
+    final c = f.campo(id);
+    if (c == null || c.tipo != TipoCampo.escolha || _temValor(r[id])) continue;
+    for (final o in c.opcoes) {
+      if (_chave(o.valor) == n) return {...r, id: o.valor};
+    }
+  }
+  return r;
 }
 
 /// Trocou o acabamento para verniz, laca, natural… (Tiago, 03/11/2026): a pintura e o tipo de tinta
