@@ -96,7 +96,9 @@ void main() {
       }
 
       andar(painel);
-      const semFicha = {'Faxina geral', 'Fotos gerais', 'Caixa de correspondência', 'Caixa de inspeção'};
+      // Quadro de energia, varal e casa de máquinas usam a ficha comum (material, pintura, estado): não são
+      // medidor, móvel nem piscina (Tiago, 03/11/2026).
+      const semFicha = {'Faxina geral', 'Fotos gerais', 'Caixa de correspondência', 'Caixa de inspeção', 'Quadro de energia', 'Varal', 'Casa de máquinas'};
       for (final n in nomes.difference(semFicha)) {
         expect(fichas.fichaPara(n).id, isNot('generica'), reason: n);
       }
