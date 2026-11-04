@@ -463,6 +463,35 @@
           "outro": true
         },
         {
+          "id": "acabamento_madeira",
+          "rotulo": "Acabamento da madeira",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "envernizado",
+              "texto": "envernizado"
+            },
+            {
+              "valor": "natural",
+              "texto": "natural"
+            },
+            {
+              "valor": "pintado",
+              "texto": "",
+              "dica": "Diga o estado da pintura em seguida"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "depende": {
+            "material": [
+              "forro de madeira (lambri)"
+            ]
+          },
+          "genero": "m"
+        },
+        {
           "id": "superficie",
           "rotulo": "Acabamento da superfície",
           "tipo": "escolha",
@@ -509,7 +538,13 @@
           ],
           "frase": "com pintura {v}",
           "sep": " ",
-          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente"
+          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente",
+          "esconde_se": {
+            "acabamento_madeira": [
+              "envernizado",
+              "natural"
+            ]
+          }
         },
         {
           "id": "estado",
@@ -593,6 +628,10 @@
           "esconde_se": {
             "pintura": [
               "sem pintura"
+            ],
+            "acabamento_madeira": [
+              "envernizado",
+              "natural"
             ]
           },
           "embute": [
@@ -622,6 +661,10 @@
           "esconde_se": {
             "pintura": [
               "sem pintura"
+            ],
+            "acabamento_madeira": [
+              "envernizado",
+              "natural"
             ]
           }
         },
@@ -642,6 +685,10 @@
           "esconde_se": {
             "pintura": [
               "sem pintura"
+            ],
+            "acabamento_madeira": [
+              "envernizado",
+              "natural"
             ]
           }
         },
@@ -707,7 +754,13 @@
               "plural": "trilhos de luz"
             },
             "luminária embutida",
-            "caixa de som embutida"
+            "caixa de som embutida",
+            {
+              "valor": "roda-teto"
+            },
+            {
+              "valor": "tabica"
+            }
           ],
           "frase": "{v}",
           "sep": "; ",
@@ -806,6 +859,7 @@
       ],
       "ordem_frase": [
         "material",
+        "acabamento_madeira",
         "superficie",
         "pintura",
         "cor",
@@ -891,6 +945,35 @@
           "outro": true
         },
         {
+          "id": "acabamento_madeira",
+          "rotulo": "Acabamento da madeira",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "envernizado",
+              "texto": "envernizado"
+            },
+            {
+              "valor": "natural",
+              "texto": "natural"
+            },
+            {
+              "valor": "pintado",
+              "texto": "",
+              "dica": "Diga o estado da pintura em seguida"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "depende": {
+            "material": [
+              "lambri de madeira"
+            ]
+          },
+          "genero": "m"
+        },
+        {
           "id": "superficie",
           "rotulo": "Acabamento da superfície",
           "tipo": "escolha",
@@ -943,7 +1026,13 @@
           ],
           "frase": "com pintura {v}",
           "sep": " ",
-          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente"
+          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente",
+          "esconde_se": {
+            "acabamento_madeira": [
+              "envernizado",
+              "natural"
+            ]
+          }
         },
         {
           "id": "estado",
@@ -1037,6 +1126,10 @@
           "esconde_se": {
             "pintura": [
               "sem pintura"
+            ],
+            "acabamento_madeira": [
+              "envernizado",
+              "natural"
             ]
           },
           "embute": [
@@ -1066,6 +1159,10 @@
           "esconde_se": {
             "pintura": [
               "sem pintura"
+            ],
+            "acabamento_madeira": [
+              "envernizado",
+              "natural"
             ]
           }
         },
@@ -1085,6 +1182,10 @@
           "esconde_se": {
             "pintura": [
               "sem pintura"
+            ],
+            "acabamento_madeira": [
+              "envernizado",
+              "natural"
             ]
           }
         },
@@ -1208,16 +1309,92 @@
           "frase": "{v}",
           "sep": ", ",
           "outro": true,
-          "ajuda": "Parte pintada e parte com revestimento (área de banho, sobre a pia…). A pintura acima vale para a parte pintada.",
+          "ajuda": "Parte pintada e parte com revestimento (área do box, sobre a pia…). A pintura acima vale para a parte pintada.",
           "opcoes": [
-            "área de banho",
-            "área do box",
-            "sobre a pia",
-            "sobre a bancada",
-            "atrás do fogão",
+            {
+              "valor": "área de banho",
+              "ambientes": [
+                "-"
+              ]
+            },
+            {
+              "valor": "área do box",
+              "ambientes": [
+                "banheiro",
+                "vestiário"
+              ]
+            },
+            {
+              "valor": "sobre a pia",
+              "ambientes": [
+                "banheiro",
+                "lavabo",
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "vestiário"
+              ]
+            },
+            {
+              "valor": "sobre a bancada",
+              "ambientes": [
+                "banheiro",
+                "lavabo",
+                "cozinha",
+                "copa",
+                "lavanderia",
+                "serviço",
+                "vestiário",
+                "gourmet",
+                "edícula"
+              ]
+            },
+            {
+              "valor": "atrás do fogão",
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula"
+              ]
+            },
+            {
+              "valor": "atrás do tanque",
+              "ambientes": [
+                "lavanderia",
+                "serviço"
+              ]
+            },
+            {
+              "valor": "atrás da churrasqueira",
+              "ambientes": [
+                "gourmet",
+                "churrasqueira",
+                "edícula",
+                "varanda",
+                "sacada",
+                "terraço",
+                "quintal"
+              ]
+            },
             "meia parede",
             "faixa decorativa",
-            "todas as paredes molhadas"
+            "parede inteira",
+            {
+              "valor": "todas as paredes molhadas",
+              "ambientes": [
+                "banheiro",
+                "lavabo",
+                "cozinha",
+                "copa",
+                "lavanderia",
+                "serviço",
+                "vestiário",
+                "gourmet",
+                "edícula"
+              ]
+            }
           ]
         },
         {
@@ -1486,6 +1663,7 @@
       ],
       "ordem_frase": [
         "material",
+        "acabamento_madeira",
         "superficie",
         "pintura",
         "cor",
@@ -1605,6 +1783,41 @@
           "outro": true
         },
         {
+          "id": "acabamento_base",
+          "rotulo": "Acabamento",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pintura",
+              "texto": "",
+              "dica": "Tinta: em seguida diga o estado da pintura"
+            },
+            {
+              "valor": "verniz",
+              "texto": "envernizado",
+              "dica": "Madeira com verniz (veio aparente)"
+            },
+            {
+              "valor": "laqueado",
+              "texto": "laqueado",
+              "dica": "Laca: cor lisa, sem veio, sem pintura e sem verniz"
+            },
+            {
+              "valor": "laminado",
+              "texto": "com revestimento laminado"
+            },
+            {
+              "valor": "natural / aparente",
+              "texto": "natural",
+              "dica": "Material sem pintura nem verniz"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "ajuda": "Pintura, verniz, laca (cor lisa, sem veio), laminado ou o material natural"
+        },
+        {
           "id": "pintura",
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
@@ -1630,11 +1843,19 @@
           "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente",
           "embute": [
             "acabamento"
-          ]
+          ],
+          "esconde_se": {
+            "acabamento_base": [
+              "verniz",
+              "laqueado",
+              "laminado",
+              "natural / aparente"
+            ]
+          }
         },
         {
           "id": "estado_material",
-          "rotulo": "Estado do material (só quando não tem pintura)",
+          "rotulo": "Estado do material / acabamento",
           "tipo": "escolha",
           "opcoes": [
             {
@@ -1660,7 +1881,7 @@
         },
         {
           "id": "acabamento",
-          "rotulo": "Tipo de tinta / acabamento",
+          "rotulo": "Tipo de tinta",
           "tipo": "escolha",
           "opcoes": [
             {
@@ -1679,6 +1900,9 @@
               "esconde_se": {
                 "pintura": [
                   "*"
+                ],
+                "acabamento_base": [
+                  "*"
                 ]
               }
             },
@@ -1688,6 +1912,9 @@
               "esconde_se": {
                 "pintura": [
                   "sem pintura"
+                ],
+                "acabamento_base": [
+                  "*"
                 ]
               }
             },
@@ -1737,6 +1964,9 @@
               "esconde_se": {
                 "pintura": [
                   "*"
+                ],
+                "acabamento_base": [
+                  "*"
                 ]
               }
             },
@@ -1746,6 +1976,9 @@
               "esconde_se": {
                 "pintura": [
                   "*"
+                ],
+                "acabamento_base": [
+                  "*"
                 ]
               }
             }
@@ -1753,7 +1986,15 @@
           "frase": "{v}",
           "sep": " ",
           "outro": true,
-          "concorda": true
+          "concorda": true,
+          "esconde_se": {
+            "acabamento_base": [
+              "verniz",
+              "laqueado",
+              "laminado",
+              "natural / aparente"
+            ]
+          }
         },
         {
           "id": "cor",
@@ -1769,6 +2010,23 @@
                 ]
               },
               "paleta": "nenhuma"
+            },
+            {
+              "se": {
+                "acabamento_base": [
+                  "laqueado"
+                ]
+              },
+              "paleta": "simples"
+            },
+            {
+              "se": {
+                "acabamento_base": [
+                  "verniz",
+                  "laminado"
+                ]
+              },
+              "paleta": "madeira"
             },
             {
               "se": {
@@ -1843,6 +2101,23 @@
           "sep": " "
         },
         {
+          "id": "brilho",
+          "rotulo": "Brilho da laca",
+          "tipo": "escolha",
+          "opcoes": [
+            "alto brilho",
+            "acetinado",
+            "fosco"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "depende": {
+            "acabamento_base": [
+              "laqueado"
+            ]
+          }
+        },
+        {
           "id": "defeitos",
           "rotulo": "Defeitos",
           "tipo": "multi",
@@ -1859,7 +2134,10 @@
             "vidro trincado",
             "falhas na pintura",
             "marcas de uso",
-            "estufada por umidade"
+            "estufada por umidade",
+            "verniz desgastado",
+            "laca lascada",
+            "laca amarelada"
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -2114,9 +2392,11 @@
       "ordem_frase": [
         "abertura",
         "material",
+        "acabamento_base",
         "pintura",
         "acabamento",
         "cor",
+        "brilho",
         "estado_material",
         "defeitos",
         "batente",
@@ -2214,6 +2494,45 @@
           "outro": true
         },
         {
+          "id": "acabamento_base",
+          "rotulo": "Acabamento",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pintura",
+              "texto": "",
+              "dica": "Tinta: em seguida diga o estado da pintura"
+            },
+            {
+              "valor": "verniz",
+              "texto": "envernizado",
+              "dica": "Madeira com verniz (veio aparente)"
+            },
+            {
+              "valor": "laqueado",
+              "texto": "laqueado",
+              "dica": "Laca: cor lisa, sem veio, sem pintura e sem verniz"
+            },
+            {
+              "valor": "laminado",
+              "texto": "com revestimento laminado"
+            },
+            {
+              "valor": "anodizado",
+              "texto": "anodizado"
+            },
+            {
+              "valor": "natural / aparente",
+              "texto": "natural",
+              "dica": "Material sem pintura nem verniz"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "ajuda": "Pintura, verniz, laca (cor lisa, sem veio), laminado ou o material natural"
+        },
+        {
           "id": "folhas",
           "rotulo": "Folhas (quantas)",
           "tipo": "numero",
@@ -2248,11 +2567,20 @@
           "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente",
           "embute": [
             "acabamento"
-          ]
+          ],
+          "esconde_se": {
+            "acabamento_base": [
+              "verniz",
+              "laqueado",
+              "laminado",
+              "anodizado",
+              "natural / aparente"
+            ]
+          }
         },
         {
           "id": "estado_material",
-          "rotulo": "Estado do material (só quando não tem pintura)",
+          "rotulo": "Estado do material / acabamento",
           "tipo": "escolha",
           "opcoes": [
             {
@@ -2278,7 +2606,7 @@
         },
         {
           "id": "acabamento",
-          "rotulo": "Tipo de tinta / acabamento",
+          "rotulo": "Tipo de tinta",
           "tipo": "escolha",
           "opcoes": [
             {
@@ -2307,6 +2635,9 @@
               "esconde_se": {
                 "pintura": [
                   "*"
+                ],
+                "acabamento_base": [
+                  "*"
                 ]
               }
             },
@@ -2315,6 +2646,9 @@
               "texto": "com acabamento anodizado",
               "esconde_se": {
                 "pintura": [
+                  "*"
+                ],
+                "acabamento_base": [
                   "*"
                 ]
               }
@@ -2325,6 +2659,9 @@
               "esconde_se": {
                 "pintura": [
                   "*"
+                ],
+                "acabamento_base": [
+                  "*"
                 ]
               }
             }
@@ -2332,7 +2669,16 @@
           "frase": "{v}",
           "sep": " ",
           "outro": true,
-          "concorda": true
+          "concorda": true,
+          "esconde_se": {
+            "acabamento_base": [
+              "verniz",
+              "laqueado",
+              "laminado",
+              "anodizado",
+              "natural / aparente"
+            ]
+          }
         },
         {
           "id": "cor",
@@ -2345,6 +2691,23 @@
                 "material": "vidro"
               },
               "paleta": "nenhuma"
+            },
+            {
+              "se": {
+                "acabamento_base": [
+                  "laqueado"
+                ]
+              },
+              "paleta": "simples"
+            },
+            {
+              "se": {
+                "acabamento_base": [
+                  "verniz",
+                  "laminado"
+                ]
+              },
+              "paleta": "madeira"
             },
             {
               "se": {
@@ -2405,6 +2768,23 @@
           ],
           "frase": "na cor {v}",
           "sep": " "
+        },
+        {
+          "id": "brilho",
+          "rotulo": "Brilho da laca",
+          "tipo": "escolha",
+          "opcoes": [
+            "alto brilho",
+            "acetinado",
+            "fosco"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "depende": {
+            "acabamento_base": [
+              "laqueado"
+            ]
+          }
         },
         {
           "id": "vidros",
@@ -2532,7 +2912,10 @@
             "manchas",
             "emperrando",
             "falhas na pintura",
-            "silicone escurecido"
+            "silicone escurecido",
+            "verniz desgastado",
+            "laca lascada",
+            "laca amarelada"
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -2605,9 +2988,11 @@
       "ordem_frase": [
         "tipo",
         "material",
+        "acabamento_base",
         "pintura",
         "acabamento",
         "cor",
+        "brilho",
         "estado_material",
         "folhas",
         "vidros",
@@ -2693,6 +3078,44 @@
           "frase": "{v}",
           "sep": " ",
           "outro": true
+        },
+        {
+          "id": "acabamento_madeira",
+          "rotulo": "Acabamento da madeira",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "sinteco",
+              "texto": "com sinteco"
+            },
+            {
+              "valor": "verniz",
+              "texto": "envernizado"
+            },
+            {
+              "valor": "cera",
+              "texto": "encerado"
+            },
+            {
+              "valor": "óleo",
+              "texto": "com acabamento em óleo"
+            },
+            {
+              "valor": "natural",
+              "texto": "natural"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "depende": {
+            "tipo": [
+              "taco",
+              "tábua corrida",
+              "assoalho de madeira",
+              "deck de madeira"
+            ]
+          }
         },
         {
           "id": "estado",
@@ -3056,6 +3479,7 @@
       ],
       "ordem_frase": [
         "tipo",
+        "acabamento_madeira",
         "superficie",
         "desenho",
         "formato",
@@ -3139,6 +3563,49 @@
           "outro": true
         },
         {
+          "id": "acabamento_base",
+          "rotulo": "Acabamento",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pintura",
+              "texto": "",
+              "dica": "Tinta: em seguida diga o estado da pintura"
+            },
+            {
+              "valor": "verniz",
+              "texto": "envernizado",
+              "dica": "Madeira com verniz (veio aparente)"
+            },
+            {
+              "valor": "laqueado",
+              "texto": "laqueado",
+              "dica": "Laca: cor lisa, sem veio, sem pintura e sem verniz"
+            },
+            {
+              "valor": "laminado",
+              "texto": "com revestimento laminado"
+            },
+            {
+              "valor": "galvanizado",
+              "texto": "galvanizado"
+            },
+            {
+              "valor": "anodizado",
+              "texto": "anodizado"
+            },
+            {
+              "valor": "natural / aparente",
+              "texto": "natural",
+              "dica": "Material sem pintura nem verniz"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "ajuda": "Pintura, verniz, laca (cor lisa, sem veio), laminado ou o material natural"
+        },
+        {
           "id": "pintura",
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
@@ -3164,11 +3631,21 @@
           "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente",
           "embute": [
             "acabamento"
-          ]
+          ],
+          "esconde_se": {
+            "acabamento_base": [
+              "verniz",
+              "laqueado",
+              "laminado",
+              "galvanizado",
+              "anodizado",
+              "natural / aparente"
+            ]
+          }
         },
         {
           "id": "estado_material",
-          "rotulo": "Estado do material (só quando não tem pintura)",
+          "rotulo": "Estado do material / acabamento",
           "tipo": "escolha",
           "opcoes": [
             {
@@ -3194,7 +3671,7 @@
         },
         {
           "id": "acabamento",
-          "rotulo": "Tipo de tinta / acabamento",
+          "rotulo": "Tipo de tinta",
           "tipo": "escolha",
           "opcoes": [
             {
@@ -3223,6 +3700,9 @@
               "esconde_se": {
                 "pintura": [
                   "*"
+                ],
+                "acabamento_base": [
+                  "*"
                 ]
               }
             },
@@ -3232,6 +3712,9 @@
               "esconde_se": {
                 "pintura": [
                   "*"
+                ],
+                "acabamento_base": [
+                  "*"
                 ]
               }
             }
@@ -3239,7 +3722,17 @@
           "frase": "{v}",
           "sep": " ",
           "outro": true,
-          "concorda": true
+          "concorda": true,
+          "esconde_se": {
+            "acabamento_base": [
+              "verniz",
+              "laqueado",
+              "laminado",
+              "galvanizado",
+              "anodizado",
+              "natural / aparente"
+            ]
+          }
         },
         {
           "id": "cor",
@@ -3252,6 +3745,23 @@
                 "material": "vidro"
               },
               "paleta": "nenhuma"
+            },
+            {
+              "se": {
+                "acabamento_base": [
+                  "laqueado"
+                ]
+              },
+              "paleta": "simples"
+            },
+            {
+              "se": {
+                "acabamento_base": [
+                  "verniz",
+                  "laminado"
+                ]
+              },
+              "paleta": "madeira"
             },
             {
               "se": {
@@ -3284,6 +3794,23 @@
           ],
           "frase": "na cor {v}",
           "sep": " "
+        },
+        {
+          "id": "brilho",
+          "rotulo": "Brilho da laca",
+          "tipo": "escolha",
+          "opcoes": [
+            "alto brilho",
+            "acetinado",
+            "fosco"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "depende": {
+            "acabamento_base": [
+              "laqueado"
+            ]
+          }
         },
         {
           "id": "automatizado",
@@ -3380,7 +3907,10 @@
             "roldana com defeito",
             "trilho com defeito",
             "barulho no motor",
-            "riscos"
+            "riscos",
+            "verniz desgastado",
+            "laca lascada",
+            "laca amarelada"
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -3453,9 +3983,11 @@
       "ordem_frase": [
         "tipo",
         "material",
+        "acabamento_base",
         "pintura",
         "acabamento",
         "cor",
+        "brilho",
         "estado_material",
         "defeitos",
         "automatizado",
@@ -3509,7 +4041,19 @@
         "Balcão",
         "Armário inferior",
         "Paneleiro",
-        "Torre quente"
+        "Torre quente",
+        "Ilha",
+        "Ilha de closet",
+        "Nicho",
+        "Nichos",
+        "Armário de vassoura",
+        "Nicho de máquinas",
+        "Painel ripado",
+        "Maleiro",
+        "Gaveteiro",
+        "Bar",
+        "Bancada de trabalho",
+        "Boiserie"
       ],
       "palavras": [
         "planejad",
@@ -3557,7 +4101,23 @@
             },
             "armário aéreo",
             "balcão",
-            "escrivaninha"
+            "escrivaninha",
+            "armário inferior",
+            "paneleiro",
+            "torre quente",
+            "ilha",
+            "bar",
+            "nicho de máquinas",
+            "armário de vassoura",
+            "painel ripado",
+            "maleiro",
+            "gaveteiro",
+            "penteadeira",
+            "aparador",
+            "buffet",
+            "cristaleira",
+            "bancada de trabalho",
+            "ilha de closet"
           ],
           "frase": "{v}",
           "sep": " ",
@@ -3570,11 +4130,31 @@
           "opcoes": [
             "planejado",
             "modulado",
-            "embutido"
+            {
+              "valor": "sob medida",
+              "texto": "sob medida",
+              "dica": "Marcenaria, feito no lugar"
+            },
+            {
+              "valor": "embutido em alvenaria",
+              "texto": "embutido em alvenaria"
+            },
+            {
+              "valor": "embutido",
+              "ambientes": [
+                "-"
+              ]
+            },
+            {
+              "valor": "solto (comum)",
+              "texto": "",
+              "dica": "Móvel comum de loja: não escreve \"planejado\""
+            }
           ],
           "frase": "{v}",
           "sep": " ",
-          "concorda": true
+          "concorda": true,
+          "ajuda": "Planejado = sob projeto · Modulado = módulos de loja · Sob medida = marcenaria · Solto = móvel comum (não escreve)"
         },
         {
           "id": "marca",
@@ -3603,8 +4183,47 @@
           "outro": true
         },
         {
+          "id": "acabamento",
+          "rotulo": "Acabamento",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "melamínico (BP)",
+              "texto": "melamínico"
+            },
+            {
+              "valor": "laqueado",
+              "texto": "laqueado"
+            },
+            {
+              "valor": "lâmina natural",
+              "texto": "com lâmina de madeira natural"
+            },
+            {
+              "valor": "envernizado",
+              "texto": "envernizado"
+            },
+            {
+              "valor": "pintado",
+              "texto": "pintado"
+            },
+            {
+              "valor": "fórmica",
+              "texto": "revestido em fórmica"
+            },
+            {
+              "valor": "vidro",
+              "texto": "com frente de vidro"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "outro": true
+        },
+        {
           "id": "padrao_madeira",
-          "rotulo": "Estilo / padrão da madeira",
+          "rotulo": "Padrão / cor do MDF",
           "tipo": "escolha",
           "opcoes": [
             "freijó",
@@ -3632,7 +4251,13 @@
           "frase": "padrão {v}",
           "sep": " ",
           "outro": true,
-          "ajuda": "Como a loja chama o padrão do MDF; se não souber, use amadeirado claro/escuro"
+          "ajuda": "Como a loja chama o padrão do MDF; se não souber, use amadeirado claro/escuro",
+          "esconde_se": {
+            "acabamento": [
+              "laqueado",
+              "pintado"
+            ]
+          }
         },
         {
           "id": "cor",
@@ -3640,6 +4265,15 @@
           "tipo": "cor",
           "paleta": "madeira",
           "paleta_se": [
+            {
+              "se": {
+                "acabamento": [
+                  "laqueado",
+                  "pintado"
+                ]
+              },
+              "paleta": "simples"
+            },
             {
               "se": {
                 "material": "aço"
@@ -3664,6 +4298,23 @@
           "esconde_se": {
             "padrao_madeira": [
               "*"
+            ]
+          }
+        },
+        {
+          "id": "brilho",
+          "rotulo": "Brilho da laca",
+          "tipo": "escolha",
+          "opcoes": [
+            "alto brilho",
+            "acetinado",
+            "fosco"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "depende": {
+            "acabamento": [
+              "laqueado"
             ]
           }
         },
@@ -3843,7 +4494,10 @@
             "prateleira empenada",
             "mofo",
             "cupim",
-            "sujeira"
+            "sujeira",
+            "laca lascada",
+            "laca amarelada",
+            "lâmina descolando"
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -3918,8 +4572,10 @@
         "construcao",
         "marca",
         "material",
+        "acabamento",
         "padrao_madeira",
         "cor",
+        "brilho",
         "portas_abertura",
         "estado",
         "defeitos",
@@ -4236,9 +4892,65 @@
               "texto": "sem gabinete"
             }
           ],
-          "frase": "gabinete {v}",
+          "frase": "gabinete {gabinete_construcao} {v}",
           "sep": "; ",
-          "outro": true
+          "outro": true,
+          "embute": [
+            "gabinete_construcao"
+          ]
+        },
+        {
+          "id": "gabinete_construcao",
+          "rotulo": "Construção do gabinete",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "planejado",
+              "embutido": "planejado"
+            },
+            {
+              "valor": "modulado",
+              "embutido": "modulado"
+            },
+            {
+              "valor": "simples",
+              "embutido": "",
+              "texto": ""
+            }
+          ],
+          "depende": {
+            "gabinete": "*"
+          }
+        },
+        {
+          "id": "gabinete_acabamento",
+          "rotulo": "Acabamento do gabinete",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "melamínico (BP)",
+              "texto": "melamínico"
+            },
+            {
+              "valor": "laqueado",
+              "texto": "laqueado"
+            },
+            {
+              "valor": "pintado",
+              "texto": "pintado"
+            },
+            {
+              "valor": "envernizado",
+              "texto": "envernizado"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "genero": "m",
+          "depende": {
+            "gabinete": "*"
+          }
         },
         {
           "id": "gabinete_padrao",
@@ -4272,7 +4984,13 @@
           "depende": {
             "gabinete": "*"
           },
-          "outro": true
+          "outro": true,
+          "esconde_se": {
+            "gabinete_acabamento": [
+              "laqueado",
+              "pintado"
+            ]
+          }
         },
         {
           "id": "gabinete_estado",
@@ -4469,6 +5187,8 @@
         "sifao",
         "vazamento",
         "gabinete",
+        "gabinete_construcao",
+        "gabinete_acabamento",
         "gabinete_padrao",
         "gabinete_estado",
         "compartimentos",
@@ -6300,7 +7020,12 @@
         "Esteira",
         "Bicicleta ergométrica",
         "Forno elétrico",
-        "Forno de micro-ondas"
+        "Forno de micro-ondas",
+        "Toalheiro térmico",
+        "Som ambiente",
+        "Gerador",
+        "Coifa de ilha",
+        "Depurador de ilha"
       ],
       "palavras": [
         "eletrodomestico",
@@ -6696,6 +7421,48 @@
               "genero": "m",
               "itens": [
                 "roteador"
+              ]
+            },
+            {
+              "valor": "coifa de parede",
+              "itens": [
+                "coifa"
+              ]
+            },
+            {
+              "valor": "coifa de ilha",
+              "itens": [
+                "coifa"
+              ]
+            },
+            {
+              "valor": "depurador de parede",
+              "itens": [
+                "depurador"
+              ]
+            },
+            {
+              "valor": "depurador de ilha",
+              "itens": [
+                "depurador"
+              ]
+            },
+            {
+              "valor": "toalheiro térmico",
+              "itens": [
+                "toalheiro"
+              ]
+            },
+            {
+              "valor": "som ambiente com caixas embutidas",
+              "itens": [
+                "som ambiente"
+              ]
+            },
+            {
+              "valor": "gerador",
+              "itens": [
+                "gerador"
               ]
             }
           ],
@@ -7136,6 +7903,20 @@
               "valor": "cabo de energia",
               "plural": "cabos de energia",
               "genero": "m"
+            },
+            {
+              "valor": "controle de parede",
+              "plural": "controles de parede",
+              "itens": [
+                "ventilador"
+              ]
+            },
+            {
+              "valor": "caixa de som",
+              "plural": "caixas de som",
+              "itens": [
+                "som ambiente"
+              ]
             }
           ],
           "frase": "com {v}",
@@ -7837,6 +8618,24 @@
           "ajuda": "Marca do item inteiro (só a que está visível na etiqueta ou no produto). Marca de peça (puxador, cuba) vai na peça."
         },
         {
+          "id": "construcao",
+          "rotulo": "Construção",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "solto (comum)",
+              "texto": "",
+              "dica": "Móvel comum: não escreve nada"
+            },
+            "planejado",
+            "sob medida",
+            "modulado"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true
+        },
+        {
           "id": "pecas",
           "rotulo": "Peças",
           "tipo": "contagem",
@@ -7929,8 +8728,18 @@
             "plástico",
             "mármore",
             "MDP",
-            "laca",
-            "fórmica",
+            {
+              "valor": "laca",
+              "ambientes": [
+                "-"
+              ]
+            },
+            {
+              "valor": "fórmica",
+              "ambientes": [
+                "-"
+              ]
+            },
             "veludo",
             "linho",
             "suede",
@@ -7945,11 +8754,55 @@
           "outro": true
         },
         {
+          "id": "acabamento",
+          "rotulo": "Acabamento",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "envernizado",
+              "texto": "envernizado"
+            },
+            {
+              "valor": "laqueado",
+              "texto": "laqueado"
+            },
+            {
+              "valor": "pintado",
+              "texto": "pintado"
+            },
+            {
+              "valor": "melamínico",
+              "texto": "melamínico"
+            },
+            {
+              "valor": "lâmina natural",
+              "texto": "com lâmina de madeira natural"
+            },
+            {
+              "valor": "natural",
+              "texto": "natural"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "outro": true
+        },
+        {
           "id": "cor",
           "rotulo": "Cor",
           "tipo": "cor",
           "paleta": "madeira",
           "paleta_se": [
+            {
+              "se": {
+                "acabamento": [
+                  "laqueado",
+                  "pintado"
+                ]
+              },
+              "paleta": "simples"
+            },
             {
               "se": {
                 "material": "metal"
@@ -7977,6 +8830,23 @@
           ],
           "frase": "na cor {v}",
           "sep": " "
+        },
+        {
+          "id": "brilho",
+          "rotulo": "Brilho da laca",
+          "tipo": "escolha",
+          "opcoes": [
+            "alto brilho",
+            "acetinado",
+            "fosco"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "depende": {
+            "acabamento": [
+              "laqueado"
+            ]
+          }
         },
         {
           "id": "estado",
@@ -8348,10 +9218,13 @@
       ],
       "ordem_frase": [
         "aparelho",
+        "construcao",
         "marca",
         "pecas",
         "material",
+        "acabamento",
         "cor",
+        "brilho",
         "estado",
         "higiene",
         "defeitos",
@@ -9234,7 +10107,9 @@
         "Cortinas",
         "Cortina",
         "Cortina de vidro",
-        "Toldo"
+        "Toldo",
+        "Persiana motorizada",
+        "Cortina motorizada"
       ],
       "palavras": [
         "persiana",
@@ -9566,6 +10441,49 @@
           "outro": true
         },
         {
+          "id": "acabamento_base",
+          "rotulo": "Acabamento",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pintura",
+              "texto": "",
+              "dica": "Tinta: em seguida diga o estado da pintura"
+            },
+            {
+              "valor": "verniz",
+              "texto": "envernizado",
+              "dica": "Madeira com verniz (veio aparente)"
+            },
+            {
+              "valor": "laqueado",
+              "texto": "laqueado",
+              "dica": "Laca: cor lisa, sem veio, sem pintura e sem verniz"
+            },
+            {
+              "valor": "laminado",
+              "texto": "com revestimento laminado"
+            },
+            {
+              "valor": "galvanizado",
+              "texto": "galvanizado"
+            },
+            {
+              "valor": "anodizado",
+              "texto": "anodizado"
+            },
+            {
+              "valor": "natural / aparente",
+              "texto": "natural",
+              "dica": "Material sem pintura nem verniz"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "ajuda": "Pintura, verniz, laca (cor lisa, sem veio), laminado ou o material natural"
+        },
+        {
           "id": "pintura",
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
@@ -9588,11 +10506,21 @@
           ],
           "frase": "com pintura {v}",
           "sep": " ",
-          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente"
+          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente",
+          "esconde_se": {
+            "acabamento_base": [
+              "verniz",
+              "laqueado",
+              "laminado",
+              "galvanizado",
+              "anodizado",
+              "natural / aparente"
+            ]
+          }
         },
         {
           "id": "estado",
-          "rotulo": "Estado de conservação (só quando não tem pintura)",
+          "rotulo": "Estado de conservação (quando não tem pintura)",
           "tipo": "escolha",
           "opcoes": [
             {
@@ -9634,6 +10562,23 @@
             },
             {
               "se": {
+                "acabamento_base": [
+                  "laqueado"
+                ]
+              },
+              "paleta": "simples"
+            },
+            {
+              "se": {
+                "acabamento_base": [
+                  "verniz",
+                  "laminado"
+                ]
+              },
+              "paleta": "madeira"
+            },
+            {
+              "se": {
                 "pintura": "*"
               },
               "paleta": "tinta"
@@ -9653,6 +10598,23 @@
           ],
           "frase": "na cor {v}",
           "sep": " "
+        },
+        {
+          "id": "brilho",
+          "rotulo": "Brilho da laca",
+          "tipo": "escolha",
+          "opcoes": [
+            "alto brilho",
+            "acetinado",
+            "fosco"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "depende": {
+            "acabamento_base": [
+              "laqueado"
+            ]
+          }
         },
         {
           "id": "fixacao",
@@ -9684,7 +10646,10 @@
             "tela ressecada",
             "parafusos faltando",
             "descascamento",
-            "amassados"
+            "amassados",
+            "verniz desgastado",
+            "laca lascada",
+            "laca amarelada"
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -9757,8 +10722,10 @@
       "ordem_frase": [
         "tipo",
         "material",
+        "acabamento_base",
         "pintura",
         "cor",
+        "brilho",
         "estado",
         "fixacao",
         "defeitos",
@@ -10237,7 +11204,10 @@
         "Aquecimento",
         "Boiler",
         "Aquecedor a gás",
-        "Aquecimento da piscina"
+        "Aquecimento da piscina",
+        "Piso aquecido",
+        "Aquecimento solar",
+        "Aquecedor solar"
       ],
       "palavras": [
         "aquecedor",
@@ -10254,7 +11224,10 @@
             "elétrico de acumulação (boiler)",
             "solar",
             "bomba de calor",
-            "elétrico de passagem"
+            "elétrico de passagem",
+            "piso aquecido elétrico",
+            "piso aquecido hidrônico",
+            "aquecedor solar com boiler"
           ],
           "frase": "{v}",
           "sep": " ",
@@ -12767,6 +13740,41 @@
           "outro": true
         },
         {
+          "id": "acabamento_base",
+          "rotulo": "Acabamento",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pintura",
+              "texto": "",
+              "dica": "Tinta: em seguida diga o estado da pintura"
+            },
+            {
+              "valor": "verniz",
+              "texto": "envernizado",
+              "dica": "Madeira com verniz (veio aparente)"
+            },
+            {
+              "valor": "laqueado",
+              "texto": "laqueado",
+              "dica": "Laca: cor lisa, sem veio, sem pintura e sem verniz"
+            },
+            {
+              "valor": "laminado",
+              "texto": "com revestimento laminado"
+            },
+            {
+              "valor": "natural / aparente",
+              "texto": "natural",
+              "dica": "Material sem pintura nem verniz"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "concorda": true,
+          "ajuda": "Pintura, verniz, laca (cor lisa, sem veio), laminado ou o material natural"
+        },
+        {
           "id": "pintura",
           "rotulo": "Estado da pintura",
           "tipo": "escolha",
@@ -12789,11 +13797,19 @@
           ],
           "frase": "com pintura {v}",
           "sep": " ",
-          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente"
+          "ajuda": "Nova = primeiro uso · Em bom estado = meio-termo · Velha = falhas, manchas, descascada · Sem pintura = material aparente",
+          "esconde_se": {
+            "acabamento_base": [
+              "verniz",
+              "laqueado",
+              "laminado",
+              "natural / aparente"
+            ]
+          }
         },
         {
           "id": "estado",
-          "rotulo": "Estado de conservação (só quando não tem pintura)",
+          "rotulo": "Estado de conservação (quando não tem pintura)",
           "tipo": "escolha",
           "opcoes": [
             {
@@ -12834,6 +13850,23 @@
             },
             {
               "se": {
+                "acabamento_base": [
+                  "laqueado"
+                ]
+              },
+              "paleta": "simples"
+            },
+            {
+              "se": {
+                "acabamento_base": [
+                  "verniz",
+                  "laminado"
+                ]
+              },
+              "paleta": "madeira"
+            },
+            {
+              "se": {
                 "pintura": "*"
               },
               "paleta": "tinta"
@@ -12841,6 +13874,23 @@
           ],
           "frase": "na cor {v}",
           "sep": " "
+        },
+        {
+          "id": "brilho",
+          "rotulo": "Brilho da laca",
+          "tipo": "escolha",
+          "opcoes": [
+            "alto brilho",
+            "acetinado",
+            "fosco"
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "depende": {
+            "acabamento_base": [
+              "laqueado"
+            ]
+          }
         },
         {
           "id": "funcionamento",
@@ -12893,7 +13943,10 @@
             "solto",
             "quebrado",
             "vazamento",
-            "mofo"
+            "mofo",
+            "verniz desgastado",
+            "laca lascada",
+            "laca amarelada"
           ],
           "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
           "sep": ", ",
@@ -12965,8 +14018,10 @@
       ],
       "ordem_frase": [
         "material",
+        "acabamento_base",
         "pintura",
         "cor",
+        "brilho",
         "estado",
         "funcionamento",
         "defeitos",
@@ -12992,7 +14047,13 @@
         "Alarme",
         "Câmera",
         "Cerca elétrica",
-        "Barra de apoio"
+        "Barra de apoio",
+        "Fechadura digital",
+        "Vídeo porteiro",
+        "Câmeras",
+        "Central de automação",
+        "Automação",
+        "Sensor de presença"
       ],
       "palavras": [
         "extintor",
@@ -13017,7 +14078,12 @@
             "alarme",
             "câmera",
             "cerca elétrica",
-            "barra de apoio"
+            "barra de apoio",
+            "fechadura digital",
+            "vídeo porteiro",
+            "central de automação",
+            "sensor de presença",
+            "câmeras (CFTV)"
           ],
           "frase": "{v}",
           "sep": " ",

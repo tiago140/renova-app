@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../dominio/catalogo.dart';
 import '../dominio/modelos.dart';
 import '../dominio/modelos_painel.dart';
+import '../dominio/nome_digitado.dart';
 import '../dominio/repetidas.dart';
 import '../dominio/revisao.dart';
 import 'cofre_fotos.dart';
@@ -648,8 +649,8 @@ class Banco implements RegistroFotos {
     final ambiente = Ambiente(
       id: _uuid.v4(),
       vistoriaId: vistoriaId,
-      nome: nomeComNumeracao(tipo, existentes.map((a) => a.nome)),
-      complemento: complemento,
+      nome: nomeComNumeracao(nomeSemCaixaAlta(tipo), existentes.map((a) => a.nome)),
+      complemento: nomeSemCaixaAlta(complemento),
       observacao: observacao,
       ordem: existentes.isEmpty ? 0 : existentes.last.ordem + 1,
     );
@@ -792,6 +793,8 @@ class Banco implements RegistroFotos {
 
   /// Subitem: [paiId] = item principal a que ele pertence (Paredes → Planejados).
   Future<Item> adicionarItem(String ambienteId, String nome, {String? paiId}) async {
+    // Digitado todo em maiúsculas vira só a primeira maiúscula (mantém TV, LED, MDF…).
+    nome = nomeSemCaixaAlta(nome);
     final ultimo = Sqflite.firstIntValue(
             await db.rawQuery('SELECT MAX(ordem) FROM item WHERE ambiente_id = ?', [ambienteId])) ??
         -1;

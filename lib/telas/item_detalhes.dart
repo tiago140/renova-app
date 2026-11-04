@@ -37,13 +37,15 @@ extension _ItemDetalhes on _AmbienteItemPageState {
     return l.isNotEmpty ? l : sugestoesComponentes(_ficha, widget.servicos.fichas.generica, nomeItem: _item?.nome ?? '');
   }
 
-  Future<void> _editarComponente([int? indice, String? nomeInicial]) async {
+  /// [copia]: ponto de partida de uma peça nova ("Duplicar", "mais uma separada").
+  Future<void> _editarComponente([int? indice, String? nomeInicial, Componente? copia]) async {
     final lista = _componentes;
     final r = await showModalBottomSheet<RespostaComponente>(
       context: context,
       isScrollControlled: true,
       builder: (_) => ComponenteSheet(
-        inicial: indice == null ? null : lista[indice],
+        inicial: copia ?? (indice == null ? null : lista[indice]),
+        comoNovo: copia != null,
         nomeInicial: nomeInicial,
         sugestoes: _sugestoesComponentes,
         fichaId: _ficha.id,
@@ -55,10 +57,74 @@ extension _ItemDetalhes on _AmbienteItemPageState {
     if (r.excluir && indice != null) {
       nova.removeAt(indice);
     } else if (r.componente != null) {
-      indice == null ? nova.add(r.componente!) : nova[indice] = r.componente!;
+      final c = r.componente!;
+      if (indice != null) {
+        nova[indice] = c;
+      } else {
+        // Igual a uma que já existe (Tiago, 03/11/2026): oferece somar na quantidade dela.
+        final igual = nova.indexWhere((x) => x.igualA(c));
+        if (igual >= 0 && await _perguntarSomar(nova[igual], c)) {
+          nova[igual] = nova[igual].copiar(quantidade: nova[igual].quantidade + c.quantidade);
+        } else {
+          nova.add(c);
+        }
+      }
     }
+    if (!mounted) return;
     _trocarComponentes(nova);
     _salvar();
+    if (r.duplicar && r.componente != null) {
+      await _editarComponente(null, null, r.componente!.copiar(quantidade: 1, excecoes: const [], obs: ''));
+    }
+  }
+
+  Future<bool> _perguntarSomar(Componente existente, Componente nova) async {
+    final r = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Já existe uma igual'),
+        content: Text('"${existente.resumo}" tem as mesmas características. Somar ${nova.quantidade} na quantidade dela?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Manter separada')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Somar')),
+        ],
+      ),
+    );
+    return r ?? true;
+  }
+
+  /// Peça já lançada no checklist: editar uma das que existem ou lançar mais uma, separada,
+  /// com as características próprias (plafon e luminária de trilho; tomada de 10 A e de 20 A).
+  Future<void> _tocarPecaDoChecklist(String n) async {
+    final lista = _componentes;
+    final iguais = [for (final (i, c) in lista.indexed) if (c.nome.toLowerCase() == n.toLowerCase()) i];
+    if (iguais.isEmpty) return _editarComponente(null, n);
+    final escolha = await showModalBottomSheet<int>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+            child: Text(n[0].toUpperCase() + n.substring(1), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          ),
+          for (final i in iguais)
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text(lista[i].resumo),
+              onTap: () => Navigator.pop(c, i),
+            ),
+          ListTile(
+            leading: Icon(Icons.add_circle_outline_rounded, color: CoresRenova.azul),
+            title: Text('Mais uma: $n', style: TextStyle(fontWeight: FontWeight.w700, color: CoresRenova.azul)),
+            subtitle: const Text('Separada, com tipo, material e estado próprios'),
+            onTap: () => Navigator.pop(c, -1),
+          ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+    if (escolha == null || !mounted) return;
+    escolha >= 0 ? await _editarComponente(escolha) : await _editarComponente(null, n);
   }
 
   /// Troca os componentes. Com o texto escrito à mão, atualiza só o trecho dos
@@ -299,6 +365,7 @@ extension _ItemDetalhes on _AmbienteItemPageState {
                               paletas: widget.servicos.fichas.paletas,
                               respostas: _respostas,
                               nomeItem: item.nome,
+                              nomeAmbiente: widget.ambiente.nome,
                               aoMudar: (r) => _mudarFicha(ctx, r),
                               embutido: true,
                               preferidas: escolhasMaisUsadas([for (final m in _modelos) m.respostas]),
@@ -425,20 +492,20 @@ extension _ItemDetalhes on _AmbienteItemPageState {
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final n in itens)
           FilterChip(
-            label: Text(n),
+            label: Text(_qtdNoChecklist(lista, n) > 1 ? '$n ×${_qtdNoChecklist(lista, n)}' : n),
             selected: tem(n),
             showCheckmark: true,
             // Marcado: letra e ✓ brancos sobre o fundo escuro (antes ficava ilegível).
             labelStyle: tem(n) ? const TextStyle(color: Colors.white, fontWeight: FontWeight.w600) : null,
             checkmarkColor: Colors.white,
-            onSelected: (_) {
-              final i = lista.indexWhere((c) => c.nome.toLowerCase() == n.toLowerCase());
-              _editarComponente(i >= 0 ? i : null, i >= 0 ? null : n);
-            },
+            onSelected: (_) => _tocarPecaDoChecklist(n),
           ),
       ]),
     ];
   }
+
+  int _qtdNoChecklist(List<Componente> lista, String n) =>
+      lista.where((c) => c.nome.toLowerCase() == n.toLowerCase()).fold(0, (s, c) => s + c.quantidade);
 
   Widget _cartaoCampos(Item item) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Rotulo('Material'),

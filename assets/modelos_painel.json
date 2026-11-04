@@ -60,7 +60,9 @@
         "Bebedouro",
         "Persiana",
         "Estação de musculação",
-        "Banco de exercícios"
+        "Banco de exercícios",
+        "Ventilador",
+        "Ventilador de teto"
       ],
       "checklist_por_item": {
         "parede": [
@@ -81,7 +83,8 @@
           "luminária",
           "pendente",
           "sanca",
-          "moldura de gesso"
+          "moldura de gesso",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -162,7 +165,10 @@
         "Nicho",
         "Barra de apoio",
         "Exaustor",
-        "Enxoval"
+        "Enxoval",
+        "Nichos",
+        "Toalheiro térmico",
+        "Piso aquecido"
       ],
       "subitens_por_item": {
         "piso": [
@@ -269,7 +275,9 @@
         "Box",
         "Nicho",
         "Aquecedor",
-        "Exaustor"
+        "Exaustor",
+        "Armário",
+        "Nichos"
       ],
       "subitens_por_item": {
         "piso": [
@@ -376,7 +384,9 @@
         "Nicho",
         "Aquecedor",
         "Barra de apoio",
-        "Exaustor"
+        "Exaustor",
+        "Armário",
+        "Nichos"
       ],
       "subitens_por_item": {
         "piso": [
@@ -485,7 +495,10 @@
         "Nicho",
         "Barra de apoio",
         "Exaustor",
-        "Enxoval"
+        "Enxoval",
+        "Nichos",
+        "Toalheiro térmico",
+        "Piso aquecido"
       ],
       "subitens_por_item": {
         "piso": [
@@ -616,7 +629,12 @@
         "Espelheira",
         "Persiana",
         "Cortinas",
-        "Enxoval"
+        "Enxoval",
+        "Maleiro",
+        "Ilha de closet",
+        "Cabideiro",
+        "Ar-condicionado",
+        "Ventilador de teto"
       ],
       "checklist_por_item": {
         "parede": [
@@ -637,7 +655,8 @@
           "luminária",
           "pendente",
           "sanca",
-          "moldura de gesso"
+          "moldura de gesso",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -677,7 +696,8 @@
     "Copa": {
       "subitens": [
         "Pia e gabinete",
-        "Geladeira"
+        "Geladeira",
+        "Armário"
       ],
       "subitens_opcionais": [
         "Bebedouro",
@@ -715,7 +735,12 @@
         "Arandela",
         "Fita de LED",
         "Trilho de spots",
-        "Enxoval"
+        "Enxoval",
+        "Ilha",
+        "Nichos",
+        "Cristaleira",
+        "Bar",
+        "Ventilador de teto"
       ],
       "subitens_por_item": {
         "parede": [
@@ -775,7 +800,9 @@
           "plafon",
           "spot de embutir",
           "luminária",
-          "sanca"
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
         ],
         "porta": [
           "fechadura",
@@ -818,7 +845,8 @@
         "Espelho",
         "Tapete",
         "Puff",
-        "Espelheira"
+        "Espelheira",
+        "Painel ripado"
       ],
       "subitens": [],
       "checklist_por_item": {
@@ -838,7 +866,8 @@
           "luminária",
           "pendente",
           "sanca",
-          "moldura de gesso"
+          "moldura de gesso",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -969,7 +998,8 @@
         "Paneleiro",
         "Torre quente",
         "Balcão",
-        "Utensílios domésticos"
+        "Utensílios domésticos",
+        "Armário"
       ],
       "subitens_opcionais": [
         "Cooktop",
@@ -1003,7 +1033,12 @@
         "Arandela",
         "Fita de LED",
         "Trilho de spots",
-        "Enxoval"
+        "Enxoval",
+        "Ilha",
+        "Nichos",
+        "Cristaleira",
+        "Bar",
+        "Ventilador de teto"
       ],
       "subitens_por_item": {
         "parede": [
@@ -1063,7 +1098,9 @@
           "plafon",
           "spot de embutir",
           "luminária",
-          "sanca"
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
         ],
         "porta": [
           "fechadura",
@@ -1107,7 +1144,8 @@
         "Torre quente",
         "Balcão",
         "Utensílios domésticos",
-        "Tanque"
+        "Tanque",
+        "Armário"
       ],
       "subitens_opcionais": [
         "Cooktop",
@@ -1144,7 +1182,12 @@
         "Luminária",
         "Arandela",
         "Fita de LED",
-        "Trilho de spots"
+        "Trilho de spots",
+        "Ilha",
+        "Nichos",
+        "Cristaleira",
+        "Bar",
+        "Ventilador de teto"
       ],
       "subitens_por_item": {
         "parede": [
@@ -1204,7 +1247,9 @@
           "plafon",
           "spot de embutir",
           "luminária",
-          "sanca"
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
         ],
         "porta": [
           "fechadura",
@@ -1484,7 +1529,14 @@
         "Ventilador",
         "Frigobar",
         "Climatizador",
-        "Enxoval"
+        "Enxoval",
+        "Nichos",
+        "Painel ripado",
+        "Sapateira",
+        "Estante",
+        "Persiana motorizada",
+        "Piso aquecido",
+        "Som ambiente"
       ],
       "checklist_por_item": {
         "parede": [
@@ -1505,7 +1557,8 @@
           "pendente",
           "sanca",
           "moldura de gesso",
-          "cortineiro"
+          "cortineiro",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -1579,10 +1632,16 @@
         "Luminária",
         "Arandela",
         "Fita de LED",
-        "Trilho de spots"
+        "Trilho de spots",
+        "Ilha",
+        "Nichos",
+        "Cristaleira",
+        "Bar",
+        "Ventilador de teto"
       ],
       "subitens": [
-        "Pia e gabinete"
+        "Pia e gabinete",
+        "Armário"
       ],
       "subitens_por_item": {
         "parede": [
@@ -1642,7 +1701,9 @@
           "plafon",
           "spot de embutir",
           "luminária",
-          "sanca"
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
         ],
         "porta": [
           "fechadura",
@@ -1725,7 +1786,8 @@
           "luminária",
           "pendente",
           "sanca",
-          "moldura de gesso"
+          "moldura de gesso",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -1782,7 +1844,11 @@
         "Bebedouro",
         "Cafeteira",
         "Frigobar",
-        "Micro-ondas"
+        "Micro-ondas",
+        "Escrivaninha",
+        "Bancada de trabalho",
+        "Nichos",
+        "Persiana motorizada"
       ],
       "subitens": [
         "Mesa de escritório",
@@ -1810,7 +1876,8 @@
           "pendente",
           "sanca",
           "moldura de gesso",
-          "cortineiro"
+          "cortineiro",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -1960,7 +2027,9 @@
         "Balizador",
         "Espeto de jardim",
         "Caixa d'água",
-        "Calhas e rufos"
+        "Calhas e rufos",
+        "Câmeras",
+        "Central de automação"
       ],
       "subitens": [],
       "checklist_por_item": {
@@ -2052,7 +2121,9 @@
         "Arandela",
         "Fita de LED",
         "Trilho de spots",
-        "Extintor"
+        "Extintor",
+        "Câmeras",
+        "Central de automação"
       ],
       "checklist_por_item": {
         "parede": [
@@ -2143,7 +2214,8 @@
           "luminária",
           "pendente",
           "sanca",
-          "moldura de gesso"
+          "moldura de gesso",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -2195,7 +2267,10 @@
         "Sapateira",
         "Painel de TV",
         "Espelheira",
-        "Interfone"
+        "Interfone",
+        "Painel ripado",
+        "Fechadura digital",
+        "Vídeo porteiro"
       ],
       "subitens": [
         "Aparador",
@@ -2218,7 +2293,8 @@
           "luminária",
           "pendente",
           "sanca",
-          "moldura de gesso"
+          "moldura de gesso",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -2287,7 +2363,11 @@
         "Bebedouro",
         "Cafeteira",
         "Frigobar",
-        "Micro-ondas"
+        "Micro-ondas",
+        "Escrivaninha",
+        "Bancada de trabalho",
+        "Nichos",
+        "Persiana motorizada"
       ],
       "checklist_por_item": {
         "parede": [
@@ -2308,7 +2388,8 @@
           "pendente",
           "sanca",
           "moldura de gesso",
-          "cortineiro"
+          "cortineiro",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -2442,7 +2523,8 @@
         "Bidê",
         "Nicho",
         "Barra de apoio",
-        "Exaustor"
+        "Exaustor",
+        "Nichos"
       ],
       "subitens_por_item": {
         "piso": [
@@ -2530,7 +2612,8 @@
     "Lavanderia": {
       "subitens": [
         "Tanque",
-        "Máquina de lavar"
+        "Máquina de lavar",
+        "Armário"
       ],
       "subitens_opcionais": [
         "Armário aéreo",
@@ -2544,7 +2627,13 @@
         "Persiana",
         "Secadora",
         "Bancada",
-        "Enxoval"
+        "Enxoval",
+        "Armário de vassoura",
+        "Nicho de máquinas",
+        "Paneleiro",
+        "Exaustor",
+        "Ventilador de teto",
+        "Aquecimento solar"
       ],
       "subitens_por_item": {
         "parede": [
@@ -2639,7 +2728,8 @@
         "Arandela",
         "Fita de LED",
         "Trilho de spots",
-        "Quadro de energia"
+        "Quadro de energia",
+        "Ventilador de teto"
       ],
       "itens": [
         {
@@ -2753,7 +2843,8 @@
           "luminária",
           "pendente",
           "sanca",
-          "moldura de gesso"
+          "moldura de gesso",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -3058,7 +3149,8 @@
         "Cortinas",
         "TV",
         "Ventilador",
-        "Enxoval"
+        "Enxoval",
+        "Armário"
       ],
       "checklist_por_item": {
         "parede": [
@@ -3079,7 +3171,8 @@
           "pendente",
           "sanca",
           "moldura de gesso",
-          "cortineiro"
+          "cortineiro",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -3234,7 +3327,8 @@
         "Home theater",
         "Bebedouro",
         "Extintor",
-        "Interfone"
+        "Interfone",
+        "Ventilador de teto"
       ],
       "checklist_por_item": {
         "parede": [
@@ -3253,7 +3347,8 @@
           "luminária",
           "pendente",
           "sanca",
-          "moldura de gesso"
+          "moldura de gesso",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -3310,7 +3405,8 @@
         "Cooktop",
         "Painel de TV",
         "Ar-condicionado",
-        "Utensílios domésticos"
+        "Utensílios domésticos",
+        "Ventilador de teto"
       ],
       "checklist_por_item": {
         "parede": [
@@ -3329,7 +3425,8 @@
           "luminária",
           "pendente",
           "sanca",
-          "moldura de gesso"
+          "moldura de gesso",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -3394,7 +3491,9 @@
         "Ombrelone",
         "Puff",
         "Churrasqueira",
-        "Ar-condicionado"
+        "Ar-condicionado",
+        "Armário",
+        "Ventilador de teto"
       ],
       "checklist_por_item": {
         "parede": [
@@ -3471,7 +3570,8 @@
       ],
       "subitens": [
         "Pia e gabinete",
-        "Churrasqueira"
+        "Churrasqueira",
+        "Armário"
       ],
       "subitens_opcionais": [
         "Armário aéreo",
@@ -3503,7 +3603,16 @@
         "Luminária",
         "Arandela",
         "Fita de LED",
-        "Trilho de spots"
+        "Trilho de spots",
+        "Ilha",
+        "Nichos",
+        "Cristaleira",
+        "Bar",
+        "Ventilador de teto",
+        "Depurador",
+        "Exaustor",
+        "Ar-condicionado",
+        "Som ambiente"
       ],
       "subitens_por_item": {
         "parede": [
@@ -3559,7 +3668,9 @@
           "plafon",
           "spot de embutir",
           "luminária",
-          "sanca"
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
         ],
         "porta": [
           "fechadura",
@@ -3626,7 +3737,16 @@
         "Projetor",
         "Climatizador",
         "Utensílios domésticos",
-        "Lareira"
+        "Lareira",
+        "Buffet",
+        "Bar",
+        "Nichos",
+        "Painel ripado",
+        "Som ambiente",
+        "Persiana motorizada",
+        "Fechadura digital",
+        "Vídeo porteiro",
+        "Piso aquecido"
       ],
       "checklist_por_item": {
         "parede": [
@@ -3647,7 +3767,8 @@
           "pendente",
           "sanca",
           "moldura de gesso",
-          "cortineiro"
+          "cortineiro",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -3737,7 +3858,8 @@
           "luminária",
           "pendente",
           "sanca",
-          "moldura de gesso"
+          "moldura de gesso",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -3804,7 +3926,12 @@
         "Projetor",
         "Climatizador",
         "Painel de TV",
-        "Lareira"
+        "Lareira",
+        "Bar",
+        "Nichos",
+        "Painel ripado",
+        "Som ambiente",
+        "Persiana motorizada"
       ],
       "checklist_por_item": {
         "parede": [
@@ -3825,7 +3952,8 @@
           "pendente",
           "sanca",
           "moldura de gesso",
-          "cortineiro"
+          "cortineiro",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -3883,7 +4011,8 @@
         "Rack",
         "Estante",
         "Home theater",
-        "Extintor"
+        "Extintor",
+        "Ventilador de teto"
       ],
       "checklist_por_item": {
         "parede": [
@@ -3902,7 +4031,8 @@
           "luminária",
           "pendente",
           "sanca",
-          "moldura de gesso"
+          "moldura de gesso",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -3963,7 +4093,8 @@
         "Estante",
         "Home theater",
         "Persiana",
-        "Cortinas"
+        "Cortinas",
+        "Ventilador de teto"
       ],
       "checklist_por_item": {
         "parede": [
@@ -3982,7 +4113,8 @@
           "luminária",
           "pendente",
           "sanca",
-          "moldura de gesso"
+          "moldura de gesso",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -4051,7 +4183,15 @@
         "Ventilador",
         "Frigobar",
         "Climatizador",
-        "Enxoval"
+        "Enxoval",
+        "Nichos",
+        "Painel ripado",
+        "Sapateira",
+        "Estante",
+        "Persiana motorizada",
+        "Piso aquecido",
+        "Som ambiente",
+        "Closet"
       ],
       "checklist_por_item": {
         "parede": [
@@ -4072,7 +4212,8 @@
           "pendente",
           "sanca",
           "moldura de gesso",
-          "cortineiro"
+          "cortineiro",
+          "roda-teto"
         ],
         "piso": [
           "rodapé",
@@ -4120,7 +4261,8 @@
         "Poste de luz",
         "Balizador",
         "Espeto de jardim",
-        "Caixa d'água"
+        "Caixa d'água",
+        "Aquecimento solar"
       ],
       "itens": [
         {
@@ -4181,7 +4323,9 @@
         "Arandela",
         "Poste de luz",
         "Balizador",
-        "Espeto de jardim"
+        "Espeto de jardim",
+        "Armário",
+        "Ventilador de teto"
       ],
       "itens": [
         {
@@ -4274,7 +4418,9 @@
         "Ombrelone",
         "Puff",
         "Churrasqueira",
-        "Toldo"
+        "Toldo",
+        "Armário",
+        "Ventilador de teto"
       ],
       "checklist_por_item": {
         "parede": [
@@ -4531,7 +4677,8 @@
     "Área de serviço": {
       "subitens": [
         "Tanque",
-        "Máquina de lavar"
+        "Máquina de lavar",
+        "Armário"
       ],
       "subitens_opcionais": [
         "Armário aéreo",
@@ -4545,7 +4692,13 @@
         "Persiana",
         "Secadora",
         "Bancada",
-        "Enxoval"
+        "Enxoval",
+        "Armário de vassoura",
+        "Nicho de máquinas",
+        "Paneleiro",
+        "Exaustor",
+        "Ventilador de teto",
+        "Aquecimento solar"
       ],
       "subitens_por_item": {
         "parede": [
@@ -4638,7 +4791,12 @@
         "Caixa de inspeção",
         "Caixa d'água",
         "Calhas e rufos",
-        "Interfone externo"
+        "Interfone externo",
+        "Câmeras",
+        "Central de automação",
+        "Gerador",
+        "Fechadura digital",
+        "Vídeo porteiro"
       ],
       "itens": [
         {
@@ -4736,7 +4894,8 @@
       ],
       "subitens": [
         "Churrasqueira",
-        "Pia e gabinete"
+        "Pia e gabinete",
+        "Armário"
       ],
       "subitens_opcionais": [
         "Armário aéreo",
@@ -4769,7 +4928,16 @@
         "Arandela",
         "Fita de LED",
         "Trilho de spots",
-        "Sauna"
+        "Sauna",
+        "Ilha",
+        "Nichos",
+        "Cristaleira",
+        "Bar",
+        "Ventilador de teto",
+        "Depurador",
+        "Exaustor",
+        "Ar-condicionado",
+        "Som ambiente"
       ],
       "subitens_por_item": {
         "parede": [
@@ -4825,7 +4993,9 @@
           "plafon",
           "spot de embutir",
           "luminária",
-          "sanca"
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
         ],
         "porta": [
           "fechadura",

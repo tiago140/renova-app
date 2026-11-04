@@ -67,6 +67,10 @@ class Componente {
   /// Vários tipos na mesma peça, cada um com a sua quantidade (Tiago, 02/11/2026: "três
   /// porta-toalhas: um de barra, um de argola e um de gancho"). Vazio = um tipo só ([tipo]).
   final Map<String, int> porTipo;
+
+  /// Segunda característica da peça, junto do tipo (Tiago, 03/11/2026): amperagem ou padrão da
+  /// tomada ("20 A"), teclas do interruptor ("de duas teclas") — "duas tomadas duplas de 20 A".
+  final String variante;
   final String obs;
 
   /// Problemas particulares de parte das unidades (ver [ExcecaoComponente]).
@@ -85,6 +89,7 @@ class Componente {
     this.tipo = '',
     this.marca = '',
     this.porTipo = const {},
+    this.variante = '',
     this.obs = '',
     this.excecoes = const [],
   });
@@ -105,6 +110,7 @@ class Componente {
       for (final e in ((j['por_tipo'] as Map?) ?? const {}).entries)
         if ('${e.key}'.trim().isNotEmpty && ((e.value as num?)?.toInt() ?? 0) > 0) '${e.key}'.trim(): (e.value as num).toInt(),
     },
+    variante: '${j['variante'] ?? ''}'.trim(),
     obs: '${j['obs'] ?? ''}'.trim(),
     excecoes: [
       for (final e in (j['excecoes'] as List?) ?? const [])
@@ -136,6 +142,7 @@ class Componente {
           tipo: tipo,
           marca: marca,
           porTipo: porTipo,
+          variante: variante,
           obs: obs,
           excecoes: excecoes,
         );
@@ -155,6 +162,7 @@ class Componente {
       if (n.tipo.isNotEmpty) 'tipo': n.tipo,
       if (n.marca.isNotEmpty) 'marca': n.marca,
       if (n.porTipo.isNotEmpty) 'por_tipo': n.porTipo,
+      if (n.variante.isNotEmpty) 'variante': n.variante,
       if (n.obs.isNotEmpty) 'obs': n.obs,
       if (n.excecoes.isNotEmpty) 'excecoes': [for (final e in n.excecoes) e.paraJson()],
     };
@@ -173,6 +181,7 @@ class Componente {
     String? tipo,
     String? marca,
     Map<String, int>? porTipo,
+    String? variante,
     String? obs,
     List<ExcecaoComponente>? excecoes,
   }) {
@@ -190,12 +199,33 @@ class Componente {
       tipo: tipo ?? n.tipo,
       marca: marca ?? n.marca,
       porTipo: porTipo ?? n.porTipo,
+      variante: variante ?? n.variante,
       obs: obs ?? n.obs,
       excecoes: excecoes ?? n.excecoes,
     ).normalizado;
   }
 
-  String get chaveTipos => [for (final e in porTipo.entries) '${e.key}=${e.value}'].join(',');
+  String get chaveTipos => [for (final e in porTipo.entries) '${e.key}=${e.value}'].join(',') + (variante.isEmpty ? '' : '|$variante');
+
+  /// Igual em tudo a [outro], menos a quantidade: dá para somar numa linha só.
+  bool igualA(Componente outro) {
+    final a = normalizado, b = outro.normalizado;
+    return a.nome.toLowerCase() == b.nome.toLowerCase() &&
+        a.material == b.material &&
+        a.estado == b.estado &&
+        a.completude == b.completude &&
+        a.funcionamento == b.funcionamento &&
+        a.lampada == b.lampada &&
+        a.lampadas == b.lampadas &&
+        a.tipo == b.tipo &&
+        a.chaveTipos == b.chaveTipos &&
+        a.marca == b.marca &&
+        a.obs == b.obs &&
+        a.excecoes.isEmpty &&
+        b.excecoes.isEmpty &&
+        a.queimadas == 0 &&
+        b.queimadas == 0;
+  }
 
   bool get temDefeito =>
       excecoes.isNotEmpty ||
@@ -222,6 +252,7 @@ class Componente {
   String get resumo => [
     '$quantidade ${quantidade > 1 ? pluralizar(nome) : nome}',
     if (tipo.isNotEmpty) tipo,
+    if (variante.isNotEmpty) variante,
     if (porTipo.isNotEmpty) [for (final e in porTipo.entries) '${e.value} ${e.key}'].join(' + '),
     if (material.isNotEmpty) material,
     if (marca.isNotEmpty) marca,
@@ -357,12 +388,36 @@ String tipoConcordado(String tipo, String nome, int quantidade) {
 /// descrevem-se por material e conservação, e podem seguir o padrão da porta.
 const padraoDaPorta = 'no mesmo padrão da porta';
 
-bool ehEstruturaFixa(String nome) {
-  final n = nome.toLowerCase();
-  return ['batente', 'guarnição', 'guarnicao', 'alizar', 'marco'].any(n.startsWith);
+/// Peça que costuma seguir o padrão do item (Tiago, 03/11/2026): o batente segue a porta, o rodapé e a
+/// soleira seguem o piso, a moldura e a sanca seguem o teto. `null` = peça comum.
+String? padraoDoItem(String nome) {
+  final n = nome.toLowerCase().trim();
+  bool c(List<String> l) => l.any(n.startsWith);
+  if (c(['batente', 'guarnição', 'guarnicao', 'alizar', 'marco'])) return padraoDaPorta;
+  if (c(['rodapé', 'rodape', 'soleira', 'filete'])) return 'no mesmo padrão do piso';
+  if (c(['peitoril'])) return 'no mesmo padrão da soleira';
+  if (c(['moldura de gesso', 'moldura do teto', 'sanca', 'roda-teto', 'rodateto', 'cimalha', 'tabica'])) return 'no mesmo padrão do teto';
+  if (c(['rodabanca', 'frontão', 'frontao'])) return 'no mesmo padrão da bancada';
+  return null;
 }
 
+/// Estrutura fixa (batente, rodapé, soleira, moldura…): não "funciona" nem está "completa";
+/// descreve-se por material e conservação, e pode seguir o padrão do item.
+bool ehEstruturaFixa(String nome) => padraoDoItem(nome) != null;
+
 const materiaisEstrutura = ['madeira', 'MDF', 'metal', 'alumínio', 'PVC'];
+
+List<String> _materiaisDaEstrutura(String nome) {
+  final p = padraoDoItem(nome);
+  if (p == 'no mesmo padrão do piso' || p == 'no mesmo padrão da soleira') {
+    final n = nome.toLowerCase();
+    if (n.startsWith('rodap')) return ['madeira', 'MDF', 'poliestireno', 'PVC', 'porcelanato', 'cerâmica', 'granito', 'mármore'];
+    return ['granito', 'mármore', 'quartzo', 'porcelanato', 'madeira', 'alumínio'];
+  }
+  if (p == 'no mesmo padrão do teto') return ['gesso', 'drywall', 'poliestireno', 'madeira', 'PU'];
+  if (p == 'no mesmo padrão da bancada') return ['granito', 'mármore', 'quartzo', 'porcelanato', 'inox'];
+  return materiaisEstrutura;
+}
 
 /// O que cada peça pede na folha (Tiago, 02/11/2026: "cada item com a sua especificidade" —
 /// vidro tem tipo de vidro, não "plástico/louça"; vidro não "funciona" nem está "completo").
@@ -378,9 +433,15 @@ class PerfilPeca {
   final bool completo;
   final bool funciona;
 
+  /// Segunda característica (ver [Componente.variante]); vazia = não pergunta.
+  final String rotuloVariante;
+  final List<String> variantes;
+
   const PerfilPeca({
     this.rotuloTipo = 'Tipo',
     this.tipos = const [],
+    this.rotuloVariante = '',
+    this.variantes = const [],
     this.materiais,
     this.marcas = const [],
     this.completo = true,
@@ -464,10 +525,14 @@ const _perfis = <(List<String>, PerfilPeca)>[
       materiais: ['inox', 'alumínio', 'metal', 'cromado', 'madeira', 'plástico', 'latão'], marcas: [..._ferragens, 'Móveis e planejados'], funciona: false)),
   (['dobradiça', 'dobradica'], PerfilPeca(tipos: ['comum', 'com amortecedor', 'de pressão', 'invisível'], materiais: ['metal', 'inox', 'latão'], marcas: _ferragens)),
   (['corrediça', 'corredica'], PerfilPeca(tipos: ['telescópica', 'oculta', 'com amortecedor', 'comum'], materiais: ['metal', 'nylon'], marcas: _ferragens)),
-  (['tomada'], PerfilPeca(tipos: ['10 A', '20 A', 'dupla', 'tripla', 'com USB', 'de TV', 'de rede', 'de telefone'],
-      materiais: ['plástico'], marcas: _eletrica)),
-  (['interruptor'], PerfilPeca(tipos: ['simples', 'duplo', 'triplo', 'paralelo', 'com tomada', 'dimmer', 'touch', 'com campainha'],
-      materiais: ['plástico'], marcas: _eletrica)),
+  // Tomada e interruptor com duas características que se combinam (Tiago, 03/11/2026): "tomada dupla de 20 A",
+  // "interruptor paralelo de duas teclas".
+  (['tomada'], PerfilPeca(tipos: ['simples', 'dupla', 'tripla', 'com USB', 'de TV', 'de rede', 'de telefone', 'de piso'],
+      rotuloVariante: 'Padrão / amperagem', variantes: ['10 A', '20 A', 'no padrão antigo', 'universal'],
+      materiais: ['plástico', 'vidro', 'metal'], marcas: _eletrica)),
+  (['interruptor'], PerfilPeca(tipos: ['simples', 'paralelo', 'intermediário', 'dimmer', 'touch', 'com tomada', 'com campainha', 'com sensor de presença'],
+      rotuloVariante: 'Teclas', variantes: ['de uma tecla', 'de duas teclas', 'de três teclas', 'de quatro teclas'],
+      materiais: ['plástico', 'vidro', 'metal'], marcas: _eletrica)),
   (['porta-toalha', 'porta toalha', 'toalheiro'], PerfilPeca(tipos: ['de barra', 'de argola', 'de gancho', 'aquecido', 'de bancada'],
       materiais: _materiaisMetal, marcas: _metais, completo: true, funciona: false)),
   (['porta-papel', 'porta papel', 'papeleira'], PerfilPeca(tipos: ['de parede', 'com tampa', 'de rolo', 'de chão'],
@@ -553,6 +618,20 @@ PerfilPeca? _perfilNoItem(String n, String ficha, String item) {
       if (eh(['puxador'])) {
         return const PerfilPeca(tipos: ['tipo concha', 'tipo alça', 'fecho'], materiais: ['alumínio', 'plástico', 'inox'], marcas: ['Portas, janelas e vidros'], funciona: false);
       }
+    case 'portao':
+      if (eh(['motor', 'central', 'sensor', 'cremalheira'])) {
+        return const PerfilPeca(tipos: ['deslizante', 'basculante', 'pivotante', 'de enrolar', 'de garagem'], materiais: [],
+            marcas: ['Segurança e comunicação']);
+      }
+    case 'piscina' || 'banheira':
+      if (eh(['motor', 'bomba', 'motobomba', 'filtro', 'aquecedor'])) {
+        return const PerfilPeca(tipos: ['de filtragem', 'de hidromassagem', 'de calor'], materiais: [],
+            marcas: ['Piscinas e banheiras', 'Chuveiros e aquecedores']);
+      }
+    case 'sauna':
+      if (eh(['gerador', 'painel', 'termostato'])) {
+        return const PerfilPeca(tipos: ['elétrico', 'a vapor', 'a gás'], materiais: [], marcas: ['Piscinas e banheiras', 'Chuveiros e aquecedores']);
+      }
     case 'moveis':
       if (eh(['assento', 'encosto', 'braço', 'almofada', 'capa'])) {
         return const PerfilPeca(materiais: _materiaisEstofado, marcas: ['Colchões e estofados', 'Móveis e planejados'], completo: false, funciona: false);
@@ -591,11 +670,13 @@ PerfilPeca perfilDaPeca(String nome, {String ficha = '', String item = ''}) {
   return const PerfilPeca();
 }
 
-List<String> conservacoesPara(String nome) =>
-    ehEstruturaFixa(nome) ? [padraoDaPorta, ...conservacaoComponente] : conservacaoComponente;
+List<String> conservacoesPara(String nome) {
+  final p = padraoDoItem(nome);
+  return p == null ? conservacaoComponente : [p, ...conservacaoComponente];
+}
 
 List<String> materiaisDaPeca(String nome, {String ficha = '', String item = ''}) =>
-    ehEstruturaFixa(nome) ? materiaisEstrutura : (perfilDaPeca(nome, ficha: ficha, item: item).materiais ?? materiaisComponente);
+    ehEstruturaFixa(nome) ? _materiaisDaEstrutura(nome) : (perfilDaPeca(nome, ficha: ficha, item: item).materiais ?? materiaisComponente);
 
 /// Dreno, ralo e sifão: o que importa é se vaza ou entope.
 const funcionamentoEscoando = ['sem vazamento', 'vazando', 'entupido'];
@@ -889,6 +970,7 @@ String _fraseGrupo(List<Componente> g) {
   final antes = <String>[
     juntarLista([for (final x in g) g.length == 1 ? _qtdNome(x.quantidade, x.nome) : quantificar(x.quantidade, x.nome)]),
     if (c.tipo.isNotEmpty) tipoConcordado(c.tipo, nomeConcorda, total),
+    if (c.variante.isNotEmpty) textoVariante(c.variante),
     if (c.material.isNotEmpty) _material(c.material, nomeConcorda, total),
     if (c.marca.isNotEmpty) c.marca,
     if (c.completude == 'completo') q('completo'),
@@ -910,6 +992,13 @@ String _fraseGrupo(List<Componente> g) {
       ? ''
       : (c.quantidade == 1 ? ', ${concordarProblema(c.excecoes.first.problema, c.nome, 1)}' : ', sendo ${fraseExcecoes(c)}');
   return base + exc + (c.obs.isEmpty ? '' : ' (${c.obs})');
+}
+
+/// Variante na frase: número ganha "de" ("de 20 A"); o resto já vem pronto ("de duas teclas", "no padrão antigo").
+String textoVariante(String v) {
+  final t = v.trim();
+  if (RegExp(r'^\d').hasMatch(t)) return 'de $t';
+  return t;
 }
 
 /// "um de barra, um de argola e um de gancho"; "duas de 10 A e uma dupla".

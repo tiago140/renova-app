@@ -71,8 +71,9 @@ extension _ItemWidgets on _AmbienteItemPageState {
     );
     c.dispose();
     if (nome == null || nome.isEmpty) return;
+    final nomeFinal = nomeSemCaixaAlta(nome);
     // Nome novo na memória e gravado na fila (sem reler o ambiente do banco).
-    _atualizar(() => _guardarNaMemoria(_doFormulario().copyWith(nome: nome)));
+    _atualizar(() => _guardarNaMemoria(_doFormulario().copyWith(nome: nomeFinal)));
     await _salvar();
   }
 

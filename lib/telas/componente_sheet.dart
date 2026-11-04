@@ -10,7 +10,20 @@ class RespostaComponente {
   final Componente? componente;
   final bool excluir;
 
-  const RespostaComponente(this.componente, {this.excluir = false});
+  /// Salvar e já abrir uma cópia para lançar outra peça parecida (Tiago, 03/11/2026).
+  final bool duplicar;
+
+  const RespostaComponente(this.componente, {this.excluir = false, this.duplicar = false});
+}
+
+/// Onde fica a peça: toque rápido que vai para a observação ("cinco tomadas… (uma atrás da TV)").
+List<String> lugaresDaPeca(String nome) {
+  final n = nome.toLowerCase();
+  if (n.startsWith('tomada') || n.startsWith('interruptor') || n.startsWith('ponto')) {
+    return ['ao lado da cama', 'atrás da TV', 'na bancada', 'ao lado da porta', 'próxima à pia', 'atrás da geladeira', 'no rodapé'];
+  }
+  if (ehIluminacao(n)) return ['no centro', 'sobre a bancada', 'sobre a mesa', 'na sanca', 'na parede', 'sobre o espelho'];
+  return const [];
 }
 
 /// Janelinha rápida de um componente: o quê, quantos, material, os três
@@ -26,8 +39,17 @@ class ComponenteSheet extends StatefulWidget {
   final String fichaId;
   final String nomeItem;
 
+  /// [inicial] é só o ponto de partida de uma peça NOVA (cópia de "Duplicar" ou "outra separada").
+  final bool comoNovo;
+
   const ComponenteSheet(
-      {super.key, this.inicial, required this.sugestoes, this.nomeInicial, this.fichaId = '', this.nomeItem = ''});
+      {super.key,
+      this.inicial,
+      required this.sugestoes,
+      this.nomeInicial,
+      this.fichaId = '',
+      this.nomeItem = '',
+      this.comoNovo = false});
 
   @override
   State<ComponenteSheet> createState() => _ComponenteSheetState();
@@ -45,6 +67,7 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
   late int _queimadas = widget.inicial?.queimadas ?? 0;
   late String _tipo = widget.inicial?.tipo ?? '';
   late String _marca = widget.inicial?.marca ?? '';
+  late String _variante = widget.inicial?.variante ?? '';
   bool _todasMarcas = false;
 
   /// Vários tipos na mesma peça, cada um com o seu contador.
@@ -259,9 +282,27 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
     ],
   );
 
+  Componente _montar() => Componente(
+        nome: _nome,
+        quantidade: _qtd,
+        material: _material,
+        estado: _estado,
+        completude: ehEstruturaFixa(_nome) || !_perfil.completo ? '' : _completude,
+        funcionamento: ehEstruturaFixa(_nome) || _lampada == semLampada || !_perfil.funciona ? '' : _funcionamento,
+        lampada: ehIluminacao(_nome) ? _lampada : '',
+        lampadas: ehIluminacao(_nome) && _lampada != semLampada ? _lampadas : 0,
+        queimadas: ehIluminacao(_nome) && _lampada != semLampada ? _queimadas : 0,
+        tipo: _variosTipos ? (_porTipo.length == 1 ? _porTipo.keys.first : '') : _tipo,
+        porTipo: _variosTipos && _porTipo.length > 1 ? {..._porTipo} : const {},
+        marca: _marca,
+        variante: _perfil.variantes.isEmpty ? '' : _variante,
+        obs: _obs.text.trim(),
+        excecoes: _excecoes,
+      );
+
   @override
   Widget build(BuildContext context) {
-    final novo = widget.inicial == null;
+    final novo = widget.inicial == null || widget.comoNovo;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
@@ -295,7 +336,7 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                   ),
                 ],
               ),
-              if (novo || _nome.isEmpty) ...[
+              if ((novo && !widget.comoNovo) || _nome.isEmpty) ...[
                 const SizedBox(height: 8),
                 const Rotulo('O quê'),
                 Wrap(
@@ -359,6 +400,13 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                   ),
                 ),
                 const SizedBox(height: 6),
+              ],
+              // Segunda característica: amperagem da tomada, teclas do interruptor.
+              if (_perfil.variantes.isNotEmpty) ...[
+                Rotulo(_perfil.rotuloVariante),
+                _chips({..._perfil.variantes, if (_variante.isNotEmpty) _variante}.toList(), _variante,
+                    (v) => setState(() => _variante = v)),
+                const SizedBox(height: 14),
               ],
               if (_materiais.isNotEmpty) ...[
                 const Rotulo('Material'),
@@ -445,6 +493,19 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                   ),
                 ),
               const SizedBox(height: 12),
+              if (lugaresDaPeca(_nome).isNotEmpty) ...[
+                const Rotulo('Onde fica (opcional)'),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final l in lugaresDaPeca(_nome))
+                    ChoiceChip(
+                      label: Text(l),
+                      selected: _obs.text == l,
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() => _obs.text = _obs.text == l ? '' : l),
+                    ),
+                ]),
+                const SizedBox(height: 8),
+              ],
               TextField(
                 controller: _obs,
                 decoration: const InputDecoration(hintText: 'Observação (opcional): ex. faltando espelho'),
@@ -453,12 +514,19 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
               Row(
                 children: [
                   if (!novo)
-                    TextButton.icon(
+                    IconButton(
+                      tooltip: 'Excluir',
                       onPressed: () => Navigator.pop(context, const RespostaComponente(null, excluir: true)),
                       icon: Icon(Icons.delete_outline_rounded, color: CoresRenova.pendente),
-                      label: Text('Excluir', style: TextStyle(color: CoresRenova.pendente)),
                     ),
                   const Spacer(),
+                  // Lança outra peça parecida: salva esta e abre uma cópia para mudar só o que é diferente.
+                  if (_nome.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: () => Navigator.pop(context, RespostaComponente(_montar(), duplicar: true)),
+                      icon: const Icon(Icons.copy_rounded, size: 18),
+                      label: const Text('Duplicar'),
+                    ),
                   FilledButton.icon(
                     onPressed: _nome.isEmpty
                         ? null
@@ -479,6 +547,7 @@ class _ComponenteSheetState extends State<ComponenteSheet> {
                                 tipo: _variosTipos ? (_porTipo.length == 1 ? _porTipo.keys.first : '') : _tipo,
                                 porTipo: _variosTipos && _porTipo.length > 1 ? {..._porTipo} : const {},
                                 marca: _marca,
+                                variante: _perfil.variantes.isEmpty ? '' : _variante,
                                 obs: _obs.text.trim(),
                                 excecoes: _excecoes,
                               ),

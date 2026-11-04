@@ -19,6 +19,9 @@ class FichaCampos extends StatelessWidget {
   /// Nome do item aberto: filtra as opções (ventilador não vê geladeira).
   final String nomeItem;
 
+  /// Ambiente do item: a área revestida da cozinha não oferece "área do box".
+  final String nomeAmbiente;
+
   /// Sem cartão próprio (quando vai dentro de um bloco que abre e fecha).
   final bool embutido;
 
@@ -33,6 +36,7 @@ class FichaCampos extends StatelessWidget {
     required this.aoMudar,
     this.direitaTitulo,
     this.nomeItem = '',
+    this.nomeAmbiente = '',
     this.embutido = false,
     this.preferidas = const {},
   });
@@ -49,7 +53,7 @@ class FichaCampos extends StatelessWidget {
     } else {
       novo[id] = valor;
     }
-    aoMudar(novo);
+    aoMudar(limparAoTrocarAcabamento(novo, id));
   }
 
   @override
@@ -83,7 +87,7 @@ class FichaCampos extends StatelessWidget {
     switch (c.tipo) {
       case TipoCampo.escolha:
         final todas = ficha.opcoesPara(c, nomeItem,
-            aparelhoEscolhido: '${respostas['aparelho'] ?? ''}', respostas: respostas);
+            aparelhoEscolhido: '${respostas['aparelho'] ?? ''}', respostas: respostas, ambiente: nomeAmbiente);
         // A escolha mais usada nesta vistoria vem primeiro.
         final pref = preferidas[c.id];
         final ops = [
@@ -123,7 +127,7 @@ class FichaCampos extends StatelessWidget {
           runSpacing: 8,
           children: [
             for (final o in ficha.opcoesPara(c, nomeItem,
-                aparelhoEscolhido: '${respostas['aparelho'] ?? ''}', respostas: respostas))
+                aparelhoEscolhido: '${respostas['aparelho'] ?? ''}', respostas: respostas, ambiente: nomeAmbiente))
               _Chip(
                 rotulo: o.valor,
                 marcado: lista.contains(o.valor),

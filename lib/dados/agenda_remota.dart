@@ -69,6 +69,9 @@ class AgendaItem {
   /// Garantia da locação vinda do painel (fianca, titulo, credaluga, garantidora, caucao, fiador, sem).
   final String garantia;
 
+  /// Do próprio vistoriador (ou da equipe dele). false = vem da agenda geral do gestor: só consulta.
+  final bool minha;
+
   const AgendaItem({
     required this.id,
     required this.dia,
@@ -89,6 +92,7 @@ class AgendaItem {
     this.equipe,
     this.aceite = 'aceita',
     this.garantia = '',
+    this.minha = true,
   });
 
   /// Ainda não aceita: aparece em "Novas vistorias para aceitar" e não pode ser iniciada.
@@ -140,6 +144,7 @@ class AgendaItem {
     equipe: EquipeAgenda.deJson(j['equipe']),
     aceite: _txt(j['aceite']).toLowerCase() == 'pendente' ? 'pendente' : 'aceita',
     garantia: _txt(j['garantia']).toLowerCase(),
+    minha: j['minha'] != false,
   );
 
   Map<String, dynamic> toJson() => {
@@ -162,6 +167,7 @@ class AgendaItem {
     if (equipe != null) 'equipe': equipe!.toJson(),
     if (aceite != 'aceita') 'aceite': aceite,
     if (garantia.isNotEmpty) 'garantia': garantia,
+    if (!minha) 'minha': false,
   };
 }
 
@@ -204,6 +210,36 @@ class AgendaRemota {
 
   static String get _url => '${Sessao.url}/functions/v1/agenda-app';
 
+  /// O servidor disse que o usuário é gestor: o app oferece "Ver agenda geral" (Tiago, 03/11/2026).
+  static bool ehGestor = false;
+
+  /// Agenda geral (todas as vistorias do período, só para consulta): só gestor, sem cache.
+  static Future<List<AgendaItem>> buscarGeral({http.Client? cliente}) async {
+    final token = await Sessao.tokenValido();
+    if (token == null) throw const ErroAgenda('Sem conexão com o servidor.');
+    final c = cliente ?? http.Client();
+    try {
+      final resp = await c
+          .get(Uri.parse('$_url?geral=1'), headers: {'Authorization': 'Bearer $token', 'apikey': Sessao.chaveAnon})
+          .timeout(_timeout);
+      final corpo = utf8.decode(resp.bodyBytes);
+      if (resp.statusCode != 200) {
+        throw ErroAgenda(_erroDoServidor(corpo) ?? 'Não foi possível ler a agenda geral (erro ${resp.statusCode}).');
+      }
+      return lerAgenda(corpo);
+    } on TimeoutException {
+      throw const ErroAgenda('O servidor demorou para responder.');
+    } on SocketException {
+      throw const ErroAgenda('Sem internet.');
+    } on http.ClientException {
+      throw const ErroAgenda('Sem conexão com o servidor.');
+    } on FormatException {
+      throw const ErroAgenda('Resposta inesperada do servidor da agenda.');
+    } finally {
+      if (cliente == null) c.close();
+    }
+  }
+
   /// Baixa a agenda. Sem internet (ou servidor fora), devolve o cache com `doCache: true`.
   /// Lança [ErroAgenda] se não estiver logado, se a sessão expirou ou se não houver cache.
   static Future<ResultadoAgenda> buscar({http.Client? cliente}) async {
@@ -232,6 +268,7 @@ class AgendaRemota {
     }
 
     final corpo = utf8.decode(resp.bodyBytes);
+    if (resp.statusCode == 200) ehGestor = resp.headers['x-agenda-gestor'] == '1';
     if (resp.statusCode == 401) {
       throw ErroAgenda(_erroDoServidor(corpo) ?? 'Sessão expirada. Entre de novo com seu e-mail.', precisaLogin: true);
     }

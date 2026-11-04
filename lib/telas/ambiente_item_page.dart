@@ -21,6 +21,7 @@ import '../dominio/correcao.dart';
 import '../dominio/estrutura.dart';
 import '../dominio/fichas.dart';
 import '../dominio/modelos.dart';
+import '../dominio/nome_digitado.dart';
 import '../dominio/redator.dart';
 import '../dominio/reparos.dart';
 import '../dominio/resumo_ambiente.dart';

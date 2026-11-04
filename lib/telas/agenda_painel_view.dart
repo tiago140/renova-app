@@ -47,6 +47,25 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
   List<RespostaAceite> _respostas = const [];
   final Set<String> _respondendo = {};
 
+  /// Gestor vendo a agenda geral (Tiago, 03/11/2026): todas as vistorias do período; as dos
+  /// outros vistoriadores são só para consulta.
+  bool _geral = false;
+  List<AgendaItem> _itensGerais = const [];
+
+  Future<void> _trocarGeral(bool v) async {
+    setState(() => _geral = v);
+    if (!v) return;
+    setState(() => _carregando = true);
+    try {
+      final l = await AgendaRemota.buscarGeral();
+      if (mounted) setState(() => _itensGerais = l);
+    } on ErroAgenda catch (e) {
+      if (mounted) setState(() => _aviso = e.mensagem);
+    } finally {
+      if (mounted) setState(() => _carregando = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -161,6 +180,12 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
       await _lerRespostas();
       // O sistema manda: vistoria não começada segue a agenda; começada ganha aviso.
       await atualizarSobreposicao(widget.servicos.banco, agenda: r);
+      if (_geral && !r.doCache) {
+        try {
+          final l = await AgendaRemota.buscarGeral();
+          if (mounted) _itensGerais = l;
+        } on ErroAgenda catch (_) {}
+      }
       if (!mounted) return;
       final antes = _itens;
       setState(() {
@@ -299,8 +324,15 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
       );
     }
     final visiveis = _visiveis;
-    final pendentes = pendentesDeAceite(visiveis);
-    final grupos = agruparPorDia(somenteAceitas(visiveis));
+    final pendentes = _geral ? const <AgendaItem>[] : pendentesDeAceite(visiveis);
+    // Agenda geral: as minhas (com aceite e frustrada como sempre) + as dos outros, só para ver.
+    final gerais = [
+      ...somenteAceitas(visiveis),
+      for (final x in _itensGerais)
+        if (!visiveis.any((m) => m.id == x.id)) x,
+    ];
+    if (_geral) gerais.sort((x, y) => x.dataHora.compareTo(y.dataHora));
+    final grupos = agruparPorDia(_geral ? gerais : somenteAceitas(visiveis));
     return RefreshIndicator(
       onRefresh: _carregar,
       color: CoresRenova.laranja,
@@ -312,6 +344,24 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Selo(_aviso!, cor: CoresRenova.aviso, icone: Icons.cloud_off_rounded, quebra: true),
+            ),
+          if (AgendaRemota.ehGestor)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, icon: Icon(Icons.person_rounded), label: Text('Minha agenda')),
+                  ButtonSegment(value: true, icon: Icon(Icons.groups_rounded), label: Text('Agenda geral')),
+                ],
+                selected: {_geral},
+                onSelectionChanged: (v) => _trocarGeral(v.first),
+              ),
+            ),
+          if (_geral)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Selo('Agenda geral: as vistorias dos outros vistoriadores são só para consulta.',
+                  cor: CoresRenova.azul, icone: Icons.visibility_rounded, quebra: true),
             ),
           // Novas vistorias esperando o aceite do vistoriador (topo da lista).
           SecaoAceite(itens: pendentes, ocupados: _respondendo, aoAceitar: (a) => _responder(a, aceitar: true), aoRecusar: _recusar),
@@ -328,7 +378,54 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     );
   }
 
+  /// Vistoria de outro vistoriador na agenda geral: só para ver (sem iniciar, sem frustrada).
+  Widget _cartaoConsulta(AgendaItem a) {
+    final cor = a.tipo.cor;
+    return Cartao(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Selo(a.tipo.rotulo.toUpperCase(), cor: cor),
+          const SizedBox(width: 8),
+          Text(a.horario, style: TextStyle(fontWeight: FontWeight.w800, color: cor, fontSize: 16)),
+          const Spacer(),
+          Icon(Icons.visibility_rounded, size: 16, color: CoresRenova.apagado),
+        ]),
+        const SizedBox(height: 8),
+        if (a.codigo.isNotEmpty) ...[
+          SeloCodigo(a.codigo),
+          const SizedBox(height: 4),
+        ],
+        Text(a.endereco, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+        if (a.local.isNotEmpty) Text(a.local, style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
+        const SizedBox(height: 6),
+        Row(children: [
+          Icon(Icons.person_rounded, size: 16, color: CoresRenova.apagado),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Text(a.vistoriador.isEmpty ? 'Sem vistoriador' : a.vistoriador,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: a.vistoriador.isEmpty ? CoresRenova.pendente : null)),
+          ),
+          if (a.imobiliaria.isNotEmpty)
+            Flexible(
+              child: Text(a.imobiliaria,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
+            ),
+        ]),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => _mapa(a),
+            icon: const Icon(Icons.map_rounded, size: 18),
+            label: const Text('Mapa'),
+          ),
+        ),
+      ]),
+    );
+  }
+
   Widget _cartao(AgendaItem a) {
+    if (!a.minha) return _cartaoConsulta(a);
     final marca = _marca(a);
     if (marca != null) return _cartaoFrustrada(a, marca);
     final cor = a.tipo.cor;

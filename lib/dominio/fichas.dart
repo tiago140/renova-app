@@ -39,6 +39,10 @@ class Opcao {
   /// Ver [Ficha.opcoesPara].
   final List<String> itens;
 
+  /// Ambientes em que a opção aparece ("banheiro", "cozinha"). Vazio = em todos. Lista com
+  /// um nome que não existe ("-") esconde a opção em todos: fica só para dado antigo.
+  final List<String> ambientes;
+
   /// Nomes de item a que a opção NÃO serve ("funcionando" não serve à geladeira: lá é "gelando").
   final List<String> exceto;
 
@@ -57,6 +61,7 @@ class Opcao {
     this.dica,
     this.embutido,
     this.itens = const [],
+    this.ambientes = const [],
     this.exceto = const [],
     this.frase,
     this.escondeSe = const {},
@@ -74,6 +79,7 @@ class Opcao {
       dica: m['dica'] as String?,
       embutido: m['embutido'] as String?,
       itens: ((m['itens'] as List<dynamic>?) ?? const []).cast<String>(),
+      ambientes: ((m['ambientes'] as List<dynamic>?) ?? const []).cast<String>(),
       exceto: ((m['exceto'] as List<dynamic>?) ?? const []).cast<String>(),
       frase: m['frase'] as String?,
       escondeSe: lerRegras(m['esconde_se']),
@@ -85,6 +91,13 @@ class Opcao {
     if (itens.isEmpty) return true;
     final n = _chave(nomeItem);
     return itens.any((f) => RegExp('(^|[^a-z0-9])${RegExp.escape(_chave(f))}').hasMatch(n));
+  }
+
+  /// A opção vale no ambiente com este nome? (sem `ambientes` ou sem ambiente: vale)
+  bool valeNoAmbiente(String nomeAmbiente) {
+    if (ambientes.isEmpty || nomeAmbiente.trim().isEmpty) return true;
+    final n = _chave(nomeAmbiente);
+    return ambientes.any((f) => RegExp('(^|[^a-z0-9])${RegExp.escape(_chave(f))}').hasMatch(n));
   }
 
   /// A opção fica de fora para o item com este nome? (ver [exceto])
@@ -193,7 +206,8 @@ class Campo {
   final String? unidade;
   final String? unidadePlural;
   final String sufixo;
-  final Map<String, String> depende;
+  /// Só aparece quando a outra resposta casa (um valor, uma lista ou '*').
+  final Map<String, List<String>> depende;
 
   /// O campo some (da tela e da frase) quando outra resposta casa: o estado do material
   /// some quando a pintura tem estado — o item tem um estado só (Tiago, 02/11/2026).
@@ -276,7 +290,7 @@ class Campo {
     unidade: j['unidade'] as String?,
     unidadePlural: j['plural_unidade'] as String?,
     sufixo: (j['sufixo'] as String?) ?? '',
-    depende: ((j['depende'] as Map<String, dynamic>?) ?? const {}).cast<String, String>(),
+    depende: lerRegras(j['depende']),
     escondeSe: lerRegras(j['esconde_se']),
     omiteSe: ((j['omite_se'] as List<dynamic>?) ?? const []).cast<String>(),
     defeito: (j['defeito'] as bool?) ?? false,
@@ -377,7 +391,7 @@ class Ficha {
   bool visivel(Campo c, Map<String, Object?> respostas) {
     if (c.tipo == TipoCampo.cor && paletaDe(c, respostas) == null) return false;
     for (final e in c.depende.entries) {
-      if (!respostaCasa(respostas[e.key], [e.value])) return false;
+      if (!respostaCasa(respostas[e.key], e.value)) return false;
     }
     if (casaRegras(c.escondeSe, respostas)) return false;
     return true;
@@ -390,10 +404,10 @@ class Ficha {
   /// Com [respostas], tira também as opções cuja regra `esconde_se` casa
   /// ("novo" com defeito marcado; acabamento de tinta numa porta sem pintura).
   List<Opcao> opcoesPara(Campo c, String nomeItem,
-      {String aparelhoEscolhido = '', Map<String, Object?> respostas = const {}}) {
+      {String aparelhoEscolhido = '', Map<String, Object?> respostas = const {}, String ambiente = ''}) {
     List<Opcao> semEscondidas(List<Opcao> l) => [
       for (final o in l)
-        if (!casaRegras(o.escondeSe, respostas)) o,
+        if (!casaRegras(o.escondeSe, respostas) && o.valeNoAmbiente(ambiente)) o,
     ];
     // Com o aparelho já escolhido, as opções dos outros campos (funcionamento…) seguem ele.
     if (aparelhoEscolhido.trim().isNotEmpty && c.id != 'aparelho') {
@@ -523,6 +537,20 @@ class Fichas {
 
   /// Frase usando os sinônimos deste arquivo ("usado" → "em bom estado").
   String comporFrase(Ficha ficha, Map<String, Object?> respostas) => _compor(ficha, respostas, sinonimos);
+}
+
+/// Trocou o acabamento para verniz, laca, natural… (Tiago, 03/11/2026): a pintura e o tipo de tinta
+/// que estavam marcados deixam de valer e saem, senão escondem o estado do material.
+Map<String, Object?> limparAoTrocarAcabamento(Map<String, Object?> r, String mudou) {
+  final v = '${r[mudou] ?? ''}'.trim();
+  if (v.isEmpty) return r;
+  if (mudou == 'acabamento_base' && v != 'pintura') {
+    return {...r}..remove('pintura')..remove('acabamento')..remove('tinta')..remove('linha');
+  }
+  if (mudou == 'acabamento_madeira' && v != 'pintado' && !const ['sinteco', 'verniz', 'cera', 'óleo'].contains(v)) {
+    return {...r}..remove('pintura')..remove('tinta')..remove('linha')..remove('acabamento');
+  }
+  return r;
 }
 
 // ---------------------------------------------------------------- frase
