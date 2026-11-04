@@ -4727,6 +4727,24 @@
                 "sapateira",
                 "penteadeira",
                 "escrivaninha"
+              ],
+              "ambientes": [
+                "dormitório",
+                "suíte",
+                "closet",
+                "quarto",
+                "hall",
+                "corredor",
+                "escritório",
+                "home office",
+                "sala comercial",
+                "escadaria",
+                "garagem"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário"
               ]
             },
             {
@@ -4743,6 +4761,24 @@
                 "sapateira",
                 "penteadeira",
                 "escrivaninha"
+              ],
+              "ambientes": [
+                "dormitório",
+                "suíte",
+                "closet",
+                "quarto",
+                "hall",
+                "corredor",
+                "escritório",
+                "home office",
+                "sala comercial",
+                "escadaria",
+                "garagem"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário"
               ]
             },
             {
@@ -4762,6 +4798,20 @@
               ],
               "exceto": [
                 "nicho de máquinas"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa"
               ]
             },
             {
@@ -4781,6 +4831,20 @@
               ],
               "exceto": [
                 "nicho de máquinas"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa"
               ]
             },
             {
@@ -4800,6 +4864,20 @@
               ],
               "exceto": [
                 "nicho de máquinas"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa"
               ]
             },
             {
@@ -4820,6 +4898,13 @@
               ],
               "exceto": [
                 "nicho de máquinas"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "lavanderia",
+                "área de serviço"
               ]
             },
             {
@@ -4855,6 +4940,24 @@
                 "sapateira",
                 "penteadeira",
                 "escrivaninha"
+              ],
+              "ambientes": [
+                "dormitório",
+                "suíte",
+                "closet",
+                "quarto",
+                "hall",
+                "corredor",
+                "escritório",
+                "home office",
+                "sala comercial",
+                "escadaria",
+                "garagem"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário"
               ]
             },
             {
@@ -4871,6 +4974,24 @@
                 "sapateira",
                 "penteadeira",
                 "escrivaninha"
+              ],
+              "ambientes": [
+                "dormitório",
+                "suíte",
+                "closet",
+                "quarto",
+                "hall",
+                "corredor",
+                "escritório",
+                "home office",
+                "sala comercial",
+                "escadaria",
+                "garagem"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário"
               ]
             },
             {
@@ -4888,6 +5009,17 @@
               ],
               "exceto": [
                 "ilha de closet"
+              ],
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa"
               ]
             },
             {
@@ -4905,6 +5037,22 @@
               ],
               "exceto": [
                 "ilha de closet"
+              ],
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa",
+                "escritório",
+                "home office",
+                "loja",
+                "recepção",
+                "sala comercial"
               ]
             },
             {
@@ -4921,6 +5069,24 @@
                 "sapateira",
                 "penteadeira",
                 "escrivaninha"
+              ],
+              "ambientes": [
+                "dormitório",
+                "suíte",
+                "closet",
+                "quarto",
+                "hall",
+                "corredor",
+                "escritório",
+                "home office",
+                "sala comercial",
+                "escadaria",
+                "garagem"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário"
               ]
             },
             {
@@ -4938,6 +5104,17 @@
               ],
               "exceto": [
                 "ilha de closet"
+              ],
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa"
               ]
             },
             {
@@ -4955,6 +5132,17 @@
               ],
               "exceto": [
                 "ilha de closet"
+              ],
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa"
               ]
             },
             {
@@ -4972,6 +5160,17 @@
               ],
               "exceto": [
                 "ilha de closet"
+              ],
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa"
               ]
             },
             {
@@ -4989,6 +5188,17 @@
               ],
               "exceto": [
                 "ilha de closet"
+              ],
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa"
               ]
             },
             {
@@ -5006,6 +5216,18 @@
               ],
               "exceto": [
                 "ilha de closet"
+              ],
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa",
+                "sala"
               ]
             },
             {
@@ -5023,6 +5245,17 @@
               ],
               "exceto": [
                 "ilha de closet"
+              ],
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa"
               ]
             },
             {
@@ -5040,6 +5273,17 @@
               ],
               "exceto": [
                 "ilha de closet"
+              ],
+              "ambientes": [
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa"
               ]
             },
             {
@@ -5059,6 +5303,20 @@
               ],
               "exceto": [
                 "nicho de máquinas"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa"
               ]
             },
             {
@@ -5075,6 +5333,24 @@
                 "sapateira",
                 "penteadeira",
                 "escrivaninha"
+              ],
+              "ambientes": [
+                "dormitório",
+                "suíte",
+                "closet",
+                "quarto",
+                "hall",
+                "corredor",
+                "escritório",
+                "home office",
+                "sala comercial",
+                "escadaria",
+                "garagem"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário"
               ]
             },
             {
@@ -5091,6 +5367,24 @@
                 "sapateira",
                 "penteadeira",
                 "escrivaninha"
+              ],
+              "ambientes": [
+                "dormitório",
+                "suíte",
+                "closet",
+                "quarto",
+                "hall",
+                "corredor",
+                "escritório",
+                "home office",
+                "sala comercial",
+                "escadaria",
+                "garagem"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário"
               ]
             },
             {
@@ -5107,6 +5401,24 @@
                 "sapateira",
                 "penteadeira",
                 "escrivaninha"
+              ],
+              "ambientes": [
+                "dormitório",
+                "suíte",
+                "closet",
+                "quarto",
+                "hall",
+                "corredor",
+                "escritório",
+                "home office",
+                "sala comercial",
+                "escadaria",
+                "garagem"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário"
               ]
             },
             {
@@ -5126,6 +5438,13 @@
               ],
               "exceto": [
                 "nicho de máquinas"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "lavanderia",
+                "área de serviço"
               ]
             },
             {
@@ -5145,6 +5464,13 @@
               ],
               "exceto": [
                 "nicho de máquinas"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "lavanderia",
+                "área de serviço"
               ]
             },
             {
@@ -5164,6 +5490,13 @@
               ],
               "exceto": [
                 "nicho de máquinas"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "lavanderia",
+                "área de serviço"
               ]
             },
             {
@@ -5183,6 +5516,20 @@
               ],
               "exceto": [
                 "nicho de máquinas"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "cozinha",
+                "copa",
+                "gourmet",
+                "edícula",
+                "lavanderia",
+                "área de serviço",
+                "churrasqueira",
+                "refeitório",
+                "despensa"
               ]
             },
             {
@@ -5199,12 +5546,39 @@
                 "sapateira",
                 "penteadeira",
                 "escrivaninha"
+              ],
+              "ambientes": [
+                "dormitório",
+                "suíte",
+                "closet",
+                "quarto",
+                "hall",
+                "corredor",
+                "escritório",
+                "home office",
+                "sala comercial",
+                "escadaria",
+                "garagem"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário"
               ]
             },
             {
               "valor": "espelheira",
               "itens": [
                 "espelheira"
+              ],
+              "ambientes": [
+                "banheiro",
+                "lavabo",
+                "vestiário",
+                "closet",
+                "academia",
+                "hall",
+                "suíte"
               ]
             },
             {
@@ -5212,6 +5586,24 @@
               "itens": [
                 "cabideiro",
                 "closet"
+              ],
+              "ambientes": [
+                "dormitório",
+                "suíte",
+                "closet",
+                "quarto",
+                "hall",
+                "corredor",
+                "escritório",
+                "home office",
+                "sala comercial",
+                "escadaria",
+                "garagem"
+              ],
+              "fora_de": [
+                "banheiro",
+                "lavabo",
+                "vestiário"
               ]
             }
           ],
