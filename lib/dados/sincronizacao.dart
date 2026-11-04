@@ -21,6 +21,7 @@ import 'novidades_agenda.dart';
 import 'preferencias.dart';
 import 'preparo_video.dart';
 import 'rastreio.dart';
+import 'reenvio_painel.dart';
 import 'relatorio_erros.dart';
 import 'revisao_padrao.dart';
 import 'retorno_camera.dart' show Aparelho;
@@ -314,6 +315,9 @@ class MotorEnvio {
   final _versaoConferida = <String, int>{};
 
   MotorEnvio({required this.banco, required this.fila, required this.servidor, this.aoMudar});
+
+  /// Pedido de reenvio do painel: confere a vistoria de novo na próxima varredura.
+  void esquecerConferencia(String vistoriaId) => _versaoConferida.remove(vistoriaId);
 
   /// Quanto falta da pausa de rede (nulo = sem pausa). Para os testes.
   @visibleForTesting
@@ -778,6 +782,9 @@ class Sincronizacao with WidgetsBindingObserver {
         final wifi = await redeSemLimite();
         // "Só Wi-Fi": com o Wi-Fi confirmado agora, as fotos sobem já (sem esperar o segundo plano).
         await motor.processar(incluirArquivos: !soWifi || wifi == true, paralelos: enviosSimultaneos(wifi: wifi));
+        // "Reenviar agora" do painel: pergunta no máximo a cada minuto; o que entrou na fila sobe na próxima rodada.
+        if (await ReenvioPainel.conferir(motor, forcar: forcarFila)) _deNovo = true;
+        await ReenvioPainel.concluir(motor);
       }
     } catch (e, pilha) {
       if (!erroDeRede(e)) RelatorioErros.instancia.registrar(e, pilha, origem: 'nuvem');
@@ -1158,6 +1165,7 @@ Future<void> processarEmSegundoPlano({bool soWifiAoAgendar = false, bool urgente
       servidor: ServidorNuvem(cliente: cliente, url: Sessao.url, chaveAnon: Sessao.chaveAnon, token: tokenSalvoNoAparelho),
     );
     await motor.enfileirarTudo();
+    await ReenvioPainel.conferir(motor, forcar: true); // "Reenviar agora" pedido no painel
     final soWifi = Preferencias.instancia.lerBool(chaveSoWifi);
     // Tarefa agendada "com qualquer rede" mas o vistoriador mudou para só Wi-Fi: só os dados.
     final arquivos = !soWifi || soWifiAoAgendar;
@@ -1166,6 +1174,7 @@ Future<void> processarEmSegundoPlano({bool soWifiAoAgendar = false, bool urgente
         incluirArquivos: arquivos,
         paralelos: enviosSimultaneos());
     if (!comLogin) return; // espera o app ser aberto (login renovado)
+    await ReenvioPainel.concluir(motor);
     final falta = await fila.proximaEspera(DateTime.now(), tipos: arquivos ? null : {TipoFila.dados});
     if (falta != null) {
       await Workmanager().registerOneOffTask(
