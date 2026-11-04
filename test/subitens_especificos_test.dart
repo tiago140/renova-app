@@ -106,4 +106,20 @@ void main() {
     expect(fichas.comporFrase(fichas.fichaPara('Teto'), {'material': 'laje', 'superficie': 'textura', 'pintura': 'em bom estado'}),
         startsWith('Laje com textura e pintura em bom estado'));
   });
+
+  test('marca do item vem logo depois do tipo, antes das peças (Tiago, 03/11/2026)', () {
+    for (final id in ['moveis', 'planejado', 'vaso', 'box', 'luminaria', 'cortina_persiana', 'lareira', 'acessorios_banheiro', 'seguranca', 'brinquedos']) {
+      final f = fichas.fichas[id]!;
+      final ids = f.campos.map((c) => c.id).toList();
+      expect(ids, contains('marca'), reason: id);
+      expect(ids.indexOf('marca'), lessThanOrEqualTo(2), reason: '$id: $ids');
+      if (ids.contains('componentes')) expect(ids.indexOf('componentes'), greaterThan(ids.indexOf('estado')), reason: '$id: $ids');
+    }
+    final a = fichas.fichaPara('Aparador');
+    expect(fichas.comporFrase(a, {'aparelho': 'aparador', 'marca': 'Tok&Stok', 'material': ['MDF'], 'estado': 'em bom estado'}),
+        startsWith('Aparador Tok&Stok em MDF'));
+    final p = fichas.fichaPara('Armário aéreo');
+    expect(fichas.comporFrase(p, {'tipo': 'armário aéreo', 'construcao': 'planejado', 'marca': 'Todeschini', 'material': 'MDF'}),
+        startsWith('Armário aéreo planejado Todeschini de MDF'));
+  });
 }

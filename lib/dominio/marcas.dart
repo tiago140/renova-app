@@ -40,6 +40,7 @@ const categoriasDaFicha = <String, List<String>>{
   'utensilios': ['Utensílios e louças de mesa', 'Eletroportáteis e cozinha'],
   'enxoval': ['Cama, mesa e banho'],
   'cortina_persiana': ['Cortinas e persianas'],
+  'seguranca': ['Segurança e comunicação'],
   'piso': ['Pisos e revestimentos'],
   'teto': ['Tintas e vernizes'],
   'piscina': ['Piscinas e banheiras', 'Tubos e conexões'],

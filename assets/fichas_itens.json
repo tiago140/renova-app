@@ -3577,6 +3577,14 @@
           "concorda": true
         },
         {
+          "id": "marca",
+          "rotulo": "Marca",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": " ",
+          "ajuda": "Marca do item inteiro (só a que está visível na etiqueta ou no produto). Marca de peça (puxador, cuba) vai na peça."
+        },
+        {
           "id": "material",
           "rotulo": "Material",
           "tipo": "escolha",
@@ -3908,6 +3916,7 @@
       "ordem_frase": [
         "tipo",
         "construcao",
+        "marca",
         "material",
         "padrao_madeira",
         "cor",
@@ -4532,6 +4541,14 @@
           "outro": true
         },
         {
+          "id": "marca",
+          "rotulo": "Marca",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": " ",
+          "ajuda": "Marca do item inteiro (só a que está visível na etiqueta ou no produto). Marca de peça (puxador, cuba) vai na peça."
+        },
+        {
           "id": "abertura",
           "rotulo": "Abertura",
           "tipo": "escolha",
@@ -4756,6 +4773,7 @@
       "ordem_frase": [
         "abertura",
         "altura",
+        "marca",
         "material",
         "estado",
         "vidro",
@@ -4813,6 +4831,14 @@
           ],
           "frase": "{v}",
           "sep": " "
+        },
+        {
+          "id": "marca",
+          "rotulo": "Marca",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": " ",
+          "ajuda": "Marca do item inteiro (só a que está visível na etiqueta ou no produto). Marca de peça (puxador, cuba) vai na peça."
         },
         {
           "id": "material",
@@ -5054,6 +5080,7 @@
       "ordem_frase": [
         "material",
         "tipo",
+        "marca",
         "cor",
         "estado",
         "assento",
@@ -5381,6 +5408,14 @@
           "outro": true
         },
         {
+          "id": "marca",
+          "rotulo": "Marca",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": " ",
+          "ajuda": "Marca do item inteiro (só a que está visível na etiqueta ou no produto). Marca de peça (puxador, cuba) vai na peça."
+        },
+        {
           "id": "material",
           "rotulo": "Material",
           "tipo": "escolha",
@@ -5505,6 +5540,7 @@
       ],
       "ordem_frase": [
         "itens",
+        "marca",
         "material",
         "estado",
         "defeitos",
@@ -7793,6 +7829,14 @@
           "ajuda": "O tipo do móvel abre as peças próprias dele (sofá: almofadas, braços; cama: cabeceira, estrado)"
         },
         {
+          "id": "marca",
+          "rotulo": "Marca",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": " ",
+          "ajuda": "Marca do item inteiro (só a que está visível na etiqueta ou no produto). Marca de peça (puxador, cuba) vai na peça."
+        },
+        {
           "id": "pecas",
           "rotulo": "Peças",
           "tipo": "contagem",
@@ -7868,6 +7912,180 @@
           "sep": " ",
           "outro": true,
           "legado": true
+        },
+        {
+          "id": "material",
+          "rotulo": "Material",
+          "tipo": "multi",
+          "opcoes": [
+            "madeira",
+            "MDF",
+            "metal",
+            "vidro",
+            "tecido",
+            "couro",
+            "couro sintético",
+            "rattan",
+            "plástico",
+            "mármore",
+            "MDP",
+            "laca",
+            "fórmica",
+            "veludo",
+            "linho",
+            "suede",
+            "chenille",
+            "ferro",
+            "alumínio",
+            "fibra sintética",
+            "vime"
+          ],
+          "frase": "em {v}",
+          "sep": " ",
+          "outro": true
+        },
+        {
+          "id": "cor",
+          "rotulo": "Cor",
+          "tipo": "cor",
+          "paleta": "madeira",
+          "paleta_se": [
+            {
+              "se": {
+                "material": "metal"
+              },
+              "paleta": "metais"
+            },
+            {
+              "se": {
+                "material": [
+                  "vidro",
+                  "tecido",
+                  "couro",
+                  "couro sintético",
+                  "plástico"
+                ]
+              },
+              "paleta": "simples"
+            },
+            {
+              "se": {
+                "material": "mármore"
+              },
+              "paleta": "piso"
+            }
+          ],
+          "frase": "na cor {v}",
+          "sep": " "
+        },
+        {
+          "id": "estado",
+          "rotulo": "Estado de conservação",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "novo",
+              "esconde_se": {
+                "defeitos": [
+                  "*"
+                ]
+              }
+            },
+            "em bom estado",
+            "com desgastes",
+            "danificado"
+          ],
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true
+        },
+        {
+          "id": "higiene",
+          "rotulo": "Higienização",
+          "tipo": "escolha",
+          "opcoes": [
+            "higienizado",
+            "com sujeira",
+            "precisando de higienização"
+          ],
+          "frase": "{v}",
+          "sep": ", ",
+          "concorda": true
+        },
+        {
+          "id": "defeitos",
+          "rotulo": "Defeitos",
+          "tipo": "multi",
+          "opcoes": [
+            "rasgos no tecido",
+            "manchas",
+            "riscos",
+            "pés soltos",
+            "bambo",
+            "mofo",
+            "descascamento",
+            "espuma deformada",
+            "molas quebradas",
+            "pelos de animais"
+          ],
+          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
+          "sep": ", ",
+          "outro": true,
+          "defeito": true,
+          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
+          "embute": [
+            "defeitos_quanto",
+            "defeitos_local"
+          ]
+        },
+        {
+          "id": "defeitos_quanto",
+          "rotulo": "Quanto tem do defeito",
+          "tipo": "escolha",
+          "opcoes": [
+            {
+              "valor": "pontual",
+              "embutido": "em pontos isolados"
+            },
+            {
+              "valor": "alguns pontos",
+              "embutido": "em alguns pontos"
+            },
+            {
+              "valor": "generalizado",
+              "embutido": "em toda a extensão"
+            }
+          ],
+          "depende": {
+            "defeitos": "*"
+          },
+          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
+        },
+        {
+          "id": "defeitos_local",
+          "rotulo": "Onde fica o defeito",
+          "tipo": "multi",
+          "opcoes": [
+            "próximo à janela",
+            "próximo à porta",
+            "atrás da porta",
+            "próximo ao rodapé",
+            "próximo ao teto",
+            "próximo à tomada",
+            "próximo ao interruptor",
+            "na parede da esquerda",
+            "na parede da direita",
+            "na parede do fundo",
+            "na parede da frente",
+            "nos cantos",
+            "no centro",
+            "na parte de baixo",
+            "na parte de cima"
+          ],
+          "outro": true,
+          "depende": {
+            "defeitos": "*"
+          }
         },
         {
           "id": "componentes",
@@ -8120,180 +8338,6 @@
           "outro": true
         },
         {
-          "id": "material",
-          "rotulo": "Material",
-          "tipo": "multi",
-          "opcoes": [
-            "madeira",
-            "MDF",
-            "metal",
-            "vidro",
-            "tecido",
-            "couro",
-            "couro sintético",
-            "rattan",
-            "plástico",
-            "mármore",
-            "MDP",
-            "laca",
-            "fórmica",
-            "veludo",
-            "linho",
-            "suede",
-            "chenille",
-            "ferro",
-            "alumínio",
-            "fibra sintética",
-            "vime"
-          ],
-          "frase": "em {v}",
-          "sep": " ",
-          "outro": true
-        },
-        {
-          "id": "cor",
-          "rotulo": "Cor",
-          "tipo": "cor",
-          "paleta": "madeira",
-          "paleta_se": [
-            {
-              "se": {
-                "material": "metal"
-              },
-              "paleta": "metais"
-            },
-            {
-              "se": {
-                "material": [
-                  "vidro",
-                  "tecido",
-                  "couro",
-                  "couro sintético",
-                  "plástico"
-                ]
-              },
-              "paleta": "simples"
-            },
-            {
-              "se": {
-                "material": "mármore"
-              },
-              "paleta": "piso"
-            }
-          ],
-          "frase": "na cor {v}",
-          "sep": " "
-        },
-        {
-          "id": "estado",
-          "rotulo": "Estado de conservação",
-          "tipo": "escolha",
-          "opcoes": [
-            {
-              "valor": "novo",
-              "esconde_se": {
-                "defeitos": [
-                  "*"
-                ]
-              }
-            },
-            "em bom estado",
-            "com desgastes",
-            "danificado"
-          ],
-          "frase": "{v}",
-          "sep": ", ",
-          "concorda": true
-        },
-        {
-          "id": "higiene",
-          "rotulo": "Higienização",
-          "tipo": "escolha",
-          "opcoes": [
-            "higienizado",
-            "com sujeira",
-            "precisando de higienização"
-          ],
-          "frase": "{v}",
-          "sep": ", ",
-          "concorda": true
-        },
-        {
-          "id": "defeitos",
-          "rotulo": "Defeitos",
-          "tipo": "multi",
-          "opcoes": [
-            "rasgos no tecido",
-            "manchas",
-            "riscos",
-            "pés soltos",
-            "bambo",
-            "mofo",
-            "descascamento",
-            "espuma deformada",
-            "molas quebradas",
-            "pelos de animais"
-          ],
-          "frase": "com {v} {defeitos_quanto}{,defeitos_local}",
-          "sep": ", ",
-          "outro": true,
-          "defeito": true,
-          "ajuda": "Marque tudo o que viu; logo abaixo diga quanto tem e onde fica",
-          "embute": [
-            "defeitos_quanto",
-            "defeitos_local"
-          ]
-        },
-        {
-          "id": "defeitos_quanto",
-          "rotulo": "Quanto tem do defeito",
-          "tipo": "escolha",
-          "opcoes": [
-            {
-              "valor": "pontual",
-              "embutido": "em pontos isolados"
-            },
-            {
-              "valor": "alguns pontos",
-              "embutido": "em alguns pontos"
-            },
-            {
-              "valor": "generalizado",
-              "embutido": "em toda a extensão"
-            }
-          ],
-          "depende": {
-            "defeitos": "*"
-          },
-          "ajuda": "Pontual = um ou dois · Alguns pontos = espalhado · Generalizado = no item todo"
-        },
-        {
-          "id": "defeitos_local",
-          "rotulo": "Onde fica o defeito",
-          "tipo": "multi",
-          "opcoes": [
-            "próximo à janela",
-            "próximo à porta",
-            "atrás da porta",
-            "próximo ao rodapé",
-            "próximo ao teto",
-            "próximo à tomada",
-            "próximo ao interruptor",
-            "na parede da esquerda",
-            "na parede da direita",
-            "na parede do fundo",
-            "na parede da frente",
-            "nos cantos",
-            "no centro",
-            "na parte de baixo",
-            "na parte de cima"
-          ],
-          "outro": true,
-          "depende": {
-            "defeitos": "*"
-          }
-        },
-        {
           "id": "observacao",
           "rotulo": "Observação / localização",
           "tipo": "texto",
@@ -8304,6 +8348,7 @@
       ],
       "ordem_frase": [
         "aparelho",
+        "marca",
         "pecas",
         "material",
         "cor",
@@ -8986,6 +9031,14 @@
           "outro": true
         },
         {
+          "id": "marca",
+          "rotulo": "Marca",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": " ",
+          "ajuda": "Marca do item inteiro (só a que está visível na etiqueta ou no produto). Marca de peça (puxador, cuba) vai na peça."
+        },
+        {
           "id": "lampadas",
           "rotulo": "Lâmpadas",
           "tipo": "contagem",
@@ -9150,6 +9203,7 @@
       ],
       "ordem_frase": [
         "luminarias",
+        "marca",
         "lampadas",
         "estado",
         "funcionamento",
@@ -9237,6 +9291,14 @@
           "frase": "{v}",
           "sep": " ",
           "outro": true
+        },
+        {
+          "id": "marca",
+          "rotulo": "Marca",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": " ",
+          "ajuda": "Marca do item inteiro (só a que está visível na etiqueta ou no produto). Marca de peça (puxador, cuba) vai na peça."
         },
         {
           "id": "material",
@@ -9413,6 +9475,7 @@
       ],
       "ordem_frase": [
         "tipo",
+        "marca",
         "material",
         "cor",
         "acionamento",
@@ -11319,6 +11382,7 @@
       ],
       "ordem_frase": [
         "tipo",
+        "marca",
         "material",
         "estado",
         "funcionamento",
@@ -11350,6 +11414,14 @@
             "elétrica",
             "ecológica (etanol)"
           ]
+        },
+        {
+          "id": "marca",
+          "rotulo": "Marca",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": " ",
+          "ajuda": "Marca do item inteiro (só a que está visível na etiqueta ou no produto). Marca de peça (puxador, cuba) vai na peça."
         },
         {
           "id": "material",
@@ -12470,6 +12542,14 @@
           "outro": true
         },
         {
+          "id": "marca",
+          "rotulo": "Marca",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": " ",
+          "ajuda": "Marca do item inteiro (só a que está visível na etiqueta ou no produto). Marca de peça (puxador, cuba) vai na peça."
+        },
+        {
           "id": "material",
           "rotulo": "Material",
           "tipo": "multi",
@@ -12514,52 +12594,6 @@
           "frase": "{v}",
           "sep": ", ",
           "concorda": true
-        },
-        {
-          "id": "componentes",
-          "rotulo": "Peças",
-          "tipo": "contagem",
-          "opcoes": [
-            {
-              "valor": "assento"
-            },
-            {
-              "valor": "corrente"
-            },
-            {
-              "valor": "corda"
-            },
-            {
-              "valor": "escada"
-            },
-            {
-              "valor": "rampa"
-            },
-            {
-              "valor": "corrimão"
-            },
-            {
-              "valor": "base"
-            },
-            {
-              "valor": "parafuso"
-            },
-            {
-              "valor": "pegador"
-            },
-            {
-              "valor": "estofado"
-            },
-            {
-              "valor": "cabo de aço"
-            },
-            {
-              "valor": "anilha"
-            }
-          ],
-          "frase": "{v}",
-          "sep": " ",
-          "outro": true
         },
         {
           "id": "defeitos",
@@ -12634,6 +12668,52 @@
           }
         },
         {
+          "id": "componentes",
+          "rotulo": "Peças",
+          "tipo": "contagem",
+          "opcoes": [
+            {
+              "valor": "assento"
+            },
+            {
+              "valor": "corrente"
+            },
+            {
+              "valor": "corda"
+            },
+            {
+              "valor": "escada"
+            },
+            {
+              "valor": "rampa"
+            },
+            {
+              "valor": "corrimão"
+            },
+            {
+              "valor": "base"
+            },
+            {
+              "valor": "parafuso"
+            },
+            {
+              "valor": "pegador"
+            },
+            {
+              "valor": "estofado"
+            },
+            {
+              "valor": "cabo de aço"
+            },
+            {
+              "valor": "anilha"
+            }
+          ],
+          "frase": "{v}",
+          "sep": " ",
+          "outro": true
+        },
+        {
           "id": "observacao",
           "rotulo": "Observação / localização",
           "tipo": "texto",
@@ -12644,6 +12724,7 @@
       ],
       "ordem_frase": [
         "tipo",
+        "marca",
         "material",
         "cor",
         "estado",
@@ -12943,6 +13024,14 @@
           "outro": true
         },
         {
+          "id": "marca",
+          "rotulo": "Marca",
+          "tipo": "texto",
+          "frase": "{v}",
+          "sep": " ",
+          "ajuda": "Marca do item inteiro (só a que está visível na etiqueta ou no produto). Marca de peça (puxador, cuba) vai na peça."
+        },
+        {
           "id": "validade",
           "rotulo": "Validade / recarga",
           "tipo": "texto",
@@ -13067,6 +13156,7 @@
       ],
       "ordem_frase": [
         "tipo",
+        "marca",
         "validade",
         "estado",
         "funcionamento",
