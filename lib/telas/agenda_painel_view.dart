@@ -9,6 +9,7 @@ import '../dados/equipe_vistoria.dart';
 import '../dados/novidades_agenda.dart';
 import '../dados/painel_remoto.dart';
 import '../dados/sessao.dart';
+import '../dados/sincronizacao.dart';
 import '../dados/sobreposicao_agenda.dart';
 import '../dados/visita_frustrada.dart';
 import '../dominio/modelos.dart';
@@ -162,6 +163,18 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     if (mounted) setState(() => _novos = n);
   }
 
+  /// Saídas e revistorias minhas de hoje e amanhã: a vistoria de origem que o servidor achou (mesmo código do imóvel
+  /// na imobiliária ou mesmo endereço) já vem para o celular, para a saída se montar sozinha, mesmo sem internet.
+  void _preBaixarEntradas(List<AgendaItem> itens) {
+    final hoje = DateTime.now();
+    final limite = DateTime(hoje.year, hoje.month, hoje.day).add(const Duration(days: 2));
+    for (final a in itens) {
+      final o = a.origem;
+      if (o == null || !a.minha || a.dia.isAfter(limite)) continue;
+      unawaited(Sincronizacao.instancia.preBaixarOrigem(o.id));
+    }
+  }
+
   Future<void> _carregar() async {
     unawaited(_lerNovos());
     if (!Sessao.logado) {
@@ -194,6 +207,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
         _precisaLogin = false;
       });
       _avisarAceitesRecusados([...antes, ...r.itens]);
+      _preBaixarEntradas(r.itens);
     } on ErroAgenda catch (e) {
       if (!mounted) return;
       setState(() {

@@ -976,6 +976,23 @@ class Sincronizacao with WidgetsBindingObserver {
     }
   }
 
+  /// Entradas já pré-baixadas nesta abertura do app (não baixa de novo a cada atualização da agenda).
+  static final Set<String> _preBaixadas = {};
+
+  /// Saída agendada com a entrada achada no servidor (Tiago 05/11/2026): baixa a entrada antes de o vistoriador
+  /// chegar no imóvel, para montar a saída mesmo sem internet. Silencioso: falhou, tenta na próxima atualização.
+  Future<void> preBaixarOrigem(String idRemoto) async {
+    if (idRemoto.isEmpty || !_preBaixadas.add(idRemoto)) return;
+    try {
+      final b = await _bancoPronto;
+      final local = await b.db.query('vistoria', columns: ['id'], where: 'id = ?', whereArgs: [idRemoto], limit: 1);
+      if (local.isNotEmpty) return;
+      await baixarVistoria(idRemoto);
+    } catch (_) {
+      _preBaixadas.remove(idRemoto);
+    }
+  }
+
   /// Baixa a vistoria [idRemoto] (dados; as fotos vêm quando forem abertas) e
   /// devolve o id dela neste celular. Se ela foi feita neste celular, só devolve o id.
   Future<String> baixarVistoria(String idRemoto) async {

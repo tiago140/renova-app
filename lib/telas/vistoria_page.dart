@@ -95,6 +95,9 @@ class _VistoriaPageState extends State<VistoriaPage> {
   bool get _saida => _vistoria?.tipo == TipoVistoria.saida || _vistoria?.tipo == TipoVistoria.revistoria;
   bool _abaGeral = false;
   bool _jaAbriu = false;
+
+  /// Saída nova com a origem indicada pelo servidor: monta sozinha uma vez ao abrir (Tiago 05/11/2026).
+  bool _autoOrigem = false;
   Timer? _relogio;
 
   /// Aba Geral: rolagem e a chave de cada medidor (uma pendência leva até ele).
@@ -210,6 +213,15 @@ class _VistoriaPageState extends State<VistoriaPage> {
         if (a != null) _abertos.add(a.id);
       }
     });
+    // Saída (ou revistoria) ainda vazia e o servidor achou a entrada do mesmo imóvel: já monta, sem o vistoriador procurar.
+    if (!_autoOrigem && _saida && ambientes.isEmpty && resumo == null &&
+        (v.status == StatusVistoria.agendada || v.status == StatusVistoria.emAndamento)) {
+      _autoOrigem = true;
+      final o = _origemIndicada(v);
+      if (o != null) {
+        unawaited(v.tipo == TipoVistoria.revistoria ? _montarComSaidaRemota(o.id) : _montarComEntradaRemota(o.id));
+      }
+    }
   }
 
   bool _pronto(Item i) => _saida ? i.verificado : i.temTexto && (_marcacoes[i.id]?.isNotEmpty ?? false);
