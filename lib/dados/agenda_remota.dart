@@ -213,6 +213,29 @@ class AgendaRemota {
   /// O servidor disse que o usuário é gestor: o app oferece "Ver agenda geral" (Tiago, 03/11/2026).
   static bool ehGestor = false;
 
+  /// Laudo da Renova em PDF: acha no servidor a vistoria original pelos links do laudo ou pelo código
+  /// REVIST (Tiago 05/11/2026). Devolve null se não achar, sem internet ou sem login.
+  static Future<OrigemIndicada?> origemDoLaudo({required List<String> tokens, required String codigo, http.Client? cliente}) async {
+    final token = await Sessao.tokenValido();
+    if (token == null) return null;
+    final c = cliente ?? http.Client();
+    try {
+      final resp = await c
+          .post(Uri.parse(_url),
+              headers: {'Authorization': 'Bearer $token', 'apikey': Sessao.chaveAnon, 'Content-Type': 'application/json'},
+              body: jsonEncode({'modo': 'origem_laudo', 'tokens': tokens, 'codigo': codigo}))
+          .timeout(_timeout);
+      if (resp.statusCode != 200) return null;
+      final j = jsonDecode(utf8.decode(resp.bodyBytes));
+      if (j is! Map || j['id'] is! String || (j['id'] as String).isEmpty) return null;
+      return OrigemIndicada.deJson(j.cast<String, Object?>());
+    } catch (_) {
+      return null;
+    } finally {
+      if (cliente == null) c.close();
+    }
+  }
+
   /// Agenda geral (todas as vistorias do período, só para consulta): só gestor, sem cache.
   static Future<List<AgendaItem>> buscarGeral({http.Client? cliente}) async {
     final token = await Sessao.tokenValido();

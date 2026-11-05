@@ -540,6 +540,27 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         ),
       );
 
+  /// true = o PDF é um laudo da Renova, a vistoria original foi achada no servidor e já foi baixada e montada
+  /// (ou o vistoriador foi avisado de que o laudo é de outro tipo). false = segue lendo o PDF com a Nova.
+  Future<bool> _usarLaudoDaRenova(List<int> bytes, String nome, bool rev) async {
+    final ref = referenciaLaudoRenova(bytes, nome);
+    if (ref.vazia) return false;
+    final aviso = _mostrarEspera('Laudo da Renova: buscando a vistoria original com as fotos…');
+    final o = await AgendaRemota.origemDoLaudo(tokens: ref.tokens, codigo: ref.codigo);
+    if (!mounted) return true;
+    Navigator.of(context, rootNavigator: true).pop();
+    unawaited(aviso);
+    if (o == null) return false; // não achou (ou sem internet): lê o texto do PDF como antes
+    final serve = rev ? o.tipo == 'saida' : (o.tipo == 'entrada' || o.tipo == 'constatacao');
+    if (!serve) {
+      _avisar('Esse laudo é de ${o.tipo.isEmpty ? 'outro tipo' : o.tipo}. '
+          '${rev ? 'A revistoria precisa do laudo da saída.' : 'A saída precisa do laudo de entrada (ou constatação).'}');
+      return true;
+    }
+    await (rev ? _montarComSaidaRemota(o.id) : _montarComEntradaRemota(o.id));
+    return true;
+  }
+
   /// Laudo em PDF: na saída, a entrada (Guess ou outra empresa) com todos os
   /// ambientes e itens; na revistoria, a saída, só com os apontamentos e as faxinas.
   Future<void> _lerLaudoPdf() async {
@@ -547,6 +568,10 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     final arquivo = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
     if (arquivo == null || !mounted) return;
     final bytes = await arquivo.xFile.readAsBytes();
+    if (!mounted) return;
+    // Laudo da própria Renova: busca a vistoria original no servidor (todas as fotos em resolução cheia,
+    // ligadas a cada item) em vez de ler o texto do PDF. Tiago 05/11/2026.
+    if (await _usarLaudoDaRenova(bytes, arquivo.name, rev)) return;
     if (!mounted) return;
     final aviso = _mostrarEspera('A Nova está lendo o laudo… pode levar até 2 minutos.');
     try {

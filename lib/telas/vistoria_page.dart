@@ -15,6 +15,7 @@ import '../dados/fila_envio.dart';
 import '../dados/ia_remota.dart';
 import '../dados/itens_novos.dart';
 import '../dados/laudo_para_saida.dart';
+import '../dados/laudo_renova.dart';
 import '../dados/leitor_laudo.dart';
 import '../dados/localizacao.dart';
 import '../dados/painel_remoto.dart';
