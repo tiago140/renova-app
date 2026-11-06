@@ -54,6 +54,12 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     );
     _irParaAmbientes(() => _abertos.add(a.id));
     _carregar();
+    // Nome livre: diz de qual tipo vieram os itens (Copa → itens de Cozinha), para o vistoriador conferir.
+    final base = tipoDoModelo(novo.tipo);
+    final parecido = widget.servicos.modelos.tipoParecido(base);
+    if (novo.modelo != ModeloAmbiente.vazio && parecido != base && semAcento(parecido) != semAcento(base)) {
+      _avisar('"${novo.tipo}": itens montados como $parecido. Ajuste o que precisar.');
+    }
     // Equipe: quem cria o ambiente já fica com ele.
     unawaited(_aoCriarAmbienteEquipe(a.id));
   }
@@ -379,6 +385,8 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                 (Icons.cloud_download_rounded, 'Buscar no servidor', 'Saída feita em outro celular', _buscarEntradaRemota),
                 (Icons.picture_as_pdf_rounded, 'Ler laudo da saída em PDF', 'A Nova lê os apontamentos e as faxinas', _lerLaudoPdf),
               ] else ...[
+                if (_entradaPdf != null)
+                  (Icons.assignment_rounded, 'Entrada enviada pela imobiliária', 'Montar pelo PDF ou abrir o PDF', _escolherEntradaPdf),
                 (Icons.cloud_download_rounded, 'Buscar no servidor', 'Entrada feita em outro celular', _buscarEntradaRemota),
                 (Icons.picture_as_pdf_rounded, 'Ler laudo em PDF', 'Guess ou outra empresa: a Nova monta a entrada', _lerLaudoPdf),
               ],
@@ -576,6 +584,56 @@ extension _VistoriaAmbientes on _VistoriaPageState {
 
   /// Laudo em PDF: na saída, a entrada (Guess ou outra empresa) com todos os
   /// ambientes e itens; na revistoria, a saída, só com os apontamentos e as faxinas.
+  /// Entrada em PDF da rescisão: "Montar pelo PDF" (a leitura que o servidor já fez monta ambientes, itens, medidores
+  /// e chaves) ou "Abrir o PDF" (no leitor de PDF do celular, à parte). Os dois sempre disponíveis. Tiago 06/11/2026.
+  Future<void> _escolherEntradaPdf() async {
+    final e = _entradaPdf;
+    if (e == null || !mounted) return;
+    final escolha = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text('A imobiliária enviou a vistoria de entrada em PDF', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          ),
+          if (e.laudo != null)
+            ListTile(
+              leading: Icon(Icons.auto_awesome_rounded, color: CoresRenova.azul),
+              title: const Text('Montar pelo PDF'),
+              subtitle: const Text('Ambientes, itens, medidores e chaves da entrada, prontos para conferir'),
+              onTap: () => Navigator.pop(ctx, 'montar'),
+            ),
+          if (e.url != null)
+            ListTile(
+              leading: Icon(Icons.picture_as_pdf_rounded, color: CoresRenova.azul),
+              title: const Text('Abrir o PDF'),
+              subtitle: const Text('Ver o laudo de entrada no leitor de PDF do celular'),
+              onTap: () => Navigator.pop(ctx, 'abrir'),
+            ),
+          ListTile(leading: const Icon(Icons.close_rounded), title: const Text('Agora não'), onTap: () => Navigator.pop(ctx)),
+        ]),
+      ),
+    );
+    if (!mounted || escolha == null) return;
+    if (escolha == 'abrir') {
+      final ok = await launchUrl(Uri.parse(e.url!), mode: LaunchMode.externalApplication).catchError((_) => false);
+      if (!ok) _avisar('Não foi possível abrir o PDF. Tente de novo com internet.');
+      return;
+    }
+    try {
+      final laudo = LaudoLido.fromJson(e.laudo!, id: e.laudoLidoId, salvo: true);
+      await widget.servicos.banco.montarSaidaDeEstrutura(_vistoria!.id, estruturaDoLaudo(laudo), resumoDoLaudo(laudo));
+      final confira = laudo.avisos.isEmpty ? '' : ' Confira: ${laudo.avisos.first}';
+      _avisar('Entrada montada pelo PDF: ${laudo.ambientes.length} ambientes, ${laudo.totalItens} itens.$confira');
+    } catch (err, pilha) {
+      RelatorioErros.instancia.registrar(err, pilha, origem: 'entrada pdf da rescisão');
+      _avisar('Não foi possível montar pelo PDF. Use "Abrir o PDF" ou "Ler laudo em PDF".');
+    }
+    _carregar();
+  }
+
   Future<void> _lerLaudoPdf() async {
     final rev = _vistoria!.tipo == TipoVistoria.revistoria;
     final arquivo = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);

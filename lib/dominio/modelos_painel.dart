@@ -86,8 +86,64 @@ class ModelosPainel {
   /// (Paredes → Planejados; Piso → Vaso sanitário, Sofá).
   List<ItemModelo> itensIniciais(String tipo, ModeloAmbiente modelo) {
     if (modelo == ModeloAmbiente.vazio) return const [];
-    return _ambientes[tipo]?.itens ?? _itensPadrao;
+    return _ambientes[tipo]?.itens ?? _ambientes[tipoParecido(tipo)]?.itens ?? _itensPadrao;
   }
+
+  /// Ambiente com nome livre → o tipo conhecido mais parecido, para montar os itens (Tiago 06/11/2026):
+  /// "Copa" → Cozinha, "Lavabo social" → Banheiro, "Sala de TV" → Sala, "Quarto do casal" → Dormitório.
+  /// Primeiro o próprio nome (e sem o número do fim); depois os sinônimos; depois um tipo conhecido escrito
+  /// dentro do nome ("Cozinha americana" → Cozinha). Sem nada parecido, devolve o nome (itens gerais).
+  String tipoParecido(String nome) {
+    final t = _tipoDe(nome.trim());
+    if (_ambientes.containsKey(t)) return t;
+    final n = ' ${_normal(t)} ';
+    for (final (tipo, palavras) in _semelhantes) {
+      if (!_ambientes.containsKey(tipo)) continue;
+      if (palavras.any((p) => n.contains(' $p '))) return tipo;
+    }
+    String? achado;
+    for (final tipo in _ambientes.keys) {
+      final k = _normal(tipo);
+      if (k.length >= 4 && n.contains(' $k ') && (achado == null || k.length > _normal(achado).length)) achado = tipo;
+    }
+    return achado ?? t;
+  }
+
+  static String _normal(String s) {
+    const de = 'áàâãäéèêëíìîïóòôõöúùûüç', para = 'aaaaaeeeeiiiiooooouuuuc';
+    final b = StringBuffer();
+    for (final c in s.toLowerCase().split('')) {
+      final i = de.indexOf(c);
+      b.write(i < 0 ? c : para[i]);
+    }
+    return b.toString().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+  }
+
+  /// Sinônimos por tipo (na ordem: o primeiro que bater ganha). Palavras já sem acento e minúsculas.
+  static const _semelhantes = <(String, List<String>)>[
+    ('Lavabo', ['lavabo', 'toalete', 'toilette']),
+    ('Banheiro', ['banheiro', 'wc', 'sanitario', 'banho', 'lavabo']),
+    ('Cozinha', ['cozinha', 'copa', 'kitchenette', 'kitnet', 'quitinete']),
+    ('Copa', ['copa']),
+    ('Área de serviço', ['servico', 'tanque', 'lavanderia']),
+    ('Lavanderia', ['lavanderia']),
+    ('Suíte', ['suite']),
+    ('Dormitório', ['dormitorio', 'quarto', 'dorm', 'estudio', 'hospedes']),
+    ('Escritório', ['escritorio', 'office', 'biblioteca', 'estudo']),
+    ('Sala', ['sala', 'living', 'estar', 'tv', 'home', 'jantar']),
+    ('Área gourmet', ['gourmet', 'churrasqueira', 'churrasco', 'espaco gourmet']),
+    ('Varanda', ['varanda', 'alpendre', 'balcao']),
+    ('Sacada', ['sacada']),
+    ('Terraço', ['terraco', 'cobertura']),
+    ('Garagem', ['garagem', 'vaga', 'abrigo', 'estacionamento']),
+    ('Corredor', ['corredor', 'circulacao', 'passagem']),
+    ('Hall', ['hall', 'entrada', 'vestibulo']),
+    ('Depósito', ['deposito', 'quartinho', 'dispensa', 'despensa']),
+    ('Quintal', ['quintal', 'fundos', 'externa']),
+    ('Jardim', ['jardim', 'gramado']),
+    ('Escadaria', ['escada', 'escadaria']),
+    ('Fachada', ['fachada', 'frente']),
+  ];
 
   /// Sugestões de subitem para o ambiente: primeiro os mais comuns do tipo
   /// (definidos no painel), depois os opcionais. Com [principal], só as que
@@ -97,7 +153,7 @@ class ModelosPainel {
   /// a lista geral só vale para ambiente que o painel não conhece. Com [principal], vêm
   /// primeiro os atalhos daquele item (Banheiro › Piso: Vaso sanitário, Banheira…).
   List<String> subitensPara(String nomeAmbiente, {String? principal}) {
-    final a = _ambientes[_tipoDe(nomeAmbiente)];
+    final a = _ambientes[tipoParecido(nomeAmbiente)];
     final todas = a == null ? {..._opcionaisPadrao} : {...a.subitens, ...a.opcionais};
     final g = grupoDoPrincipal(principal);
     // Porta tem checklist próprio, mas os subitens não se filtram por ela.
@@ -116,7 +172,7 @@ class ModelosPainel {
   List<String> checklistPara(String nomeAmbiente, String? nomeItem) {
     final g = grupoDoPrincipal(nomeItem);
     if (g == null) return const [];
-    return _ambientes[_tipoDe(nomeAmbiente)]?.checklist[g] ?? const [];
+    return _ambientes[tipoParecido(nomeAmbiente)]?.checklist[g] ?? const [];
   }
 
   /// Onde cada sugestão pode ser pendurada. Sugestão fora da tabela vale em qualquer item.

@@ -99,6 +99,9 @@ class _VistoriaPageState extends State<VistoriaPage> {
 
   /// Saída nova com a origem indicada pelo servidor: monta sozinha uma vez ao abrir (Tiago 05/11/2026).
   bool _autoOrigem = false;
+
+  /// Entrada em PDF anexada na rescisão (servidor já leu): oferecida ao abrir a saída vazia.
+  EntradaPdf? _entradaPdf;
   Timer? _relogio;
 
   /// Aba Geral: rolagem e a chave de cada medidor (uma pendência leva até ele).
@@ -221,6 +224,13 @@ class _VistoriaPageState extends State<VistoriaPage> {
       final o = _origemIndicada(v);
       if (o != null) {
         unawaited(v.tipo == TipoVistoria.revistoria ? _montarComSaidaRemota(o.id) : _montarComEntradaRemota(o.id));
+      } else if (v.tipo != TipoVistoria.revistoria && v.agendaId != null) {
+        // Sem a entrada no sistema: a imobiliária anexou o PDF na rescisão? Oferece montar ou abrir.
+        unawaited(AgendaRemota.entradaPdf(v.agendaId!).then((e) {
+          if (e == null || !mounted) return;
+          setState(() => _entradaPdf = e);
+          _escolherEntradaPdf();
+        }));
       }
     }
   }

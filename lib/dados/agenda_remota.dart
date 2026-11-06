@@ -201,6 +201,14 @@ class ErroAgenda implements Exception {
 
 /// Busca a agenda do vistoriador logado na Edge Function `agenda-app` e
 /// guarda uma cópia em JSON para ver sem internet.
+/// PDF da entrada que a imobiliária anexou na rescisão: a leitura pronta e/ou o link para abrir no celular.
+class EntradaPdf {
+  final Map? laudo;
+  final String? url;
+  final String? laudoLidoId;
+  const EntradaPdf({this.laudo, this.url, this.laudoLidoId});
+}
+
 class AgendaRemota {
   AgendaRemota._();
 
@@ -244,6 +252,32 @@ class AgendaRemota {
       final j = jsonDecode(utf8.decode(resp.bodyBytes));
       if (j is! Map || j['id'] is! String || (j['id'] as String).isEmpty) return null;
       return OrigemIndicada.deJson(j.cast<String, Object?>());
+    } catch (_) {
+      return null;
+    } finally {
+      if (cliente == null) c.close();
+    }
+  }
+
+  /// Entrada em PDF anexada na rescisão (Tiago 06/11/2026): a leitura da Nova feita no servidor ([EntradaPdf.laudo])
+  /// e o link do PDF ([EntradaPdf.url], vale 24 h). null = não tem (ou sem internet).
+  static Future<EntradaPdf?> entradaPdf(String agendaId, {http.Client? cliente}) async {
+    final token = await Sessao.tokenValido();
+    if (token == null || agendaId.trim().isEmpty) return null;
+    final c = cliente ?? http.Client();
+    try {
+      final resp = await c
+          .post(Uri.parse(_url),
+              headers: {'Authorization': 'Bearer $token', 'apikey': Sessao.chaveAnon, 'Content-Type': 'application/json'},
+              body: jsonEncode({'modo': 'entrada_pdf', 'agenda_id': agendaId}))
+          .timeout(_timeout);
+      if (resp.statusCode != 200) return null;
+      final j = jsonDecode(utf8.decode(resp.bodyBytes));
+      if (j is! Map || j['tem'] != true) return null;
+      final laudo = j['laudo'];
+      final url = j['url'];
+      return EntradaPdf(laudo: laudo is Map ? laudo : null, url: url is String && url.isNotEmpty ? url : null,
+          laudoLidoId: j['laudo_lido_id'] as String?);
     } catch (_) {
       return null;
     } finally {
