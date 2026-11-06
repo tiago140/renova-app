@@ -33,6 +33,7 @@ import '../dominio/divisao.dart';
 import '../dominio/fechamento.dart';
 import '../dominio/geofence.dart';
 import '../dominio/modelos.dart';
+import '../dominio/modelos_painel.dart' show ModeloAmbiente;
 import '../dominio/organizacao.dart';
 import '../dominio/reparos.dart';
 import '../dominio/revisao.dart';
