@@ -215,7 +215,15 @@ class AgendaRemota {
 
   /// Laudo da Renova em PDF: acha no servidor a vistoria original pelos links do laudo ou pelo código
   /// REVIST (Tiago 05/11/2026). Devolve null se não achar, sem internet ou sem login.
-  static Future<OrigemIndicada?> origemDoLaudo({required List<String> tokens, required String codigo, http.Client? cliente}) async {
+  /// PDF de outra empresa (ex.: Guess): com [codigoImovel] + [empresa] lidos pela Nova, acha a vistoria que a
+  /// integração com o parceiro já trouxe para o servidor (com as fotos originais). [tipo]: 'entrada' ou 'saida'.
+  static Future<OrigemIndicada?> origemDoLaudo(
+      {required List<String> tokens,
+      required String codigo,
+      String codigoImovel = '',
+      String empresa = '',
+      String tipo = 'entrada',
+      http.Client? cliente}) async {
     final token = await Sessao.tokenValido();
     if (token == null) return null;
     final c = cliente ?? http.Client();
@@ -223,7 +231,14 @@ class AgendaRemota {
       final resp = await c
           .post(Uri.parse(_url),
               headers: {'Authorization': 'Bearer $token', 'apikey': Sessao.chaveAnon, 'Content-Type': 'application/json'},
-              body: jsonEncode({'modo': 'origem_laudo', 'tokens': tokens, 'codigo': codigo}))
+              body: jsonEncode({
+                'modo': 'origem_laudo',
+                'tokens': tokens,
+                'codigo': codigo,
+                if (codigoImovel.trim().isNotEmpty) 'codigo_imovel': codigoImovel.trim(),
+                if (empresa.trim().isNotEmpty) 'empresa': empresa.trim(),
+                'tipo': tipo,
+              }))
           .timeout(_timeout);
       if (resp.statusCode != 200) return null;
       final j = jsonDecode(utf8.decode(resp.bodyBytes));

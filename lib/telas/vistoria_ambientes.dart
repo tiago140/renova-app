@@ -561,6 +561,19 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     return true;
   }
 
+  /// true = a vistoria do laudo lido (código do imóvel + imobiliária) já está no servidor, trazida pela
+  /// integração com o parceiro (Guess etc.), e foi baixada e montada com as fotos originais. Tiago 06/11/2026.
+  Future<bool> _usarVistoriaDoParceiro(LaudoLido laudo, bool rev) async {
+    if (laudo.codigoImovel.trim().isEmpty || laudo.empresa.trim().isEmpty) return false;
+    final o = await AgendaRemota.origemDoLaudo(
+        tokens: const [], codigo: '', codigoImovel: laudo.codigoImovel, empresa: laudo.empresa, tipo: rev ? 'saida' : 'entrada');
+    if (o == null || !mounted) return false;
+    final serve = rev ? o.tipo == 'saida' : (o.tipo == 'entrada' || o.tipo == 'constatacao');
+    if (!serve) return false;
+    await (rev ? _montarComSaidaRemota(o.id) : _montarComEntradaRemota(o.id));
+    return true;
+  }
+
   /// Laudo em PDF: na saída, a entrada (Guess ou outra empresa) com todos os
   /// ambientes e itens; na revistoria, a saída, só com os apontamentos e as faxinas.
   Future<void> _lerLaudoPdf() async {
@@ -578,6 +591,14 @@ extension _VistoriaAmbientes on _VistoriaPageState {
       final laudo = await LeitorLaudo.ler(pdf: bytes, nomeArquivo: arquivo.name);
       if (!mounted) return;
       Navigator.of(context, rootNavigator: true).pop();
+      // Laudo de parceiro (ex.: Guess) que a integração já trouxe para o servidor com as fotos originais:
+      // usa a vistoria do servidor em vez do texto do PDF. Sem integração (ou sem achar) segue lendo o PDF.
+      if (await _usarVistoriaDoParceiro(laudo, rev)) {
+        unawaited(aviso);
+        _carregar();
+        return;
+      }
+      if (!mounted) return;
       final confira = laudo.avisos.isEmpty ? '' : ' Confira: ${laudo.avisos.first}';
       if (rev) {
         final estrutura = estruturaRevistoriaDoLaudo(laudo);
