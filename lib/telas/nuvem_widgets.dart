@@ -304,6 +304,15 @@ class _ImagemFotoState extends State<ImagemFoto> {
       future: _arquivo,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
+          // Foto inteira ainda descendo: mostra a miniatura que já está no celular (nunca fica em branco).
+          final mini = widget.miniatura ? null : Sincronizacao.instancia.arquivoLocal(widget.foto, miniatura: true);
+          if (mini != null) {
+            return Stack(alignment: Alignment.center, children: [
+              Image.file(mini, fit: widget.fit, width: widget.width, height: widget.height, gaplessPlayback: true,
+                  errorBuilder: (context, _, _) => _caixa(const SizedBox.shrink())),
+              SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: CoresRenova.linha)),
+            ]);
+          }
           return _caixa(SizedBox(
             width: 18,
             height: 18,

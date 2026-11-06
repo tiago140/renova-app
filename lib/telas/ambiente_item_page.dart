@@ -313,6 +313,13 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
         : const <FotoSalva>[];
     _cacheFotos[item.id] = fotos;
     _cacheFotosEntrada[item.id] = entrada;
+    if (entrada.isNotEmpty) {
+      // Fotos da entrada já descendo: as deste item primeiro (a original), e a entrada inteira por trás, em paralelo.
+      for (final f in entrada) {
+        Sincronizacao.instancia.garantirArquivo(f).ignore();
+      }
+      unawaited(Sincronizacao.instancia.preBaixarFotos(entrada.first.vistoriaId));
+    }
     if (!mounted) return;
     final contagem = _contagemFotos[item.id] ?? 0;
     final naTela = _item?.id == item.id;
@@ -653,8 +660,71 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
 
   void _deslizar(DragEndDetails d) {
     final v = d.primaryVelocity ?? 0;
-    if (v < -350) _irPara(_indice + 1);
-    if (v > 350) _irPara(_indice - 1);
+    if (v < -350) {
+      if (_indice + 1 < _itens.length) {
+        _irPara(_indice + 1);
+      } else {
+        unawaited(_outroAmbiente(1));
+      }
+    }
+    if (v > 350) {
+      if (_indice > 0) {
+        _irPara(_indice - 1);
+      } else {
+        unawaited(_outroAmbiente(-1));
+      }
+    }
+  }
+
+  bool _trocandoAmbiente = false;
+
+  /// Deslizar no último item vai para o primeiro item do próximo ambiente; no primeiro item, volta para o último
+  /// item do ambiente anterior (Tiago 06/11/2026). No ajuste, pula os ambientes sem item a refazer.
+  Future<void> _outroAmbiente(int passo) async {
+    if (_trocandoAmbiente) return;
+    _trocandoAmbiente = true;
+    try {
+      final banco = widget.servicos.banco;
+      final ambientes = await banco.ambientes(widget.vistoria.id);
+      var k = ambientes.indexWhere((a) => a.id == widget.ambiente.id);
+      if (k < 0) return;
+      Ambiente? destino;
+      Item? alvo;
+      while (destino == null) {
+        k += passo;
+        if (k < 0 || k >= ambientes.length) {
+          if (mounted) _avisar(passo > 0 ? 'Este é o último ambiente.' : 'Este é o primeiro ambiente.');
+          return;
+        }
+        final itens = await banco.itens(ambientes[k].id);
+        final ajustes = widget.ajustes;
+        final validos = ajustes == null ? itens : itens.where((i) => ajustes.containsKey(i.id)).toList();
+        if (validos.isEmpty) continue;
+        destino = ambientes[k];
+        alvo = passo > 0 ? validos.first : validos.last;
+      }
+      // O item atual é gravado antes de trocar de tela (mesmo caminho de quando sai pelo voltar).
+      _pararDitado();
+      _limparFimDoTexto();
+      _salvar();
+      _corrigirAoSair();
+      await _filaGravacao;
+      if (!mounted) return;
+      final mensagens = ScaffoldMessenger.of(context);
+      final amb = destino, primeiro = alvo!;
+      final numero = k + 1, total = ambientes.length, nome = amb.titulo;
+      final de = Offset(passo > 0 ? 1 : -1, 0);
+      unawaited(Navigator.of(context).pushReplacement(PageRouteBuilder<void>(
+        transitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (_, _, _) => AmbienteItemPage(
+            servicos: widget.servicos, vistoria: widget.vistoria, ambiente: amb, itemIdInicial: primeiro.id, ajustes: widget.ajustes),
+        transitionsBuilder: (_, animacao, _, filho) => SlideTransition(
+            position: Tween(begin: de, end: Offset.zero).chain(CurveTween(curve: Curves.easeOutCubic)).animate(animacao), child: filho),
+      )));
+      mensagens.showSnackBar(SnackBar(content: Text('$nome · ambiente $numero de $total'), duration: const Duration(milliseconds: 1600)));
+    } finally {
+      _trocandoAmbiente = false;
+    }
   }
 
   @override

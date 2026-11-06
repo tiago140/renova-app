@@ -986,7 +986,10 @@ class Sincronizacao with WidgetsBindingObserver {
     try {
       final b = await _bancoPronto;
       final local = await b.db.query('vistoria', columns: ['id'], where: 'id = ?', whereArgs: [idRemoto], limit: 1);
-      if (local.isNotEmpty) return;
+      if (local.isNotEmpty) {
+        unawaited(preBaixarFotos(idRemoto)); // dados já aqui: garante as fotos (as que faltarem)
+        return;
+      }
       await baixarVistoria(idRemoto);
     } catch (_) {
       _preBaixadas.remove(idRemoto);
@@ -1008,7 +1011,7 @@ class Sincronizacao with WidgetsBindingObserver {
       }
       final pasta = (await getApplicationSupportDirectory()).path;
       final id = await importarVistoria(b, snap.cast<String, Object?>(), pastaFotos: pasta);
-      unawaited(_preBaixarMiniaturas(id));
+      unawaited(preBaixarFotos(id));
       return id;
     } catch (e) {
       throw _traduzir(e);
@@ -1022,17 +1025,56 @@ class Sincronizacao with WidgetsBindingObserver {
     return ErroEnvio('Não foi possível falar com o servidor agora ($e).');
   }
 
-  /// Miniaturas da vistoria baixada, para as grades abrirem rápido.
-  Future<void> _preBaixarMiniaturas(String vistoriaId) async {
+  /// Vistorias com as fotos sendo pré-baixadas agora (uma rodada por vistoria de cada vez).
+  static final Set<String> _fotosEmPreBaixa = {};
+
+  /// Fotos baixadas ao mesmo tempo no pré-download.
+  static const paraleloFotos = 6;
+
+  /// Fotos da vistoria baixada (entrada usada na saída), em qualquer rede (Tiago 06/11/2026): primeiro TODAS as
+  /// miniaturas (as grades abrem na hora), depois as originais, na ordem dos ambientes e itens, [paraleloFotos] de
+  /// cada vez. Assim, quando o vistoriador abre um item, as fotos já estão no celular (abre em menos de 1 s).
+  /// O que já está no celular não baixa de novo; falhou, a foto baixa quando for aberta.
+  Future<void> preBaixarFotos(String vistoriaId) async {
+    if (!_fotosEmPreBaixa.add(vistoriaId)) return;
     try {
       final b = await _bancoPronto;
-      final l = await b.db.query('foto', where: "vistoria_id = ? AND oculta = 0 AND midia = 'foto'", whereArgs: [vistoriaId]);
-      for (final f in l) {
-        await garantirArquivo(fotoDeLinha(f), miniatura: true);
-      }
+      final l = await b.db.rawQuery(
+          "SELECT f.* FROM foto f LEFT JOIN item i ON i.id = f.item_id LEFT JOIN ambiente a ON a.id = i.ambiente_id "
+          "WHERE f.vistoria_id = ? AND f.oculta = 0 AND f.midia = 'foto' "
+          "ORDER BY COALESCE(a.ordem, 9999), COALESCE(i.ordem, 9999), f.capturada_em",
+          [vistoriaId]);
+      final fotos = [for (final f in l) fotoDeLinha(f)];
+      await _emParalelo(fotos, (f) => garantirArquivo(f, miniatura: true));
+      await _emParalelo(fotos, (f) => garantirArquivo(f));
     } catch (_) {
       // Sem pressa: cada foto baixa quando for aberta.
+    } finally {
+      _fotosEmPreBaixa.remove(vistoriaId);
     }
+  }
+
+  /// Roda [tarefa] para cada foto, no máximo [paraleloFotos] ao mesmo tempo.
+  static Future<void> _emParalelo(List<FotoSalva> fotos, Future<Object?> Function(FotoSalva) tarefa) async {
+    var proxima = 0;
+    Future<void> trabalhador() async {
+      while (proxima < fotos.length) {
+        final f = fotos[proxima++];
+        try {
+          await tarefa(f);
+        } catch (_) {}
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < paraleloFotos; i++) trabalhador()]);
+  }
+
+  /// Arquivo da foto que já está no celular, sem baixar nada (null = ainda não desceu).
+  File? arquivoLocal(FotoSalva foto, {bool miniatura = false}) {
+    final caminho = miniatura && !foto.ehVideo ? nomeMiniatura(foto.caminho) : foto.caminho;
+    if (File(caminho).existsSync()) return File(caminho);
+    if (miniatura && File(foto.caminho).existsSync()) return File(foto.caminho);
+    return null;
   }
 
   /// O arquivo da foto neste celular; se não está (vistoria baixada de outro
