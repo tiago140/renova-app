@@ -382,6 +382,8 @@ extension _VistoriaAmbientes on _VistoriaPageState {
             const Rotulo('Outras origens'),
             for (final (icone, titulo, sub, acao) in [
               if (rev) ...[
+                if (_entradaPdf != null)
+                  (Icons.assignment_rounded, 'Saída enviada no agendamento', 'Montar pelo PDF ou abrir o PDF', _escolherEntradaPdf),
                 (Icons.cloud_download_rounded, 'Buscar no servidor', 'Saída feita em outro celular', _buscarEntradaRemota),
                 (Icons.picture_as_pdf_rounded, 'Ler laudo da saída em PDF', 'A Nova lê os apontamentos e as faxinas', _lerLaudoPdf),
               ] else ...[
@@ -586,30 +588,36 @@ extension _VistoriaAmbientes on _VistoriaPageState {
   /// ambientes e itens; na revistoria, a saída, só com os apontamentos e as faxinas.
   /// Entrada em PDF da rescisão: "Montar pelo PDF" (a leitura que o servidor já fez monta ambientes, itens, medidores
   /// e chaves) ou "Abrir o PDF" (no leitor de PDF do celular, à parte). Os dois sempre disponíveis. Tiago 06/11/2026.
+  /// Revistoria (Tiago 08/11/2026): o PDF é o da SAÍDA e monta só os itens apontados e as faxinas; no app o
+  /// vistoriador ainda pode incluir outros itens.
   Future<void> _escolherEntradaPdf() async {
     final e = _entradaPdf;
     if (e == null || !mounted) return;
+    final rev = _vistoria?.tipo == TipoVistoria.revistoria;
+    final nome = rev ? 'saída' : 'entrada';
     final escolha = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('A imobiliária enviou a vistoria de entrada em PDF', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text('Veio a vistoria de $nome em PDF', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
           ),
           if (e.laudo != null)
             ListTile(
               leading: Icon(Icons.auto_awesome_rounded, color: CoresRenova.azul),
               title: const Text('Montar pelo PDF'),
-              subtitle: const Text('Ambientes, itens, medidores e chaves da entrada, prontos para conferir'),
+              subtitle: Text(rev
+                  ? 'Só os itens apontados na saída e as faxinas, para aprovar ou reprovar cada reparo'
+                  : 'Ambientes, itens, medidores e chaves da entrada, prontos para conferir'),
               onTap: () => Navigator.pop(ctx, 'montar'),
             ),
           if (e.url != null)
             ListTile(
               leading: Icon(Icons.picture_as_pdf_rounded, color: CoresRenova.azul),
               title: const Text('Abrir o PDF'),
-              subtitle: const Text('Ver o laudo de entrada no leitor de PDF do celular'),
+              subtitle: Text('Ver o laudo de $nome no leitor de PDF do celular'),
               onTap: () => Navigator.pop(ctx, 'abrir'),
             ),
           ListTile(leading: const Icon(Icons.close_rounded), title: const Text('Agora não'), onTap: () => Navigator.pop(ctx)),
@@ -624,12 +632,26 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     }
     try {
       final laudo = LaudoLido.fromJson(e.laudo!, id: e.laudoLidoId, salvo: true);
-      await widget.servicos.banco.montarSaidaDeEstrutura(_vistoria!.id, estruturaDoLaudo(laudo), resumoDoLaudo(laudo));
       final confira = laudo.avisos.isEmpty ? '' : ' Confira: ${laudo.avisos.first}';
-      _avisar('Entrada montada pelo PDF: ${laudo.ambientes.length} ambientes, ${laudo.totalItens} itens.$confira');
+      if (rev) {
+        final estrutura = estruturaRevistoriaDoLaudo(laudo);
+        final n = estrutura.fold<int>(0, (t, a) => t + a.itens.length);
+        if (n == 0) {
+          _avisar('O PDF não tem apontamentos nem faxinas para a revistoria. Confira se é o laudo da saída.');
+        } else {
+          await widget.servicos.banco.montarSaidaDeEstrutura(_vistoria!.id, estrutura, resumoRevistoriaDoLaudo(laudo));
+          _avisar('Revistoria montada pelo PDF da saída: $n ${n == 1 ? 'item' : 'itens'} em ${estrutura.length} '
+              '${estrutura.length == 1 ? 'ambiente' : 'ambientes'}.$confira');
+        }
+      } else {
+        await widget.servicos.banco.montarSaidaDeEstrutura(_vistoria!.id, estruturaDoLaudo(laudo), resumoDoLaudo(laudo));
+        _avisar('Entrada montada pelo PDF: ${laudo.ambientes.length} ambientes, ${laudo.totalItens} itens.$confira');
+      }
     } catch (err, pilha) {
-      RelatorioErros.instancia.registrar(err, pilha, origem: 'entrada pdf da rescisão');
-      _avisar('Não foi possível montar pelo PDF. Use "Abrir o PDF" ou "Ler laudo em PDF".');
+      RelatorioErros.instancia.registrar(err, pilha, origem: rev ? 'saída pdf do agendamento' : 'entrada pdf da rescisão');
+      _avisar(rev
+          ? 'Não foi possível montar pelo PDF. Use "Abrir o PDF" ou "Ler laudo da saída em PDF".'
+          : 'Não foi possível montar pelo PDF. Use "Abrir o PDF" ou "Ler laudo em PDF".');
     }
     _carregar();
   }

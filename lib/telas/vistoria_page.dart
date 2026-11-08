@@ -225,8 +225,9 @@ class _VistoriaPageState extends State<VistoriaPage> {
       final o = _origemIndicada(v);
       if (o != null) {
         unawaited(v.tipo == TipoVistoria.revistoria ? _montarComSaidaRemota(o.id) : _montarComEntradaRemota(o.id));
-      } else if (v.tipo != TipoVistoria.revistoria && v.agendaId != null) {
-        // Sem a entrada no sistema: a imobiliária anexou o PDF na rescisão? Oferece montar ou abrir.
+      } else if (v.agendaId != null) {
+        // Sem a origem no sistema: veio o PDF da vistoria inicial (entrada para a saída, saída para a revistoria),
+        // anexado no agendamento ou na rescisão? Oferece montar ou abrir. Tiago 08/11/2026.
         unawaited(AgendaRemota.entradaPdf(v.agendaId!).then((e) {
           if (e == null || !mounted) return;
           setState(() => _entradaPdf = e);
