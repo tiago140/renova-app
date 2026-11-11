@@ -225,6 +225,24 @@ extension _VistoriaConcluir on _VistoriaPageState {
     }
     final faltas = _faltasMedidores;
     if (faltas.isNotEmpty) return _avisarFaltaMedidores(faltas);
+    // Entrada e saída: os três medidores como "não possui" é raro; confirma antes de seguir.
+    if ((v.tipo == TipoVistoria.entrada || v.tipo == TipoVistoria.saida) && todosMedidoresNaoPossui(_medidores)) {
+      if (!await _confirmarSemMedidores()) {
+        if (mounted) await _irAoMedidor(null);
+        return;
+      }
+      if (!mounted) return;
+    }
+    // Revistoria: item aprovado sem foto (o reparo feito precisa aparecer no laudo). Só aviso.
+    if (v.tipo == TipoVistoria.revistoria) {
+      final semFoto = aprovadosSemFoto(_ambientes, _itens, _marcacoes);
+      if (semFoto.isNotEmpty) {
+        final escolha = await _avisarAprovadosSemFoto(semFoto);
+        if (!mounted) return;
+        if (escolha is (Ambiente, Item)) return _abrirItem(escolha.$1, escolha.$2);
+        if (escolha != true) return;
+      }
+    }
     final lista = [
       ...(_saida
           ? pendenciasSaida(_ambientes, _itens, _marcacoes)
@@ -318,6 +336,63 @@ extension _VistoriaConcluir on _VistoriaPageState {
       if (mounted) _atualizar(() => _concluindo = false);
     }
   }
+
+  /// Os três medidores como "não possui" (entrada e saída): verdadeiro = o
+  /// vistoriador confirmou que o imóvel não tem medidores; falso = voltar.
+  Future<bool> _confirmarSemMedidores() async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: Icon(Icons.speed_rounded, color: CoresRenova.aviso, size: 40),
+          title: const Text('Nenhum medidor no imóvel?'),
+          content: const Text('Energia, água e gás estão marcados como "Não possui". '
+              'É raro um imóvel sem nenhum medidor, e o laudo vai sair dizendo que ele não tem.\n\n'
+              'Se algum existe (mesmo trancado ou sem acesso), volte e preencha: fotos, nº e leitura, ou "Sem acesso".'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar e preencher')),
+            FilledButton(
+                onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmo: o imóvel não tem medidores')),
+          ],
+        ),
+      ) ??
+      false;
+
+  /// Revistoria: itens aprovados sem foto. Devolve o item tocado (para abrir e
+  /// fotografar), true para concluir mesmo assim, ou falso/nulo para voltar.
+  Future<Object?> _avisarAprovadosSemFoto(List<(Ambiente, Item)> lista) => showDialog<Object>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: Icon(Icons.no_photography_rounded, color: CoresRenova.aviso, size: 40),
+          title: Text(lista.length == 1 ? 'Item aprovado sem foto' : '${lista.length} itens aprovados sem foto'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('O laudo da revistoria mostra a foto do reparo feito. '
+                  'Toque num item para fotografar agora:'),
+              const SizedBox(height: 10),
+              for (final par in lista)
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => Navigator.pop(ctx, par),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Icon(Icons.error_outline_rounded, size: 18, color: CoresRenova.aviso),
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: Text('${par.$1.titulo} › ${par.$2.nome}',
+                              style: const TextStyle(fontWeight: FontWeight.w600))),
+                      Icon(Icons.chevron_right_rounded, size: 20, color: CoresRenova.apagado),
+                    ]),
+                  ),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, lista.first), child: const Text('Voltar e fotografar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Concluir mesmo assim')),
+          ],
+        ),
+      );
 
   /// Verdadeiro = seguir. Tudo é aviso: o vistoriador decide.
   Future<bool> _mostrarPendencias(List<Pendencia> lista) async {

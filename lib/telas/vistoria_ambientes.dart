@@ -45,6 +45,22 @@ extension _VistoriaAmbientes on _VistoriaPageState {
       }
       return;
     }
+    // Nome com menos de 3 letras quase sempre é nome pela metade ("Ha" em vez de "Hall"): confirma antes de criar.
+    if (nomeDeAmbienteCurto(novo.tipo)) {
+      final usar = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: Icon(Icons.edit_note_rounded, color: CoresRenova.aviso, size: 40),
+          title: const Text('Nome do ambiente muito curto'),
+          content: Text('"${novo.tipo}" tem menos de 3 letras. O nome sai assim no laudo. Está completo?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar e corrigir')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Usar assim mesmo')),
+          ],
+        ),
+      );
+      if (usar != true || !mounted) return;
+    }
     final a = await widget.servicos.banco.adicionarAmbiente(
       vistoriaId: widget.vistoriaId,
       tipo: novo.tipo,

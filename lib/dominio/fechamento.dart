@@ -86,6 +86,31 @@ List<Pendencia> pendenciasSaida(List<Ambiente> ambientes, Map<String, List<Item>
   return lista;
 }
 
+/// Puro: os três medidores (energia, água e gás) estão marcados como "não
+/// possui". Acontece (terreno, sala sem medição própria), mas é raro: num
+/// apartamento saiu assim por engano (Tiago, 11/11/2026). Na entrada e na
+/// saída o app pede uma confirmação antes de concluir.
+bool todosMedidoresNaoPossui(List<Medidor> medidores) =>
+    TipoMedidor.values.every((t) => medidores.any((m) => m.tipo == t && m.naoPossui));
+
+/// Revistoria: itens aprovados sem nenhuma foto (o reparo feito precisa
+/// aparecer no laudo). Só aviso: o vistoriador pode concluir assim mesmo.
+List<(Ambiente, Item)> aprovadosSemFoto(List<Ambiente> ambientes, Map<String, List<Item>> itensPorAmbiente,
+        Map<String, List<String?>> marcacoesPorItem) =>
+    [
+      for (final a in ambientes)
+        for (final i in itensPorAmbiente[a.id] ?? const <Item>[])
+          if (i.situacao == 'aprovado' && (marcacoesPorItem[i.id] ?? const <String?>[]).isEmpty) (a, i),
+    ];
+
+/// Puro: nome de ambiente com menos de 3 letras (números, espaços e pontuação
+/// não contam): quase sempre é nome pela metade ("Ha" em vez de "Hall"). A
+/// sigla "WC" vale. O app pede confirmação antes de criar o ambiente.
+bool nomeDeAmbienteCurto(String nome) {
+  final letras = RegExp(r'\p{L}', unicode: true).allMatches(nome).map((m) => m[0]!).join();
+  return letras.length < 3 && letras.toUpperCase() != 'WC';
+}
+
 /// Fotos da galeria a importar depois de usar a câmera do próprio celular:
 /// só as tiradas desde a saída do app (com 2 s de folga) e ainda não importadas.
 List<T> selecionarParaImportar<T>(
