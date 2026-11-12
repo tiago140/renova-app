@@ -654,12 +654,23 @@ extension _VistoriaConcluir on _VistoriaPageState {
       );
       avisos = r.avisos;
       propostas = [for (final f in r.propostasDeFato) (f.de, f.para)];
+      // A escrita já entra no texto (com "Desfazer" ao abrir o item); o que muda fato segue como pergunta.
+      final corrigido = await aplicarEscritaDaNova(widget.servicos, i, r);
+      final hashGravar = corrigido == null
+          ? hash
+          : hashRevisaoItem(
+              textoEntrada: '',
+              textoSaida: corrigido,
+              situacao: 'entrada',
+              fotosSaida: [for (final f in fotos) f.id],
+              fotosEntrada: const [],
+            );
       await banco.salvarCopiloto(i.id, {
         ...?anterior,
         'versao': anterior?['versao'] ?? 2,
         'revisao_entrada': {
           'em': DateTime.now().toUtc().toIso8601String(),
-          'hash': hash,
+          'hash': hashGravar,
           'fotos_ia': [for (final f in fotos) f.id],
           'avisos': avisos,
           'propostas': [for (final (de, para) in propostas) {'de': de, 'para': para}],

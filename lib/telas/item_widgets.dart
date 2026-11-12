@@ -456,7 +456,9 @@ extension _ItemWidgets on _AmbienteItemPageState {
 
   /// Botão pequeno (ícone + rótulo) da linha de ações do cartão escuro.
   /// Filho direto de uma Row: encolhe (rótulo com reticências) em vez de vazar.
-  Widget _pilula(IconData icone, String rotulo, VoidCallback? aoTocar, {Color? corIcone, String? dica}) => Flexible(
+  Widget _pilula(IconData icone, String rotulo, VoidCallback? aoTocar,
+          {Color? corIcone, String? dica, VoidCallback? aoSegurar}) =>
+      Flexible(
         child: Tooltip(
           message: dica ?? rotulo,
           child: Material(
@@ -465,6 +467,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
             child: InkWell(
               customBorder: const StadiumBorder(),
               onTap: aoTocar,
+              onLongPress: aoSegurar,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -503,7 +506,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
                 corIcone: _contagemIa.isNotEmpty ? const Color(0xFFFFB27F) : null,
                 dica: 'Detalhes: campos, componentes e dicas'),
             const SizedBox(width: 6),
-            _botaoIa(aoTocar: _menuIa),
+            _botaoIa(aoTocar: _corrigirUmToque, aoSegurar: _menuIa),
             // Texto mexido à mão: volta a frase montada pelos campos.
             if (!_auto) ...[
               const SizedBox(width: 6),

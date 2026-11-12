@@ -819,6 +819,19 @@ Future<void> corrigirEmSegundoPlano(Servicos servicos, Item item,
   try {
     final r = await IaRemota.corrigir(
         texto: item.descricao, item: item.nome, ambiente: ambiente, tipoVistoria: tipoVistoria);
+    await aplicarEscritaDaNova(servicos, item, r, aoCorrigir: aoCorrigir);
+  } catch (_) {
+    // Sem internet ou sem login: fica como o vistoriador escreveu.
+  }
+}
+
+/// Aplica no item só a ESCRITA de uma resposta da Nova ao "corrigir" (o que muda
+/// fato vira dúvida para o vistoriador). Devolve o texto gravado, ou nulo se nada
+/// mudou. Usada ao sair do item e na revisão antes de concluir (12/11/2026), que
+/// antes só listava pendências. Guarda o texto de antes para o "Desfazer".
+Future<String?> aplicarEscritaDaNova(Servicos servicos, Item item, RespostaIa r,
+    {void Function(Item original, String corrigido)? aoCorrigir}) async {
+  try {
     // Ortografia entra sempre; o que muda o fato vira dúvida para o vistoriador (Tiago, 02/11/2026).
     final fatos = [
       for (final a in r.alteracoes)
@@ -835,10 +848,10 @@ Future<void> corrigirEmSegundoPlano(Servicos servicos, Item item,
     final corrigido = negacoes(redigido) == negacoes(daIa) ? redigido : daIa;
     if (corrigido.isEmpty || corrigido == item.descricao.trim()) {
       if (duvidas.isNotEmpty) aoCorrigir?.call(item, item.descricao.trim());
-      return;
+      return null;
     }
     final atual = (await servicos.banco.itens(item.ambienteId)).where((i) => i.id == item.id).firstOrNull;
-    if (atual == null || atual.descricao.trim() != item.descricao.trim()) return;
+    if (atual == null || atual.descricao.trim() != item.descricao.trim()) return null;
     await servicos.banco.salvarItem(atual.copyWith(descricao: corrigido));
     // Guarda o texto de antes: ao abrir o item, o vistoriador vê que a Nova
     // corrigiu e pode desfazer (nada é trocado sem ele poder ver).
@@ -846,8 +859,10 @@ Future<void> corrigirEmSegundoPlano(Servicos servicos, Item item,
       ..gravarTexto('nova.antes.${item.id}', item.descricao.trim())
       ..gravarTexto('nova.depois.${item.id}', corrigido);
     aoCorrigir?.call(item, corrigido);
+    return corrigido;
   } catch (_) {
-    // Sem internet ou sem login: fica como o vistoriador escreveu.
+    // Falha ao gravar: fica como o vistoriador escreveu.
+    return null;
   }
 }
 

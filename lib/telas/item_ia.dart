@@ -3,7 +3,49 @@ part of 'ambiente_item_page.dart';
 // IA do item: menu, chamadas (escrever/corrigir), proposta e contagem.
 
 extension _ItemIa on _AmbienteItemPageState {
-  /// IA minimizada: corrige o texto (com as fotos, se houver) ou escreve a partir das fotos.
+  /// Um botão só (12/11/2026): com texto, a Nova corrige (sem internet ou sem a
+  /// Nova, o corretor do celular); sem texto e com fotos, a Nova escreve pelas
+  /// fotos. Segurar o botão abre as três opções de antes ([_menuIa]).
+  Future<void> _corrigirUmToque() async {
+    final temTexto = _descricao.text.trim().isNotEmpty;
+    if (temTexto) {
+      if (!IaRemota.configurada) {
+        _corrigirNoCelular();
+        return;
+      }
+      await _chamarIa(
+          corrigir: true,
+          aoFalhar: (e) {
+            _corrigirNoCelular();
+            _avisar('Sem a Nova agora ($e). Usei o corretor do celular.');
+          });
+      return;
+    }
+    final temFotos = _fotos.any((f) => !f.ehVideo && !f.repetidaEscondida);
+    if (IaRemota.configurada && temFotos) {
+      await _chamarIa(corrigir: false);
+      return;
+    }
+    _corrigirNoCelular();
+  }
+
+  /// Corretor do celular (rápido, sem internet): mostra a proposta para conferir.
+  void _corrigirNoCelular() {
+    final antes = _descricao.text.trim();
+    final r = _AmbienteItemPageState._redator.escrever(_doFormulario());
+    if (r.texto.isEmpty) {
+      _avisar('Toque nos campos, dite algo ou tire as fotos primeiro.');
+      return;
+    }
+    _mostrarProposta(PropostaIa(
+      antes: antes,
+      texto: r.texto,
+      alteracoes: [for (final x in r.alteracoes) Alteracao(de: '', para: x, motivo: 'termo oficial')],
+      avisos: r.avisos,
+    ));
+  }
+
+  /// As três opções (segurar o botão): corrigir com a Nova, a Nova escrever pelas fotos ou o corretor do celular.
   Future<void> _menuIa() async {
     final temTexto = _descricao.text.trim().isNotEmpty;
     final escolha = await showModalBottomSheet<String>(
@@ -44,18 +86,7 @@ extension _ItemIa on _AmbienteItemPageState {
       ),
     );
     if (escolha == 'local') {
-      final antes = _descricao.text.trim();
-      final r = _AmbienteItemPageState._redator.escrever(_doFormulario());
-      if (r.texto.isEmpty) {
-        _avisar('Toque nos campos ou dite algo primeiro.');
-        return;
-      }
-      _mostrarProposta(PropostaIa(
-        antes: antes,
-        texto: r.texto,
-        alteracoes: [for (final x in r.alteracoes) Alteracao(de: '', para: x, motivo: 'termo oficial')],
-        avisos: r.avisos,
-      ));
+      _corrigirNoCelular();
     } else if (escolha == 'fotos') {
       await _chamarIa(corrigir: false);
     } else if (escolha == 'ia') {
@@ -81,7 +112,7 @@ extension _ItemIa on _AmbienteItemPageState {
         'Componentes com quantidade, material e estado',
       ];
 
-  Future<void> _chamarIa({required bool corrigir}) async {
+  Future<void> _chamarIa({required bool corrigir, void Function(ErroIa erro)? aoFalhar}) async {
     final item = _doFormulario();
     final fotos = _fotosParaIa(corrigir: corrigir);
     if (!corrigir && fotos.isEmpty) {
@@ -140,7 +171,11 @@ extension _ItemIa on _AmbienteItemPageState {
       }
       usar();
     } on ErroIa catch (e) {
-      _avisar(e.toString());
+      if (aoFalhar != null && mounted && _item?.id == item.id) {
+        aoFalhar(e);
+      } else {
+        _avisar(e.toString());
+      }
     } finally {
       if (mounted) {
         _atualizar(() {
@@ -257,10 +292,12 @@ extension _ItemIa on _AmbienteItemPageState {
   }
 
   /// Nova na linha de ações (pílula pequena); trabalhando, mostra o giro.
-  Widget _botaoIa({required VoidCallback aoTocar}) => _iaTrabalhando
+  Widget _botaoIa({required VoidCallback aoTocar, VoidCallback? aoSegurar}) => _iaTrabalhando
       ? const Padding(
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)))
-      : _pilula(Icons.auto_awesome_rounded, 'Nova', aoTocar,
-          corIcone: const Color(0xFFFFB27F), dica: 'Nova (opcional)');
+      : _pilula(Icons.auto_awesome_rounded, aoSegurar == null ? 'Nova' : 'Corrigir', aoTocar,
+          corIcone: const Color(0xFFFFB27F),
+          dica: aoSegurar == null ? 'Nova (opcional)' : 'Corrigir com a Nova (segure para mais opções)',
+          aoSegurar: aoSegurar);
 }
