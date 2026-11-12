@@ -111,7 +111,7 @@ extension _VistoriaOrganizar on _VistoriaPageState {
     // Chaves (quantidade, foto e onde estão, ou o motivo): travam a conclusão
     // como os medidores; o toque abre as chaves.
     for (final f in _faltasChaves) {
-      linhas.add(_LinhaPendencia('Chaves', Icons.key_rounded, CoresRenova.pendente, f.descricao, () async {
+      linhas.add(_LinhaPendencia('Chaves', Icons.key_rounded, CoresRenova.aviso, f.descricao, () async {
         await _abrirChaves();
       }));
     }

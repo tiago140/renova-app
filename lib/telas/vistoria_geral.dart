@@ -559,7 +559,7 @@ extension _VistoriaGeral on _VistoriaPageState {
             if (entrada != null)
               Text('Na entrada: $entrada', style: TextStyle(fontSize: 12.5, color: CoresRenova.azul)),
             if (cobrar)
-              Text('${resumoFaltaChaves(faltas)} Obrigatório para concluir.',
+              Text('${resumoFaltaChaves(faltas)} Dá para concluir assim mesmo.',
                   style: TextStyle(fontSize: 12.5, color: CoresRenova.pendente, fontWeight: FontWeight.w600)),
           ]),
         ),

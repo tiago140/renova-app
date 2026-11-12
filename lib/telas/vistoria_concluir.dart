@@ -156,14 +156,14 @@ extension _VistoriaConcluir on _VistoriaPageState {
     if (!concluindo && mounted) {
       _avisar(faltas.isEmpty
           ? 'Chaves prontas.'
-          : 'Chaves salvas. ${resumoFaltaChaves(faltas)} Sem isso a vistoria não é concluída.');
+          : 'Chaves salvas. ${resumoFaltaChaves(faltas)} Dá para concluir assim mesmo.');
     }
     return faltas;
   }
 
-  /// Trava das chaves (como a dos medidores): com chaves, a quantidade, a foto
+  /// Aviso das chaves (não trava mais): com chaves, a quantidade, a foto
   /// e onde estão; sem chaves, o motivo. Devolve a falta tocada, true para
-  /// abrir as chaves, ou nulo/false para voltar.
+  /// abrir as chaves, 'assim' para concluir assim mesmo, ou nulo/false para voltar.
   Future<Object?> _avisarFaltaChaves(List<FaltaChaves> faltas) => showDialog<Object>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -171,8 +171,8 @@ extension _VistoriaConcluir on _VistoriaPageState {
           title: const Text('Faltam dados das chaves'),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('A vistoria fica salva, mas só pode ser concluída com as chaves completas. '
-                  'Toque no que falta para resolver:'),
+              const Text('Dá para concluir assim mesmo: o que faltar aparece como aviso no painel. '
+                  'Toque no que falta para resolver agora:'),
               const SizedBox(height: 10),
               for (final f in faltas)
                 InkWell(
@@ -192,6 +192,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
+            TextButton(onPressed: () => Navigator.pop(ctx, 'assim'), child: const Text('Concluir assim mesmo')),
             FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Abrir as chaves')),
           ],
         ),
@@ -260,18 +261,26 @@ extension _VistoriaConcluir on _VistoriaPageState {
 
     // Chaves (travam, como os medidores): pedidas sempre. Com chaves: quantidade,
     // foto e onde estão; sem chaves: o motivo. Tocar no que falta volta às chaves.
+    // Desde 12/11/2026 as chaves não travam: o que falta é aviso, com "Concluir assim mesmo".
     var faltasCh = await _abrirChaves(concluindo: true);
-    while (faltasCh != null && faltasCh.isNotEmpty) {
+    while (true) {
       if (!mounted) return;
-      final escolha = await _avisarFaltaChaves(faltasCh);
-      if (!mounted || (escolha != true && escolha is! FaltaChaves)) return;
+      // Voltou sem salvar: se já estava tudo certo, é desistência; senão pergunta.
+      final faltas = faltasCh ?? _faltasChaves;
+      if (faltas.isEmpty) {
+        if (faltasCh == null) return;
+        break;
+      }
+      final escolha = await _avisarFaltaChaves(faltas);
+      if (!mounted) return;
+      if (escolha == 'assim') break;
+      if (escolha != true && escolha is! FaltaChaves) return;
       if (escolha == FaltaChaves.foto) {
         await _fotografarChaves(v);
         if (!mounted) return;
       }
       faltasCh = await _abrirChaves(concluindo: true);
     }
-    if (faltasCh == null || !mounted) return;
     final chaves = await widget.servicos.banco.vistoria(v.id);
     // Saída: chaves a menos que na entrada viram pendência (só aviso).
     final naEntrada = _chavesNaEntrada == null ? null : _resumo?.quantidadeChaves;

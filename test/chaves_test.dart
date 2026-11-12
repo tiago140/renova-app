@@ -115,7 +115,7 @@ void main() {
     });
 
     test('opções rápidas de onde estão', () {
-      expect(locaisChaves, containsAll(['Entregues na imobiliária', 'Ficaram no imóvel', 'Com o proprietário']));
+      expect(locaisChaves, ['Com o locatário', 'Com o locador', 'Com a imobiliária', 'Com a portaria']);
     });
   });
 
@@ -232,7 +232,7 @@ void main() {
       expect(find.text('2 fotos das chaves'), findsOneWidget);
       expect(find.text('Falta: onde estão.'), findsOneWidget);
 
-      await _tocar(tester, find.text('Entregues na imobiliária'));
+      await _tocar(tester, find.text('Com a imobiliária'));
       expect(find.textContaining('Falta:'), findsNothing);
       await _tocar(tester, find.text('Confirmar'));
 
@@ -240,7 +240,7 @@ void main() {
       final resposta = r.resposta!;
       expect(resposta.comChaves, isTrue);
       expect(resposta.quantidade, 1);
-      expect(resposta.local, 'Entregues na imobiliária');
+      expect(resposta.local, 'Com a imobiliária');
       expect(resposta.motivo, '');
       expect(resposta.faltas(2), isEmpty);
     });
@@ -257,12 +257,12 @@ void main() {
       final r = await _abrirFolha(tester, () => ChavesSheet(abrirFotos: () async => 0));
       await _tocar(tester, find.text('Sem chaves'));
       expect(find.text('Falta: o motivo.'), findsOneWidget);
-      expect(find.text('ONDE ESTÃO AS CHAVES'), findsNothing);
-      await _tocar(tester, find.text('Chaves ficaram com a imobiliária'));
+      expect(find.text('COM QUEM ESTÃO AS CHAVES'), findsNothing);
+      await _tocar(tester, find.text('Com a imobiliária'));
       await _tocar(tester, find.text('Confirmar'));
       final resposta = r.resposta!;
       expect(resposta.comChaves, isFalse);
-      expect(resposta.motivo, 'Chaves ficaram com a imobiliária');
+      expect(resposta.motivo, 'Com a imobiliária');
       expect(resposta.local, '');
       expect(resposta.faltas(0), isEmpty);
     });

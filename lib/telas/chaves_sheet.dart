@@ -72,9 +72,7 @@ class _ChavesSheetState extends State<ChavesSheet> {
   static const _motivos = [
     'Fechadura eletrônica com senha',
     'Fechadura com biometria',
-    'Chaves com a portaria/zelador',
-    'Chaves ficaram com a imobiliária',
-    'Chaves ficaram com o proprietário',
+    ...locaisChaves,
   ];
 
   late bool? _com = widget.comChaves;
@@ -145,7 +143,7 @@ class _ChavesSheetState extends State<ChavesSheet> {
               SizedBox(width: 8),
               Text('Chaves do imóvel', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             ]),
-            Text('Obrigatório para concluir. Com chaves: quantidade, foto e onde estão. Sem chaves: o motivo.',
+            Text('Com chaves: quantidade, foto e com quem estão. Sem chaves: o motivo. Pode escrever à vontade; nada aqui trava a vistoria.',
                 style: TextStyle(color: CoresRenova.apagado)),
             if (widget.naEntrada case final entrada?) ...[
               const SizedBox(height: 10),
@@ -228,8 +226,8 @@ class _ChavesSheetState extends State<ChavesSheet> {
                 label: Text(_fotos > 0 ? '$_fotos ${_fotos == 1 ? 'foto' : 'fotos'} das chaves' : 'Fotografar as chaves'),
               ),
               const SizedBox(height: 16),
-              const Rotulo('Onde estão as chaves'),
-              _escolhas(locaisChaves, _local, 'Ou escreva onde estão (ex.: com o zelador)'),
+              const Rotulo('Com quem estão as chaves'),
+              _escolhas(locaisChaves, _local, 'Ou escreva à vontade (ex.: com o zelador, no cofre)'),
             ],
             if (com == false) ...[
               const Rotulo('Motivo'),
@@ -239,7 +237,7 @@ class _ChavesSheetState extends State<ChavesSheet> {
                 child: Text('Teve as chaves na mão? Marque "Com chaves" e diga onde ficaram.',
                     style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
               ),
-              _escolhas(_motivos, _motivo, 'Ou escreva o motivo'),
+              _escolhas(_motivos, _motivo, 'Ou escreva à vontade'),
             ],
             if (com != null && faltas.isNotEmpty) ...[
               const SizedBox(height: 14),
