@@ -45,6 +45,10 @@ class IaRemota {
 
   static bool get configurada => _url.isNotEmpty && _chave.isNotEmpty;
 
+  /// Agendamento da vistoria aberta (a tela informa antes de chamar a Nova). O servidor acha por ele a
+  /// imobiliária e, se ela tiver padrão de escrita próprio, escreve nesse padrão. Vazio = padrão Renova.
+  static String agendaAtual = '';
+
   /// Função irmã que identifica o item pela foto (mesmo projeto e mesma chave).
   static String get _urlIdentificar => _url.replaceFirst('descrever-item', 'identificar-item');
 
@@ -383,6 +387,9 @@ class RespostaIa {
   final List<DefeitoIa> defeitos;
   final List<ContagemIa> contagem;
 
+  /// O texto veio no padrão de escrita da imobiliária: o corretor de termos Renova do celular não mexe nele.
+  final bool padraoProprio;
+
   const RespostaIa({
     required this.texto,
     this.alteracoes = const [],
@@ -390,6 +397,7 @@ class RespostaIa {
     this.avisos = const [],
     this.defeitos = const [],
     this.contagem = const [],
+    this.padraoProprio = false,
   });
 
   /// Alterações de escrita (já aplicadas no [texto]).
@@ -470,6 +478,7 @@ Map<String, Object> montarRequisicaoIa({
   opcional('estado', estado);
   opcional('textoAtual', textoAtual);
   opcional('fichaId', fichaId);
+  opcional('agendaId', IaRemota.agendaAtual);
   final f = ficha == null ? null : limparFicha(ficha);
   if (f != null && f.isNotEmpty) corpo['ficha'] = f;
   final campos = <String>[];
@@ -571,6 +580,7 @@ RespostaIa lerRespostaIa(String corpo) {
     avisos: lista(j['avisos']),
     defeitos: defeitos,
     contagem: contagem,
+    padraoProprio: j['padraoProprio'] == true,
   );
 }
 

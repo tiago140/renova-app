@@ -645,6 +645,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
           ('${p['de'] ?? ''}', '${p['para'] ?? ''}'),
       ];
     } else {
+      IaRemota.agendaAtual = _vistoria!.agendaId ?? '';
       final r = await IaRemota.corrigir(
         texto: i.descricao,
         item: i.nome,
@@ -764,6 +765,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
         try {
           // 1) Corrige a escrita (só escrita; fato fica para o vistoriador).
           if (item.descricao.trim().length >= 12) {
+            IaRemota.agendaAtual = v.agendaId ?? '';
             await corrigirEmSegundoPlano(widget.servicos, item, ambiente: a.titulo, tipoVistoria: v.tipo.name);
             item = (await banco.itens(a.id)).where((x) => x.id == item.id).firstOrNull ?? item;
           }

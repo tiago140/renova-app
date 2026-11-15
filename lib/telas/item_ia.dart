@@ -131,6 +131,7 @@ extension _ItemIa on _AmbienteItemPageState {
         caminhos.add(arq.path);
         legendas.add(f.marcacao ?? '');
       }
+      IaRemota.agendaAtual = widget.vistoria.agendaId ?? '';
       final r = corrigir
           ? await IaRemota.corrigir(
               texto: antes,
@@ -160,7 +161,8 @@ extension _ItemIa on _AmbienteItemPageState {
               legendas: legendas,
             );
       // Mesmo vindo da IA, passa pelo corretor de termos oficiais.
-      final rev = _AmbienteItemPageState._redator.corrigir(r.texto);
+      // (menos quando o texto veio no padrão de escrita da imobiliária)
+      final rev = r.padraoProprio ? RevisaoTexto(r.texto) : _AmbienteItemPageState._redator.corrigir(r.texto);
       if (!mounted) return;
       void usar() => _usarRespostaIa(r, rev, corrigir: corrigir, antes: antes, fotosLidas: fotos.length);
       // O vistoriador já está em outro item: a resposta espera pelo item que pediu.

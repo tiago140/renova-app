@@ -492,6 +492,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     if (texto.length < 12 || _jaCorrigidos[item.id] == texto) return;
     _jaCorrigidos[item.id] = texto;
     // Depois da gravação do item (fila), para a correção ler o texto já salvo.
+    IaRemota.agendaAtual = widget.vistoria.agendaId ?? '';
     _filaGravacao.then((_) => corrigirEmSegundoPlano(widget.servicos, item,
         ambiente: widget.ambiente.titulo,
         tipoVistoria: widget.vistoria.tipo.name,
@@ -843,7 +844,7 @@ Future<String?> aplicarEscritaDaNova(Servicos servicos, Item item, RespostaIa r,
         .trim();
     final duvidas = [...fatos, ...duvidasDeDitado(daIa)];
     Preferencias.instancia.gravarTexto('nova.duvidas.${item.id}', duvidasParaTexto(duvidas));
-    final redigido = const Redator().corrigir(daIa).texto.trim();
+    final redigido = r.padraoProprio ? daIa : const Redator().corrigir(daIa).texto.trim();
     // O corretor do celular nunca pode mexer numa negação da resposta da IA.
     final corrigido = negacoes(redigido) == negacoes(daIa) ? redigido : daIa;
     if (corrigido.isEmpty || corrigido == item.descricao.trim()) {
