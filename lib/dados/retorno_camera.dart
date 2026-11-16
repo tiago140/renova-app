@@ -94,6 +94,11 @@ class Aparelho {
   static Future<String> pedirLiberacao(String chave) async =>
       await _invocar<String>('pedirLiberacao', {'chave': chave}) ?? 'falhou';
 
+  /// Pede o bloqueio do celular (digital, PIN, padrão ou senha) antes de assinar a vistoria. Resposta: 'ok',
+  /// 'cancelado', 'semBloqueio' (celular sem bloqueio de tela) ou 'falhou' (também fora do Android).
+  static Future<String> confirmarBloqueio(String titulo, String texto) async =>
+      await _invocar<String>('confirmarBloqueio', {'titulo': titulo, 'texto': texto}) ?? 'falhou';
+
   /// Tela de detalhes do app nas configurações (Permissões, Bateria…).
   static Future<bool> abrirDetalhesApp() async => await _invocar<bool>('abrirDetalhesApp') ?? false;
 

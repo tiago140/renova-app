@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../dados/agenda_remota.dart';
+import '../dados/assinatura.dart';
 import '../dados/camera_sistema.dart';
 import '../dados/cofre_fotos.dart' show FotoSalva;
 import '../dados/copiloto_regras.dart';
@@ -39,6 +40,7 @@ import '../dominio/reparos.dart';
 import '../dominio/revisao.dart';
 import '../main.dart';
 import '../tema.dart';
+import 'assinatura_page.dart';
 import 'adicionar_ambiente_sheet.dart';
 import 'ambiente_item_page.dart';
 import 'chaves_sheet.dart';

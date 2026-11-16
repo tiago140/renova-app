@@ -302,6 +302,10 @@ extension _VistoriaConcluir on _VistoriaPageState {
       if (seguir != true) return;
     }
 
+    // Assinatura do vistoriador (16/11/2026): cadastra uma vez e assina cada vistoria ao concluir.
+    final metodoAssinatura = await _assinarParaConcluir();
+    if (metodoAssinatura == null || !mounted) return;
+
     _atualizar(() => _concluindo = true);
     try {
       double? distancia;
@@ -332,6 +336,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
         local = 'Localização indisponível no momento.';
       }
       await widget.servicos.banco.concluir(v.id, distancia: distancia);
+      await Assinatura.registrar(v.id, metodo: metodoAssinatura, latitude: gps?.latitude, longitude: gps?.longitude);
       // O envio final espera a Revisão padrão da Nova (ou a liberação sem revisão).
       RevisaoPadrao.aoConcluir(v.id, novaDisponivel: IaRemota.configurada);
       final fim = await widget.servicos.banco.vistoria(v.id);
@@ -344,6 +349,40 @@ extension _VistoriaConcluir on _VistoriaPageState {
     } finally {
       if (mounted) _atualizar(() => _concluindo = false);
     }
+  }
+
+  /// Assinatura ao concluir. Sem assinatura cadastrada, abre o cadastro (uma vez). Depois pede "Assinar e concluir"
+  /// e a confirmação do bloqueio do celular (digital, PIN…). Devolve como assinou ('bloqueio' ou 'toque') ou nulo
+  /// se o vistoriador desistiu. Celular sem bloqueio de tela assina só com o toque (fica registrado assim).
+  Future<String?> _assinarParaConcluir() async {
+    if (!await Assinatura.tenho()) {
+      if (!mounted) return null;
+      final salvou = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const AssinaturaPage()));
+      if (salvou != true || !mounted) return null;
+    }
+    if (!mounted) return null;
+    final assinar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.draw_rounded, color: CoresRenova.azul, size: 40),
+        title: const Text('Assinar e concluir'),
+        content: const Text('Ao assinar, você declara que vistoriou este imóvel e que as fotos e as descrições são '
+            'suas. A sua assinatura entra no laudo, com a data e a hora.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Assinar e concluir')),
+        ],
+      ),
+    );
+    if (assinar != true) return null;
+    final r = await Assinatura.confirmarBloqueio();
+    if (r == 'ok') return 'bloqueio';
+    if (r == 'cancelado') {
+      if (mounted) _avisar('Assinatura não confirmada. A vistoria não foi concluída.');
+      return null;
+    }
+    // Celular sem bloqueio de tela (ou a tela do sistema não abriu): assina com o toque já dado.
+    return 'toque';
   }
 
   /// Os três medidores como "não possui" (entrada e saída): verdadeiro = o

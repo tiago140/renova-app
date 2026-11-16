@@ -215,6 +215,10 @@ extension _VistoriaEquipe on _VistoriaPageState {
       ),
     );
     if (ok != true) return;
+    // Cada vistoriador assina a parte dele (16/11/2026).
+    final metodoAssinatura = await _assinarParaConcluir();
+    if (metodoAssinatura == null || !mounted) return;
+    await Assinatura.registrar(widget.vistoriaId, metodo: metodoAssinatura);
     for (final a in meus) {
       unawaited(Supabase.instance.client
           .rpc('rv_equipe_situacao_ambiente', params: {'p_vistoria': widget.vistoriaId, 'p_chave': a.id, 'p_situacao': 'concluido'})

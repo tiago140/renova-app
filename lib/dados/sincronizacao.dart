@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'assinatura.dart';
 import 'banco.dart';
 import 'cofre_fotos.dart';
 import 'equipe_vistoria.dart';
@@ -502,6 +503,7 @@ class MotorEnvio {
     final hash = hashSnapshot(snap);
     // Vistoria em equipe: sobe a PARTE deste membro; o servidor junta as partes.
     if (await EquipeVistoria.enviarParteSeEquipe(banco, servidor, it.refId, snap, hash)) {
+      unawaited(Assinatura.enviarPendentes());   // a parte subiu: a assinatura do vistoriador pode subir
       return fila.confirmar(it.id, DateTime.now(), hash: hash);
     }
     final v = snap['vistoria'] as Map<String, Object?>;
@@ -524,6 +526,7 @@ class MotorEnvio {
       }
     ]);
     await fila.confirmar(it.id, DateTime.now(), hash: hash);
+    unawaited(Assinatura.enviarPendentes());   // a vistoria subiu: a assinatura do vistoriador pode subir
   }
 
   Future<Map<String, Object?>?> _foto(String id) async {

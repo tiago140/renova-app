@@ -1,7 +1,9 @@
 package br.com.renovavistoria.renova_vistoria
 
 import android.Manifest
+import android.app.Activity
 import android.app.ActivityManager
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
@@ -29,7 +31,11 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val PEDIDO_PERMISSOES = 7301
+        private const val PEDIDO_BLOQUEIO = 7302
     }
+
+    // Confirmação do bloqueio do celular em andamento (a resposta chega em onActivityResult).
+    private var bloqueioPendente: MethodChannel.Result? = null
 
     // Pedido de permissão em andamento (a resposta chega em onRequestPermissionsResult).
     private var resultadoPendente: MethodChannel.Result? = null
@@ -67,6 +73,8 @@ class MainActivity : FlutterActivity() {
                         "estadoLiberacoes" -> result.success(estadoLiberacoes())
                         "pedirLiberacao" -> pedirLiberacao(call.argument<String>("chave") ?: "", result)
                         "abrirDetalhesApp" -> result.success(abrirDetalhesApp())
+                        "confirmarBloqueio" -> confirmarBloqueio(
+                            call.argument<String>("titulo") ?: "", call.argument<String>("texto") ?: "", result)
                         "rede" -> result.success(redeAtual())
                         "quadroDoVideo" -> {
                             // Fora da thread principal: abrir o vídeo e decodificar um quadro leva ~100–300 ms.
@@ -84,6 +92,48 @@ class MainActivity : FlutterActivity() {
                     result.error("retorno_camera", e.message, null)
                 }
             }
+    }
+
+    // ---------- Bloqueio do celular (assinatura da vistoria) ----------
+
+    /**
+     * Abre a tela do sistema que confirma o bloqueio do celular (digital, PIN, padrão ou senha). Responde "ok",
+     * "cancelado", "semBloqueio" (celular sem bloqueio de tela) ou "falhou".
+     */
+    private fun confirmarBloqueio(titulo: String, texto: String, result: MethodChannel.Result) {
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        if (!km.isDeviceSecure) {
+            result.success("semBloqueio")
+            return
+        }
+        @Suppress("DEPRECATION")
+        val intent: Intent? = km.createConfirmDeviceCredentialIntent(titulo, texto)
+        if (intent == null) {
+            result.success("semBloqueio")
+            return
+        }
+        // Um pedido por vez: o anterior (se houver) fica como cancelado.
+        try { bloqueioPendente?.success("cancelado") } catch (e: Exception) { }
+        bloqueioPendente = result
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, PEDIDO_BLOQUEIO)
+        } catch (e: Exception) {
+            bloqueioPendente = null
+            result.success("falhou")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PEDIDO_BLOQUEIO) return
+        val resultado = bloqueioPendente ?: return
+        bloqueioPendente = null
+        try {
+            resultado.success(if (resultCode == Activity.RESULT_OK) "ok" else "cancelado")
+        } catch (e: Exception) {
+        }
     }
 
     // ---------- Quadro do vídeo (poster) ----------
