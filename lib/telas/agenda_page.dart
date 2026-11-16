@@ -27,6 +27,7 @@ import 'agenda_painel_view.dart';
 import 'equipe_page.dart';
 import 'login_page.dart';
 import 'nuvem_widgets.dart';
+import 'assinatura_page.dart';
 import 'perfil_camera_espaco.dart';
 import 'preparar_celular_page.dart';
 import 'refazer_page.dart';
@@ -373,6 +374,16 @@ class _AgendaPageState extends State<AgendaPage> {
                   abrirPrepararCelular(context);
                 },
               ),
+              if (logado)
+                ListTile(
+                  leading: const Icon(Icons.draw_rounded),
+                  title: const Text('Minha assinatura'),
+                  subtitle: const Text('Cadastrar ou refazer a assinatura dos laudos'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.push(context, MaterialPageRoute<bool>(builder: (_) => const AssinaturaPage()));
+                  },
+                ),
               if (logado)
                 ListTile(
                   leading: const Icon(Icons.logout_rounded),

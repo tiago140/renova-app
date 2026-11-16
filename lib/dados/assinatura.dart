@@ -56,7 +56,13 @@ class Assinatura {
   }
 
   /// A vistoria [vistoriaId] foi assinada agora. Fica na fila e sobe depois dos dados da vistoria.
-  static Future<void> registrar(String vistoriaId, {required String metodo, double? latitude, double? longitude}) async {
+  static Future<void> registrar(
+    String vistoriaId, {
+    required String metodo,
+    double? latitude,
+    double? longitude,
+    String? hash,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final fila = _lerFila(prefs)..removeWhere((e) => e['vistoria'] == vistoriaId);
     fila.add({
@@ -65,6 +71,7 @@ class Assinatura {
       'em': DateTime.now().toUtc().toIso8601String(),
       'lat': latitude,
       'lng': longitude,
+      'hash': hash,
     });
     await prefs.setString(_chaveFila, jsonEncode(fila));
   }
@@ -122,6 +129,7 @@ class Assinatura {
             'p_lat': e['lat'],
             'p_lng': e['lng'],
             'p_aparelho': aparelho,
+            'p_hash': e['hash'],
           }).timeout(const Duration(seconds: 15));
         } catch (_) {
           // a vistoria ainda não subiu, ou sem internet: tenta de novo depois

@@ -26,6 +26,7 @@ import '../dados/relatorio_erros.dart';
 import '../dados/revisao_padrao.dart';
 import '../dados/sessao.dart';
 import '../dados/sincronizacao.dart';
+import '../dados/snapshot_vistoria.dart' show exportarVistoria, hashSnapshot;
 import '../dominio/catalogo.dart';
 import '../dominio/coerencia.dart';
 import '../dominio/conferencia.dart';

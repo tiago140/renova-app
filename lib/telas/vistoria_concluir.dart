@@ -336,7 +336,15 @@ extension _VistoriaConcluir on _VistoriaPageState {
         local = 'Localização indisponível no momento.';
       }
       await widget.servicos.banco.concluir(v.id, distancia: distancia);
-      await Assinatura.registrar(v.id, metodo: metodoAssinatura, latitude: gps?.latitude, longitude: gps?.longitude);
+      // A assinatura guarda a "impressão" do conteúdo da vistoria neste instante (o mesmo hash que sobe com os dados).
+      String? hashAssinado;
+      try {
+        hashAssinado = hashSnapshot(await exportarVistoria(widget.servicos.banco, v.id));
+      } catch (_) {
+        hashAssinado = null;
+      }
+      await Assinatura.registrar(v.id,
+          metodo: metodoAssinatura, latitude: gps?.latitude, longitude: gps?.longitude, hash: hashAssinado);
       // O envio final espera a Revisão padrão da Nova (ou a liberação sem revisão).
       RevisaoPadrao.aoConcluir(v.id, novaDisponivel: IaRemota.configurada);
       final fim = await widget.servicos.banco.vistoria(v.id);
