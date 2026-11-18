@@ -689,12 +689,15 @@ class Banco implements RegistroFotos {
   /// Copia um ambiente parecido ("Dormitório" → "Dormitório 2") logo abaixo do
   /// original, com os mesmos itens e subitens. [comTextos] = leva descrição,
   /// campos e ficha para ajustar; sem ele os itens nascem em branco. Fotos nunca vão.
-  Future<Ambiente> duplicarAmbiente(String ambienteId, {bool comTextos = false}) async {
+  /// [nome] = outro nome para a cópia (ex.: duplicar o "Dormitório" como "Suíte" ou
+  /// "Escritório"); sem ele continua "Dormitório 2".
+  Future<Ambiente> duplicarAmbiente(String ambienteId, {bool comTextos = false, String? nome}) async {
     final l = await db.query('ambiente', where: 'id = ?', whereArgs: [ambienteId]);
     final original = l.first;
     final vistoriaId = original['vistoria_id'] as String;
     final existentes = await ambientes(vistoriaId);
-    final base = (original['nome'] as String).replaceFirst(RegExp(r' \d+$'), '');
+    final escolhido = nomeSemCaixaAlta((nome ?? '').trim());
+    final base = escolhido.isNotEmpty ? escolhido : (original['nome'] as String).replaceFirst(RegExp(r' \d+$'), '');
     final ordem = (original['ordem'] as int) + 1;
     final itensOriginais = await itens(ambienteId);
     final novo = Ambiente(

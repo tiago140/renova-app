@@ -182,11 +182,97 @@ extension _VistoriaOrganizar on _VistoriaPageState {
         ]),
       ),
     );
-    if (comTextos == null) return;
-    final novo = await widget.servicos.banco.duplicarAmbiente(a.id, comTextos: comTextos);
+    if (comTextos == null || !mounted) return;
+    // Nome da cópia: fica igual ("Dormitório 2"), troca por outro ambiente ou digita um nome novo.
+    final nome = await _pedirNomeDaCopia(a);
+    if (nome == null || !mounted) return;
+    if (ehAmbienteChaves(nome)) return _avisarAmbienteChaves();
+    final novo = await widget.servicos.banco.duplicarAmbiente(a.id, comTextos: comTextos, nome: nome);
     _abertos.add(novo.id);
     _avisar(comTextos ? '${novo.nome} criado com os textos: confira cada item e tire as fotos.' : '${novo.nome} criado.');
     _carregar();
+  }
+
+  /// Pergunta o nome do ambiente novo ao duplicar: vem preenchido com o nome de sempre
+  /// ("Dormitório 2"); dá para tocar em outro ambiente da lista ou digitar um nome livre.
+  Future<String?> _pedirNomeDaCopia(Ambiente a) {
+    final base = a.nome.replaceFirst(RegExp(r' \d+$'), '');
+    final usados = _ambientes.map((x) => x.nome);
+    final c = TextEditingController(text: nomeComNumeracao(base, usados));
+    final tipos = [
+      for (final t in widget.servicos.modelos.tiposDeAmbiente)
+        if (!ehAmbienteChaves(t)) t,
+    ];
+    return showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) {
+          final texto = c.text.trim();
+          final curto = texto.isNotEmpty && nomeDeAmbienteCurto(texto);
+          return Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Nome do ambiente novo', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              const SizedBox(height: 4),
+              Text('Cópia de ${a.titulo}. Deixe como está, toque em outro ambiente ou digite o nome.',
+                  style: TextStyle(color: Theme.of(ctx).hintColor)),
+              const SizedBox(height: 12),
+              TextField(
+                controller: c,
+                autofocus: true,
+                textCapitalization: TextCapitalization.sentences,
+                maxLength: 60,
+                decoration: InputDecoration(
+                  labelText: 'Nome do ambiente',
+                  counterText: '',
+                  helperText: curto ? 'Nome com menos de 3 letras: confira se está completo.' : null,
+                  suffixIcon: texto.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Limpar',
+                          icon: const Icon(Icons.clear_rounded),
+                          onPressed: () => setLocal(c.clear),
+                        ),
+                ),
+                onChanged: (_) => setLocal(() {}),
+                onSubmitted: (v) {
+                  if (v.trim().isNotEmpty) Navigator.pop(ctx, v.trim());
+                },
+              ),
+              const SizedBox(height: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 150),
+                child: SingleChildScrollView(
+                  child: Wrap(spacing: 8, runSpacing: 4, children: [
+                    for (final t in tipos)
+                      ActionChip(
+                        label: Text(t),
+                        onPressed: () => setLocal(() {
+                          c.text = nomeComNumeracao(t, usados);
+                          c.selection = TextSelection.collapsed(offset: c.text.length);
+                        }),
+                      ),
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar'))),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: texto.isEmpty ? null : () => Navigator.pop(ctx, texto),
+                    child: const Text('Duplicar'),
+                  ),
+                ),
+              ]),
+            ]),
+          );
+        },
+      ),
+    );
   }
 
   /// Reordenar arrastando. A Sugestão de reparos continua sempre por último.

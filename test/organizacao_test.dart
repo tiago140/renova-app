@@ -117,6 +117,14 @@ void main() {
     // Cópia entra logo depois do original; o Banheiro vai para o fim.
     expect((await b.ambientes(v.id)).map((a) => a.nome), ['Dormitório', 'Dormitório 3', 'Dormitório 2', 'Banheiro']);
 
+    // Com outro nome: a cópia do Dormitório vira Suíte (ou o nome digitado), com os mesmos itens.
+    final suite = await b.duplicarAmbiente(dorm.id, nome: 'SUÍTE');
+    expect(suite.nome, 'Suíte');
+    expect((await b.itens(suite.id)).map((i) => i.nome), ['Teto', 'Paredes', 'Planejados']);
+    final banh2 = await b.duplicarAmbiente(dorm.id, nome: 'Banheiro');
+    expect(banh2.nome, 'Banheiro 2');
+    expect((await b.duplicarAmbiente(dorm.id, nome: '  ')).nome, 'Dormitório 4');
+
     await b.reordenarAmbientes([banh.id, dorm.id, vazio.id, comTexto.id]);
     expect((await b.ambientes(v.id)).map((a) => a.nome), ['Banheiro', 'Dormitório', 'Dormitório 2', 'Dormitório 3']);
   });
