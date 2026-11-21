@@ -28,6 +28,7 @@ import 'revisao_padrao.dart';
 import 'retorno_camera.dart' show Aparelho;
 import 'sessao.dart';
 import 'snapshot_vistoria.dart';
+import 'versao_ia.dart';
 import '../dominio/modelos.dart' show StatusVistoria;
 
 /// Envio para a nuvem: as fotos sobem sozinhas (com o app aberto e, no
@@ -657,7 +658,20 @@ class MotorEnvio {
     if (!await mini.exists()) return fila.confirmar(it.id, DateTime.now());
     final destino = miniaturaNoServidor(caminhoNoServidor(f['vistoria_id'] as String, it.refId));
     await servidor.enviarSimples(destino, await mini.readAsBytes(), 'image/jpeg');
+    if (f['midia'] != 'video') await _enviarVersaoIa(caminho, f['vistoria_id'] as String, it);
     await fila.confirmar(it.id, DateTime.now());
+  }
+
+  /// Versão da IA (~1024 px, `{foto}.ia.jpg`) ao lado da foto no servidor, junto com a miniatura. É conforto, como
+  /// a miniatura: não gerou, segue; o envio falhou, o item tenta de novo (até 3 vezes — depois a NOVA usa a original).
+  Future<void> _enviarVersaoIa(String caminho, String vistoriaId, ItemFila it) async {
+    final dados = await gerarVersaoIa(caminho);
+    if (dados == null) return;
+    try {
+      await servidor.enviarSimples(versaoIaNoServidor(caminhoNoServidor(vistoriaId, it.refId)), dados, 'image/jpeg');
+    } catch (_) {
+      if (it.tentativas < 3) rethrow;
+    }
   }
 }
 
