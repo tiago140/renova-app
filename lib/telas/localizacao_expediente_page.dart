@@ -70,7 +70,7 @@ class _LocalizacaoExpedientePageState extends State<LocalizacaoExpedientePage> {
                           'Fora disso nada é registrado (LGPD).'),
                   _Ponto(Icons.phone_android_rounded, 'Também com o app fechado',
                       'Com o celular no bolso, outro app aberto ou o Renova fechado, a posição e a '
-                          'bateria continuam indo a cada 3 a 5 minutos.'),
+                          'bateria continuam indo a cada 1 a 2 minutos.'),
                   _Ponto(Icons.notifications_none_rounded, 'Você sempre sabe',
                       'Enquanto compartilha, fica a notificação "$tituloNotificacaoExpediente". '
                           'Acabou o expediente, ela some.'),

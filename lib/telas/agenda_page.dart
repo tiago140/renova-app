@@ -69,6 +69,7 @@ class _AgendaPageState extends State<AgendaPage> {
   /// Avisos da Renova (painel › Operação › "Enviar aviso"): com o app aberto, confere a cada minuto.
   Timer? _relogioAvisos;
   bool _mostrandoAviso = false;
+  bool _mostrandoAceite = false;
 
   @override
   void initState() {
@@ -81,8 +82,11 @@ class _AgendaPageState extends State<AgendaPage> {
     });
     avisosSobreposicao.addListener(_aoMudarAvisos);
     AvisosRenova.pendentes.addListener(_aoChegarAviso);
+    NovidadesAgenda.paraAceitar.addListener(_aoChegarParaAceitar);
     _relogioAvisos = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (Sessao.logado) unawaited(AvisosRenova.conferir());
+      if (!Sessao.logado) return;
+      unawaited(AvisosRenova.conferir());
+      unawaited(NovidadesAgenda.conferir()); // vistoria nova com o app aberto (no máx. a cada 2 min)
     });
   }
 
@@ -91,6 +95,7 @@ class _AgendaPageState extends State<AgendaPage> {
     _vigia?.dispose();
     _relogioAvisos?.cancel();
     AvisosRenova.pendentes.removeListener(_aoChegarAviso);
+    NovidadesAgenda.paraAceitar.removeListener(_aoChegarParaAceitar);
     avisosSobreposicao.removeListener(_aoMudarAvisos);
     _buscaControle.dispose();
     super.dispose();
@@ -98,6 +103,50 @@ class _AgendaPageState extends State<AgendaPage> {
 
   void _aoMudarAvisos() {
     if (mounted) setState(() {});
+  }
+
+  /// Vistoria nova que pede aceite: pop-up "Deseja aceitar?" por cima de qualquer tela (Tiago, 25/11/2026).
+  /// "Aceitar" responde na hora; "Ver na agenda" deixa em "Novas vistorias para aceitar", onde também se
+  /// recusa (com o motivo).
+  void _aoChegarParaAceitar() {
+    if (_mostrandoAceite || !mounted) return;
+    final lista = NovidadesAgenda.paraAceitar.value;
+    if (lista.isEmpty) return;
+    final ctx = navegadorRenova.currentContext;
+    if (ctx == null) return;
+    final n = lista.first;
+    final resumo = textoNovidade(
+        NovidadeAgenda(id: n.id, dia: n.dia, inicio: n.inicio, tipo: n.tipo, endereco: n.endereco, codigo: n.codigo));
+    _mostrandoAceite = true;
+    showDialog<bool>(
+      context: ctx,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.event_available_rounded, color: CoresRenova.laranja, size: 40),
+        title: const Text('Nova vistoria agendada'),
+        content: Text('$resumo\n\nDeseja aceitar?', style: const TextStyle(fontSize: 16)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Ver na agenda')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Aceitar')),
+        ],
+      ),
+    ).then((aceitou) {
+      _mostrandoAceite = false;
+      NovidadesAgenda.paraAceitar.value = [
+        for (final x in NovidadesAgenda.paraAceitar.value)
+          if (x.id != n.id) x,
+      ];
+      if (aceitou == true) unawaited(_aceitarDoPopup(n.id));
+    });
+  }
+
+  Future<void> _aceitarDoPopup(String agendaId) async {
+    try {
+      await AceiteAgenda.responder(RespostaAceite(agendaId: agendaId, aceitar: true, em: DateTime.now()));
+    } catch (_) {
+      // O servidor não aceitou a resposta (já aceita, não é mais dele): a Agenda mostra a situação certa.
+    }
+    if (mounted) setState(() => _versaoPainel++);
   }
 
   /// Aviso da Renova: pop-up por cima de qualquer tela do app, um de cada vez. "Entendi" marca como

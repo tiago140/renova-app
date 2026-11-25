@@ -22,7 +22,7 @@ import 'sessao.dart';
 /// - Check-in: ao COMEÇAR e ao CONCLUIR uma vistoria da agenda, grava onde o
 ///   vistoriador estava e a bateria (`rv_app_checkin` → `portal_checkins`).
 /// - Posição: enquanto [emExpediente] (da primeira vistoria começada no dia à
-///   última concluída, 6h–22h), uma posição a cada 3–5 min (`rv_app_posicoes`),
+///   última concluída, 6h–22h), uma posição a cada 1–2 min (`rv_app_posicoes`),
 ///   com o nível da bateria. Sem internet, fica numa fila e sobe depois em lote.
 /// - Segundo plano (Android): no expediente, um serviço do Android com
 ///   notificação fixa ("Renova · expediente em andamento") mantém as leituras com
@@ -106,7 +106,7 @@ class Rastreio extends ChangeNotifier with WidgetsBindingObserver {
           break;
       }
       // Com o serviço ligado, as leituras chegam por ele; senão, lê aqui (no
-      // máximo a cada 3 min, precisão "equilibrada" para poupar bateria).
+      // máximo uma por minuto, precisão "equilibrada" para poupar bateria).
       final ultimo = _ultimo;
       final podeLer = ultimo == null || agora.toUtc().difference(ultimo.em) >= intervaloMinimoPosicao;
       if (ativo && !noFundo && podeLer) {
@@ -140,9 +140,9 @@ class Rastreio extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Leituras pelo serviço do Android (geolocator), com a notificação fixa.
   /// Precisão "equilibrada" (Wi-Fi/antenas + GPS quando precisa) e uma leitura
-  /// por minuto; a regra dos 100 m / 3–5 min fica em [deveEnviarPosicao].
+  /// por minuto; a regra dos 100 m / 1–2 min fica em [deveEnviarPosicao].
   /// Sem filtro de distância no sistema: parado, o Android não entregaria nada
-  /// e o celular dormiria sem mandar o "estou aqui" dos 5 min.
+  /// e o celular dormiria sem mandar o "estou aqui" dos 2 min.
   static LocationSettings configuracaoFundo() => AndroidSettings(
         accuracy: LocationAccuracy.medium,
         distanceFilter: 0,

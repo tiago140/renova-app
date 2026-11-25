@@ -150,6 +150,9 @@ class NovidadesAgenda {
   /// Muda quando o conjunto de "Novo" muda (a Agenda se redesenha).
   static final versao = ValueNotifier<int>(0);
 
+  /// Vistorias novas que pedem aceite e ainda não foram mostradas no pop-up "Deseja aceitar?" (agenda_page.dart).
+  static final paraAceitar = ValueNotifier<List<NovidadeAgenda>>(const []);
+
   static DateTime? _ultima;
   static Future<int>? _emAndamento;
 
@@ -184,6 +187,8 @@ class NovidadesAgenda {
       await _salvar(res.estado);
       if (!mapEquals(anterior?.novos, res.estado.novos)) versao.value++;
       if (res.avisar.isNotEmpty) await _notificar(res.avisar);
+      final aceitar = [for (final n in res.avisar) if (n.pendenteAceite) n];
+      if (aceitar.isNotEmpty) paraAceitar.value = [...paraAceitar.value, ...aceitar];
       return res.avisar.length;
     } catch (e) {
       debugPrint('NovidadesAgenda: $e');
@@ -209,6 +214,7 @@ class NovidadesAgenda {
 
   /// Ao sair da conta.
   static Future<void> limpar() async {
+    paraAceitar.value = const [];
     try {
       final f = await _arquivoEstado();
       if (await f.exists()) await f.delete();

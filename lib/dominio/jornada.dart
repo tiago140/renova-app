@@ -15,10 +15,13 @@ import 'modelos.dart';
 const horaInicioExpediente = 6;
 const horaFimExpediente = 22;
 
-/// Intervalos do envio: no máximo a cada 3 min (se andou mais de 100 m) e,
-/// parado, uma posição a cada 5 min para o escritório saber que está ativo.
-const intervaloMinimoPosicao = Duration(minutes: 3);
-const intervaloMaximoPosicao = Duration(minutes: 5);
+/// Intervalos do envio (Tiago, 25/11/2026: mapa da operação mais em tempo real): em
+/// movimento (andou mais de 100 m), uma posição por minuto; parado, uma a cada 2 min
+/// para o escritório saber que está ativo. Antes eram 3 e 5 min. São 55 s e não 60 para a
+/// leitura de minuto em minuto não escapar por milésimos; o servidor ignora pontos a menos
+/// de 50 s um do outro.
+const intervaloMinimoPosicao = Duration(seconds: 55);
+const intervaloMaximoPosicao = Duration(minutes: 2);
 const distanciaMinimaPosicao = 100.0;
 
 /// Fila offline: guarda no máximo este tanto (as mais antigas saem primeiro).
@@ -245,10 +248,10 @@ AcaoServicoFundo decidirServicoFundo({
 bool deveMostrarExplicacao({required bool expediente, required EstadoLocalizacao estado, required bool jaMostrada}) =>
     expediente && !jaMostrada && estado != EstadoLocalizacao.ativa;
 
-/// Envio da fila em lotes: com o app na tela vai na hora; no fundo junta até 3
-/// posições ou 10 min (menos rádio ligado = menos bateria); fim do expediente
-/// manda o que sobrou.
-const loteMinimoNoFundo = 3;
+/// Envio da fila: vai na hora, com o app na tela ou no fundo (mapa em tempo real,
+/// 25/11/2026; antes, no fundo, juntava 3 posições ou 10 min). Sem internet a fila
+/// segura e vai junto na próxima; fim do expediente manda o que sobrou.
+const loteMinimoNoFundo = 1;
 const esperaMaximaNoFundo = Duration(minutes: 10);
 
 bool deveEnviarFila({

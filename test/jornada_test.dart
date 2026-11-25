@@ -74,15 +74,15 @@ void main() {
     final base = p(-23.5015, -47.4526, h(10));
 
     test('primeira leitura sempre vai', () => expect(deveEnviarPosicao(novo: base), isTrue));
-    test('parado: só depois de 5 min', () {
-      expect(deveEnviarPosicao(ultimo: base, novo: p(-23.5015, -47.4526, h(10, 4))), isFalse);
-      expect(deveEnviarPosicao(ultimo: base, novo: p(-23.5015, -47.4526, h(10, 5))), isTrue);
+    test('parado: só depois de 2 min', () {
+      expect(deveEnviarPosicao(ultimo: base, novo: p(-23.5015, -47.4526, h(10, 1))), isFalse);
+      expect(deveEnviarPosicao(ultimo: base, novo: p(-23.5015, -47.4526, h(10, 2))), isTrue);
     });
-    test('andou mais de 100 m: a partir de 3 min', () {
+    test('andou mais de 100 m: uma por minuto (a partir de 55 s)', () {
       final longe = -23.5015 + 0.002; // ~220 m ao norte
-      expect(deveEnviarPosicao(ultimo: base, novo: p(longe, -47.4526, h(10, 2))), isFalse);
-      expect(deveEnviarPosicao(ultimo: base, novo: p(longe, -47.4526, h(10, 3))), isTrue);
-      expect(deveEnviarPosicao(ultimo: base, novo: p(-23.5015 + 0.0005, -47.4526, h(10, 3))), isFalse);
+      expect(deveEnviarPosicao(ultimo: base, novo: p(longe, -47.4526, h(10).add(const Duration(seconds: 30)))), isFalse);
+      expect(deveEnviarPosicao(ultimo: base, novo: p(longe, -47.4526, h(10, 1))), isTrue);
+      expect(deveEnviarPosicao(ultimo: base, novo: p(-23.5015 + 0.0005, -47.4526, h(10, 1))), isFalse);
     });
   });
 
@@ -199,14 +199,14 @@ void main() {
       expect(deveMostrarExplicacao(expediente: false, estado: EstadoLocalizacao.soAppAberto, jaMostrada: false), isFalse);
     });
 
-    test('fila em lotes: na tela vai na hora; no fundo junta 3 ou 10 min; fim do expediente esvazia', () {
+    test('fila: vai na hora, na tela ou no fundo (mapa em tempo real); vazia não envia', () {
       bool enviar(int n, {int minutos = 0, bool tela = false, bool expediente = true}) => deveEnviarFila(
           tamanho: n, maisAntigo: h(10).subtract(Duration(minutes: minutos)), agora: h(10), primeiroPlano: tela, expediente: expediente);
       expect(enviar(0, tela: true), isFalse);
+      expect(enviar(0), isFalse);
       expect(enviar(1, tela: true), isTrue);
-      expect(enviar(1), isFalse);
-      expect(enviar(2, minutos: 9), isFalse);
-      expect(enviar(2, minutos: 10), isTrue);
+      expect(enviar(1), isTrue);
+      expect(enviar(2, minutos: 9), isTrue);
       expect(enviar(3), isTrue);
       expect(enviar(1, expediente: false), isTrue);
     });
