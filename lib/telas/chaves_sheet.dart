@@ -143,7 +143,7 @@ class _ChavesSheetState extends State<ChavesSheet> {
               SizedBox(width: 8),
               Text('Chaves do imóvel', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             ]),
-            Text('Com chaves: quantidade, foto e com quem estão. Sem chaves: o motivo. Pode escrever à vontade; nada aqui trava a vistoria.',
+            Text('Obrigatório para concluir. Com chaves: quantidade, foto e com quem estão. Sem chaves: marque "Sem chaves" e diga o motivo.',
                 style: TextStyle(color: CoresRenova.apagado)),
             if (widget.naEntrada case final entrada?) ...[
               const SizedBox(height: 10),

@@ -156,23 +156,23 @@ extension _VistoriaConcluir on _VistoriaPageState {
     if (!concluindo && mounted) {
       _avisar(faltas.isEmpty
           ? 'Chaves prontas.'
-          : 'Chaves salvas. ${resumoFaltaChaves(faltas)} Dá para concluir assim mesmo.');
+          : 'Chaves salvas. ${resumoFaltaChaves(faltas)} Sem isso a vistoria não conclui.');
     }
     return faltas;
   }
 
-  /// Aviso das chaves (não trava mais): com chaves, a quantidade, a foto
-  /// e onde estão; sem chaves, o motivo. Devolve a falta tocada, true para
-  /// abrir as chaves, 'assim' para concluir assim mesmo, ou nulo/false para voltar.
+  /// Chaves obrigatórias (Tiago, 25/11/2026: voltaram a travar): com chaves, a
+  /// quantidade, a foto e onde estão; sem chaves, o motivo. Devolve a falta
+  /// tocada, true para abrir as chaves, ou nulo/false para voltar.
   Future<Object?> _avisarFaltaChaves(List<FaltaChaves> faltas) => showDialog<Object>(
         context: context,
         builder: (ctx) => AlertDialog(
           icon: Icon(Icons.key_rounded, color: CoresRenova.aviso, size: 40),
-          title: const Text('Faltam dados das chaves'),
+          title: const Text('Faltam as chaves'),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Dá para concluir assim mesmo: o que faltar aparece como aviso no painel. '
-                  'Toque no que falta para resolver agora:'),
+              const Text('A vistoria só conclui com as chaves respondidas: conte, fotografe e diga com quem '
+                  'ficaram. Não tem chaves? Marque "Sem chaves" e diga o motivo. Toque no que falta:'),
               const SizedBox(height: 10),
               for (final f in faltas)
                 InkWell(
@@ -192,7 +192,6 @@ extension _VistoriaConcluir on _VistoriaPageState {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
-            TextButton(onPressed: () => Navigator.pop(ctx, 'assim'), child: const Text('Concluir assim mesmo')),
             FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Abrir as chaves')),
           ],
         ),
@@ -261,7 +260,8 @@ extension _VistoriaConcluir on _VistoriaPageState {
 
     // Chaves (travam, como os medidores): pedidas sempre. Com chaves: quantidade,
     // foto e onde estão; sem chaves: o motivo. Tocar no que falta volta às chaves.
-    // Desde 12/11/2026 as chaves não travam: o que falta é aviso, com "Concluir assim mesmo".
+    // De 12/11 a 25/11/2026 foram só aviso ("Concluir assim mesmo") e vistorias subiram sem
+    // chaves; voltaram a travar (Tiago, 25/11/2026). Quem não tem chaves marca "Sem chaves".
     var faltasCh = await _abrirChaves(concluindo: true);
     while (true) {
       if (!mounted) return;
@@ -273,7 +273,6 @@ extension _VistoriaConcluir on _VistoriaPageState {
       }
       final escolha = await _avisarFaltaChaves(faltas);
       if (!mounted) return;
-      if (escolha == 'assim') break;
       if (escolha != true && escolha is! FaltaChaves) return;
       if (escolha == FaltaChaves.foto) {
         await _fotografarChaves(v);

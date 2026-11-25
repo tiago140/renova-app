@@ -134,7 +134,7 @@ const locaisChaves = [
 /// Fotos mínimas das chaves (com chaves) para concluir a vistoria.
 const fotosMinimasChaves = 1;
 
-/// Uma falta das chaves: só aviso, não trava a conclusão (12/11/2026). [descricao] vai na lista do que
+/// Uma falta das chaves: trava a conclusão (obrigatório desde 25/11/2026). [descricao] vai na lista do que
 /// falta; [curto] entra no "Falta: a quantidade, a foto e onde estão".
 enum FaltaChaves {
   informar('Chaves: falta dizer se tem chaves (com ou sem)', 'dizer se tem chaves'),
@@ -148,7 +148,7 @@ enum FaltaChaves {
   const FaltaChaves(this.descricao, this.curto);
 }
 
-/// Puro: o que falta nas chaves (vazio = pronto); aviso, a vistoria conclui assim mesmo. Com chaves:
+/// Puro: o que falta nas chaves (vazio = pronto); com falta a vistoria NÃO conclui (25/11/2026). Com chaves:
 /// quantidade (> 0), ao menos 1 foto e onde estão. Sem chaves: o motivo.
 /// Nulo = ainda não respondeu se tem chaves.
 List<FaltaChaves> faltasDasChaves({
