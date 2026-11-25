@@ -14,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'assinatura.dart';
+import 'avisos_renova.dart';
 import 'banco.dart';
 import 'cofre_fotos.dart';
 import 'equipe_vistoria.dart';
@@ -1234,6 +1235,8 @@ Future<void> processarEmSegundoPlano({bool soWifiAoAgendar = false, bool urgente
     await posicaoEmSegundoPlano(banco, cliente: cliente, token: tokenSalvoNoAparelho);
     // "Nova vistoria": o sistema mandou algo novo para este vistoriador → notificação local.
     await NovidadesAgenda.conferir(cliente: cliente, token: tokenSalvoNoAparelho, forcar: true);
+    // Avisos da Renova (painel › Operação › "Enviar aviso") → notificação local, mesmo com o app fechado.
+    await AvisosRenova.conferir(cliente: cliente, token: tokenSalvoNoAparelho, forcar: true);
     final fila = FilaEnvio(banco.db);
     final motor = MotorEnvio(
       banco: banco,
@@ -1275,6 +1278,8 @@ Future<void> conferirAgendaEmSegundoPlano() async {
   final cliente = http.Client();
   try {
     await NovidadesAgenda.conferir(cliente: cliente, token: tokenSalvoNoAparelho, forcar: true);
+    // Avisos da Renova (painel › Operação › "Enviar aviso") → notificação local, mesmo com o app fechado.
+    await AvisosRenova.conferir(cliente: cliente, token: tokenSalvoNoAparelho, forcar: true);
   } finally {
     cliente.close();
   }

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../dados/aceite_agenda.dart';
 import '../dados/visita_frustrada.dart';
 import '../dados/agenda_remota.dart';
+import '../dados/avisos_renova.dart';
 import '../dados/novidades_agenda.dart';
 import '../dados/painel_remoto.dart';
 import '../dados/sobreposicao_agenda.dart';
@@ -65,6 +66,10 @@ class _AgendaPageState extends State<AgendaPage> {
   AppLifecycleListener? _vigia;
   DateTime? _ultimaRemota;
 
+  /// Avisos da Renova (painel › Operação › "Enviar aviso"): com o app aberto, confere a cada minuto.
+  Timer? _relogioAvisos;
+  bool _mostrandoAviso = false;
+
   @override
   void initState() {
     super.initState();
@@ -75,11 +80,17 @@ class _AgendaPageState extends State<AgendaPage> {
       if (u == null || DateTime.now().difference(u) > const Duration(minutes: 2)) _carregar(remoto: true);
     });
     avisosSobreposicao.addListener(_aoMudarAvisos);
+    AvisosRenova.pendentes.addListener(_aoChegarAviso);
+    _relogioAvisos = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (Sessao.logado) unawaited(AvisosRenova.conferir());
+    });
   }
 
   @override
   void dispose() {
     _vigia?.dispose();
+    _relogioAvisos?.cancel();
+    AvisosRenova.pendentes.removeListener(_aoChegarAviso);
     avisosSobreposicao.removeListener(_aoMudarAvisos);
     _buscaControle.dispose();
     super.dispose();
@@ -87,6 +98,31 @@ class _AgendaPageState extends State<AgendaPage> {
 
   void _aoMudarAvisos() {
     if (mounted) setState(() {});
+  }
+
+  /// Aviso da Renova: pop-up por cima de qualquer tela do app, um de cada vez. "Entendi" marca como
+  /// visto (o painel mostra quem viu) e, se houver outro aviso, ele aparece em seguida.
+  void _aoChegarAviso() {
+    if (_mostrandoAviso || !mounted) return;
+    final lista = AvisosRenova.pendentes.value;
+    if (lista.isEmpty) return;
+    final ctx = navegadorRenova.currentContext;
+    if (ctx == null) return;
+    final a = lista.first;
+    _mostrandoAviso = true;
+    showDialog<void>(
+      context: ctx,
+      barrierDismissible: false,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.campaign_rounded, color: CoresRenova.laranja, size: 40),
+        title: Text(a.titulo),
+        content: SingleChildScrollView(child: Text(a.texto, style: const TextStyle(fontSize: 16))),
+        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Entendi'))],
+      ),
+    ).whenComplete(() {
+      _mostrandoAviso = false;
+      unawaited(AvisosRenova.visto(a));
+    });
   }
 
   /// Aviso de mudança feita pelo sistema nesta vistoria (sobreposição), se houver.
@@ -102,6 +138,7 @@ class _AgendaPageState extends State<AgendaPage> {
     if (mounted) setState(() => _perfilApp = perfil);
     if (Sessao.logado) {
       unawaited(NovidadesAgenda.conferir());
+      unawaited(AvisosRenova.conferir(forcar: true));
       unawaited(_conferirAvisos());
       // O sistema manda: vistorias não começadas seguem a agenda; as começadas ganham aviso.
       if (await atualizarSobreposicao(widget.servicos.banco)) await _lerLocal();
@@ -230,6 +267,7 @@ class _AgendaPageState extends State<AgendaPage> {
     await Sessao.sair();
     await AgendaRemota.limparCache();
     await NovidadesAgenda.limpar();
+    await AvisosRenova.limpar();
     await AceiteAgenda.limpar();
     await VisitaFrustradaApp.limpar();
     avisosSobreposicao.value = const {};
