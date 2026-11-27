@@ -350,7 +350,9 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     EntradaZip.ligar(banco: widget.servicos.banco, cofre: widget.servicos.cofre, saida: v).then((n) {
       _ligandoZip = false;
       if (n > 0 && mounted) _carregar();
-    }, onError: (_) => _ligandoZip = false);
+    }, onError: (Object _) {
+      _ligandoZip = false;
+    });
   }
 
   void _verEntradaDoAmbiente(Ambiente a) => Navigator.push(
