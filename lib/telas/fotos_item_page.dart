@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:photo_manager/photo_manager.dart' show AssetEntity;
 
 import '../dados/cofre_fotos.dart';
+import '../dados/desfazer.dart';
 import '../dados/importador_galeria.dart';
 import '../dados/retorno_camera.dart';
 import '../dominio/conferencia.dart';
@@ -390,7 +391,8 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
       case 'grupo':
         await _verGrupo(foto);
       case 'excluir':
-        await widget.servicos.cofre.excluir(foto);
+        // Dá para desfazer (botão Desfazer da vistoria, últimas 3 ações): o arquivo fica até lá.
+        await Desfazer.excluirFoto(widget.servicos.banco, foto, 'Excluir ${foto.ehVideo ? 'vídeo' : 'foto'} de ${foto.item}');
         if (foto.grupoId == foto.id) await widget.servicos.banco.desagrupar(foto.id);
         _carregar();
     }

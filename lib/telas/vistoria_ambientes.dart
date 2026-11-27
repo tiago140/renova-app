@@ -247,10 +247,99 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         _abrirFotos(a, i);
       case 'excluir':
         if (await _confirmar('Excluir ${i.nome}${i.paiId == null ? ', os subitens' : ''} e as fotos?')) {
-          await widget.servicos.banco.excluirItem(i.id, cofre: widget.servicos.cofre);
+          await Desfazer.excluirItem(widget.servicos.banco, i.id, i.nome);
           _carregar();
+          _avisarDesfazer('${i.nome} excluído.');
         }
     }
+  }
+
+  /// Editar o ambiente depois de criado (Tiago, 26/11/2026): nome, complemento e observação. Dá para desfazer.
+  Future<void> _editarAmbiente(Ambiente a) async {
+    final nome = TextEditingController(text: a.nome);
+    final comp = TextEditingController(text: a.complemento);
+    final obs = TextEditingController(text: a.observacao);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Editar ambiente'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: nome, autofocus: true, textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Nome')),
+            const SizedBox(height: 10),
+            TextField(controller: comp, textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Complemento (ex.: suíte, piso superior)')),
+            const SizedBox(height: 10),
+            TextField(controller: obs, minLines: 1, maxLines: 4, textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Observação')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Salvar')),
+        ],
+      ),
+    );
+    final n = nome.text.trim(), c = comp.text.trim(), o = obs.text.trim();
+    nome.dispose();
+    comp.dispose();
+    obs.dispose();
+    if (ok != true || !mounted) return;
+    if (n.isEmpty) return _avisar('O nome do ambiente não pode ficar vazio.');
+    if (ehAmbienteChaves(n) && !ehAmbienteChaves(a.nome)) return _avisarAmbienteChaves();
+    if (n == a.nome && c == a.complemento && o == a.observacao) return;
+    await Desfazer.editarAmbiente(widget.servicos.banco, a, nome: n, complemento: c, observacao: o);
+    _carregar();
+    _avisarDesfazer('Ambiente atualizado.');
+  }
+
+  /// Aviso com o atalho DESFAZER (a mesma lista do botão Desfazer do topo).
+  void _avisarDesfazer(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(msg),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(label: 'DESFAZER', onPressed: () => _desfazer(1)),
+      ));
+  }
+
+  /// Desfaz as [quantas] últimas ações (a mais recente primeiro).
+  Future<void> _desfazer(int quantas) async {
+    final feitos = await Desfazer.desfazer(widget.servicos.banco, widget.vistoriaId, quantas: quantas);
+    if (!mounted || feitos.isEmpty) return;
+    await _carregar();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('Desfeito: ${feitos.join(' · ')}')));
+  }
+
+  /// Botão Desfazer do topo: lista as últimas 3 ações; tocar numa desfaz ela e as mais novas que ela.
+  Future<void> _menuDesfazer() async {
+    final l = Desfazer.lista(widget.vistoriaId);
+    if (l.isEmpty) return;
+    final k = await showModalBottomSheet<int>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const ListTile(
+            title: Text('Desfazer', style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text('Últimas ações, da mais nova para a mais antiga. Desfazer uma desfaz também as de cima.'),
+          ),
+          for (var i = 0; i < l.length; i++)
+            ListTile(
+              leading: const Icon(Icons.undo_rounded),
+              title: Text(l[i].rotulo),
+              subtitle: i == 0 ? const Text('Última ação') : Text('Desfaz ${i + 1} ações'),
+              onTap: () => Navigator.pop(ctx, i + 1),
+            ),
+        ]),
+      ),
+    );
+    if (k != null) await _desfazer(k);
   }
 
   Future<void> _opcoesAmbiente(Ambiente a) async {
@@ -260,6 +349,9 @@ extension _VistoriaAmbientes on _VistoriaPageState {
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(title: Text(a.titulo, style: const TextStyle(fontWeight: FontWeight.w700))),
+          ListTile(leading: const Icon(Icons.edit_rounded), title: const Text('Editar ambiente'),
+              subtitle: const Text('Nome, complemento e observação'),
+              onTap: () => Navigator.pop(ctx, 'editar')),
           ListTile(leading: const Icon(Icons.add_rounded), title: const Text('Adicionar item'),
               onTap: () => Navigator.pop(ctx, 'item')),
           ListTile(leading: const Icon(Icons.copy_all_rounded), title: const Text('Duplicar ambiente'),
@@ -275,6 +367,8 @@ extension _VistoriaAmbientes on _VistoriaPageState {
       ),
     );
     switch (acao) {
+      case 'editar':
+        _editarAmbiente(a);
       case 'item':
         _adicionarItem(a);
       case 'duplicar':
@@ -283,8 +377,9 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         _reordenarAmbientes();
       case 'excluir':
         if (await _confirmar('Excluir ${a.titulo} e todas as fotos?')) {
-          await widget.servicos.banco.excluirAmbiente(a.id, cofre: widget.servicos.cofre);
+          await Desfazer.excluirAmbiente(widget.servicos.banco, a);
           _carregar();
+          _avisarDesfazer('${a.titulo} excluído.');
         }
     }
   }

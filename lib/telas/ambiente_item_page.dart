@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../dados/agenda_remota.dart';
 import '../dados/cofre_fotos.dart';
 import '../dados/copiloto_regras.dart';
+import '../dados/desfazer.dart';
 import '../dados/ditado.dart';
 import '../dados/ia_remota.dart';
 import '../dados/preferencias.dart';
@@ -271,8 +272,11 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     _situacao = item.situacao;
     _classificacao = item.classificacao;
     _reparo = item.reparo;
-    _classificacaoEscolhida = item.classificacao.isNotEmpty;
-    _estruturaSugerida = false;
+    // Quem classificou (26/11/2026): escolha do vistoriador vale sempre; a da NOVA vale mais que a regra do texto.
+    // Classificação antiga sem registro de origem = escolha do vistoriador.
+    final origemCl = origemClassificacao(item.id);
+    _classificacaoEscolhida = item.classificacao.isNotEmpty && (origemCl.isEmpty || origemCl == 'manual');
+    _estruturaSugerida = item.classificacao.isNotEmpty && origemCl == 'regra';
     _reparoSugerido = '';
     // Fotos já lidas aparecem na hora (nunca as do item anterior).
     _fotos = _cacheFotos[item.id] ?? const [];
@@ -486,6 +490,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   /// em nada). Só texto escrito/ditado à mão; a frase automática já sai no padrão.
   void _corrigirAoSair() {
     final item = _item;
+    if (item != null && !_ouvindo && IaRemota.configurada && Sessao.logado) _classificarAoSair(item);
     // Ditado pela metade não vai para a correção (ela roda quando o ditado termina e o item é salvo).
     if (item == null || _auto || _ouvindo || !IaRemota.configurada || !Sessao.logado) return;
     final texto = item.descricao.trim();
@@ -497,6 +502,38 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
         ambiente: widget.ambiente.titulo,
         tipoVistoria: widget.vistoria.tipo.name,
         aoCorrigir: _aplicarCorrecao));
+  }
+
+  /// Saída: a NOVA classifica sozinha o apontamento (estrutura do locador, desgaste, dano…) ao sair do item,
+  /// pelos textos da entrada e da saída — sem o vistoriador apertar nada (Tiago, 26/11/2026). Não mexe na
+  /// escolha do vistoriador; vale mais que a sugestão da regra do texto. Sem internet: fica a regra.
+  void _classificarAoSair(Item item) {
+    if (!_saida || _revistoria) return;
+    if (item.situacao != 'alterado' && item.situacao != 'novo') return;
+    final origem = origemClassificacao(item.id);
+    if (origem == 'manual' || (origem.isEmpty && item.classificacao.isNotEmpty)) return;
+    final texto = item.descricao.trim();
+    if (texto.length < 8 || _jaClassificados[item.id] == texto) return;
+    _jaClassificados[item.id] = texto;
+    _filaGravacao.then((_) => classificarSaidaEmSegundoPlano(widget.servicos, item,
+        ambiente: widget.ambiente.titulo, aoClassificar: _aplicarClassificacaoNova));
+  }
+
+  static final _jaClassificados = <String, String>{};
+
+  void _aplicarClassificacaoNova(Item original, String classificacao, String reparo) {
+    if (!mounted) return;
+    final naMemoria = _itensDoAmbiente.where((i) => i.id == original.id).firstOrNull;
+    if (naMemoria == null) return;
+    setState(() {
+      _guardarNaMemoria(naMemoria.copyWith(classificacao: classificacao, reparo: reparo));
+      if (_item?.id == original.id && !_classificacaoEscolhida) {
+        _classificacao = classificacao;
+        _reparo = reparo;
+        _estruturaSugerida = false;
+        _reparoSugerido = '';
+      }
+    });
   }
 
   /// A correção por trás terminou: a memória passa a ter o texto corrigido
@@ -823,6 +860,60 @@ Future<void> corrigirEmSegundoPlano(Servicos servicos, Item item,
     await aplicarEscritaDaNova(servicos, item, r, aoCorrigir: aoCorrigir);
   } catch (_) {
     // Sem internet ou sem login: fica como o vistoriador escreveu.
+  }
+}
+
+/// Quem deu a classificação do item da saída: 'manual' (vistoriador), 'nova', 'regra' (texto) ou ''.
+String origemClassificacao(String itemId) => Preferencias.instancia.lerTexto('class.origem.$itemId') ?? '';
+void marcarOrigemClassificacao(String itemId, String origem) =>
+    Preferencias.instancia.gravarTexto('class.origem.$itemId', origem);
+
+/// Classificação que a NOVA dá às pendências da comparação: estrutura ganha (o locador precisa saber); só
+/// desgaste = desgaste; senão a da pendência mais certa. Certeza baixa não conta. Nulo = nada claro.
+String? classificacaoDasPendencias(List<PendenciaIa> ps) {
+  final peso = {'alta': 2, 'media': 1};
+  final validas = [for (final p in ps) if ((peso[p.certeza] ?? 0) > 0 && classificacoesIa.contains(p.classificacao)) p]
+    ..sort((a, b) => (peso[b.certeza] ?? 0).compareTo(peso[a.certeza] ?? 0));
+  if (validas.isEmpty) return null;
+  if (validas.any((p) => p.classificacao == 'manutencao')) return 'manutencao';
+  if (validas.every((p) => p.classificacao == 'desgaste')) return 'desgaste';
+  return validas.firstWhere((p) => p.classificacao != 'desgaste').classificacao;
+}
+
+/// Saída: pede à NOVA (comparação só pelos textos, modelo econômico) a classificação do apontamento e grava
+/// no item, se o vistoriador não tiver escolhido nesse meio-tempo. Sem internet: nada muda.
+Future<void> classificarSaidaEmSegundoPlano(Servicos servicos, Item item,
+    {required String ambiente, void Function(Item original, String classificacao, String reparo)? aoClassificar}) async {
+  try {
+    final r = await IaRemota.comparar(
+      ambiente: ambiente,
+      item: item.nome,
+      textoEntrada: item.entradaTexto,
+      textoSaida: item.descricao,
+      situacao: item.situacao,
+    );
+    final c = classificacaoDasPendencias(r.pendencias);
+    if (c == null) return;
+    final atual = (await servicos.banco.itens(item.ambienteId)).where((i) => i.id == item.id).firstOrNull;
+    if (atual == null || atual.descricao.trim() != item.descricao.trim()) return;
+    final origem = origemClassificacao(item.id);
+    if (origem == 'manual' || (origem.isEmpty && atual.classificacao.isNotEmpty)) return;
+    if (atual.classificacao == c && origem == 'nova') return;
+    var reparo = atual.reparo;
+    final reparoIa = r.pendencias.where((p) => p.classificacao == c && p.reparo.trim().isNotEmpty).firstOrNull?.reparo.trim() ?? '';
+    final eraLocador = reparosLocador.any((x) => x.texto == reparo) || reparo.toLowerCase().startsWith('a cargo do locador');
+    if (c == 'manutencao') {
+      if (reparo.isEmpty || !eraLocador) {
+        reparo = reparoLocadorPara(item.descricao) ?? (reparoIa.isNotEmpty ? reparoACargoDoLocador(reparoIa) : 'A cargo do locador: avaliar e reparar');
+      }
+    } else if (eraLocador || reparo.isEmpty) {
+      reparo = c == 'desgaste' ? '' : reparoIa;
+    }
+    await servicos.banco.salvarItem(atual.copyWith(classificacao: c, reparo: reparo));
+    marcarOrigemClassificacao(item.id, 'nova');
+    aoClassificar?.call(item, c, reparo);
+  } catch (_) {
+    // Sem internet ou sem login: fica a classificação da regra do texto.
   }
 }
 

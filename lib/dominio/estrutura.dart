@@ -18,6 +18,10 @@ const _sinaisFortes = <String>[
   r'telhas?\s+(quebrad|desloc|solt|trincad|rachad)[a-zà-ú]*',
   r'telhad[oa]s?\s+(danificad|quebrad|com\s+(goteira|infiltra|vazamento|falha))[a-zà-ú]*',
   r'lajes?\s+(trincad|rachad|com\s+(trinca|rachadura|fissura|infiltra|goteira|umidade))[a-zà-ú]*',
+  // piso oco / solto (Tiago, 26/11/2026): defeito de assentamento, da construção.
+  r'(pisos?|porcelanatos?|cer[aâ]micas?|lajotas?|revestimentos?|azulejos?)\s+(oc[oa]s?|solt[oa]s?|descolad[oa]s?|estufad[oa]s?|levantad[oa]s?)',
+  r'som\s+(cavo|oco)',
+  r'oc[oa]s?\s+ao\s+(toque|bater|pisar)',
 ];
 
 /// Defeitos que só contam como estrutura em parede, teto, piso, laje… (uma
@@ -82,6 +86,7 @@ const reparosLocador = <({String rotulo, String texto})>[
   (rotulo: 'Locador: revisar telhado/laje', texto: 'A cargo do locador: revisar o telhado/laje'),
   (rotulo: 'Locador: reparar vazamento embutido', texto: 'A cargo do locador: reparar o vazamento embutido e refazer o acabamento'),
   (rotulo: 'Locador: avaliar com profissional', texto: 'A cargo do locador: avaliar com profissional habilitado'),
+  (rotulo: 'Locador: refazer o assentamento do piso', texto: 'A cargo do locador: refazer o assentamento do piso oco/solto'),
 ];
 
 /// Reparo escrito como responsabilidade do locador (não repete se já diz).
@@ -99,6 +104,58 @@ String? reparoLocadorPara(String texto) {
   if (RegExp(r'infiltra|umidade|mofo|bolor|salitre|eflorescên').hasMatch(t)) return reparosLocador[1].texto;
   if (RegExp(r'telhad|telha|goteira|laje').hasMatch(t)) return reparosLocador[2].texto;
   if (RegExp(r'trinca|rachadura|fissura').hasMatch(t)) return reparosLocador[0].texto;
+  if (RegExp(r'\boc[oa]s?\b|som\s+cavo|solt[oa]|descolad|estufad|levantad').hasMatch(t)) return reparosLocador[5].texto;
   if (RegExp(r'recalque|estrutura|ferragem|desplacamento').hasMatch(t)) return reparosLocador[4].texto;
+  return null;
+}
+
+
+// ---------------------------------------------------------------- desgaste natural e exceções (Tiago, 26/11/2026)
+
+/// Sinais de desgaste do uso normal (art. 23, III): não é cobrado do locatário.
+const _sinaisDesgaste = <String>[
+  r'desgastes?\s+(natural|naturais|de\s+uso|normal|normais|pelo\s+uso|pelo\s+tempo|do\s+tempo)',
+  r'desgastad[oa]s?\s+pelo\s+(uso|tempo)',
+  r'(marcas?|riscos?|sinais?)\s+(leves?\s+)?(de|do)\s+uso(\s+normal)?',
+  r'desbotad[oa]s?',
+  r'amarelad[oa]s?\s+pelo\s+tempo',
+  r'a[cç][aã]o\s+do\s+tempo',
+  r'uso\s+normal',
+];
+
+/// Causa do locatário: mesmo com infiltração, trinca ou piso solto, o reparo fica com ele (art. 23, V).
+const _sinaisCausaLocatario = <String>[
+  r'ralos?\s+entupid[oa]s?',
+  r'rejuntes?\s+(sem\s+manuten|deteriorad|faltando|com\s+falha|danificad)[a-zà-ú]*',
+  r'(falta|aus[eê]ncia)\s+de\s+(limpeza|manuten[cç][aã]o|rejunte|silicone|veda[cç][aã]o)',
+  r'calhas?\s+(sujas?|entupid[oa]s?|sem\s+limpeza)',
+  r'batid[ao]s?',
+  r'impactos?',
+  r'mau\s+uso',
+  r'(causad|provocad|quebrad|danificad)[oa]s?\s+pel[oa]\s+(uso\s+indevido|locat[aá]ri|inquilin|morador)[a-zà-ú]*',
+  r'(furos?|furad[oa]s?)\s+(de|para)\s+(bucha|prego|parafuso|quadro|suporte)',
+];
+
+bool _citaAlgum(String texto, List<String> padroes) {
+  for (final frase in texto.toLowerCase().split(RegExp(r'[.;!?\n]+'))) {
+    if (frase.trim().isEmpty) continue;
+    if (padroes.any((p) => _cita(frase, p))) return true;
+  }
+  return false;
+}
+
+/// O texto aponta uma causa do locatário (ralo entupido, batida, mau uso…)?
+bool sugereCausaDoLocatario(String texto) => _citaAlgum(texto, _sinaisCausaLocatario);
+
+/// O texto descreve desgaste do uso normal?
+bool sugereDesgaste(String texto) => _citaAlgum(texto, _sinaisDesgaste);
+
+/// Classificação que o app sugere pelo texto da saída: "manutencao" (estrutura, a cargo do locador),
+/// "desgaste" (não cobrável) ou nulo (fica o reparo do locatário). A causa do locatário vence as outras.
+/// O vistoriador (ou a NOVA) pode trocar.
+String? classificacaoSugerida(String texto, {String item = ''}) {
+  if (sugereCausaDoLocatario(texto)) return null;
+  if (sugereEstrutura(texto, item: item)) return 'manutencao';
+  if (sugereDesgaste(texto)) return 'desgaste';
   return null;
 }

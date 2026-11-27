@@ -592,7 +592,7 @@ String rotuloClassificacaoIa(String c) => switch (c) {
       'dano' => 'Dano (cobrar do locatário)',
       'desgaste' => 'Desgaste natural (não cobra)',
       'alteracao' => 'Alteração do locatário (locador decide)',
-      'manutencao' => 'Estrutura · locador',
+      'manutencao' => 'A cargo do locador · estrutura',
       'faxina' => 'Faxina (cobrar do locatário)',
       _ => c,
     };

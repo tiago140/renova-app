@@ -201,7 +201,7 @@ void main() {
     await _esperarBanco(tester);
     expect(find.text('REPARO · A CARGO DO LOCADOR'), findsOneWidget);
     expect(find.text('Locador: eliminar infiltração e refazer acabamento'), findsOneWidget);
-    final chip = tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Estrutura · locador'));
+    final chip = tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'A cargo do locador · estrutura'));
     expect(chip.selected, isTrue);
 
     // Negação: a sugestão sai sozinha.

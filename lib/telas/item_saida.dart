@@ -463,22 +463,29 @@ extension _ItemSaida on _AmbienteItemPageState {
     );
   }
 
-  /// Texto da saída com sinal de estrutura (infiltração, trinca de parede,
-  /// telhado, laje…): sugere "Estrutura · locador" — só enquanto o vistoriador
-  /// não escolheu a classificação; ele pode trocar. Chamado a cada mudança.
+  /// Classificação sugerida pelo texto da saída (Tiago, 26/11/2026): estrutura (infiltração, trinca de parede,
+  /// piso oco…) = "A cargo do locador · estrutura"; desgaste do uso normal = "Desgaste natural"; causa do
+  /// locatário (ralo entupido, batida, mau uso) = nenhuma (fica o reparo do locatário). Só enquanto o
+  /// vistoriador não escolheu a classificação; ele pode trocar. Chamado a cada mudança.
   void _sugerirEstrutura() {
     if (!_saida || _revistoria || _classificacaoEscolhida) return;
+    final id = _item?.id;
+    if (id == null || origemClassificacao(id) == 'nova') return;   // a NOVA já classificou: a regra não troca
     final texto = _descricao.text;
-    final estrutura =
-        (_situacao == 'alterado' || _situacao == 'novo') && sugereEstrutura(texto, item: _item?.nome ?? '');
-    if (estrutura && _classificacao.isEmpty) {
-      _classificacao = Classificacao.manutencao.name;
+    final sug = (_situacao == 'alterado' || _situacao == 'novo')
+        ? classificacaoSugerida(texto, item: _item?.nome ?? '')
+        : null;
+    if (sug != null && (_classificacao.isEmpty || _estruturaSugerida)) {
+      _classificacao = sug;
       _estruturaSugerida = true;
+      marcarOrigemClassificacao(id, 'regra');
     }
-    if (_estruturaSugerida && estrutura && (_reparo.isEmpty || _reparo == _reparoSugerido)) {
-      _reparo = _reparoSugerido = reparoLocadorPara(texto) ?? '';
+    final reparoSug = sug == Classificacao.manutencao.name ? (reparoLocadorPara(texto) ?? '') : '';
+    if (_estruturaSugerida && (_reparo.isEmpty || _reparo == _reparoSugerido) && reparoSug != _reparoSugerido) {
+      _reparo = _reparoSugerido = reparoSug;
     }
-    if (_estruturaSugerida && !estrutura) {
+    if (_estruturaSugerida && sug == null) {
+      marcarOrigemClassificacao(id, '');
       _classificacao = '';
       if (_reparo == _reparoSugerido) _reparo = '';
       _estruturaSugerida = false;
@@ -529,6 +536,7 @@ extension _ItemSaida on _AmbienteItemPageState {
                   _classificacao = _classificacao == c.name ? '' : c.name;
                   _classificacaoEscolhida = true;
                   _estruturaSugerida = false;
+                  if (_item != null) marcarOrigemClassificacao(_item!.id, 'manual');
                   // Trocou entre estrutura (locador) e o resto: o reparo escolhido era do outro lado.
                   final eraLocador = antes == Classificacao.manutencao.name;
                   final ehLocador = _classificacao == Classificacao.manutencao.name;
@@ -542,6 +550,19 @@ extension _ItemSaida on _AmbienteItemPageState {
               },
             ),
         ]),
+        if (!_estruturaSugerida && !_classificacaoEscolhida && _classificacao.isNotEmpty && _item != null &&
+            origemClassificacao(_item!.id) == 'nova')
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.auto_awesome_rounded, size: 15, color: CoresRenova.azul),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('Classificado pela NOVA comparando com a entrada. Troque se não for.',
+                    style: TextStyle(fontSize: 12, color: CoresRenova.azul)),
+              ),
+            ]),
+          ),
         if (_estruturaSugerida)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -549,7 +570,9 @@ extension _ItemSaida on _AmbienteItemPageState {
               Icon(Icons.foundation_rounded, size: 15, color: CoresRenova.azul),
               const SizedBox(width: 6),
               Expanded(
-                child: Text('Sugerido pelo texto: sinal de estrutura, reparo a cargo do locador. Troque se não for.',
+                child: Text(_classificacao == Classificacao.desgaste.name
+                        ? 'Sugerido pelo texto: desgaste do uso normal, não cobrável do locatário. Troque se não for.'
+                        : 'Sugerido pelo texto: sinal de estrutura, reparo a cargo do locador. Troque se não for.',
                     style: TextStyle(fontSize: 12, color: CoresRenova.azul)),
               ),
             ]),

@@ -357,10 +357,10 @@ class Item {
 /// Classificação de cada alteração na saída (base do parecer comparativo).
 enum Classificacao {
   dano('Dano · cobrar', 'Lei 8.245/91, art. 23, III'),
-  desgaste('Desgaste natural', 'Lei 8.245/91, art. 23, III'),
+  desgaste('Desgaste natural · não cobrável do locatário', 'Lei 8.245/91, art. 23, III'),
   alteracao('Alteração do locatário · verificar', 'Lei 8.245/91, art. 23, VI; art. 36'),
   // Só estrutura, infiltração, umidade e problemas da construção (avaliado pelo vistoriador).
-  manutencao('Estrutura · locador', 'Lei 8.245/91, art. 22, I e IV'),
+  manutencao('A cargo do locador · estrutura', 'Lei 8.245/91, art. 22, I e IV'),
   faxina('Faxina', 'Lei 8.245/91, art. 23, III');
 
   final String rotulo;

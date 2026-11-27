@@ -62,4 +62,29 @@ void main() {
     expect(reparoLocadorPara('Trinca na parede'), reparosLocador[0].texto);
     expect(reparoLocadorPara('Com manchas'), isNull);
   });
+
+  group('classificacaoSugerida (26/11/2026)', () {
+    test('piso oco ou solto é estrutura', () {
+      for (final t in ['Piso oco próximo à porta.', 'Porcelanato solto no corredor.', 'Revestimento com som cavo ao bater.',
+          'Duas peças ocas ao toque.']) {
+        expect(classificacaoSugerida(t, item: 'Piso'), 'manutencao', reason: t);
+      }
+    });
+    test('desgaste do uso normal', () {
+      for (final t in ['Riscos leves de uso na área de circulação.', 'Pintura com desgaste natural.',
+          'Marcas de uso normal.', 'Cortina desbotada.']) {
+        expect(classificacaoSugerida(t), 'desgaste', reason: t);
+      }
+    });
+    test('causa do locatário vence estrutura e desgaste', () {
+      for (final t in ['Infiltração causada pelo ralo entupido.', 'Trinca na parede por batida do móvel.',
+          'Umidade por falta de rejunte no box.', 'Piso solto por impacto.']) {
+        expect(classificacaoSugerida(t, item: 'Paredes'), isNull, reason: t);
+      }
+    });
+    test('sem sinal nenhum: nulo', () {
+      expect(classificacaoSugerida('Seis furos na parede da TV.'), isNull);
+      expect(classificacaoSugerida('Sem desgaste.'), isNull);
+    });
+  });
 }

@@ -10,6 +10,7 @@ import '../dados/assinatura.dart';
 import '../dados/camera_sistema.dart';
 import '../dados/cofre_fotos.dart' show FotoSalva;
 import '../dados/copiloto_regras.dart';
+import '../dados/desfazer.dart';
 import '../dados/entrada_saida.dart';
 import '../dados/equipe_vistoria.dart';
 import '../dados/fila_envio.dart';
@@ -299,6 +300,15 @@ class _VistoriaPageState extends State<VistoriaPage> {
                         ]),
                         subtitulo: tempo.isEmpty ? null : 'Tempo $tempo',
                         acoes: [
+                          ValueListenableBuilder<int>(
+                            valueListenable: Desfazer.mudou,
+                            builder: (ctx, n, filho) => Desfazer.lista(widget.vistoriaId).isEmpty || _emAjuste
+                                ? const SizedBox.shrink()
+                                : Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: BotaoRedondo(Icons.undo_rounded, 'Desfazer', _menuDesfazer),
+                                  ),
+                          ),
                           if (_saida && _ambientes.isNotEmpty && !_emAjuste) ...[
                             BotaoRedondo(Icons.cleaning_services_rounded, 'Faxina em todo o imóvel', _faxinaGeral),
                             const SizedBox(width: 6),

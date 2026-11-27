@@ -148,7 +148,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
           context: context,
           builder: (ctx) => AlertDialog(
             title: Text('Excluir ${item.nome}${item.paiId == null ? ', os subitens' : ''} e as fotos?'),
-            content: const Text('Isso não pode ser desfeito.'),
+            content: const Text('Dá para desfazer pelo botão Desfazer da vistoria (últimas 3 ações).'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
               FilledButton(
@@ -164,7 +164,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
     await _pararDitado();
     // Espera as gravações pendentes: nada pode regravar o item depois de excluído.
     await _filaGravacao;
-    await widget.servicos.banco.excluirItem(item.id, cofre: widget.servicos.cofre);
+    await Desfazer.excluirItem(widget.servicos.banco, item.id, item.nome);
     if (!mounted) return;
     final restantes = _itens.where((i) => i.id != item.id && i.paiId != item.id).toList();
     if (restantes.isEmpty) {

@@ -187,7 +187,9 @@ extension _VistoriaOrganizar on _VistoriaPageState {
     final nome = await _pedirNomeDaCopia(a);
     if (nome == null || !mounted) return;
     if (ehAmbienteChaves(nome)) return _avisarAmbienteChaves();
+    final ordemAntes = await Desfazer.ordemDosAmbientes(widget.servicos.banco, widget.vistoriaId);
     final novo = await widget.servicos.banco.duplicarAmbiente(a.id, comTextos: comTextos, nome: nome);
+    await Desfazer.registrarDuplicado(widget.servicos.banco, widget.vistoriaId, novo, ordemAntes);
     _abertos.add(novo.id);
     _avisar(comTextos ? '${novo.nome} criado com os textos: confira cada item e tire as fotos.' : '${novo.nome} criado.');
     _carregar();

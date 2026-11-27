@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../dados/cofre_fotos.dart';
+import '../dados/desfazer.dart';
 import '../main.dart';
 import '../tema.dart';
 import 'editor_foto_page.dart';
@@ -49,7 +50,7 @@ class _VisualizadorFotosPageState extends State<VisualizadorFotosPage> {
       ),
     );
     if (ok != true) return;
-    await widget.servicos.cofre.excluir(foto);
+    await Desfazer.excluirFoto(widget.servicos.banco, foto, 'Excluir ${foto.ehVideo ? 'vídeo' : 'foto'} de ${foto.item}');
     if (foto.grupoId == foto.id) await widget.servicos.banco.desagrupar(foto.id);
     _remover();
   }
