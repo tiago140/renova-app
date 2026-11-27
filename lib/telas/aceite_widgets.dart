@@ -64,9 +64,9 @@ class CartaoAceite extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
+        // Wrap: em celular estreito o código desce para a linha de baixo em vez de estourar o cartão.
+        Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           Selo('NOVA · AGUARDANDO VOCÊ', cor: Colors.white, fundo: CoresRenova.laranja, icone: Icons.notifications_active_rounded),
-          const Spacer(),
           if (a.codigo.isNotEmpty) SeloCodigo(a.codigo),
         ]),
         const SizedBox(height: 10),
