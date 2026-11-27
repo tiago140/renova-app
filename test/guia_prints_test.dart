@@ -18,6 +18,8 @@ import 'package:renova_vistoria/dominio/modelos_painel.dart';
 import 'package:renova_vistoria/main.dart';
 import 'package:renova_vistoria/tema.dart';
 import 'package:renova_vistoria/telas/ambiente_item_page.dart';
+import 'package:renova_vistoria/dados/agenda_remota.dart';
+import 'package:renova_vistoria/telas/aceite_widgets.dart';
 import 'package:renova_vistoria/telas/componente_sheet.dart';
 import 'package:renova_vistoria/telas/conferir_pecas_sheet.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -431,5 +433,48 @@ void main() {
     await tester.tap(find.text('Detalhes').first);
     await _esperar(tester);
     await _print('19b_superficie_campos');
+  });
+
+  // Cores definidas pelo locador no agendamento (27/11/2026): o vistoriador vê no começo da observação.
+  testWidgets('20 cores do locador na vistoria nova', skip: !_guia, (tester) async {
+    await tester.runAsync(_carregarFontes);
+    _celular(tester, altura: 1100);
+    await tester.pumpWidget(RepaintBoundary(
+      key: _tela,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: temaRenova(),
+        home: Scaffold(
+          body: SafeArea(
+            child: ListView(padding: const EdgeInsets.all(16), children: [
+              SecaoAceite(
+                itens: [
+                  AgendaItem(
+                    id: 'guia-cores',
+                    dia: DateTime(2026, 12, 2),
+                    inicio: '2026-12-02T09:00',
+                    tipo: TipoAgenda.entrada,
+                    imobiliaria: 'Imobiliária Exemplo',
+                    endereco: 'Rua das Acácias, 214 - Ap 32',
+                    bairro: 'Jardim Primavera',
+                    cidade: 'Piracicaba/SP',
+                    m2: 68,
+                    codigo: 'REVIST-2026-00120',
+                    aceite: 'pendente',
+                    garantia: 'fianca',
+                    obs: 'CORES DO LOCADOR: teto branca, paredes branco gelo, portas branca, janelas branca, '
+                        'Quarto 2: parede azul (Suvinil Azul Sereno) · CHAVES: na portaria',
+                  ),
+                ],
+                aoAceitar: (_) async {},
+                aoRecusar: (_) async {},
+              ),
+            ]),
+          ),
+        ),
+      ),
+    ));
+    await _esperar(tester, 3);
+    await _print('20_cores_do_locador');
   });
 }
