@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Internet: IA, agenda e envio (o Flutter só põe nas versões de teste). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Saber se está no Wi-Fi: mais fotos sobem ao mesmo tempo e o "só Wi-Fi" envia com o app aberto. -->
@@ -31,7 +32,11 @@
     <application
         android:label="Renova Vistoria"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/sem_backup"
+        tools:replace="android:allowBackup">
         <activity
             android:name=".MainActivity"
             android:exported="true"

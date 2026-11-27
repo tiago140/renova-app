@@ -38,8 +38,8 @@ class ResultadoLimpeza {
 ///
 /// Sozinha, a limpeza só tira uma vistoria inteira (fotos, miniaturas e dados)
 /// quando o servidor confirma todas as fotos e o snapshot, a diz
-/// liberada/encerrada e passaram os dias da contestação (rv_app_limpeza2,
-/// padrão 10, ajustável em rv_ajustes 'app_limpeza'). Até lá as fotos inteiras
+/// liberada/encerrada e passou o prazo (rv_app_limpeza2,
+/// padrão 1 dia, ajustável em rv_ajustes 'app_limpeza'). Até lá as fotos inteiras
 /// ficam na pasta privada do app. O "Liberar espaço" do Perfil ([limpar] com
 /// `manual: true`) dispensa só a espera dos dias — nunca a confirmação.
 /// Roda sozinha ao abrir, a cada 30 min e depois de envios confirmados.

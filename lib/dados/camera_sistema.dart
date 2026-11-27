@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'trava_app.dart';
 
 /// A câmera do sistema não existe ou deu erro (não adianta insistir).
 class CameraSistemaIndisponivel implements Exception {
@@ -23,6 +24,7 @@ class CameraSistema {
   /// Abre a câmera do celular. Caminho da foto, ou nulo se o vistoriador
   /// voltou sem tirar. Sem app de câmera / erro → [CameraSistemaIndisponivel].
   static Future<String?> tirar() async {
+    TravaApp.instancia.saindoParaOutroApp();
     try {
       final f = await _picker.pickImage(
         source: ImageSource.camera,

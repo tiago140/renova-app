@@ -18,6 +18,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
@@ -40,6 +41,30 @@ class MainActivity : FlutterActivity() {
     // Pedido de permissão em andamento (a resposta chega em onRequestPermissionsResult).
     private var resultadoPendente: MethodChannel.Result? = null
     private var permissaoPrincipalPendente: String = ""
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Lista de apps recentes mostra o app em branco (sem foto de imóvel nem endereço); prints continuam liberados.
+        if (Build.VERSION.SDK_INT >= 33) {
+            try { setRecentsScreenshotEnabled(false) } catch (e: Exception) { }
+        }
+    }
+
+    /** Tela do sistema para criar o bloqueio de tela (PIN, padrão, senha, digital). */
+    private fun abrirConfigBloqueio(): Boolean {
+        val opcoes = listOf(
+            Intent("android.app.action.SET_NEW_PASSWORD"),
+            Intent(Settings.ACTION_SECURITY_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS))
+        for (i in opcoes) {
+            try {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(i)
+                return true
+            } catch (e: Exception) { }
+        }
+        return false
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -73,6 +98,9 @@ class MainActivity : FlutterActivity() {
                         "estadoLiberacoes" -> result.success(estadoLiberacoes())
                         "pedirLiberacao" -> pedirLiberacao(call.argument<String>("chave") ?: "", result)
                         "abrirDetalhesApp" -> result.success(abrirDetalhesApp())
+                        "temBloqueioTela" -> result.success(
+                            (getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isDeviceSecure)
+                        "abrirConfigBloqueio" -> result.success(abrirConfigBloqueio())
                         "confirmarBloqueio" -> confirmarBloqueio(
                             call.argument<String>("titulo") ?: "", call.argument<String>("texto") ?: "", result)
                         "rede" -> result.success(redeAtual())

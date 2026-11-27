@@ -826,6 +826,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
 
   Future<void> _lerLaudoPdf() async {
     final rev = _vistoria!.tipo == TipoVistoria.revistoria;
+    TravaApp.instancia.saindoParaOutroApp();
     final arquivo = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: const ['pdf']);
     if (arquivo == null || !mounted) return;
     final bytes = await arquivo.xFile.readAsBytes();

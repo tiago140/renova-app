@@ -16,7 +16,7 @@ import 'package:path/path.dart' as p;
 enum Limpar { nada, tudo }
 
 /// Dias da janela de contestação quando o servidor não informa.
-const diasLimpezaPadrao = 10;
+const diasLimpezaPadrao = 1;
 
 Limpar oQueLimpar({
   required bool confirmada,

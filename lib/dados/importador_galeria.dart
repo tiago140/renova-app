@@ -10,6 +10,7 @@ import 'cofre_fotos.dart';
 import 'desempenho.dart';
 import 'processador_foto.dart';
 import 'retorno_camera.dart';
+import 'trava_app.dart';
 
 /// Grande-angular em aparelhos que escondem a ultra-wide dos apps (ex.: Xiaomi):
 /// abre a câmera do próprio celular e, na volta, importa as fotos tiradas
@@ -37,6 +38,7 @@ class ImportadorGaleria {
   Future<bool> pedirAcesso() async {
     final estado = await PhotoManager.requestPermissionExtend();
     if (estado.hasAccess) return true;
+    TravaApp.instancia.saindoParaOutroApp();
     await PhotoManager.openSetting();
     return false;
   }
@@ -45,6 +47,7 @@ class ImportadorGaleria {
   /// bolha (se liberada) e a notificação "Voltar ao Renova".
   Future<void> abrirCameraDoCelular() async {
     await RetornoCamera.iniciar();
+    TravaApp.instancia.saindoParaOutroApp();
     await const AndroidIntent(action: 'android.media.action.STILL_IMAGE_CAMERA').launch();
   }
 

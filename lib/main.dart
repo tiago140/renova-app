@@ -15,6 +15,7 @@ import 'dados/rastreio.dart';
 import 'dados/relatorio_erros.dart';
 import 'dados/sessao.dart';
 import 'dados/sincronizacao.dart';
+import 'dados/trava_app.dart';
 import 'dominio/fichas.dart';
 import 'dominio/marcas.dart';
 import 'dominio/modelos_painel.dart';
@@ -22,6 +23,7 @@ import 'telas/abertura.dart';
 import 'telas/login_page.dart';
 import 'telas/agenda_page.dart';
 import 'telas/preparar_celular_page.dart';
+import 'telas/trava_tela.dart';
 import 'tema.dart';
 
 /// O que as telas usam: banco local, cofre das fotos, modelos do painel e
@@ -60,6 +62,8 @@ Future<void> main() async {
   LimpezaLocal.iniciar(banco: banco, raiz: cofre.raiz);
   // Expediente: check-ins e posição para o escritório (só com vistoria em andamento ou entre as do dia).
   Rastreio.instancia.iniciar(banco);
+  // Trava com a digital/PIN do celular (e exige bloqueio de tela, que liga a criptografia do Android).
+  await TravaApp.instancia.iniciar();
   runApp(RenovaApp(servicos: Servicos(banco, cofre, modelos, fichas)));
 }
 
@@ -112,7 +116,8 @@ class RenovaApp extends StatelessWidget {
             }
             // Abertura animada por cima de todas as telas (nada a esconde) e, sem login,
             // a tela de usuário e senha logo em seguida ("Usar sem login" volta para a agenda).
-            return Abertura(
+            return TravaTela(
+                child: Abertura(
               aoPassar: (_) async {
                 final nav = navegadorRenova.currentState;
                 if (!Sessao.logado && nav != null) {
@@ -120,7 +125,7 @@ class RenovaApp extends StatelessWidget {
                 }
               },
               child: tela,
-            );
+            ));
           },
         ),
         // "Preparar o celular" só abre depois da abertura e do login.

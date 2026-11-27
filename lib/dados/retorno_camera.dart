@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../dominio/lentes.dart';
+import 'trava_app.dart';
 
 const _canal = MethodChannel('br.com.renovavistoria/retorno_camera');
 
@@ -38,6 +39,9 @@ class RetornoCamera {
   static AppLifecycleListener? _vigia;
   static bool _saiu = false;
 
+  /// Bolha ligada (o vistoriador está na câmera do celular): a volta não trava o app.
+  static bool get ativa => _vigia != null;
+
   static Future<bool> temPermissao() async => await _invocar<bool>('temPermissao') ?? false;
 
   /// Abre a tela do sistema "Sobrepor a outros apps" para este app.
@@ -49,6 +53,7 @@ class RetornoCamera {
   static Future<void> iniciar() async {
     if (!_android) return;
     _saiu = false;
+    TravaApp.instancia.saindoParaOutroApp();
     // Na volta do app (bolha, notificação ou "voltar" do sistema) a bolha some.
     _vigia ??= AppLifecycleListener(
       onHide: () => _saiu = true,
@@ -98,6 +103,16 @@ class Aparelho {
   /// 'cancelado', 'semBloqueio' (celular sem bloqueio de tela) ou 'falhou' (também fora do Android).
   static Future<String> confirmarBloqueio(String titulo, String texto) async =>
       await _invocar<String>('confirmarBloqueio', {'titulo': titulo, 'texto': texto}) ?? 'falhou';
+
+  /// Celular tem bloqueio de tela (PIN, padrão, senha ou digital)? Fora do Android: verdadeiro.
+  static Future<bool> temBloqueioTela() async {
+    if (!_android) return true;
+    // Sem resposta do Android (falha rara): não prende o vistoriador fora do app.
+    return await _invocar<bool>('temBloqueioTela') ?? true;
+  }
+
+  /// Abre a tela do sistema onde se cria o bloqueio de tela.
+  static Future<bool> abrirConfigBloqueio() async => await _invocar<bool>('abrirConfigBloqueio') ?? false;
 
   /// Tela de detalhes do app nas configurações (Permissões, Bateria…).
   static Future<bool> abrirDetalhesApp() async => await _invocar<bool>('abrirDetalhesApp') ?? false;

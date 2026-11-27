@@ -104,8 +104,9 @@ class _EspacoCelularPerfilState extends State<EspacoCelularPerfil> {
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Fotos ficam só na pasta do app (nunca na galeria). Uma vistoria sai do celular sozinha '
-                '$diasLimpezaPadrao dias depois de liberada pelo escritório, com tudo confirmado na nuvem.',
+            Text('Fotos ficam só na pasta do app (nunca na galeria), protegidas pelo bloqueio do celular. Uma vistoria '
+                'sai do celular sozinha $diasLimpezaPadrao ${diasLimpezaPadrao == 1 ? 'dia' : 'dias'} depois de liberada '
+                'pelo escritório, com tudo confirmado na nuvem.',
                 style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
             const SizedBox(height: 8),
             OutlinedButton.icon(
