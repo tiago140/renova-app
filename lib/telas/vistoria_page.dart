@@ -11,6 +11,7 @@ import '../dados/camera_sistema.dart';
 import '../dados/cofre_fotos.dart' show FotoSalva;
 import '../dados/copiloto_regras.dart';
 import '../dados/desfazer.dart';
+import '../dados/entrada_zip.dart';
 import '../dados/entrada_saida.dart';
 import '../dados/equipe_vistoria.dart';
 import '../dados/fila_envio.dart';
@@ -49,6 +50,7 @@ import 'chaves_sheet.dart';
 import 'equipe_ambientes.dart';
 import 'escolher_subitens.dart';
 import 'fotos_item_page.dart';
+import 'entrada_ambiente_page.dart';
 import 'frustrada_sheet.dart';
 import 'historico_imovel.dart';
 import 'nuvem_widgets.dart';
@@ -82,6 +84,7 @@ class _VistoriaPageState extends State<VistoriaPage> {
   Vistoria? _vistoria;
   List<Ambiente> _ambientes = const [];
   Map<String, List<Item>> _itens = const {};
+  bool _ligandoZip = false;
   Map<String, List<String?>> _marcacoes = const {};
   List<Medidor> _medidores = const [];
   final _abertos = <String>{};
@@ -169,6 +172,7 @@ class _VistoriaPageState extends State<VistoriaPage> {
       }());
     }
     await _carregar();
+    _ligarEntradaZip();
     // Equipe: traz a estrutura combinada e quem está com cada ambiente.
     if (_equipe != null) unawaited(_sincronizarEquipe(avisar: false));
   }

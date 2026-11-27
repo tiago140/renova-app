@@ -342,6 +342,20 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     if (k != null) await _desfazer(k);
   }
 
+  /// Saída montada pelo PDF: liga e baixa as fotos da entrada do ZIP da Guess (por trás; a tela recarrega quando há).
+  void _ligarEntradaZip() {
+    final v = _vistoria;
+    if (v == null || v.tipo != TipoVistoria.saida || v.agendaId == null || _ligandoZip) return;
+    _ligandoZip = true;
+    EntradaZip.ligar(banco: widget.servicos.banco, cofre: widget.servicos.cofre, saida: v).then((n) {
+      _ligandoZip = false;
+      if (n > 0 && mounted) _carregar();
+    }, onError: (_) => _ligandoZip = false);
+  }
+
+  void _verEntradaDoAmbiente(Ambiente a) => Navigator.push(
+      context, MaterialPageRoute(builder: (_) => EntradaAmbientePage(servicos: widget.servicos, ambiente: a)));
+
   Future<void> _opcoesAmbiente(Ambiente a) async {
     if (_travadoNoAjuste() || _bloqueioEquipe(a)) return;
     final acao = await showModalBottomSheet<String>(
@@ -948,6 +962,19 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                   Text(a.titulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   Text('$prontos de ${todos.length} ${_saida ? 'verificados' : 'itens prontos'} · $fotos fotos',
                       style: TextStyle(color: CoresRenova.apagado, fontSize: 12)),
+                  // Saída com fotos da entrada: ver todas do ambiente para comparar e repetir o ângulo.
+                  if (_vistoria?.tipo == TipoVistoria.saida && todos.any((i) => i.entradaItemId != null))
+                    GestureDetector(
+                      onTap: () => _verEntradaDoAmbiente(a),
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.photo_library_outlined, size: 15, color: CoresRenova.azul),
+                          const SizedBox(width: 4),
+                          Text('Fotos da entrada', style: TextStyle(color: CoresRenova.azul, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        ]),
+                      ),
+                    ),
                   // Vistoria antiga com ambiente "Chaves": o que vale agora é Geral › Chaves.
                   if (ehAmbienteChaves(a.nome))
                     Text('As chaves agora ficam em Geral › Chaves',

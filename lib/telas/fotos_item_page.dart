@@ -30,6 +30,10 @@ class AlvoFotos {
   final String texto;
   final bool exigeCantos;
 
+  /// Saída: fotos da ENTRADA deste item (arquivos no celular). A câmera mostra a foto da entrada por cima, meio
+  /// transparente, para o vistoriador repetir o mesmo ângulo (Tiago, 26/11/2026).
+  final List<String> referencias;
+
   const AlvoFotos({
     required this.vistoriaId,
     required this.ambienteNome,
@@ -37,6 +41,7 @@ class AlvoFotos {
     required this.itemNome,
     this.texto = '',
     this.exigeCantos = false,
+    this.referencias = const [],
   });
 }
 

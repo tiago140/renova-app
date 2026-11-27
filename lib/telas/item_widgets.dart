@@ -191,6 +191,9 @@ extension _ItemWidgets on _AmbienteItemPageState {
       itemNome: item.nome,
       texto: item.descricao,
       exigeCantos: item.cantos,
+      referencias: _saida && !_revistoria
+          ? [for (final f in _fotosEntrada) if (!f.ehVideo && File(f.caminho).existsSync()) f.caminho]
+          : const [],
     );
     // "Fotografar": a câmera abre numa rota só, sem animação, e volta direto ao item.
     final r = camera

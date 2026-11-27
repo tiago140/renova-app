@@ -811,11 +811,16 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         .then((_) => _carregarFotos());
   }
 
-  /// Prévia da câmera preenchendo a tela inteira (corta as bordas, como a câmera do celular).
+  /// Foto da entrada por cima da prévia (saída): qual delas e se está à mostra.
+  int _ref = 0;
+  bool _fantasma = true;
+
+  /// Prévia da câmera preenchendo a tela inteira (corta as bordas, como a câmera do celular). Na saída, com a foto
+  /// da ENTRADA do item por cima, meio transparente, para repetir o mesmo ângulo (toque: próxima; segurar: esconde).
   Widget? _previa() {
     final c = _controle;
     if (c == null || !c.value.isInitialized) return null;
-    return FittedBox(
+    final previa = FittedBox(
       fit: BoxFit.cover,
       child: SizedBox(
         width: c.value.previewSize?.height ?? 1,
@@ -823,6 +828,39 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         child: CameraPreview(c),
       ),
     );
+    final refs = widget.alvo.referencias;
+    if (refs.isEmpty) return previa;
+    final i = _ref % refs.length;
+    return Stack(fit: StackFit.expand, children: [
+      previa,
+      if (_fantasma)
+        IgnorePointer(
+          child: Opacity(opacity: 0.38, child: Image.file(File(refs[i]), fit: BoxFit.cover, gaplessPlayback: true)),
+        ),
+      Align(
+        alignment: const Alignment(0, -0.62),
+        child: GestureDetector(
+          onTap: () => setState(() {
+            if (!_fantasma) {
+              _fantasma = true;
+            } else {
+              _ref = (_ref + 1) % refs.length;
+            }
+          }),
+          onLongPress: () => setState(() => _fantasma = !_fantasma),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(20)),
+            child: Text(
+              _fantasma
+                  ? 'MESMO ÂNGULO DA ENTRADA · ${i + 1}/${refs.length}${refs.length > 1 ? ' · toque: próxima' : ''} · segure: esconder'
+                  : 'Mostrar a foto da entrada',
+              style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+      ),
+    ]);
   }
 
   Widget? _miniatura() {

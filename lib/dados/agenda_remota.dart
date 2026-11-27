@@ -285,6 +285,29 @@ class AgendaRemota {
     }
   }
 
+  /// Fotos da entrada vindas do ZIP da Guess (Tiago 26/11/2026): índice ambiente → item → fotos, cada foto com o link
+  /// (24 h) para baixar. null = não tem (ou sem internet).
+  static Future<Map<String, Object?>?> entradaFotos(String agendaId, {http.Client? cliente}) async {
+    final token = await Sessao.tokenValido();
+    if (token == null || agendaId.trim().isEmpty) return null;
+    final c = cliente ?? http.Client();
+    try {
+      final resp = await c
+          .post(Uri.parse(_url),
+              headers: {'Authorization': 'Bearer $token', 'apikey': Sessao.chaveAnon, 'Content-Type': 'application/json'},
+              body: jsonEncode({'modo': 'entrada_fotos', 'agenda_id': agendaId}))
+          .timeout(_timeout);
+      if (resp.statusCode != 200) return null;
+      final j = jsonDecode(utf8.decode(resp.bodyBytes));
+      if (j is! Map || j['tem'] != true) return null;
+      return j.cast<String, Object?>();
+    } catch (_) {
+      return null;
+    } finally {
+      if (cliente == null) c.close();
+    }
+  }
+
   /// Agenda geral (todas as vistorias do período, só para consulta): só gestor, sem cache.
   static Future<List<AgendaItem>> buscarGeral({http.Client? cliente}) async {
     final token = await Sessao.tokenValido();
