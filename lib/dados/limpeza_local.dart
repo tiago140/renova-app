@@ -219,6 +219,22 @@ class LimpezaLocal {
         aguardandoDias: aguardando.length);
   }
 
+  /// Controle do escritório (Tiago, 27/11/2026): tira a vistoria do celular (fotos, miniaturas e dados) — só depois de
+  /// tudo confirmado no servidor, igual à limpeza; o vistoriador não edita mais. true = apagou.
+  Future<bool> removerVistoria(String vistoriaId) async {
+    if (!await _todaNaNuvem(vistoriaId)) return false;
+    final fotos = await banco.db.query('foto', columns: ['caminho', 'midia'], where: 'vistoria_id = ?', whereArgs: [vistoriaId]);
+    for (final f in fotos) {
+      final caminho = f['caminho'] as String;
+      await _apagar(caminho, (_) {});
+      if (f['midia'] != 'video') await _apagar(nomeMiniatura(caminho), (_) {});
+    }
+    await _apagarDados(vistoriaId);
+    await _apagarPasta(vistoriaId);
+    unawaited(medirEspaco());
+    return true;
+  }
+
   /// Dados da vistoria no banco local (ela some da lista do celular; continua
   /// no painel e pode ser baixada de novo). Só chamado quando tudo está confirmado.
   Future<void> _apagarDados(String vistoriaId) async {

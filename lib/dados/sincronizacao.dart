@@ -799,7 +799,9 @@ class Sincronizacao with WidgetsBindingObserver {
       if (Sessao.logado && !motor.emPausaDeRede) {
         final wifi = await redeSemLimite();
         // "Só Wi-Fi": com o Wi-Fi confirmado agora, as fotos sobem já (sem esperar o segundo plano).
-        await motor.processar(incluirArquivos: !soWifi || wifi == true, paralelos: enviosSimultaneos(wifi: wifi));
+        // Envio forçado pelo escritório (ReenvioPainel.forcando): as fotos sobem já, mesmo pelos dados móveis.
+        await motor.processar(
+            incluirArquivos: !soWifi || wifi == true || ReenvioPainel.forcando, paralelos: enviosSimultaneos(wifi: wifi));
         // "Reenviar agora" do painel: pergunta no máximo a cada minuto; o que entrou na fila sobe na próxima rodada.
         if (await ReenvioPainel.conferir(motor, forcar: forcarFila)) _deNovo = true;
         await ReenvioPainel.concluir(motor);

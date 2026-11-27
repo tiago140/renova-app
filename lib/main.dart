@@ -11,6 +11,7 @@ import 'dados/cofre_fotos.dart';
 import 'dados/desempenho.dart';
 import 'dados/limpeza_local.dart';
 import 'dados/preferencias.dart';
+import 'dados/reenvio_painel.dart';
 import 'dados/rastreio.dart';
 import 'dados/relatorio_erros.dart';
 import 'dados/sessao.dart';
@@ -59,7 +60,9 @@ Future<void> main() async {
   // Fotos e vistorias sobem sozinhas para a nuvem (retoma de onde parou).
   unawaited(Sincronizacao.instancia.iniciar(banco: banco));
   // Espaço: fotos confirmadas na nuvem saem do celular sozinhas (nunca as não confirmadas).
-  LimpezaLocal.iniciar(banco: banco, raiz: cofre.raiz);
+  final limpeza = LimpezaLocal.iniciar(banco: banco, raiz: cofre.raiz);
+  // Controle do escritório: "tirar do celular" depois do envio forçado (só com o app aberto).
+  ReenvioPainel.aoRemover = limpeza.removerVistoria;
   // Expediente: check-ins e posição para o escritório (só com vistoria em andamento ou entre as do dia).
   Rastreio.instancia.iniciar(banco);
   // Trava com a digital/PIN do celular (e exige bloqueio de tela, que liga a criptografia do Android).

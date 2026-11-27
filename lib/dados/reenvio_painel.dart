@@ -20,6 +20,12 @@ class ReenvioPainel {
   /// Pedido em andamento neste processo: id do pedido → o que foi reaberto.
   static final _emAndamento = <String, PedidoReenvio>{};
 
+  /// Algum pedido do escritório manda enviar agora, mesmo com "só Wi-Fi" (pelos dados móveis).
+  static bool get forcando => _emAndamento.values.any((p) => p.forcar);
+
+  /// Apaga a vistoria do celular (ligado no main: LimpezaLocal.removerVistoria). true = apagou.
+  static Future<bool> Function(String vistoriaId)? aoRemover;
+
   @visibleForTesting
   static void zerar() {
     _ultima = DateTime.fromMillisecondsSinceEpoch(0);
@@ -47,7 +53,7 @@ class ReenvioPainel {
       final noServidor = {for (final f in (p['fotos'] is List ? p['fotos'] as List : const [])) '$f'};
       final ped = await preparar(motor, pedidoId: id, vistoriaId: vid, fotosNoServidor: noServidor);
       if (ped == null) continue; // a vistoria não está neste celular
-      _emAndamento[id] = ped;
+      _emAndamento[id] = ped.comControle(forcar: p['forcar'] == true, remover: p['remover'] == true);
       novo = true;
     }
     return novo;
@@ -95,11 +101,23 @@ class ReenvioPainel {
   static Future<int> concluir(MotorEnvio motor) async {
     var feitos = 0;
     for (final p in [..._emAndamento.values]) {
+      // Tirar do celular só com o app aberto (a tarefa de segundo plano não apaga): o pedido espera.
+      if (p.remover && aoRemover == null) continue;
       if (!await _todaConfirmada(motor, p.vistoriaId)) continue;
       try {
         await motor.servidor.rpc('rv_app_reenvio_feito', {'p_pedido': p.pedidoId, 'p_resultado': p.resultado()});
         _emAndamento.remove(p.pedidoId);
         feitos++;
+        // "Tirar do celular" (controle do escritório, 27/11/2026): tudo confirmado no servidor → apaga daqui.
+        if (p.remover && aoRemover != null) {
+          try {
+            if (await aoRemover!(p.vistoriaId)) {
+              await motor.servidor.rpc('rv_app_reenvio_removido', {'p_pedido': p.pedidoId});
+            }
+          } catch (e) {
+            debugPrint('ReenvioPainel: não tirou a vistoria do celular: $e');
+          }
+        }
       } catch (e) {
         debugPrint('ReenvioPainel: não avisou o painel: $e');
         // pedido cancelado no painel (não existe mais): esquece
@@ -125,7 +143,17 @@ class PedidoReenvio {
   final String vistoriaId;
   final int fotosNoCelular;
   final int fotosFaltando;
-  const PedidoReenvio({required this.pedidoId, required this.vistoriaId, required this.fotosNoCelular, required this.fotosFaltando});
+  /// Envio forçado pelo escritório (sobe mesmo no "só Wi-Fi").
+  final bool forcar;
+
+  /// Depois de tudo confirmado, tirar a vistoria do celular.
+  final bool remover;
+  const PedidoReenvio({required this.pedidoId, required this.vistoriaId, required this.fotosNoCelular, required this.fotosFaltando,
+      this.forcar = false, this.remover = false});
+
+  PedidoReenvio comControle({required bool forcar, required bool remover}) => PedidoReenvio(
+      pedidoId: pedidoId, vistoriaId: vistoriaId, fotosNoCelular: fotosNoCelular, fotosFaltando: fotosFaltando,
+      forcar: forcar || remover, remover: remover);
 
   Map<String, Object?> resultado() =>
       {'dados': true, 'fotos_no_celular': fotosNoCelular, 'fotos_faltando': fotosFaltando, 'fotos_reenviadas': fotosFaltando};
