@@ -794,13 +794,41 @@ extension _VistoriaFrustrada on _VistoriaPageState {
           Text('Ninguém apareceu, chave não abre, imóvel impedido ou cancelada na hora. Registre a visita frustrada antes dos medidores.',
               style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => _registrarFrustrada(v),
-            icon: const Icon(Icons.report_gmailerrorred_rounded),
-            label: const Text('Visita frustrada'),
-          ),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            OutlinedButton.icon(
+              onPressed: () => _registrarFrustrada(v),
+              icon: const Icon(Icons.report_gmailerrorred_rounded),
+              label: const Text('Visita frustrada'),
+            ),
+            TextButton.icon(
+              onPressed: () => _cancelarPeloApp(v),
+              style: TextButton.styleFrom(foregroundColor: CoresRenova.pendente),
+              icon: const Icon(Icons.event_busy_rounded),
+              label: const Text('Cancelar vistoria'),
+            ),
+          ]),
         ]),
       );
+
+  /// Cancelar de dentro da vistoria (ainda sem fotos): sai da agenda e do celular.
+  Future<void> _cancelarPeloApp(Vistoria v) async {
+    final id = v.agendaId;
+    if (id == null) return;
+    final msg = await cancelarVistoriaPeloApp(context, id, endereco: v.endereco);
+    if (msg == null || !mounted) return;
+    if (msg.startsWith('Vistoria cancelada')) {
+      try {
+        await widget.servicos.banco.excluirVistoriaVazia(v.id);
+      } catch (e) {
+        debugPrint('Cancelar: vistoria ${v.id} não saiu do celular: $e');
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      Navigator.of(context).pop();
+      return;
+    }
+    _avisar(msg);
+  }
 
   /// Mesma folha da agenda. Registrada, a vistoria vazia sai do celular e o app volta para a
   /// agenda (o cartão fica apagado, com o selo). A prova (foto, GPS, hora) fica na fila até subir.

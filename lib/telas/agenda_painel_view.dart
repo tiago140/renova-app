@@ -123,6 +123,13 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     if (msg != null && mounted) _avisar(msg);
   }
 
+  Future<void> _cancelar(AgendaItem a) async {
+    final msg = await cancelarVistoriaPeloApp(context, a.id, endereco: a.endereco);
+    if (msg == null || !mounted) return;
+    _avisar(msg);
+    unawaited(_carregar());
+  }
+
   /// Marca de visita frustrada que ainda vale para o cartão (reagendado não conta).
   MarcaFrustrada? _marca(AgendaItem a) => VisitaFrustradaApp.marcaDe(a.id, a.inicio);
 
@@ -510,14 +517,19 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
             ),
           ),
         ]),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
+        Wrap(spacing: 4, children: [
+          TextButton.icon(
             onPressed: () => _frustrada(a),
             icon: const Icon(Icons.report_gmailerrorred_rounded, size: 18),
             label: const Text('Visita frustrada'),
           ),
-        ),
+          TextButton.icon(
+            onPressed: () => _cancelar(a),
+            style: TextButton.styleFrom(foregroundColor: CoresRenova.pendente),
+            icon: const Icon(Icons.event_busy_rounded, size: 18),
+            label: const Text('Cancelar vistoria'),
+          ),
+        ]),
       ]),
     );
   }

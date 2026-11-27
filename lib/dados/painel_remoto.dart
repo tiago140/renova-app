@@ -78,6 +78,11 @@ class PainelRemoto {
   static Future<Object?> recusar(String agendaId, String? motivo) =>
       _rpc('rv_app_recusar', {'agenda_id': agendaId, 'motivo': motivo});
 
+  /// Cancelar a vistoria pelo app (`rv_app_cancelar_vistoria`; só o vistoriador atribuído, com o motivo; sem
+  /// fotos enviadas). Depois de aceita, só ele cancela (Tiago, 26/11/2026). Lança [ErroPainel].
+  static Future<Object?> cancelarVistoria(String agendaId, String motivo) =>
+      _rpc('rv_app_cancelar_vistoria', {'agenda_id': agendaId, 'motivo': motivo});
+
   /// Visita frustrada (`rv_app_frustrada_registrar`; só o vistoriador atribuído; idempotente).
   /// A foto já está em `vistorias/frustradas/<agenda_id>/…`. Lança [ErroPainel].
   static Future<Object?> frustradaRegistrar({

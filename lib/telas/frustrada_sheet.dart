@@ -15,6 +15,57 @@ import '../tema.dart';
 ///
 /// Vale da agenda (antes de iniciar) e de dentro da vistoria, antes dos medidores (Tiago,
 /// 03/11/2026: "se não tem vistoria, não tem medidor").
+/// Cancelar a vistoria (Tiago, 26/11/2026): depois que o vistoriador aceitou, só ele cancela, pelo app, com o
+/// motivo. Diferente da visita frustrada (foi e não conseguiu entrar): aqui a vistoria não vai acontecer.
+/// Devolve o texto para avisar, ou nulo se desistiu.
+Future<String?> cancelarVistoriaPeloApp(BuildContext context, String agendaId, {String endereco = ''}) async {
+  final motivo = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) => AlertDialog(
+        icon: Icon(Icons.event_busy_rounded, color: CoresRenova.pendente, size: 36),
+        title: const Text('Cancelar esta vistoria?'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (endereco.isNotEmpty) Text(endereco, style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          const Text('Ela sai da agenda e a Renova e a imobiliária são avisadas. Se você foi e não conseguiu entrar, use '
+              '"Visita frustrada".'),
+          const SizedBox(height: 10),
+          TextField(
+            controller: motivo,
+            autofocus: true,
+            minLines: 2,
+            maxLines: 4,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => setS(() {}),
+            decoration: const InputDecoration(labelText: 'Motivo (obrigatório)'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: CoresRenova.pendente),
+            onPressed: motivo.text.trim().length < 3 ? null : () => Navigator.pop(ctx, true),
+            child: const Text('Cancelar vistoria'),
+          ),
+        ],
+      ),
+    ),
+  );
+  final m = motivo.text.trim();
+  motivo.dispose();
+  if (ok != true) return null;
+  try {
+    await PainelRemoto.cancelarVistoria(agendaId, m);
+    return 'Vistoria cancelada. A Renova e a imobiliária foram avisadas.';
+  } on ErroPainel catch (e) {
+    return e.mensagem;
+  } catch (_) {
+    return 'Sem internet: não deu para cancelar agora. Tente de novo com sinal.';
+  }
+}
+
 Future<String?> registrarVisitaFrustrada(BuildContext context, AgendaItem a) {
   return showModalBottomSheet<String>(
     context: context,
