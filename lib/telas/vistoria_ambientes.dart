@@ -292,10 +292,14 @@ extension _VistoriaAmbientes on _VistoriaPageState {
   Widget _listaAmbientes() {
     if (_saida && _ambientes.isEmpty && _resumo == null) return _montarSaida();
     if (_ambientes.isEmpty) {
+      // Entrada com uma entrada anterior indicada pelo painel (replicação, Tiago 26/11/2026).
+      final v = _vistoria;
+      final rep = v == null || v.tipo != TipoVistoria.entrada ? null : OrigemIndicada.ler(v.origemRemota);
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (rep != null && rep.tipo == 'entrada' && rep.id != v!.id) ...[_cartaoReplicar(rep), const SizedBox(height: 20)],
             Icon(Icons.add_home_work_rounded, size: 56, color: CoresRenova.azul),
             const SizedBox(height: 12),
             const Text('Comece pelos ambientes', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
@@ -483,6 +487,43 @@ extension _VistoriaAmbientes on _VistoriaPageState {
               onPressed: () => rev ? _montarComSaidaRemota(o.id) : _montarComEntradaRemota(o.id),
               icon: const Icon(Icons.download_rounded, size: 18),
               label: const Text('Usar esta'),
+            ),
+          ),
+        ]),
+      );
+
+  Widget _cartaoReplicar(OrigemIndicada o) => Cartao(
+        cor: CoresRenova.laranjaSuave,
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(Icons.content_copy_rounded, color: CoresRenova.laranjaEscuro, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text('Replicar a entrada anterior (indicada pelo painel)',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: CoresRenova.laranjaEscuro)),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          Text(o.rotulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          if (o.endereco.isNotEmpty)
+            Text(o.endereco, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
+          const SizedBox(height: 4),
+          Text('Vêm os ambientes, os itens e os textos. As fotos não: fotografe tudo de novo e confira cada texto.',
+              style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: () => _baixarEMontar(
+                o.id,
+                espera: 'Baixando a entrada anterior…',
+                montar: (idLocal) => widget.servicos.banco.montarEntradaDaEntrada(_vistoria!.id, idLocal),
+                pronto: 'Entrada montada com os ambientes, itens e textos da anterior. Agora fotografe e confira cada item.',
+                falha: 'Não foi possível baixar a entrada anterior agora. Confira a internet e tente de novo.',
+              ),
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: const Text('Replicar'),
             ),
           ),
         ]),

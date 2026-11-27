@@ -993,6 +993,47 @@ class Banco implements RegistroFotos {
     });
   }
 
+  /// Replica uma entrada anterior numa entrada nova (Tiago, 26/11/2026): mesmos ambientes, itens e textos, SEM as
+  /// fotos (o vistoriador fotografa tudo de novo e confere cada texto).
+  Future<void> montarEntradaDaEntrada(String novaId, String anteriorId) async {
+    final ambs = await ambientes(anteriorId);
+    final itensPorAmb = {for (final a in ambs) a.id: await itens(a.id)};
+    await db.transaction((txn) async {
+      for (final a in ambs) {
+        final novoAmb = _uuid.v4();
+        await txn.insert('ambiente', {
+          'id': novoAmb,
+          'vistoria_id': novaId,
+          'nome': a.nome,
+          'complemento': a.complemento,
+          'observacao': '',
+          'ordem': a.ordem,
+        });
+        final novos = <String, String>{};
+        for (final i in itensPorAmb[a.id]!) {
+          final novo = _uuid.v4();
+          novos[i.id] = novo;
+          await txn.insert('item', {
+            'id': novo,
+            'ambiente_id': novoAmb,
+            'nome': i.nome,
+            'quantidade': i.quantidade,
+            'ordem': i.ordem,
+            'subitem': i.subitem ? 1 : 0,
+            'cantos': i.cantos ? 1 : 0,
+            'pai_id': i.paiId == null ? null : novos[i.paiId],
+            'material': i.material,
+            'pintura': i.pintura,
+            'cor': i.cor,
+            'estado': i.estado,
+            'descricao': i.descricao,
+            'ficha': i.ficha,
+          });
+        }
+      }
+    });
+  }
+
   /// Monta a saída a partir de um laudo lido (PDF do Guess ou de outra empresa).
   Future<void> montarSaidaDeEstrutura(String saidaId, List<AmbienteEntrada> ambientesEntrada, ResumoEntrada resumo) async {
     await db.transaction((txn) async {
