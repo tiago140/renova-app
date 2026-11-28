@@ -76,6 +76,27 @@ extension _VistoriaConcluir on _VistoriaPageState {
     }
   }
 
+  /// Tipo do imóvel vazio: trava como os medidores e leva ao Geral, onde ficam os tipos.
+  Future<void> _avisarFaltaTipoImovel() async {
+    final ir = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.home_work_outlined, color: CoresRenova.aviso, size: 40),
+        title: const Text('Falta o tipo do imóvel'),
+        content: const Text('A vistoria fica salva, mas só pode ser concluída com o tipo do imóvel '
+            '(casa, apartamento, sobrado…). Escolha na aba Geral e medidores.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Escolher o tipo')),
+        ],
+      ),
+    );
+    if (!mounted || ir != true) return;
+    _atualizar(() => _abaGeral = true);
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted && _rolagemGeral.hasClients) _rolagemGeral.jumpTo(0);
+  }
+
   /// Abre a aba Geral no medidor [tipo] (nulo = no quadro dos medidores) e
   /// passa a mostrar o que falta em cada campo.
   Future<void> _irAoMedidor(TipoMedidor? tipo) async {
@@ -225,6 +246,8 @@ extension _VistoriaConcluir on _VistoriaPageState {
     }
     final faltas = _faltasMedidores;
     if (faltas.isNotEmpty) return _avisarFaltaMedidores(faltas);
+    // Tipo do imóvel obrigatório (Tiago, 28/11/2026: estava vazio em 56% das vistorias e cegava os indicadores).
+    if (v.tipoImovel.trim().isEmpty) return _avisarFaltaTipoImovel();
     // Entrada e saída: os três medidores como "não possui" é raro; confirma antes de seguir.
     if ((v.tipo == TipoVistoria.entrada || v.tipo == TipoVistoria.saida) && todosMedidoresNaoPossui(_medidores)) {
       if (!await _confirmarSemMedidores()) {

@@ -48,6 +48,9 @@ class AgendaItem {
   final String obs;
   final double? m2;
   final bool mobiliado;
+
+  /// Tipo do imóvel do cadastro do painel ("Casa", "Apartamento"…); vazio = não informado.
+  final String tipoImovel;
   final String vistoriador;
   final double? lat;
   final double? lng;
@@ -84,6 +87,7 @@ class AgendaItem {
     this.obs = '',
     this.m2,
     this.mobiliado = false,
+    this.tipoImovel = '',
     this.vistoriador = '',
     this.lat,
     this.lng,
@@ -135,6 +139,7 @@ class AgendaItem {
     cidade: _txt(j['cidade']),
     obs: _txt(j['obs']),
     m2: _num(j['m2']),
+    tipoImovel: _txt(j['tipo_imovel']),
     mobiliado: j['mobiliado'] == true || j['mobiliado'] == 'true',
     vistoriador: _txt(j['vistoriador'] ?? j['vist_nome']),
     lat: _num(j['lat'] ?? j['geo_lat']),
@@ -158,6 +163,7 @@ class AgendaItem {
     'cidade': cidade,
     'obs': obs,
     'm2': m2,
+    if (tipoImovel.isNotEmpty) 'tipo_imovel': tipoImovel,
     'mobiliado': mobiliado,
     'vistoriador': vistoriador,
     'lat': lat,
