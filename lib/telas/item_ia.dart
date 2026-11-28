@@ -159,6 +159,8 @@ extension _ItemIa on _AmbienteItemPageState {
               camposEsperados: _camposEsperados,
               fotos: caminhos,
               legendas: legendas,
+              // Descrever lê a foto inteira: 1024 px para não perder itens pequenos (lixeira, tampa, pedra).
+              lado: IaRemota.ladoMaior,
             );
       // Mesmo vindo da IA, passa pelo corretor de termos oficiais.
       // (menos quando o texto veio no padrão de escrita da imobiliária)
