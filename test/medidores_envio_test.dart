@@ -43,13 +43,16 @@ void main() {
     expect(f[1], contains('gás: 0 de 2'));
   });
 
-  test('"não possui" dispensa as fotos, o nº e a leitura', () {
+  test('"não possui" dispensa o nº e a leitura, mas pede 1 foto do local', () {
     final ms = [
       m(TipoMedidor.energia),
       m(TipoMedidor.agua),
       m(TipoMedidor.gas, naoPossui: true, numero: '', leitura: ''),
     ];
-    expect(faltasMedidores(ms, (id) => id.endsWith('gas') ? 0 : 2), isEmpty);
+    final sem = faltasMedidores(ms, (id) => id.endsWith('gas') ? 0 : 2);
+    expect(sem, hasLength(1));
+    expect(sem.single, contains('falta 1 foto do local'));
+    expect(faltasMedidores(ms, (id) => id.endsWith('gas') ? 1 : 2), isEmpty);
   });
 
   test('nº e leitura são obrigatórios em todo medidor que existe', () {
@@ -101,7 +104,8 @@ void main() {
     expect(resumoFaltaMedidor(m(TipoMedidor.energia, semAcesso: true), 2), 'falta o motivo');
     expect(resumoFaltaMedidor(m(TipoMedidor.energia, semAcesso: true, motivo: 'Visor ilegível'), 2), isNull);
     expect(resumoFaltaMedidor(m(TipoMedidor.energia), 2), isNull);
-    expect(resumoFaltaMedidor(m(TipoMedidor.gas, naoPossui: true, numero: ''), 0), isNull);
+    expect(resumoFaltaMedidor(m(TipoMedidor.gas, naoPossui: true, numero: ''), 0), 'falta a foto do local');
+    expect(resumoFaltaMedidor(m(TipoMedidor.gas, naoPossui: true, numero: ''), 1), isNull);
   });
 
   test('entrada da saída guarda o "sem acesso" só quando marcado', () {

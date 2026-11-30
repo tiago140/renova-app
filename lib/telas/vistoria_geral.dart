@@ -181,7 +181,7 @@ class _MedidorCardState extends State<_MedidorCard> {
       TipoMedidor.agua => Icons.water_drop_rounded,
       TipoMedidor.gas => Icons.local_fire_department_rounded,
     };
-    final fotosOk = m.naoPossui || widget.fotos >= fotosMinimasMedidor;
+    final fotosOk = widget.fotos >= (m.naoPossui ? fotosMinimasNaoPossui : fotosMinimasMedidor);
     final resumo = resumoFaltaMedidor(m, widget.fotos);
     final pronto = resumo == null;
     // Nº e leitura: obrigatórios, salvo "Sem acesso" (aí vale o motivo).
@@ -200,7 +200,7 @@ class _MedidorCardState extends State<_MedidorCard> {
           Expanded(child: Text(rotuloMedidor(m.tipo), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
           Selo(
             m.naoPossui
-                ? 'NÃO POSSUI'
+                ? (fotosOk ? 'NÃO POSSUI' : 'FALTA A FOTO')
                 : !fotosOk || resumo == null
                     ? (pronto && m.semAcesso ? 'SEM ACESSO' : 'FOTOS ${widget.fotos}/$fotosMinimasMedidor')
                     : resumo.toUpperCase(),
@@ -228,6 +228,27 @@ class _MedidorCardState extends State<_MedidorCard> {
             onSelected: (_) => widget.aoMudar(_com(naoPossui: !m.naoPossui, limparLigado: true, semAcesso: false)),
           ),
         ]),
+        // "Não possui" pede a prova: 1 foto do local onde o medidor deveria estar (Tiago, 30/11/2026).
+        if (m.naoPossui) ...[
+          const SizedBox(height: 8),
+          Text('Fotografe o local comprovando que não há medidor (quadro, cavalete ou área do gás).',
+              style: TextStyle(color: CoresRenova.apagado, fontSize: 12.5)),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: fotosOk
+                ? OutlinedButton.icon(
+                    onPressed: widget.aoFotografar,
+                    icon: const Icon(Icons.photo_library_rounded),
+                    label: Text('${widget.fotos} ${widget.fotos == 1 ? 'foto' : 'fotos'} · ver ou tirar mais'),
+                  )
+                : FilledButton.icon(
+                    onPressed: widget.aoFotografar,
+                    icon: const Icon(Icons.photo_camera_rounded),
+                    label: const Text('Fotografar o local (obrigatório)'),
+                  ),
+          ),
+        ],
         if (!m.naoPossui) ...[
           const SizedBox(height: 12),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -497,7 +518,7 @@ extension _VistoriaGeral on _VistoriaPageState {
               final falta = resumoFaltaMedidor(m, n);
               final ok = falta == null;
               final texto = m.naoPossui
-                  ? 'não possui'
+                  ? (falta ?? 'não possui')
                   : falta ?? (m.semAcesso ? 'sem acesso' : '$n/$fotosMinimasMedidor fotos');
               return GestureDetector(
                 onTap: () => _irAoMedidor(m.tipo),

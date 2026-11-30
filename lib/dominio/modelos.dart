@@ -440,11 +440,20 @@ class FaltaMedidor {
   const FaltaMedidor(this.tipo, this.descricao);
 }
 
-/// Puro: o que falta num medidor (vazio = pronto). "Não possui" dispensa
-/// tudo; "Sem acesso" dispensa o nº e a leitura, mas pede o motivo.
+/// Fotos que o "Não possui" pede: a prova de que o medidor não existe (Tiago, 30/11/2026).
+const fotosMinimasNaoPossui = 1;
+
+/// Puro: o que falta num medidor (vazio = pronto). "Não possui" dispensa o nº
+/// e a leitura, mas pede 1 foto do local comprovando que não há medidor;
+/// "Sem acesso" dispensa o nº e a leitura, mas pede o motivo.
 List<FaltaMedidor> faltasDoMedidor(Medidor m, int fotos) {
-  if (m.naoPossui) return const [];
   final nome = 'Medidor de ${rotuloMedidor(m.tipo).toLowerCase()}';
+  if (m.naoPossui) {
+    return [
+      if (fotos < fotosMinimasNaoPossui)
+        FaltaMedidor(m.tipo, '$nome: marcado "Não possui", falta 1 foto do local comprovando que não há medidor'),
+    ];
+  }
   final dados = [
     if (erroNumeroMedidor(m.numero) != null) 'o nº do medidor',
     if (erroLeituraMedidor(m.leitura) != null) 'a leitura',
@@ -475,7 +484,7 @@ List<String> faltasMedidores(List<Medidor> medidores, int Function(String itemId
 /// Puro: resumo curto do que falta num medidor, para selos e lembretes
 /// ("1/2 fotos", "falta nº e leitura", "falta o motivo"); nulo = pronto.
 String? resumoFaltaMedidor(Medidor m, int fotos) {
-  if (m.naoPossui) return null;
+  if (m.naoPossui) return fotos < fotosMinimasNaoPossui ? 'falta a foto do local' : null;
   if (fotos < fotosMinimasMedidor) return '$fotos/$fotosMinimasMedidor fotos';
   if (m.semAcesso) return m.motivoSemAcesso.trim().isEmpty ? 'falta o motivo' : null;
   final semNumero = erroNumeroMedidor(m.numero) != null;
