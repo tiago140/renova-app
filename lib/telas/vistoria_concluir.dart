@@ -248,13 +248,12 @@ extension _VistoriaConcluir on _VistoriaPageState {
     if (faltas.isNotEmpty) return _avisarFaltaMedidores(faltas);
     // Tipo do imóvel obrigatório (Tiago, 28/11/2026: estava vazio em 56% das vistorias e cegava os indicadores).
     if (v.tipoImovel.trim().isEmpty) return _avisarFaltaTipoImovel();
-    // Entrada e saída: os três medidores como "não possui" é raro; confirma antes de seguir.
+    // Entrada e saída: não sobe sem medidor (Tiago, 30/11/2026). Os três como "não possui" trava o envio;
+    // antes era só uma confirmação. Medidor trancado ou inacessível entra como "Sem acesso", com o motivo.
     if ((v.tipo == TipoVistoria.entrada || v.tipo == TipoVistoria.saida) && todosMedidoresNaoPossui(_medidores)) {
-      if (!await _confirmarSemMedidores()) {
-        if (mounted) await _irAoMedidor(null);
-        return;
-      }
-      if (!mounted) return;
+      await _confirmarSemMedidores();
+      if (mounted) await _irAoMedidor(null);
+      return;
     }
     // Revistoria: item aprovado sem foto (o reparo feito precisa aparecer no laudo). Só aviso.
     if (v.tipo == TipoVistoria.revistoria) {
@@ -422,14 +421,12 @@ extension _VistoriaConcluir on _VistoriaPageState {
         context: context,
         builder: (ctx) => AlertDialog(
           icon: Icon(Icons.speed_rounded, color: CoresRenova.aviso, size: 40),
-          title: const Text('Nenhum medidor no imóvel?'),
+          title: const Text('A vistoria não sobe sem medidor'),
           content: const Text('Energia, água e gás estão marcados como "Não possui". '
-              'É raro um imóvel sem nenhum medidor, e o laudo vai sair dizendo que ele não tem.\n\n'
-              'Se algum existe (mesmo trancado ou sem acesso), volte e preencha: fotos, nº e leitura, ou "Sem acesso".'),
+              'A vistoria de entrada e a de saída precisam de pelo menos um medidor registrado.\n\n'
+              'Preencha o que existe: 2 fotos, nº e leitura. Se estiver trancado ou sem acesso, marque "Sem acesso" e diga o motivo.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar e preencher')),
-            FilledButton(
-                onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmo: o imóvel não tem medidores')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Ir aos medidores')),
           ],
         ),
       ) ??
