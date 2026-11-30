@@ -15,7 +15,7 @@ class _LinhaPendencia {
 }
 
 extension _VistoriaOrganizar on _VistoriaPageState {
-  List<(Ambiente, Item)> get _itensPendentes => itensPendentes(_ambientes, _itens, _marcacoes, saida: _saida);
+  List<(Ambiente, Item)> get _itensPendentes => itensPendentes(_ambientes, _itens, _marcacoes, saida: _saida, entrada: _vistoria?.tipo == TipoVistoria.entrada);
 
   /// Barra compacta no topo da lista: "Próximo pendente · 7" e "Pendências".
   Widget _barraPendentes() {

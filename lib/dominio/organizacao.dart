@@ -6,17 +6,55 @@ import 'modelos.dart';
 // Regras puras (testáveis) da organização: próximo pendente, grupos do início
 // do dia, busca do histórico do imóvel e senha nova da equipe.
 
+/// Vistoria de ENTRADA (Tiago, 30/11/2026): teto, portas, janelas e piso pedem no mínimo 4 fotos cada; os outros
+/// itens, 1. Vale pela primeira palavra do nome ("Porta de entrada" conta; "Portão" não).
+const fotosMinimasEstrutura = 4;
+const _itensDeEstrutura = {'teto', 'tetos', 'porta', 'portas', 'janela', 'janelas', 'piso', 'pisos'};
+
+int fotosMinimasDoItem(String nome) {
+  final primeira = semAcento(nome.trim()).split(RegExp(r'[^a-z]+')).firstWhere((p) => p.isNotEmpty, orElse: () => '');
+  return _itensDeEstrutura.contains(primeira) ? fotosMinimasEstrutura : 1;
+}
+
+/// Item da entrada com menos fotos que o mínimo.
+class FaltaFotos {
+  final Ambiente ambiente;
+  final Item item;
+  final int tem;
+  final int minimo;
+  const FaltaFotos(this.ambiente, this.item, this.tem, this.minimo);
+
+  String get descricao => '${item.nome}: $tem de $minimo ${minimo == 1 ? 'foto' : 'fotos'}';
+}
+
+/// Entrada: itens abaixo do mínimo de fotos, na ordem dos ambientes (vazio = pode seguir).
+List<FaltaFotos> faltasDeFotosEntrada(
+  List<Ambiente> ambientes,
+  Map<String, List<Item>> itensPorAmbiente,
+  Map<String, List<String?>> marcacoesPorItem,
+) =>
+    [
+      for (final a in ambientes)
+        for (final i in itensPorAmbiente[a.id] ?? const <Item>[])
+          if ((marcacoesPorItem[i.id]?.length ?? 0) < fotosMinimasDoItem(i.nome))
+            FaltaFotos(a, i, marcacoesPorItem[i.id]?.length ?? 0, fotosMinimasDoItem(i.nome)),
+    ];
+
 /// Item que ainda falta, na ordem dos ambientes e dos itens.
-/// Entrada: sem texto ou sem foto. Saída: não verificado ou alteração sem foto.
+/// Entrada: sem texto ou sem foto ([entrada]: abaixo do mínimo de fotos do item). Saída: não verificado ou
+/// alteração sem foto.
 List<(Ambiente, Item)> itensPendentes(
   List<Ambiente> ambientes,
   Map<String, List<Item>> itensPorAmbiente,
   Map<String, List<String?>> marcacoesPorItem, {
   required bool saida,
+  bool entrada = false,
 }) {
   bool falta(Item i) {
-    final semFoto = (marcacoesPorItem[i.id] ?? const []).isEmpty;
-    return saida ? (!i.verificado || (i.alterado && semFoto)) : (!i.temTexto || semFoto);
+    final fotos = (marcacoesPorItem[i.id] ?? const []).length;
+    final semFoto = fotos == 0;
+    if (saida) return !i.verificado || (i.alterado && semFoto);
+    return !i.temTexto || semFoto || (entrada && fotos < fotosMinimasDoItem(i.nome));
   }
 
   return [

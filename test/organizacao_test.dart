@@ -31,6 +31,33 @@ void main() {
       expect([for (final (_, i) in r) i.id], ['i2', 'i3']);
     });
 
+    test('entrada: teto, portas, janelas e piso pedem 4 fotos; os outros, 1', () {
+      expect(fotosMinimasDoItem('Teto'), 4);
+      expect(fotosMinimasDoItem('Portas'), 4);
+      expect(fotosMinimasDoItem('Porta de entrada'), 4);
+      expect(fotosMinimasDoItem('Janelas'), 4);
+      expect(fotosMinimasDoItem('Piso'), 4);
+      expect(fotosMinimasDoItem('Portão'), 1);
+      expect(fotosMinimasDoItem('Paredes'), 1);
+      final itens = {
+        'a1': const [
+          Item(id: 'i1', ambienteId: 'a1', nome: 'Teto', ordem: 0, descricao: 'Laje'),
+          Item(id: 'i2', ambienteId: 'a1', nome: 'Paredes', ordem: 1, descricao: 'Alvenaria'),
+          Item(id: 'i3', ambienteId: 'a1', nome: 'Piso', ordem: 2, descricao: 'Cerâmica'),
+        ],
+      };
+      final fotos = {
+        'i1': ['a', 'b', 'c'],
+        'i2': ['a'],
+        'i3': ['a', 'b', 'c', 'd'],
+      };
+      final f = faltasDeFotosEntrada([a1], itens, fotos);
+      expect(f, hasLength(1));
+      expect(f.single.descricao, 'Teto: 3 de 4 fotos');
+      expect([for (final (_, i) in itensPendentes([a1], itens, fotos, saida: false, entrada: true)) i.id], ['i1']);
+      expect(itensPendentes([a1], itens, fotos, saida: false), isEmpty);
+    });
+
     test('saída: não verificado ou alteração sem foto', () {
       final itens = {
         'a1': const [

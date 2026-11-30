@@ -76,6 +76,40 @@ extension _VistoriaConcluir on _VistoriaPageState {
     }
   }
 
+  /// Entrada sem o mínimo de fotos: trava e leva ao item tocado (ou ao primeiro da lista).
+  Future<void> _avisarFaltaFotos(List<FaltaFotos> faltas) async {
+    final escolha = await showDialog<Object>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.photo_camera_rounded, color: CoresRenova.aviso, size: 40),
+        title: Text(faltas.length == 1 ? 'Falta foto em 1 item' : 'Faltam fotos em ${faltas.length} itens'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('A entrada só pode ser concluída com as fotos mínimas: '
+                'teto, portas, janelas e piso com 4 fotos cada; os outros itens com pelo menos 1.'),
+            const SizedBox(height: 10),
+            for (final f in faltas.take(12))
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: Text('${f.ambiente.titulo} › ${f.descricao}'),
+                onTap: () => Navigator.pop(ctx, f),
+              ),
+            if (faltas.length > 12) Text('e mais ${faltas.length - 12}.'),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Voltar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, faltas.first), child: const Text('Ir ao primeiro')),
+        ],
+      ),
+    );
+    if (!mounted || escolha is! FaltaFotos) return;
+    _abertos.add(escolha.ambiente.id);
+    await _abrirItem(escolha.ambiente, escolha.item);
+  }
+
   /// Tipo do imóvel vazio: trava como os medidores e leva ao Geral, onde ficam os tipos.
   Future<void> _avisarFaltaTipoImovel() async {
     final ir = await showDialog<bool>(
@@ -248,6 +282,11 @@ extension _VistoriaConcluir on _VistoriaPageState {
     if (faltas.isNotEmpty) return _avisarFaltaMedidores(faltas);
     // Tipo do imóvel obrigatório (Tiago, 28/11/2026: estava vazio em 56% das vistorias e cegava os indicadores).
     if (v.tipoImovel.trim().isEmpty) return _avisarFaltaTipoImovel();
+    // Entrada: mínimo de fotos por item (teto, portas, janelas e piso: 4; os demais: 1). Trava (Tiago, 30/11/2026).
+    if (v.tipo == TipoVistoria.entrada) {
+      final semFotos = faltasDeFotosEntrada(_ambientes, _itens, _marcacoes);
+      if (semFotos.isNotEmpty) return _avisarFaltaFotos(semFotos);
+    }
     // Entrada e saída: os três medidores como "não possui" é raro; confirma antes de seguir. Cada "não possui" já
     // exige a foto do local comprovando (Tiago, 30/11/2026), então aqui é só a conferência final.
     if ((v.tipo == TipoVistoria.entrada || v.tipo == TipoVistoria.saida) && todosMedidoresNaoPossui(_medidores)) {

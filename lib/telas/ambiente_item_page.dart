@@ -23,6 +23,7 @@ import '../dominio/estrutura.dart';
 import '../dominio/fichas.dart';
 import '../dominio/modelos.dart';
 import '../dominio/nome_digitado.dart';
+import '../dominio/organizacao.dart';
 import '../dominio/redator.dart';
 import '../dominio/reparos.dart';
 import '../dominio/resumo_ambiente.dart';
@@ -716,6 +717,23 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
 
   bool _trocandoAmbiente = false;
 
+  Future<void> _avisarFaltaFotosDoAmbiente(List<String> faltas) => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: Icon(Icons.photo_camera_rounded, color: CoresRenova.aviso, size: 40),
+          title: const Text('Faltam fotos neste ambiente'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Antes de ir ao próximo ambiente, complete as fotos: '
+                  'teto, portas, janelas e piso com 4 fotos cada; os outros itens com pelo menos 1.'),
+              const SizedBox(height: 10),
+              for (final f in faltas) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('• $f')),
+            ]),
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Entendi'))],
+        ),
+      );
+
   /// Deslizar no último item vai para o primeiro item do próximo ambiente; no primeiro item, volta para o último
   /// item do ambiente anterior (Tiago 06/11/2026). No ajuste, pula os ambientes sem item a refazer.
   Future<void> _outroAmbiente(int passo) async {
@@ -726,6 +744,18 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
       final ambientes = await banco.ambientes(widget.vistoria.id);
       var k = ambientes.indexWhere((a) => a.id == widget.ambiente.id);
       if (k < 0) return;
+      // Entrada: não segue para o próximo ambiente sem as fotos mínimas deste (Tiago, 30/11/2026).
+      if (passo > 0 && widget.vistoria.tipo == TipoVistoria.entrada && widget.ajustes == null) {
+        final faltas = <String>[];
+        for (final i in _itens) {
+          final tem = (await banco.fotosDoItem(i.id)).length, minimo = fotosMinimasDoItem(i.nome);
+          if (tem < minimo) faltas.add('${i.nome}: $tem de $minimo ${minimo == 1 ? 'foto' : 'fotos'}');
+        }
+        if (faltas.isNotEmpty) {
+          if (mounted) await _avisarFaltaFotosDoAmbiente(faltas);
+          return;
+        }
+      }
       Ambiente? destino;
       Item? alvo;
       while (destino == null) {
