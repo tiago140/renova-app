@@ -346,6 +346,8 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
       );
     }
     final visiveis = _visiveis;
+    // Visita frustrada sai da lista (Tiago, 30/11/2026): as que ainda dá para desfazer viram um aviso no topo.
+    final frustradasDesfaziveis = [for (final a in somenteAceitas(visiveis)) if (podeDesfazerFrustrada(_marca(a))) a];
     final pendentes = _geral ? const <AgendaItem>[] : pendentesDeAceite(visiveis);
     // Agenda geral: as minhas (com aceite e frustrada como sempre) + as dos outros, só para ver.
     final gerais = [
@@ -387,13 +389,17 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
             ),
           // Novas vistorias esperando o aceite do vistoriador (topo da lista).
           SecaoAceite(itens: pendentes, ocupados: _respondendo, aoAceitar: (a) => _responder(a, aceitar: true), aoRecusar: _recusar),
+          // Aviso das frustradas (com "desfazer" por 2h) no lugar dos cartões apagados.
+          if (frustradasDesfaziveis.isNotEmpty)
+            Padding(padding: const EdgeInsets.only(bottom: 10), child: _avisoFrustradas(frustradasDesfaziveis)),
           if (visiveis.isEmpty && !_carregando)
             const Cartao(child: Text('Nenhuma vistoria agendada para você nos próximos dias.')),
           for (final g in grupos.entries) ...[
-            Padding(padding: const EdgeInsets.only(top: 8), child: Rotulo('${rotuloDia(g.key)} · ${g.value.length}')),
-            // Visita frustrada vai para o fim do dia, apagada.
-            for (final a in [...g.value.where((x) => _marca(x) == null), ...g.value.where((x) => _marca(x) != null)])
-              Padding(padding: const EdgeInsets.only(bottom: 10), child: _cartao(a)),
+            // As frustradas não entram na lista; o dia só aparece se sobrar vistoria.
+            if (g.value.where((x) => _marca(x) == null).toList() case final dia when dia.isNotEmpty) ...[
+              Padding(padding: const EdgeInsets.only(top: 8), child: Rotulo('${rotuloDia(g.key)} · ${dia.length}')),
+              for (final a in dia) Padding(padding: const EdgeInsets.only(bottom: 10), child: _cartao(a)),
+            ],
           ],
         ],
       ),
@@ -448,8 +454,6 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
 
   Widget _cartao(AgendaItem a) {
     if (!a.minha) return _cartaoConsulta(a);
-    final marca = _marca(a);
-    if (marca != null) return _cartaoFrustrada(a, marca);
     final cor = a.tipo.cor;
     return Cartao(
       cor: Color.alphaBlend(cor.withValues(alpha: 0.06), CoresRenova.painel),
@@ -535,50 +539,63 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     );
   }
 
-  /// Cartão de visita frustrada: apagado, no fim do dia, sem "Iniciar vistoria". Nas 2 horas
-  /// seguintes dá para desfazer ("o morador chegou"); depois, só a Renova corrige.
-  Widget _cartaoFrustrada(AgendaItem a, MarcaFrustrada marca) {
-    final h = marca.em;
-    final hora = '${h.hour.toString().padLeft(2, '0')}:${h.minute.toString().padLeft(2, '0')}';
-    return Opacity(
-      opacity: 0.85,
-      child: Cartao(
-        cor: CoresRenova.fundo,
-        padding: const EdgeInsets.all(14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Selo(a.tipo.rotulo.toUpperCase(), cor: CoresRenova.apagado),
-            const SizedBox(width: 8),
-            Text(a.horario, style: TextStyle(fontWeight: FontWeight.w800, color: CoresRenova.apagado, fontSize: 16)),
-            const Spacer(),
-            if (a.imobiliaria.isNotEmpty)
-              Flexible(
-                child: Text(a.imobiliaria,
-                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: CoresRenova.apagado)),
-              ),
-          ]),
-          const SizedBox(height: 8),
-          if (a.codigo.isNotEmpty) ...[
-            SeloCodigo(a.codigo),
-            const SizedBox(height: 4),
-          ],
-          Text(a.endereco, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: CoresRenova.apagado)),
-          const SizedBox(height: 8),
-          Selo('Visita frustrada registrada às $hora', cor: CoresRenova.aviso, icone: Icons.report_gmailerrorred_rounded, quebra: true),
-          const SizedBox(height: 4),
-          Text('A Renova recebeu a foto, o local e o horário. Sai da agenda no dia seguinte ou quando a Renova reagendar.',
-              style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
-          if (podeDesfazerFrustrada(marca))
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => _desfazerFrustrada(a),
-                icon: const Icon(Icons.undo_rounded, size: 18),
-                label: const Text('Desfazer (o morador chegou)'),
+  /// Aviso das visitas frustradas (no lugar dos cartões): some da lista, mas segura o "desfazer" por 2 horas
+  /// ("o morador chegou"). Depois das 2 horas o aviso some sozinho e só a Renova corrige. Tiago, 30/11/2026.
+  Widget _avisoFrustradas(List<AgendaItem> itens) {
+    final n = itens.length;
+    return Material(
+      color: Color.alphaBlend(CoresRenova.aviso.withValues(alpha: 0.12), CoresRenova.painel),
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => _abrirDesfazerFrustrada(itens),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(children: [
+            Icon(Icons.report_gmailerrorred_rounded, color: CoresRenova.aviso, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                n == 1
+                    ? 'Visita frustrada registrada. Se o morador chegou, toque para desfazer.'
+                    : '$n visitas frustradas registradas. Se o morador chegou, toque para desfazer.',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
               ),
             ),
+            const SizedBox(width: 8),
+            const Icon(Icons.undo_rounded, size: 18),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// Uma só frustrada: já abre o desfazer. Várias: lista para escolher qual.
+  Future<void> _abrirDesfazerFrustrada(List<AgendaItem> itens) async {
+    if (itens.length == 1) {
+      await _desfazerFrustrada(itens.first);
+      return;
+    }
+    final a = await showModalBottomSheet<AgendaItem>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text('Desfazer qual visita frustrada?', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          ),
+          for (final x in itens)
+            ListTile(
+              leading: Icon(Icons.undo_rounded, color: CoresRenova.azul),
+              title: Text(x.endereco, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text([if (x.codigo.isNotEmpty) x.codigo, x.horario].join(' · ')),
+              onTap: () => Navigator.pop(ctx, x),
+            ),
+          ListTile(leading: const Icon(Icons.close_rounded), title: const Text('Voltar'), onTap: () => Navigator.pop(ctx)),
         ]),
       ),
     );
+    if (a != null) await _desfazerFrustrada(a);
   }
 }
