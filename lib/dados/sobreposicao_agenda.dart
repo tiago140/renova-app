@@ -13,8 +13,9 @@ import 'banco.dart';
 ///   pelos do sistema, sem perguntar.
 /// - Vistoria já começada: nada é trocado (para não bagunçar fotos e textos); o app mostra
 ///   um aviso com o que mudou, para o vistoriador conferir com o escritório.
-/// - Agendamento que saiu da agenda do vistoriador (passado para outro ou cancelado):
-///   aviso também, nunca apaga nada.
+/// - Agendamento que saiu da agenda do vistoriador (passado para outro ou cancelado pela Renova/vistoriador):
+///   some do celular na sincronização quando não tem foto (gerência do escritório, Tiago 30/11/2026); se já tem
+///   foto, só o aviso, para nunca perder trabalho de campo.
 
 /// Um aviso de mudança para mostrar no app.
 class MudancaAgenda {
@@ -118,6 +119,16 @@ Future<Map<String, MudancaAgenda>> aplicarSobreposicao(Banco banco, ResultadoAge
   for (final m in plano) {
     var aviso = m;
     final a = porId[m.agendaId];
+    // Cancelou/removeu no painel (ou passou para outro vistoriador): a vistoria some do celular na sincronização.
+    // Só quando não tem foto; com foto, cai no aviso abaixo para o vistoriador falar com o escritório antes.
+    if (m.saiuDaAgenda && m.vistoriaId != null) {
+      try {
+        await banco.excluirVistoriaVazia(m.vistoriaId!);
+        continue;
+      } on StateError {
+        // tem foto: mantém o aviso, não apaga
+      }
+    }
     if (m.aplicada && a != null && m.vistoriaId != null) {
       final n = await banco.atualizarDaAgenda(
         m.vistoriaId!,
