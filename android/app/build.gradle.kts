@@ -1,8 +1,20 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Chave fixa de assinatura (Tiago, 30/11/2026). Sem ela cada build saía com uma chave "debug" diferente e o Android
+// recusava instalar a versão nova por cima da antiga (o vistoriador tinha de desinstalar e perdia o que não enviou).
+// O arquivo android/key.properties é escrito pelo GitHub Actions a partir dos segredos ANDROID_KEYSTORE_*; ele e o
+// .jks nunca entram no repositório (.gitignore). Sem o arquivo, o build continua saindo com a chave debug.
+val chaveProps = Properties().apply {
+    val f = rootProject.file("key.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+val temChaveFixa = !chaveProps.getProperty("storeFile").isNullOrBlank()
 
 android {
     namespace = "br.com.renovavistoria.renova_vistoria"
@@ -31,11 +43,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (temChaveFixa) {
+            create("release") {
+                storeFile = file(chaveProps.getProperty("storeFile"))
+                storePassword = chaveProps.getProperty("storePassword")
+                keyAlias = chaveProps.getProperty("keyAlias")
+                keyPassword = chaveProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (temChaveFixa) "release" else "debug")
         }
     }
 }
