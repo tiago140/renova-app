@@ -758,12 +758,16 @@ extension _VistoriaAmbientes on _VistoriaPageState {
   /// e chaves) ou "Abrir o PDF" (no leitor de PDF do celular, à parte). Os dois sempre disponíveis. Tiago 06/11/2026.
   /// Revistoria (Tiago 08/11/2026): o PDF é o da SAÍDA e monta só os itens apontados e as faxinas; no app o
   /// vistoriador ainda pode incluir outros itens.
-  Future<void> _escolherEntradaPdf() async {
+  ///
+  /// [automatico] (Tiago, 30/11/2026: "a saída se monta AUTOMATICAMENTE, sem ele precisar clicar em nada"): com a
+  /// leitura do PDF pronta, monta direto, sem perguntar, e já puxa as fotos da entrada do ZIP. Sem a leitura (só o
+  /// link do PDF), continua perguntando.
+  Future<void> _escolherEntradaPdf({bool automatico = false}) async {
     final e = _entradaPdf;
     if (e == null || !mounted) return;
     final rev = _vistoria?.tipo == TipoVistoria.revistoria;
     final nome = rev ? 'saída' : 'entrada';
-    final escolha = await showModalBottomSheet<String>(
+    final String? escolha = automatico && e.laudo != null ? 'montar' : await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
@@ -821,7 +825,9 @@ extension _VistoriaAmbientes on _VistoriaPageState {
           ? 'Não foi possível montar pelo PDF. Use "Abrir o PDF" ou "Ler laudo da saída em PDF".'
           : 'Não foi possível montar pelo PDF. Use "Abrir o PDF" ou "Ler laudo em PDF".');
     }
-    _carregar();
+    await _carregar();
+    // Montou agora: os itens passaram a existir, então as fotos da entrada do ZIP já podem ser ligadas.
+    _ligarEntradaZip();
   }
 
   Future<void> _lerLaudoPdf() async {

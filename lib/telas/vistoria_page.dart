@@ -228,11 +228,12 @@ class _VistoriaPageState extends State<VistoriaPage> {
       }
     });
     // Saída (ou revistoria) ainda vazia e o servidor achou a entrada do mesmo imóvel: já monta, sem o vistoriador procurar.
-    if (!_autoOrigem && _saida && ambientes.isEmpty && resumo == null &&
+    // Quem tocou em "Começar sem entrada" e ainda não criou nenhum ambiente também recebe o PDF que chegou depois.
+    if (!_autoOrigem && _saida && ambientes.isEmpty && (resumo == null || resumo.origem == 'nenhuma') &&
         (v.status == StatusVistoria.agendada || v.status == StatusVistoria.emAndamento)) {
       _autoOrigem = true;
       final o = _origemIndicada(v);
-      if (o != null) {
+      if (o != null && resumo == null) {
         unawaited(v.tipo == TipoVistoria.revistoria ? _montarComSaidaRemota(o.id) : _montarComEntradaRemota(o.id));
       } else if (v.agendaId != null) {
         // Sem a origem no sistema: veio o PDF da vistoria inicial (entrada para a saída, saída para a revistoria),
@@ -240,7 +241,9 @@ class _VistoriaPageState extends State<VistoriaPage> {
         unawaited(AgendaRemota.entradaPdf(v.agendaId!).then((e) {
           if (e == null || !mounted) return;
           setState(() => _entradaPdf = e);
-          _escolherEntradaPdf();
+          // Já começou sem entrada: só monta sozinho se a leitura do PDF estiver pronta (não reabre a pergunta).
+          if (resumo != null && e.laudo == null) return;
+          _escolherEntradaPdf(automatico: true);
         }));
       }
     }
