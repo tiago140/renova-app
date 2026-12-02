@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../dados/agenda_remota.dart';
+import '../dados/alerta_fornecimento.dart';
 import '../dados/assinatura.dart';
 import '../dados/camera_sistema.dart';
 import '../dados/cofre_fotos.dart' show FotoSalva;

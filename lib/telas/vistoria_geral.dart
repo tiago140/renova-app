@@ -440,8 +440,11 @@ extension _VistoriaGeral on _VistoriaPageState {
               fotos: _marcacoes[m.itemId]?.length ?? 0,
               mostrarErros: _destacarMedidores,
               aoMudar: (novo) async {
+                // acabou de marcar "Desligado": alerta na hora (popup + aviso à equipe e à imobiliária)
+                final desligou = novo.ligado == false && !novo.naoPossui && m.ligado != false;
                 await widget.servicos.banco.salvarMedidor(novo);
                 _carregar();
+                if (desligou) await _alertarDesligado(v, novo);
               },
               aoFotografar: () async {
                 await Navigator.push(context, MaterialPageRoute(
@@ -487,6 +490,58 @@ extension _VistoriaGeral on _VistoriaPageState {
   /// Quadro dos medidores no topo da aba Geral: um selo por medidor (fotos, nº
   /// e leitura, "Não possui" ou "Sem acesso") e, na etapa obrigatória, o que
   /// falta para abrir os ambientes. Tocar num selo leva ao medidor.
+  /// Imóvel sem energia, água ou gás: popup chamativo e alerta disparado na mesma hora (Tiago, 02/12/2026).
+  Future<void> _alertarDesligado(Vistoria v, Medidor novo) async {
+    String estadoDe(Medidor x) => x.naoPossui ? 'nao_possui' : (x.ligado == null ? '' : (x.ligado! ? 'ligado' : 'desligado'));
+    final estado = {for (final x in _medidores) x.tipo.name: estadoDe(x.tipo == novo.tipo ? novo : x)};
+    // dispara já, sem esperar o "Entendi"
+    unawaited(AlertaFornecimento.disparar(
+        vistoriaId: v.id, agendaId: v.agendaId, endereco: v.endereco, tipoVistoria: v.tipo.name, tipo: novo.tipo.name, estado: estado));
+    if (!mounted) return;
+    final nome = rotuloMedidor(novo.tipo).toUpperCase();
+    final efeito = switch (novo.tipo) {
+      TipoMedidor.energia => 'Não dá para testar tomadas, luzes, chuveiro e equipamentos elétricos.',
+      TipoMedidor.agua => 'Não dá para testar torneiras, descargas, chuveiros e vazamentos.',
+      TipoMedidor.gas => 'Não dá para testar fogão, aquecedor e pontos de gás.',
+    };
+    String linha(TipoMedidor t) {
+      final e = estado[t.name] ?? '';
+      final txt = e == 'desligado' ? 'DESLIGADO' : e == 'ligado' ? 'ligado' : e == 'nao_possui' ? 'não possui' : 'não informado';
+      return '${rotuloMedidor(t)}: $txt';
+    }
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFFB42318),
+        icon: const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 64),
+        title: Text('IMÓVEL SEM $nome',
+            textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 26)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(efeito, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 14),
+          for (final t in TipoMedidor.values)
+            Text(linha(t), style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 14),
+          const Text('A equipe Renova e a imobiliária estão sendo avisadas agora. Descreva nos itens o que não pôde ser testado.',
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: 14)),
+        ]),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFFB42318),
+                padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 14)),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('ENTENDI', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _quadroMedidores() {
     final etapa = _etapaMedidores;
     final pronto = _faltasMedidores.isEmpty;
