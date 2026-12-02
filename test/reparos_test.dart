@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:renova_vistoria/dominio/componentes.dart';
+import 'package:renova_vistoria/dominio/conferencia.dart';
 import 'package:renova_vistoria/dominio/fichas.dart';
 import 'package:renova_vistoria/dominio/modelos.dart';
 import 'package:renova_vistoria/dominio/reparos.dart';
@@ -128,5 +129,12 @@ void main() {
       expect(sugestaoDeReparos([sala], {'a1': [item]}, {}).map((x) => '${x.defeito} → ${x.reparo}'),
           ['um ventilador de teto, não funciona → Trocar o ventilador']);
     });
+  });
+
+  test('"sem riscos nem manchas" não é defeito (nem/ou ligam a negação)', () {
+    expect(defeitosNoTexto('box de vidro novo, sem riscos nem manchas nos vidros'), isEmpty);
+    expect(defeitosNoTexto('sem nenhum risco ou manchas'), isEmpty);
+    expect(defeitosNoTexto('com manchas e riscos'), ['mancha', 'risco']);
+    expect(defeitosNoTexto('sem espelho quebrado'), ['quebrado']);
   });
 }

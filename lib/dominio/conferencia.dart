@@ -69,13 +69,25 @@ Set<String> citadosNoTexto(String texto) {
   };
 }
 
-/// "sem manchas", "sem trincas": citação negativa não exige foto.
+/// "sem manchas", "sem trincas", "sem riscos nem manchas": citação negativa não exige foto.
+/// Voltando palavra a palavra, só valem ligações (nem, ou, e, nenhum) e outros defeitos até chegar em "sem".
+/// Mesma regra de tools/snapshot_para_laudo.py (_negado_em).
+const _ligaNegacao = {'nem', 'ou', 'e', 'nenhum', 'nenhuma', 'nenhuns', 'nenhumas', 'qualquer'};
+final _todosDefeitos = RegExp('^(${_defeitos.values.join('|')})\$', unicode: true, caseSensitive: false);
+
+bool _negadoEm(String t, int pos) {
+  final palavras = RegExp(r'[a-zà-ú]+|[,;.]', unicode: true).allMatches(t.substring(0, pos)).map((m) => m.group(0)!).toList();
+  for (final w in palavras.reversed) {
+    if (w == 'sem') return true;
+    if (_ligaNegacao.contains(w) || _todosDefeitos.hasMatch(w)) continue;
+    return false;
+  }
+  return false;
+}
+
 bool _negado(String t, String padrao) {
   final todas = RegExp('(?<![a-zà-ú])($padrao)(?![a-zà-ú])', unicode: true).allMatches(t);
-  return todas.every((m) {
-    final antes = t.substring(0, m.start).trimRight();
-    return antes.endsWith('sem') || antes.endsWith('nenhum') || antes.endsWith('nenhuma');
-  });
+  return todas.every((m) => _negadoEm(t, m.start));
 }
 
 class Conferencia {
