@@ -86,6 +86,8 @@ const garantiasPinturaNova = {
   'fianca': 'Seguro fiança',
   'titulo': 'Título de capitalização',
   'credaluga': 'Credaluga',
+  'loft': 'Loft',
+  'credpago': 'CredPago',
   'garantidora': 'Garantidora',
 };
 
@@ -111,6 +113,8 @@ const opcoesDeGarantia = <(String, String)>[
   ('fianca', 'Seguro fiança'),
   ('titulo', 'Título de capitalização'),
   ('credaluga', 'Credaluga'),
+  ('loft', 'Loft'),
+  ('credpago', 'CredPago'),
   ('garantidora', 'Garantidora'),
   ('caucao', 'Caução'),
   ('fiador', 'Fiador'),
