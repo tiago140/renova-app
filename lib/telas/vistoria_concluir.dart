@@ -31,106 +31,6 @@ extension _VistoriaConcluir on _VistoriaPageState {
     });
   }
 
-  /// Trava do envio: sem os medidores completos (2 fotos, nº e leitura, ou o
-  /// motivo do "Sem acesso") a vistoria não é concluída (e por isso não é
-  /// enviada). Todo o resto da vistoria continua liberado. Tocar numa linha
-  /// leva direto ao medidor.
-  Future<void> _avisarFaltaMedidores(List<FaltaMedidor> faltas) async {
-    final escolha = await showDialog<Object>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: Icon(Icons.speed_rounded, color: CoresRenova.aviso, size: 40),
-        title: const Text('Faltam dados dos medidores'),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('A vistoria fica salva, mas só pode ser enviada com os medidores completos. '
-                'Toque no que falta para resolver:'),
-            const SizedBox(height: 10),
-            for (final f in faltas)
-              InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () => Navigator.pop(ctx, f),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Icon(Icons.error_outline_rounded, size: 18, color: CoresRenova.pendente),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(f.descricao, style: const TextStyle(fontWeight: FontWeight.w600))),
-                    Icon(Icons.chevron_right_rounded, size: 20, color: CoresRenova.apagado),
-                  ]),
-                ),
-              ),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ir aos medidores')),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    if (escolha is FaltaMedidor) {
-      await _irAoMedidor(escolha.tipo);
-    } else if (escolha == true) {
-      await _irAoMedidor(faltas.firstOrNull?.tipo);
-    }
-  }
-
-  /// Entrada sem o mínimo de fotos: trava e leva ao item tocado (ou ao primeiro da lista).
-  Future<void> _avisarFaltaFotos(List<FaltaFotos> faltas) async {
-    final escolha = await showDialog<Object>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: Icon(Icons.photo_camera_rounded, color: CoresRenova.aviso, size: 40),
-        title: Text(faltas.length == 1 ? 'Falta foto em 1 item' : 'Faltam fotos em ${faltas.length} itens'),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('A entrada só pode ser concluída com as fotos mínimas: '
-                'teto, portas, janelas e piso com 4 fotos cada; os outros itens com pelo menos 1.'),
-            const SizedBox(height: 10),
-            for (final f in faltas.take(12))
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.photo_camera_outlined),
-                title: Text('${f.ambiente.titulo} › ${f.descricao}'),
-                onTap: () => Navigator.pop(ctx, f),
-              ),
-            if (faltas.length > 12) Text('e mais ${faltas.length - 12}.'),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Voltar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, faltas.first), child: const Text('Ir ao primeiro')),
-        ],
-      ),
-    );
-    if (!mounted || escolha is! FaltaFotos) return;
-    _abertos.add(escolha.ambiente.id);
-    await _abrirItem(escolha.ambiente, escolha.item);
-  }
-
-  /// Tipo do imóvel vazio: trava como os medidores e leva ao Geral, onde ficam os tipos.
-  Future<void> _avisarFaltaTipoImovel() async {
-    final ir = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: Icon(Icons.home_work_outlined, color: CoresRenova.aviso, size: 40),
-        title: const Text('Falta o tipo do imóvel'),
-        content: const Text('A vistoria fica salva, mas só pode ser concluída com o tipo do imóvel '
-            '(casa, apartamento, sobrado…). Escolha na aba Geral e medidores.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Escolher o tipo')),
-        ],
-      ),
-    );
-    if (!mounted || ir != true) return;
-    _atualizar(() => _abaGeral = true);
-    await WidgetsBinding.instance.endOfFrame;
-    if (mounted && _rolagemGeral.hasClients) _rolagemGeral.jumpTo(0);
-  }
-
   /// Abre a aba Geral no medidor [tipo] (nulo = no quadro dos medidores) e
   /// passa a mostrar o que falta em cada campo.
   Future<void> _irAoMedidor(TipoMedidor? tipo) async {
@@ -211,7 +111,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
     if (!concluindo && mounted) {
       _avisar(faltas.isEmpty
           ? 'Chaves prontas.'
-          : 'Chaves salvas. ${resumoFaltaChaves(faltas)} Sem isso a vistoria não conclui.');
+          : 'Chaves salvas. ${resumoFaltaChaves(faltas)} Sem isso, a conclusão fica com divergência.');
     }
     return faltas;
   }
@@ -226,8 +126,9 @@ extension _VistoriaConcluir on _VistoriaPageState {
           title: const Text('Faltam as chaves'),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('A vistoria só conclui com as chaves respondidas: conte, fotografe e diga com quem '
-                  'ficaram. Não tem chaves? Marque "Sem chaves" e diga o motivo. Toque no que falta:'),
+              const Text('As chaves ainda não estão completas: conte, fotografe e diga com quem '
+                  'ficaram. Não tem chaves? Marque "Sem chaves" e diga o motivo. Você pode concluir assim mesmo; '
+                  'fica registrado como divergência. Toque no que falta:'),
               const SizedBox(height: 10),
               for (final f in faltas)
                 InkWell(
@@ -247,6 +148,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
+            TextButton(onPressed: () => Navigator.pop(ctx, 'seguir'), child: const Text('Concluir assim mesmo')),
             FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Abrir as chaves')),
           ],
         ),
@@ -269,6 +171,38 @@ extension _VistoriaConcluir on _VistoriaPageState {
   /// Medidores e chaves travam (sem eles a vistoria não é concluída nem
   /// enviada). Pendências, sugestões da Nova e endereço são avisos com
   /// "Concluir assim mesmo" (o que faltou fica registrado e a revisão no painel confere).
+  /// Alerta antes de concluir com divergência (medidores, tipo do imóvel, fotos mínimas). Devolve true para concluir.
+  Future<bool> _confirmarDivergencias(List<String> linhas) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.warning_amber_rounded, color: CoresRenova.aviso, size: 40),
+        title: Text('Concluir com ${linhas.length} ${linhas.length == 1 ? 'divergência' : 'divergências'}?'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Tem certeza de que deseja concluir e enviar assim? Isto está incompleto:'),
+            const SizedBox(height: 10),
+            for (final l in linhas.take(12))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.error_outline_rounded, size: 18, color: CoresRenova.pendente),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(l, style: const TextStyle(fontWeight: FontWeight.w600))),
+                ]),
+              ),
+            if (linhas.length > 12) Text('e mais ${linhas.length - 12}.'),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar e corrigir')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Concluir mesmo assim')),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
   Future<void> _concluir() async {
     final v = _vistoria;
     if (v == null || _concluindo) return;
@@ -278,15 +212,16 @@ extension _VistoriaConcluir on _VistoriaPageState {
       _avisar('Esta vistoria já foi concluída.');
       return;
     }
-    final faltas = _faltasMedidores;
-    if (faltas.isNotEmpty) return _avisarFaltaMedidores(faltas);
-    // Tipo do imóvel obrigatório (Tiago, 28/11/2026: estava vazio em 56% das vistorias e cegava os indicadores).
-    if (v.tipoImovel.trim().isEmpty) return _avisarFaltaTipoImovel();
-    // Entrada: mínimo de fotos por item (teto, portas, janelas e piso: 4; os demais: 1). Trava (Tiago, 30/11/2026).
-    if (v.tipo == TipoVistoria.entrada) {
-      final semFotos = faltasDeFotosEntrada(_ambientes, _itens, _marcacoes);
-      if (semFotos.isNotEmpty) return _avisarFaltaFotos(semFotos);
-    }
+    // Antes eram travas (medidores, tipo do imóvel, fotos mínimas da entrada). Agora deixam concluir, mas só depois
+    // de um alerta com o que está divergente (Tiago, 02/12/2026). Fica salvo e o painel revisa.
+    final divergencias = <String>[
+      for (final f in _faltasMedidores) 'Medidores › ${f.descricao}',
+      if (v.tipoImovel.trim().isEmpty) 'Tipo do imóvel não informado',
+      if (v.tipo == TipoVistoria.entrada)
+        for (final f in faltasDeFotosEntrada(_ambientes, _itens, _marcacoes)) '${f.ambiente.titulo} › ${f.descricao}',
+    ];
+    if (divergencias.isNotEmpty && !await _confirmarDivergencias(divergencias)) return;
+    if (!mounted) return;
     // Entrada e saída: os três medidores como "não possui" é raro; confirma antes de seguir. Cada "não possui" já
     // exige a foto do local comprovando (Tiago, 30/11/2026), então aqui é só a conferência final.
     if ((v.tipo == TipoVistoria.entrada || v.tipo == TipoVistoria.saida) && todosMedidoresNaoPossui(_medidores)) {
@@ -336,6 +271,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
       }
       final escolha = await _avisarFaltaChaves(faltas);
       if (!mounted) return;
+      if (escolha == 'seguir') break;
       if (escolha != true && escolha is! FaltaChaves) return;
       if (escolha == FaltaChaves.foto) {
         await _fotografarChaves(v);

@@ -580,7 +580,7 @@ extension _VistoriaGeral on _VistoriaPageState {
             if (entrada != null)
               Text('Na entrada: $entrada', style: TextStyle(fontSize: 12.5, color: CoresRenova.azul)),
             if (cobrar)
-              Text('${resumoFaltaChaves(faltas)} Sem isso a vistoria não conclui.',
+              Text('${resumoFaltaChaves(faltas)} Sem isso, a conclusão fica com divergência.',
                   style: TextStyle(fontSize: 12.5, color: CoresRenova.pendente, fontWeight: FontWeight.w600)),
           ]),
         ),
