@@ -16,6 +16,7 @@ import '../dados/processador_foto.dart';
 import '../dados/relatorio_erros.dart';
 import '../dados/retorno_camera.dart';
 import '../dominio/conferencia.dart';
+import '../dominio/foto_preta.dart';
 import '../dominio/lentes.dart';
 import '../dominio/orientacao.dart';
 import '../dominio/tremida.dart';
@@ -515,6 +516,11 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       Future<MovimentoDisparo?> movimento) async {
     try {
       final proc = await processarFoto(caminho, rotacao: graus);
+      // Foto preta (câmera tapada, no bolso): nunca entra; o vistoriador tira de novo.
+      if (proc.preta) {
+        await _recusarPreta(caminho, marcacao);
+        return;
+      }
       // Foto tremida (nitidez baixa + celular mexendo no disparo) não entra na
       // vistoria nem na fila de envio: o vistoriador tira de novo.
       final itemId = widget.alvo.itemId;
@@ -564,6 +570,35 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       if (mounted) setState(() => _naFila--);
       _talvezRecarregar();
     }
+  }
+
+  /// Foto preta recusada: some da tela e do celular; aviso que trava até "Tirar de novo".
+  Future<void> _recusarPreta(String caminho, String? marcacao) async {
+    File(caminho).delete().ignore();
+    if (!mounted) {
+      _mensageiro
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text('$mensagemFotoPreta A última foto de ${widget.alvo.itemNome} não foi guardada.'),
+            duration: const Duration(seconds: 6)));
+      return;
+    }
+    setState(() {
+      _marcacoes.remove(marcacao);
+      if (marcacao != null) _marcacao = marcacao;
+      if (_ultimaCrua == caminho) _ultimaCrua = null;
+    });
+    HapticFeedback.heavyImpact();
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.no_photography_rounded, color: CoresRenova.laranja, size: 40),
+        title: const Text('Foto preta'),
+        content: const Text('$mensagemFotoPreta\n\nEsta foto não foi guardada.'),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tirar de novo'))],
+      ),
+    );
   }
 
   /// Foto tremida recusada: some da tela (contador, marcação) e do celular, e

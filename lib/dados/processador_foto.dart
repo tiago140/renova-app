@@ -5,6 +5,7 @@ import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image/image.dart' as img;
 
 import '../dominio/estabilizador.dart';
+import '../dominio/foto_preta.dart';
 import '../dominio/repetidas.dart';
 import 'cofre_fotos.dart' show ladoMiniatura;
 import 'desempenho.dart';
@@ -25,7 +26,14 @@ class FotoProcessada {
   /// SHA-256 de [bytes], calculado fora da thread de UI. Nulo = o cofre calcula.
   final String? sha256;
 
-  const FotoProcessada(this.bytes, this.hash, this.nitidez, {this.miniatura, this.sha256});
+  /// Brilho médio (0–255) e percentil 95 da miniatura; nulos sem miniatura. Ver [fotoPreta].
+  final double? brilho;
+  final int? claro;
+
+  const FotoProcessada(this.bytes, this.hash, this.nitidez, {this.miniatura, this.sha256, this.brilho, this.claro});
+
+  /// A foto saiu preta (câmera tapada, no bolso): não deve entrar na vistoria.
+  bool get preta => fotoPreta(media: brilho, p95: claro);
 }
 
 /// Prepara a foto (câmera do app ou galeria) para guardar, numa passada só:
@@ -82,7 +90,7 @@ Future<FotoProcessada> processarFoto(String caminho, {int rotacao = 0, bool medi
   }
   final a = await compute(analisarFoto, (mini: mini, foto: bytes));
   if (medir) Desempenho.instancia.registrar(relogio.elapsed);
-  return FotoProcessada(bytes, a.hash, a.nitidez, miniatura: mini, sha256: a.sha256);
+  return FotoProcessada(bytes, a.hash, a.nitidez, miniatura: mini, sha256: a.sha256, brilho: a.brilho, claro: a.claro);
 }
 
 /// Qualidade JPEG da miniatura das grades.
@@ -91,10 +99,22 @@ const qualidadeMiniatura = 72;
 /// Puro (roda no isolate; testável): impressão digital e nitidez pela
 /// miniatura + SHA-256 da foto. Sem miniatura, só o SHA-256 (hash 0 = sem
 /// assinatura, a foto não entra no agrupamento de repetidas).
-({int hash, double nitidez, String sha256}) analisarFoto(({Uint8List? mini, Uint8List foto}) e) {
+({int hash, double nitidez, String sha256, double? brilho, int? claro}) analisarFoto(({Uint8List? mini, Uint8List foto}) e) {
   final sha = crypto.sha256.convert(e.foto).toString();
   final (hash, nit) = e.mini == null ? (0, 0.0) : assinaturaDaMiniatura(e.mini!);
-  return (hash: hash, nitidez: nit, sha256: sha);
+  final luz = e.mini == null ? null : brilhoDaMiniatura(e.mini!);
+  return (hash: hash, nitidez: nit, sha256: sha, brilho: luz?.$1, claro: luz?.$2);
+}
+
+/// Puro (testável): brilho médio e percentil 95 de uma miniatura JPEG. Inválida → null (não recusa).
+(double, int)? brilhoDaMiniatura(Uint8List jpeg) {
+  try {
+    final foto = img.decodeJpg(jpeg);
+    if (foto == null) return null;
+    return medirBrilho(foto.map((p) => (p.r.toInt(), p.g.toInt(), p.b.toInt())));
+  } catch (_) {
+    return null;
+  }
 }
 
 /// Puro (testável): dHash 9×8 e nitidez (variância do laplaciano) de uma

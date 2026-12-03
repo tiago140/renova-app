@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
+import '../dominio/foto_preta.dart';
 import '../dados/camera_sistema.dart';
 import '../dados/cofre_fotos.dart';
 import '../dados/escolha_camera.dart';
@@ -169,6 +170,12 @@ class _PonteCameraPageState extends State<PonteCameraPage> {
     try {
       // De pé pelo EXIF, reduzida como as do app, miniatura e assinatura juntas.
       final proc = await processarFoto(caminho, medir: false);
+      if (proc.preta) {
+        // Foto preta: não guarda; avisa para tirar de novo.
+        File(caminho).delete().ignore();
+        if (mounted) setState(() { _marcacoes.remove(marcacao); _avisoFoto = mensagemFotoPreta; });
+        return;
+      }
       final foto = await widget.servicos.cofre.guardar(
         dados: proc.bytes,
         miniatura: proc.miniatura,
