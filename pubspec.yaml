@@ -60,6 +60,8 @@ dependencies:
   # Aviso "Nova vistoria" (agenda do sistema) com o app aberto ou fechado.
   flutter_local_notifications: ^22.3.3
   image_picker: ^1.2.4
+  # Mão/joinha na foto: reconhecedor de imagens do celular (sem internet). Versão fixa (12/11/2026).
+  google_mlkit_image_labeling: 1.0.3
 
 dev_dependencies:
   flutter_test:

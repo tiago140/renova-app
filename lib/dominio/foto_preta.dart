@@ -1,6 +1,6 @@
 // Foto preta (Tiago, 03/12/2026): câmera tapada, celular virado ou no bolso. Ela não mostra nada no laudo e,
 // numa contestação, parece que a Renova escondeu o item. O app recusa na hora, em qualquer caminho (câmera do
-// app, câmera do celular e galeria); o servidor também confere a cada 15 minutos e tira do laudo o que passar.
+// app, câmera do celular e galeria); o servidor também confere a cada 10 minutos e tira do laudo o que passar.
 //
 // Medida na miniatura: brilho médio (0–255) e o "claro" (percentil 95). Parede branca lisa tem miniatura pequena,
 // mas é clara: não cai aqui. Foto de ambiente escuro de verdade costuma ter algum ponto claro (janela, luz):

@@ -115,8 +115,9 @@ class ImportadorGaleria {
           // Mesmo tratamento das fotos do app, numa passada: de pé, leve,
           // miniatura e assinatura juntas.
           final proc = await processarFoto(arquivo.path);
-          // Foto preta da galeria: não entra (avisa como erro desta foto; as outras seguem).
-          if (proc.preta) throw StateError('Foto preta (não mostra nada): não foi incluída.');
+          // Foto preta ou com mão na frente: não entra (avisa como erro desta foto; as outras seguem).
+          final recusa = proc.recusa;
+          if (recusa != null) throw StateError('${recusa.titulo}: não foi incluída.');
           final foto = await cofre.guardar(
             dados: proc.bytes,
             miniatura: proc.miniatura,

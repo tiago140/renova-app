@@ -6,9 +6,11 @@ import 'package:image/image.dart' as img;
 
 import '../dominio/estabilizador.dart';
 import '../dominio/foto_preta.dart';
+import '../dominio/mao_na_foto.dart';
 import '../dominio/repetidas.dart';
 import 'cofre_fotos.dart' show ladoMiniatura;
 import 'desempenho.dart';
+import 'detector_mao.dart';
 
 // A nitidez mínima e a decisão "foto tremida" ficam em dominio/tremida.dart
 // (puro); seguem visíveis por aqui para quem já importava este arquivo.
@@ -30,10 +32,21 @@ class FotoProcessada {
   final double? brilho;
   final int? claro;
 
-  const FotoProcessada(this.bytes, this.hash, this.nitidez, {this.miniatura, this.sha256, this.brilho, this.claro});
+  /// Mão ou dedo na frente da câmera (joinha): ver [maoNaFoto].
+  final bool mao;
+
+  const FotoProcessada(this.bytes, this.hash, this.nitidez,
+      {this.miniatura, this.sha256, this.brilho, this.claro, this.mao = false});
 
   /// A foto saiu preta (câmera tapada, no bolso): não deve entrar na vistoria.
   bool get preta => fotoPreta(media: brilho, p95: claro);
+
+  /// Motivo para a foto não entrar na vistoria (o vistoriador tira de novo); nulo = foto aceita.
+  RecusaFoto? get recusa => preta
+      ? const RecusaFoto('Foto preta', mensagemFotoPreta)
+      : mao
+          ? const RecusaFoto('Mão na foto', mensagemMaoNaFoto)
+          : null;
 }
 
 /// Prepara a foto (câmera do app ou galeria) para guardar, numa passada só:
@@ -52,6 +65,8 @@ class FotoProcessada {
 /// celular bom parecer lento).
 Future<FotoProcessada> processarFoto(String caminho, {int rotacao = 0, bool medir = true}) async {
   final relogio = Stopwatch()..start();
+  // Mão/joinha: o reconhecedor do celular olha o arquivo original enquanto a foto é reduzida.
+  final mao = detectarMao(caminho);
   final perfil = perfilFoto(Desempenho.instancia.nivel);
   final grande = FlutterImageCompress.compressWithFile(
     caminho,
@@ -89,8 +104,10 @@ Future<FotoProcessada> processarFoto(String caminho, {int rotacao = 0, bool medi
     }
   }
   final a = await compute(analisarFoto, (mini: mini, foto: bytes));
+  final temMao = await mao;
   if (medir) Desempenho.instancia.registrar(relogio.elapsed);
-  return FotoProcessada(bytes, a.hash, a.nitidez, miniatura: mini, sha256: a.sha256, brilho: a.brilho, claro: a.claro);
+  return FotoProcessada(bytes, a.hash, a.nitidez,
+      miniatura: mini, sha256: a.sha256, brilho: a.brilho, claro: a.claro, mao: temMao);
 }
 
 /// Qualidade JPEG da miniatura das grades.
