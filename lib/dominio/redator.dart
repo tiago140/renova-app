@@ -132,6 +132,14 @@ class Redator {
     for (final t in _naoOficiais) (t, RegExp('\\b$t\\b', caseSensitive: false, unicode: true)),
   ];
 
+  /// Sem internet (04/12/2026): antes do corretor comum, aplica as trocas de escrita que a equipe já
+  /// aprovou ([TrocasAprendidas], baixadas do servidor).
+  RevisaoTexto corrigirSemInternet(String original) {
+    final a = TrocasAprendidas.aplicar(original);
+    final r = corrigir(a.texto);
+    return RevisaoTexto(r.texto, alteracoes: [...a.alteracoes, ...r.alteracoes], avisos: r.avisos);
+  }
+
   /// Corrige português e termos, sem inventar conteúdo.
   RevisaoTexto corrigir(String original) {
     final alteracoes = <String>[];
@@ -246,3 +254,58 @@ String _normal(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-zà-ú0-9]',
 String _maiusculaInicial(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 String _minusculaInicial(String s) => s.isEmpty ? s : s[0].toLowerCase() + s.substring(1);
+
+
+/// Trocas de escrita aprendidas da equipe (servidor rv_app_trocas), para o corretor sem internet.
+/// O servidor só manda troca aprovada como escrita (nada com número; nas do revisor, nada com negação).
+class TrocasAprendidas {
+  static List<(RegExp, String, String)> _regras = const [];
+
+  static int get quantas => _regras.length;
+
+  /// Monta as regras (as frases mais longas primeiro, para "trinco funcionando" ganhar de "funcionando").
+  static void usar(List<(String, String)> pares) {
+    final ordenados = [...pares]..sort((a, b) => b.$1.length.compareTo(a.$1.length));
+    _regras = [
+      for (final (de, para) in ordenados)
+        (
+          RegExp('(?<![\\p{L}\\p{N}])${RegExp.escape(de)}(?![\\p{L}\\p{N}])', caseSensitive: false, unicode: true),
+          de.toLowerCase(),
+          para,
+        ),
+    ];
+  }
+
+  static bool _sigla(String palavra) => palavra.length > 1 && palavra == palavra.toUpperCase() && palavra != palavra.toLowerCase();
+
+  static ({String texto, List<String> alteracoes}) aplicar(String original) {
+    var t = original;
+    final alteracoes = <String>[];
+    for (final (re, de, para) in _regras) {
+      final atual = t;
+      final paraMin = para.toLowerCase();
+      final pos = paraMin.indexOf(de);
+      final primeira = para.split(' ').first;
+      // "para" com maiúscula ("De madeira") é começo de texto: só vale no início.
+      final soNoInicio = para[0] != para[0].toLowerCase() && !_sigla(primeira);
+      t = atual.replaceAllMapped(re, (m) {
+        final velho = m.group(0)!;
+        // "sanitário com" → "vaso sanitário com": se o texto já está como o "para", não repete.
+        if (pos > 0 && m.start >= pos &&
+            atual.substring(m.start - pos, m.start + velho.length).toLowerCase() == paraMin.substring(0, pos + de.length)) {
+          return velho;
+        }
+        if (soNoInicio && m.start > 0) return velho;
+        var novo = para;
+        if (velho[0] != velho[0].toLowerCase()) {
+          novo = _maiusculaInicial(novo);
+        } else if (!_sigla(primeira) && !soNoInicio) {
+          novo = _minusculaInicial(novo);
+        }
+        if (novo != velho) alteracoes.add('"$velho" › "$novo"');
+        return novo;
+      });
+    }
+    return (texto: t, alteracoes: alteracoes);
+  }
+}

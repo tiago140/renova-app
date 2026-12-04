@@ -17,6 +17,7 @@ import 'dados/relatorio_erros.dart';
 import 'dados/sessao.dart';
 import 'dados/sincronizacao.dart';
 import 'dados/trava_app.dart';
+import 'dados/trocas_offline.dart';
 import 'dominio/fichas.dart';
 import 'dominio/marcas.dart';
 import 'dominio/modelos_painel.dart';
@@ -61,6 +62,8 @@ Future<void> main() async {
   unawaited(Sincronizacao.instancia.iniciar(banco: banco));
   // Espaço: fotos confirmadas na nuvem saem do celular sozinhas (nunca as não confirmadas).
   final limpeza = LimpezaLocal.iniciar(banco: banco, raiz: cofre.raiz);
+  // Correções aprovadas da equipe, para o corretor do celular sem internet.
+  TrocasOffline.iniciar();
   // Controle do escritório: "tirar do celular" depois do envio forçado (só com o app aberto).
   ReenvioPainel.aoRemover = limpeza.removerVistoria;
   // Expediente: check-ins e posição para o escritório (só com vistoria em andamento ou entre as do dia).

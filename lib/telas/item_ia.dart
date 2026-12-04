@@ -37,10 +37,12 @@ extension _ItemIa on _AmbienteItemPageState {
       _avisar('Toque nos campos, dite algo ou tire as fotos primeiro.');
       return;
     }
+    // Correções aprendidas da equipe (funcionam sem internet).
+    final aprendidas = TrocasAprendidas.aplicar(r.texto);
     _mostrarProposta(PropostaIa(
       antes: antes,
-      texto: r.texto,
-      alteracoes: [for (final x in r.alteracoes) Alteracao(de: '', para: x, motivo: 'termo oficial')],
+      texto: aprendidas.texto,
+      alteracoes: [for (final x in [...r.alteracoes, ...aprendidas.alteracoes]) Alteracao(de: '', para: x, motivo: 'termo oficial')],
       avisos: r.avisos,
     ));
   }

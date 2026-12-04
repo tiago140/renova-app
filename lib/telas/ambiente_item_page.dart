@@ -504,9 +504,15 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
       if (_auto && !_saida && _fotos.any((f) => !f.ehVideo)) _estadoPelaFotoAoSair(item);
     }
     // Ditado pela metade não vai para a correção (ela roda quando o ditado termina e o item é salvo).
-    if (item == null || _auto || _ouvindo || !IaRemota.configurada || !Sessao.logado) return;
+    if (item == null || _auto || _ouvindo) return;
     final texto = item.descricao.trim();
     if (texto.length < 12 || _jaCorrigidos[item.id] == texto) return;
+    // Sem a Nova (sem login ou não configurada): corretor do celular com as correções aprendidas.
+    if (!IaRemota.configurada || !Sessao.logado) {
+      _jaCorrigidos[item.id] = texto;
+      _filaGravacao.then((_) => corrigirNoCelularEmSegundoPlano(widget.servicos, item, aoCorrigir: _aplicarCorrecao));
+      return;
+    }
     _jaCorrigidos[item.id] = texto;
     // Depois da gravação do item (fila), para a correção ler o texto já salvo.
     IaRemota.agendaAtual = widget.vistoria.agendaId ?? '';
@@ -514,7 +520,12 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     _filaGravacao.then((_) => comFotos
         ? conferirItemComFotos(widget.servicos, item,
                 ambiente: widget.ambiente.titulo, tipoVistoria: widget.vistoria.tipo.name, aoCorrigir: _aplicarCorrecao)
-            .then((_) {}, onError: (_) {})
+            .then((_) {}, onError: (Object e) {
+              // Sem internet: corretor do celular com as correções aprendidas (a Nova confere depois).
+              if (e is ErroIa || e is IOException || e is TimeoutException) {
+                corrigirNoCelularEmSegundoPlano(widget.servicos, item, aoCorrigir: _aplicarCorrecao);
+              }
+            })
         : corrigirEmSegundoPlano(widget.servicos, item,
             ambiente: widget.ambiente.titulo,
             tipoVistoria: widget.vistoria.tipo.name,
@@ -714,7 +725,12 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
         child: Row(children: [
           const Icon(Icons.auto_awesome_rounded, size: 16, color: CoresRenova.laranja),
           const SizedBox(width: 6),
-          const Expanded(child: Text('A Nova corrigiu a escrita.', style: TextStyle(fontSize: 12.5))),
+          Expanded(
+              child: Text(
+                  _prefs.lerTexto('nova.origem.${item.id}') == 'celular'
+                      ? 'Escrita corrigida no celular (sem internet).'
+                      : 'A Nova corrigiu a escrita.',
+                  style: const TextStyle(fontSize: 12.5))),
           TextButton(
             onPressed: () => showDialog<void>(
               context: context,
@@ -1034,9 +1050,36 @@ Future<void> corrigirEmSegundoPlano(Servicos servicos, Item item,
         texto: item.descricao, item: item.nome, ambiente: ambiente, tipoVistoria: tipoVistoria);
     await aplicarEscritaDaNova(servicos, item, r, aoCorrigir: aoCorrigir);
   } catch (_) {
-    // Sem internet ou sem login: fica como o vistoriador escreveu.
+    // Sem internet ou sem login: corretor do celular com as correções aprendidas.
+    await corrigirNoCelularEmSegundoPlano(servicos, item, aoCorrigir: aoCorrigir);
   }
 }
+
+/// Sem internet (04/12/2026): o corretor do celular, com as correções aprendidas da equipe,
+/// corrige a escrita ao sair do item. Nunca troca negação; o vistoriador pode desfazer.
+Future<void> corrigirNoCelularEmSegundoPlano(Servicos servicos, Item item,
+    {void Function(Item original, String corrigido)? aoCorrigir}) async {
+  try {
+    final antes = item.descricao.trim();
+    if (antes.length < 12) return;
+    final corrigido = const Redator().corrigirSemInternet(antes).texto.trim();
+    if (corrigido.isEmpty || corrigido == antes || negacoes(corrigido) < negacoes(antes) - _negacoesTiradasPelasRegras(antes)) return;
+    final atual = (await servicos.banco.itens(item.ambienteId)).where((i) => i.id == item.id).firstOrNull;
+    if (atual == null || atual.descricao.trim() != antes) return;
+    await servicos.banco.salvarItem(atual.copyWith(descricao: corrigido));
+    Preferencias.instancia
+      ..gravarTexto('nova.antes.${item.id}', antes)
+      ..gravarTexto('nova.depois.${item.id}', corrigido)
+      ..gravarTexto('nova.origem.${item.id}', 'celular');
+    aoCorrigir?.call(item, corrigido);
+  } catch (_) {
+    // Falha ao gravar: fica como o vistoriador escreveu.
+  }
+}
+
+/// "sem dificuldade" → "bem" tira um "sem" de propósito (troca de escrita aprovada); fora isso, nenhuma negação some.
+int _negacoesTiradasPelasRegras(String texto) =>
+    RegExp(r'\bsem dificuldades?\b', caseSensitive: false, unicode: true).allMatches(texto).length;
 
 /// Entrada e constatação (A1+A3, 03/12/2026): ao sair do item, a Nova confere o texto com até 3 fotos.
 /// Divergência de forma, tipo, material, cor e contagem volta como aviso no item; o que muda fato vira dúvida
@@ -1194,7 +1237,8 @@ Future<String?> aplicarEscritaDaNova(Servicos servicos, Item item, RespostaIa r,
     // corrigiu e pode desfazer (nada é trocado sem ele poder ver).
     Preferencias.instancia
       ..gravarTexto('nova.antes.${item.id}', item.descricao.trim())
-      ..gravarTexto('nova.depois.${item.id}', corrigido);
+      ..gravarTexto('nova.depois.${item.id}', corrigido)
+      ..gravarTexto('nova.origem.${item.id}', '');
     aoCorrigir?.call(item, corrigido);
     return corrigido;
   } catch (_) {
