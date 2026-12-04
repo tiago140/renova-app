@@ -59,6 +59,11 @@ class TelaCamera extends StatelessWidget {
   final double firmeza;
   final bool estabilizador;
   final bool grade;
+
+  /// Ditado por voz na câmera (03/12/2026): nulo = sem o botão (sem item para escrever).
+  final bool? ditando;
+  final String ditadoTexto;
+  final VoidCallback? aoDitar;
   final ModoFlash flash;
 
   /// Fotos em X: quais cantos (1–4) já foram feitos; nulo = item sem cantos.
@@ -136,6 +141,9 @@ class TelaCamera extends StatelessWidget {
     required this.aoDisparar,
     required this.aoFlash,
     required this.aoGrade,
+    this.ditando,
+    this.ditadoTexto = '',
+    this.aoDitar,
     required this.aoEstabilizador,
     required this.aoTrocarModo,
     required this.aoLente,
@@ -322,6 +330,12 @@ class TelaCamera extends StatelessWidget {
             _redondo(grade ? Icons.grid_on_rounded : Icons.grid_off_rounded, grade ? 'Esconder grade' : 'Mostrar grade',
                 aoGrade,
                 destaque: grade),
+            if (ditando case final d?) ...[
+              const SizedBox(height: 10),
+              _redondo(d ? Icons.mic_rounded : Icons.mic_none_rounded, d ? 'Parar o ditado' : 'Ditar enquanto fotografa',
+                  modoVideo ? null : aoDitar,
+                  destaque: d),
+            ],
             if (!modoVideo) ...[
               const SizedBox(height: 10),
               _redondo(estabilizador ? Icons.back_hand_rounded : Icons.do_not_touch_rounded,
@@ -330,6 +344,8 @@ class TelaCamera extends StatelessWidget {
             ],
           ]),
         ),
+        if (ditando == true && !modoVideo)
+          Positioned(left: 12, right: 76, bottom: 8, child: IgnorePointer(child: _faixaDitado())),
         if (gravandoVideo) Positioned(top: 8, left: 0, right: 0, child: Center(child: _contadorVideo())),
         if (armado && !modoVideo)
           Positioned(top: 8, left: 0, right: 0, child: IgnorePointer(child: Center(child: _gira(_pilulaFirme())))),
@@ -610,6 +626,28 @@ class TelaCamera extends StatelessWidget {
   }
 
   /// Botão redondo de 56 px (fácil com luva e no sol).
+  /// O fim do texto do item enquanto o vistoriador dita (só as últimas linhas, para não cobrir o visor).
+  Widget _faixaDitado() {
+    final t = ditadoTexto.trim();
+    final fim = t.length > 140 ? '…${t.substring(t.length - 140)}' : t;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(color: _vidro, borderRadius: BorderRadius.circular(14)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 2, right: 6),
+          child: Icon(Icons.mic_rounded, size: 16, color: Color(0xFFFF453A)),
+        ),
+        Expanded(
+          child: Text(fim.isEmpty ? 'Ouvindo… fale tipo, forma, material, cor e estado' : fim,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 13.5, height: 1.25, fontWeight: FontWeight.w500)),
+        ),
+      ]),
+    );
+  }
+
   Widget _redondo(IconData icone, String rotulo, VoidCallback? aoTocar, {bool destaque = false}) => Semantics(
         button: true,
         label: rotulo,

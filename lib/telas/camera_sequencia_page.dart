@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import '../dados/cofre_fotos.dart';
 import '../dados/desempenho.dart';
+import '../dados/ditado.dart';
 import '../dados/faststart.dart';
 import '../dados/preferencias.dart';
 import '../dados/processador_foto.dart';
@@ -67,6 +68,7 @@ Future<String?> abrirCameraDireto(
   bool temProximo = false,
   bool comecarEmVideo = false,
   VoidCallback? aoGuardarPendentes,
+  void Function(String texto)? aoDitar,
 }) async {
   final navegador = Navigator.of(context);
   final r = await navegador.push<String>(PageRouteBuilder(
@@ -78,7 +80,8 @@ Future<String?> abrirCameraDireto(
         alvo: alvo,
         temProximo: temProximo,
         comecarEmVideo: comecarEmVideo,
-        aoGuardarPendentes: aoGuardarPendentes),
+        aoGuardarPendentes: aoGuardarPendentes,
+        aoDitar: aoDitar),
   ));
   if (r != 'celular' || !navegador.mounted) return r;
   return navegador.push<String>(MaterialPageRoute(
@@ -105,6 +108,9 @@ class CameraSequenciaPage extends StatefulWidget {
   /// Ver [abrirCameraDireto].
   final VoidCallback? aoGuardarPendentes;
 
+  /// Ditado enquanto fotografa: recebe o texto inteiro do item a cada pedaço falado (nulo = sem o botão).
+  final void Function(String texto)? aoDitar;
+
   const CameraSequenciaPage(
       {super.key,
       required this.servicos,
@@ -112,7 +118,8 @@ class CameraSequenciaPage extends StatefulWidget {
       this.temProximo = false,
       this.comecarEmVideo = false,
       this.pedirGrandeAngular = false,
-      this.aoGuardarPendentes});
+      this.aoGuardarPendentes,
+      this.aoDitar});
 
   @override
   State<CameraSequenciaPage> createState() => _CameraSequenciaPageState();
@@ -131,6 +138,12 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
 
   /// Regra dos terços (o vistoriador escolhe uma vez e o app lembra).
   bool _grade = Preferencias.instancia.lerBool('camera.grade');
+
+  /// Ditado na câmera (03/12/2026): ligado uma vez, o app lembra e já abre ouvindo nos próximos itens.
+  final _ditado = Ditado();
+  SessaoDitado? _sessaoDitado;
+  bool _ditando = false;
+  String _textoDitado = '';
 
   // Zoom por pinça (limites da câmera aberta).
   double _zoom = 1, _zoomMin = 1, _zoomMax = 1, _zoomNoInicio = 1;
@@ -166,6 +179,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   // Vídeo
   late bool _modoVideo = widget.comecarEmVideo;
   bool _gravandoVideo = false;
+  bool _ditadoAposVideo = false;
   DateTime? _inicioVideo;
   Timer? _limiteVideo;
 
@@ -192,6 +206,12 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     _carregarFotos(sugerir: true);
     _iniciarCamera();
     _ligarSensores();
+    _textoDitado = widget.alvo.texto;
+    if (widget.aoDitar != null && !_modoVideo && Preferencias.instancia.lerBool('camera.ditar')) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ligarDitado();
+      });
+    }
   }
 
   @override
@@ -205,6 +225,8 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     _fimFoco?.cancel();
     _fimZoom?.cancel();
     _telaSensor?.cancel();
+    _sessaoDitado = null;
+    unawaited(_ditado.parar().catchError((_) {}));
     final c = _controle;
     _controle = null;
     if (c != null) {
@@ -427,6 +449,9 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
 
   Future<void> _trocarModo(bool video) async {
     if (video == _modoVideo || _gravandoVideo) return;
+    // Modo vídeo usa o microfone: o ditado para (o vistoriador liga de novo ao voltar para foto).
+    if (video && _ditando) await _pararDitado();
+    if (!mounted) return;
     setState(() => _modoVideo = video);
     final ultra = _lente?.modo == ModoLente.cameraUltraWide ? _ultraWide : null;
     if (_principal != null) await _abrir(ultra ?? _principal!, _lente);
@@ -747,6 +772,51 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     Preferencias.instancia.gravarBool('camera.grade', _grade);
   }
 
+  // ---------- Ditado ----------
+
+  Future<void> _alternarDitado() async {
+    if (_ditando) {
+      Preferencias.instancia.gravarBool('camera.ditar', false);
+      await _pararDitado();
+      return;
+    }
+    Preferencias.instancia.gravarBool('camera.ditar', true);
+    await _ligarDitado();
+  }
+
+  /// Liga o microfone: o que for falado entra no fim do texto do item (nada é apagado).
+  Future<void> _ligarDitado() async {
+    final aoDitar = widget.aoDitar;
+    if (aoDitar == null || _ditando || _gravandoVideo) return;
+    final base = _textoDitado;
+    final sessao = _sessaoDitado = SessaoDitado(base, base.length);
+    setState(() => _ditando = true);
+    final ok = await _ditado.iniciar(
+      aoResultado: (trecho, palavras) {
+        if (!mounted || _sessaoDitado != sessao) return;
+        sessao.resultado(trecho, palavras);
+        if (sessao.texto == _textoDitado) return;
+        setState(() => _textoDitado = sessao.texto);
+        aoDitar(sessao.texto);
+      },
+      aoParar: () {
+        if (_sessaoDitado == sessao) _sessaoDitado = null;
+        if (mounted) setState(() => _ditando = false);
+      },
+    );
+    if (!ok) {
+      _sessaoDitado = null;
+      if (mounted) setState(() => _ditando = false);
+      _avisar('Reconhecimento de voz indisponível. Permita o microfone ou dite no card do item.');
+    }
+  }
+
+  Future<void> _pararDitado() async {
+    _sessaoDitado = null;
+    if (mounted) setState(() => _ditando = false);
+    await _ditado.parar();
+  }
+
   // ---------- Vídeo ----------
 
   DeviceOrientation get _orientacaoAparelho => switch (_graus) {
@@ -763,6 +833,10 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       _avisar('Limite de $maxVideosPorItem vídeos por item. Exclua um para gravar outro.');
       return;
     }
+    // O vídeo grava o som: o ditado pausa e volta quando o vídeo termina.
+    final voltarDitado = _ditando;
+    if (voltarDitado) await _pararDitado();
+    _ditadoAposVideo = voltarDitado;
     try {
       await c.lockCaptureOrientation(_orientacaoAparelho);
       await c.startVideoRecording();
@@ -797,6 +871,10 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       final arquivo = await c.stopVideoRecording();
       HapticFeedback.mediumImpact();
       if (mounted) setState(() => _gravandoVideo = false);
+      if (_ditadoAposVideo && mounted && !_modoVideo) {
+        _ditadoAposVideo = false;
+        unawaited(_ligarDitado());
+      }
       // índice (moov) no começo: o painel e o laudo tocam sem buscar o fim do arquivo. Falhou: fica como gravou.
       await aplicarFaststart(arquivo.path);
       // Guarda antes de qualquer outra coisa na câmera (que pode estar sendo solta).
@@ -945,6 +1023,9 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         firmeza: _firmeza,
         estabilizador: _estabilizador,
         grade: _grade,
+        ditando: widget.aoDitar == null ? null : _ditando,
+        ditadoTexto: _textoDitado,
+        aoDitar: _alternarDitado,
         flash: _flash,
         cantosFeitos: cantos ? {for (var n = 1; n <= cantosPorItem; n++) if (_marcacoes.contains(marcacaoCanto(n))) n} : null,
         lentes: _lentes,

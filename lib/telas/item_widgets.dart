@@ -204,6 +204,13 @@ extension _ItemWidgets on _AmbienteItemPageState {
             // Fotos que ainda estavam sendo gravadas quando a câmera fechou: atualiza as miniaturas.
             aoGuardarPendentes: () {
               if (mounted) _preencher();
+            },
+            // Ditado na câmera: o texto do item é atualizado a cada pedaço falado e gravado como o digitado.
+            aoDitar: (texto) {
+              if (!mounted || _item?.id != item.id) return;
+              _auto = false;
+              _trocarTexto(texto);
+              _salvarEmInstantes();
             })
         : await Navigator.push<String>(context,
             MaterialPageRoute(builder: (_) => FotosItemPage(servicos: widget.servicos, temProximo: temProximo, alvo: alvo)));
