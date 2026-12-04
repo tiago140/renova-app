@@ -292,6 +292,12 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
       _trocarTexto(_auto ? _fraseDosCampos(item.copyWith(descricao: '')) : item.descricao);
     }
     if (mounted) setState(() {});
+    // Avisos da conferência foto × texto feita ao sair do item (A1+A3): aparecem ao voltar nele.
+    if (!_saida) {
+      avisosGuardadosDoItem(widget.servicos, item).then((av) {
+        if (av.isNotEmpty && mounted && _item?.id == item.id && _avisosIa.isEmpty) setState(() => _avisosIa = av);
+      }, onError: (_) {});
+    }
     // Resposta da Nova que chegou enquanto o vistoriador estava em outro item.
     final pendente = _iaPendente.remove(item.id);
     if (pendente != null) {
@@ -499,10 +505,15 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     _jaCorrigidos[item.id] = texto;
     // Depois da gravação do item (fila), para a correção ler o texto já salvo.
     IaRemota.agendaAtual = widget.vistoria.agendaId ?? '';
-    _filaGravacao.then((_) => corrigirEmSegundoPlano(widget.servicos, item,
-        ambiente: widget.ambiente.titulo,
-        tipoVistoria: widget.vistoria.tipo.name,
-        aoCorrigir: _aplicarCorrecao));
+    final comFotos = !_saida && _fotos.any((f) => !f.ehVideo);
+    _filaGravacao.then((_) => comFotos
+        ? conferirItemComFotos(widget.servicos, item,
+                ambiente: widget.ambiente.titulo, tipoVistoria: widget.vistoria.tipo.name, aoCorrigir: _aplicarCorrecao)
+            .then((_) {}, onError: (_) {})
+        : corrigirEmSegundoPlano(widget.servicos, item,
+            ambiente: widget.ambiente.titulo,
+            tipoVistoria: widget.vistoria.tipo.name,
+            aoCorrigir: _aplicarCorrecao));
   }
 
   /// Saída: a NOVA classifica sozinha o apontamento (estrutura do locador, desgaste, dano…) ao sair do item,
@@ -891,6 +902,76 @@ Future<void> corrigirEmSegundoPlano(Servicos servicos, Item item,
   } catch (_) {
     // Sem internet ou sem login: fica como o vistoriador escreveu.
   }
+}
+
+/// Entrada e constatação (A1+A3, 03/12/2026): ao sair do item, a Nova confere o texto com até 3 fotos.
+/// Divergência de forma, tipo, material, cor e contagem volta como aviso no item; o que muda fato vira dúvida
+/// de um toque. Nada trava. Mesmo texto e mesmas fotos (hash) não são pagos de novo: a revisão ao concluir
+/// reaproveita o resultado guardado.
+Future<({List<String> avisos, List<(String, String)> propostas})> conferirItemComFotos(Servicos servicos, Item item,
+    {required String ambiente,
+    required String tipoVistoria,
+    void Function(Item original, String corrigido)? aoCorrigir}) async {
+  final banco = servicos.banco;
+  final fotos = (await banco.fotosDoItem(item.id)).where((f) => !f.ehVideo).take(IaRemota.maxFotosCorrigir).toList();
+  final hash = hashRevisaoItem(
+    textoEntrada: '',
+    textoSaida: item.descricao,
+    situacao: 'entrada',
+    fotosSaida: [for (final f in fotos) f.id],
+    fotosEntrada: const [],
+  );
+  final anterior = await banco.copiloto(item.id);
+  final guardado = anterior?['revisao_entrada'];
+  if (guardado is Map && guardado['hash'] == hash) {
+    return (
+      avisos: (guardado['avisos'] as List? ?? const []).whereType<String>().toList(),
+      propostas: <(String, String)>[
+        for (final p in (guardado['propostas'] as List? ?? const []).whereType<Map>())
+          ('${p['de'] ?? ''}', '${p['para'] ?? ''}'),
+      ],
+    );
+  }
+  final r = await IaRemota.corrigir(
+    texto: item.descricao,
+    item: item.nome,
+    ambiente: ambiente,
+    tipoVistoria: tipoVistoria,
+    fotos: [for (final f in fotos) f.caminho],
+  );
+  final avisos = r.avisos;
+  final propostas = <(String, String)>[for (final f in r.propostasDeFato) (f.de, f.para)];
+  // A escrita já entra no texto (com "Desfazer" ao abrir o item); o que muda fato segue como pergunta.
+  final corrigido = await aplicarEscritaDaNova(servicos, item, r, aoCorrigir: aoCorrigir);
+  final hashGravar = corrigido == null
+      ? hash
+      : hashRevisaoItem(
+          textoEntrada: '',
+          textoSaida: corrigido,
+          situacao: 'entrada',
+          fotosSaida: [for (final f in fotos) f.id],
+          fotosEntrada: const [],
+        );
+  await banco.salvarCopiloto(item.id, {
+    ...?anterior,
+    'versao': anterior?['versao'] ?? 2,
+    'revisao_entrada': {
+      'em': DateTime.now().toUtc().toIso8601String(),
+      'hash': hashGravar,
+      'texto': corrigido ?? item.descricao.trim(),
+      'fotos_ia': [for (final f in fotos) f.id],
+      'avisos': avisos,
+      'propostas': [for (final (de, para) in propostas) {'de': de, 'para': para}],
+    },
+  });
+  return (avisos: avisos, propostas: propostas);
+}
+
+/// Avisos da conferência foto × texto guardados para o item, se o texto ainda é o mesmo que a Nova conferiu.
+Future<List<String>> avisosGuardadosDoItem(Servicos servicos, Item item) async {
+  final g = (await servicos.banco.copiloto(item.id))?['revisao_entrada'];
+  if (g is! Map || '${g['texto'] ?? ''}' != item.descricao.trim()) return const [];
+  return (g['avisos'] as List? ?? const []).whereType<String>().toList();
 }
 
 /// Quem deu a classificação do item da saída: 'manual' (vistoriador), 'nova', 'regra' (texto) ou ''.

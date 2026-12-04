@@ -894,9 +894,17 @@ class _BotaoDitar extends StatefulWidget {
 class _BotaoDitarState extends State<_BotaoDitar> with SingleTickerProviderStateMixin {
   late final _pulso = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
+  /// Lembrete do ditado (A2, 03/12/2026): enquanto ouve, a segunda linha alterna entre "toque para parar" e a
+  /// ordem de falar do padrão Renova (tipo, forma, material, cor, estado). Só lembra; nada trava.
+  int _ciclos = 0;
+  static const _dicas = ['toque para parar', 'tipo, forma, material', 'cor e estado'];
+
   @override
   void initState() {
     super.initState();
+    _pulso.addStatusListener((s) {
+      if (s == AnimationStatus.reverse && mounted) setState(() => _ciclos++);
+    });
     if (widget.ouvindo) _pulso.repeat(reverse: true);
   }
 
@@ -904,6 +912,7 @@ class _BotaoDitarState extends State<_BotaoDitar> with SingleTickerProviderState
   void didUpdateWidget(_BotaoDitar antigo) {
     super.didUpdateWidget(antigo);
     if (widget.ouvindo && !_pulso.isAnimating) {
+      _ciclos = 0;
       _pulso.repeat(reverse: true);
     } else if (!widget.ouvindo && _pulso.isAnimating) {
       _pulso
@@ -963,22 +972,22 @@ class _BotaoDitarState extends State<_BotaoDitar> with SingleTickerProviderState
                   Icon(Icons.mic_rounded, color: corTexto, size: 16),
                 const SizedBox(width: 5),
                 if (ouvindo)
-                  const Flexible(
+                  Flexible(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
+                        const Text(
                           'Ouvindo…',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5, height: 1.1),
                         ),
                         Text(
-                          'toque para parar',
+                          _dicas[(_ciclos ~/ 2) % _dicas.length],
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: Colors.white, fontSize: 10.5, height: 1.1),
+                          style: const TextStyle(color: Colors.white, fontSize: 10.5, height: 1.1),
                         ),
                       ],
                     ),

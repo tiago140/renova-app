@@ -323,6 +323,8 @@ extension _VistoriaConcluir on _VistoriaPageState {
     }
     if (lista.isNotEmpty && !await _mostrarPendencias(lista)) return;
     if (!mounted) return;
+    // A5 (03/12/2026): sem nada a conferir, o vistoriador sabe que a vistoria tende a sair sozinha.
+    if (lista.isEmpty) _avisar('Tudo conferido no app: a vistoria pode sair liberada sozinha depois da conferência da Nova.');
 
     // Chaves (travam, como os medidores): pedidas sempre. Com chaves: quantidade,
     // foto e onde estão; sem chaves: o motivo. Tocar no que falta volta às chaves.
@@ -738,59 +740,10 @@ extension _VistoriaConcluir on _VistoriaPageState {
   /// Entrada: confere o texto com 3 fotos (~768 px). Item já conferido com o mesmo
   /// texto e as mesmas fotos (hash) não é pago de novo.
   Future<List<Pendencia>> _revisarItemEntrada(Ambiente a, Item i) async {
-    final banco = widget.servicos.banco;
-    final fotos = (await banco.fotosDoItem(i.id)).where((f) => !f.ehVideo).take(IaRemota.maxFotosCorrigir).toList();
-    final hash = hashRevisaoItem(
-      textoEntrada: '',
-      textoSaida: i.descricao,
-      situacao: 'entrada',
-      fotosSaida: [for (final f in fotos) f.id],
-      fotosEntrada: const [],
-    );
-    final anterior = await banco.copiloto(i.id);
-    final guardado = anterior?['revisao_entrada'];
-    List<String> avisos;
-    List<(String, String)> propostas;
-    if (guardado is Map && guardado['hash'] == hash) {
-      avisos = (guardado['avisos'] as List? ?? const []).whereType<String>().toList();
-      propostas = [
-        for (final p in (guardado['propostas'] as List? ?? const []).whereType<Map>())
-          ('${p['de'] ?? ''}', '${p['para'] ?? ''}'),
-      ];
-    } else {
-      IaRemota.agendaAtual = _vistoria!.agendaId ?? '';
-      final r = await IaRemota.corrigir(
-        texto: i.descricao,
-        item: i.nome,
-        ambiente: a.titulo,
-        tipoVistoria: _vistoria!.tipo.name,
-        fotos: [for (final f in fotos) f.caminho],
-      );
-      avisos = r.avisos;
-      propostas = [for (final f in r.propostasDeFato) (f.de, f.para)];
-      // A escrita já entra no texto (com "Desfazer" ao abrir o item); o que muda fato segue como pergunta.
-      final corrigido = await aplicarEscritaDaNova(widget.servicos, i, r);
-      final hashGravar = corrigido == null
-          ? hash
-          : hashRevisaoItem(
-              textoEntrada: '',
-              textoSaida: corrigido,
-              situacao: 'entrada',
-              fotosSaida: [for (final f in fotos) f.id],
-              fotosEntrada: const [],
-            );
-      await banco.salvarCopiloto(i.id, {
-        ...?anterior,
-        'versao': anterior?['versao'] ?? 2,
-        'revisao_entrada': {
-          'em': DateTime.now().toUtc().toIso8601String(),
-          'hash': hashGravar,
-          'fotos_ia': [for (final f in fotos) f.id],
-          'avisos': avisos,
-          'propostas': [for (final (de, para) in propostas) {'de': de, 'para': para}],
-        },
-      });
-    }
+    IaRemota.agendaAtual = _vistoria!.agendaId ?? '';
+    final r = await conferirItemComFotos(widget.servicos, i, ambiente: a.titulo, tipoVistoria: _vistoria!.tipo.name);
+    final avisos = r.avisos;
+    final propostas = r.propostas;
     return [
       for (final aviso in avisos) Pendencia(a, i, Falta.livre, '${a.titulo} › ${i.nome}: $aviso (Nova)'),
       for (final (de, para) in propostas) Pendencia(a, i, Falta.livre, '${a.titulo} › ${i.nome}: "$de" → "$para"? (Nova)'),
