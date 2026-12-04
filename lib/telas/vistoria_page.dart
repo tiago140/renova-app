@@ -49,6 +49,7 @@ import 'assinatura_page.dart';
 import 'adicionar_ambiente_sheet.dart';
 import 'ambiente_item_page.dart';
 import 'chaves_sheet.dart';
+import 'descrever_lote.dart';
 import 'equipe_ambientes.dart';
 import 'escolher_subitens.dart';
 import 'fotos_item_page.dart';
@@ -320,6 +321,10 @@ class _VistoriaPageState extends State<VistoriaPage> {
                           ),
                           if (_saida && _ambientes.isNotEmpty && !_emAjuste) ...[
                             BotaoRedondo(Icons.cleaning_services_rounded, 'Faxina em todo o imóvel', _faxinaGeral),
+                            const SizedBox(width: 6),
+                          ],
+                          if (loteDescreverVale(v.tipo) && IaRemota.configurada && _ambientes.isNotEmpty && !_emAjuste) ...[
+                            BotaoRedondo(Icons.auto_awesome_rounded, 'Nova descreve os itens em branco', () => _descreverLote()),
                             const SizedBox(width: 6),
                           ],
                           BotaoRedondo(Icons.map_rounded, 'Abrir no mapa', () => _abrirMapa(v)),

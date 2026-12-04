@@ -358,6 +358,41 @@ extension _VistoriaAmbientes on _VistoriaPageState {
   void _verEntradaDoAmbiente(Ambiente a) => Navigator.push(
       context, MaterialPageRoute(builder: (_) => EntradaAmbientePage(servicos: widget.servicos, ambiente: a)));
 
+  /// A Nova escreve, pelas fotos, os itens sem texto (do ambiente [so] ou da vistoria toda).
+  Future<void> _descreverLote({Ambiente? so}) async {
+    final v = _vistoria;
+    if (v == null || _travadoNoAjuste()) return;
+    final ambientes = so == null ? _ambientes : [so];
+    final alvos = <(String, Item)>[];
+    for (final a in ambientes) {
+      if (_equipe != null && !_equipe!.podeEditar(a.id)) continue;
+      for (final i in await itensParaDescrever(widget.servicos, v.id, _itens[a.id] ?? const <Item>[])) {
+        alvos.add((a.titulo, i));
+      }
+    }
+    if (!mounted) return;
+    if (alvos.isEmpty) {
+      _avisar('Nenhum item com foto e sem texto${so == null ? '' : ' em ${so.titulo}'}.');
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.auto_awesome_rounded, color: CoresRenova.azul, size: 36),
+        title: Text('Nova descreve ${alvos.length} ${alvos.length == 1 ? 'item' : 'itens'}?'),
+        content: const Text('A Nova lê as fotos e escreve o texto dos itens que estão em branco. '
+            'O que você já escreveu não muda. Depois confira cada item.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Descrever')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await descreverEmLote(context, widget.servicos, vistoria: v, alvos: alvos);
+    if (mounted) _carregar();
+  }
+
   Future<void> _opcoesAmbiente(Ambiente a) async {
     if (_travadoNoAjuste() || _bloqueioEquipe(a)) return;
     final acao = await showModalBottomSheet<String>(
@@ -370,6 +405,11 @@ extension _VistoriaAmbientes on _VistoriaPageState {
               onTap: () => Navigator.pop(ctx, 'editar')),
           ListTile(leading: const Icon(Icons.add_rounded), title: const Text('Adicionar item'),
               onTap: () => Navigator.pop(ctx, 'item')),
+          if (_vistoria != null && loteDescreverVale(_vistoria!.tipo) && IaRemota.configurada)
+            ListTile(leading: Icon(Icons.auto_awesome_rounded, color: CoresRenova.azul),
+                title: const Text('Nova descreve os itens em branco'),
+                subtitle: const Text('Itens com foto e sem texto. Você confere cada um.'),
+                onTap: () => Navigator.pop(ctx, 'descrever')),
           ListTile(leading: const Icon(Icons.copy_all_rounded), title: const Text('Duplicar ambiente'),
               subtitle: const Text('Para outro parecido (Dormitório 2…)'),
               onTap: () => Navigator.pop(ctx, 'duplicar')),
@@ -387,6 +427,8 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         _editarAmbiente(a);
       case 'item':
         _adicionarItem(a);
+      case 'descrever':
+        _descreverLote(so: a);
       case 'duplicar':
         _duplicarAmbiente(a);
       case 'reordenar':

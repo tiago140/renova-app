@@ -599,6 +599,17 @@ extension _VistoriaConcluir on _VistoriaPageState {
   /// Na entrada, confere texto × fotos de cada item descrito (o que ficou sem
   /// descrever, divergências e possíveis erros de ditado).
   Future<List<Pendencia>> _revisaoCopiloto() async {
+    // Texto que a Nova escreveu em lote e ninguém conferiu ainda: lembra, sem travar.
+    final naoConferidos = [
+      for (final a in _ambientes)
+        for (final i in _itens[a.id] ?? const <Item>[])
+          if (i.temTexto && textoEscritoPelaNova(i.id) == i.descricao.trim())
+            Pendencia(a, i, Falta.livre, '${a.titulo} › ${i.nome}: texto escrito pela Nova, ainda não conferido'),
+    ];
+    return [...naoConferidos, ...await _revisaoCopilotoNova()];
+  }
+
+  Future<List<Pendencia>> _revisaoCopilotoNova() async {
     final alvos = [
       for (final a in _ambientes)
         for (final i in _itens[a.id] ?? const <Item>[])

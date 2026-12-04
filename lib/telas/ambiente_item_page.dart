@@ -34,6 +34,7 @@ import 'camera_sequencia_page.dart';
 import 'comparar_fotos_page.dart';
 import 'componente_sheet.dart';
 import 'conferir_pecas_sheet.dart';
+import 'descrever_lote.dart';
 import 'correcao_sheet.dart';
 import 'escolher_subitens.dart';
 import 'ficha_campos.dart';
@@ -669,6 +670,45 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     return antes.isNotEmpty && depois.isNotEmpty && depois == _descricao.text.trim() ? antes : null;
   }
 
+  /// Texto que a Nova escreveu pelas fotos (lote) e ainda está como ela escreveu: o vistoriador confere.
+  bool _escritoPelaNova(Item item) {
+    final t = textoEscritoPelaNova(item.id);
+    return t.isNotEmpty && t == _descricao.text.trim();
+  }
+
+  Widget _faixaEscritoPelaNova(Item item) => Container(
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+        padding: const EdgeInsets.fromLTRB(10, 2, 4, 2),
+        decoration: BoxDecoration(
+          color: CoresRenova.azul.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(children: [
+          Icon(Icons.auto_awesome_rounded, size: 16, color: CoresRenova.azul),
+          const SizedBox(width: 6),
+          const Expanded(
+            child: Text('Escrito pela Nova pelas fotos. Confira.', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+          ),
+          TextButton(
+            onPressed: () {
+              marcarConferidoPelaPessoa(item.id);
+              _trocarTexto('');
+              _auto = false;
+              _salvarEmInstantes();
+              setState(() {});
+            },
+            child: const Text('Apagar'),
+          ),
+          FilledButton.tonal(
+            onPressed: () {
+              marcarConferidoPelaPessoa(item.id);
+              setState(() {});
+            },
+            child: const Text('Conferi'),
+          ),
+        ]),
+      );
+
   Widget _faixaCorrigidoPelaNova(Item item, String antes) => Padding(
         padding: const EdgeInsets.fromLTRB(14, 0, 12, 4),
         child: Row(children: [
@@ -932,6 +972,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
                       child: _saida ? _cartaoSaida(item) : _cartaoFrase(item),
                     ),
                     if (_textoAntesDaNova case final antes?) _faixaCorrigidoPelaNova(item, antes),
+                    if (_escritoPelaNova(item)) _faixaEscritoPelaNova(item),
                     ..._faixasDuvida(item),
                     if (!_saida) ..._faixasEstadoNova(item),
                     // Com o teclado aberto a tela foca só na descrição.
