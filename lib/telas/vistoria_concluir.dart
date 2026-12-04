@@ -59,6 +59,20 @@ extension _VistoriaConcluir on _VistoriaPageState {
     return (await widget.servicos.banco.fotosDoItem(v.itemChaves)).length;
   }
 
+  /// Chaves pela foto (03/12/2026): a Nova conta. Certeza baixa, sem internet ou sem fotos: nulo.
+  Future<({int quantidade, String descricao})?> _contarChavesPelaFoto(Vistoria v) async {
+    try {
+      final fotos = (await widget.servicos.banco.fotosDoItem(v.itemChaves)).where((f) => !f.ehVideo).toList();
+      if (fotos.isEmpty) return null;
+      final r = await IaRemota.lerFoto(modo: 'chaves', fotos: [for (final f in fotos.reversed.take(3)) f.caminho]);
+      final q = r['quantidade'];
+      if ('${r['confianca']}' == 'baixa' || q is! int || q <= 0) return null;
+      return (quantidade: q, descricao: '${r['descricao'] ?? ''}');
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// O que falta nas chaves agora (vazio = prontas), para a lista de
   /// pendências. Na equipe as chaves são do líder: os outros membros não
   /// dependem delas; concluída ou em ajuste, não cobra mais.
@@ -101,6 +115,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
         naEntrada: _chavesNaEntrada,
         rotuloConfirmar: concluindo ? 'Confirmar e concluir' : 'Confirmar',
         abrirFotos: () => _fotografarChaves(v),
+        contarPelaFoto: IaRemota.configurada ? () => _contarChavesPelaFoto(v) : null,
       ),
     );
     if (r == null) return null;

@@ -118,6 +118,14 @@ class _MedidorCardState extends State<_MedidorCard> {
   bool _tocouNumero = false, _tocouLeitura = false, _tocouMotivo = false;
 
   @override
+  void didUpdateWidget(_MedidorCard antigo) {
+    super.didUpdateWidget(antigo);
+    // Preenchido pela Nova (leitura pela foto): entra no campo só se ele estava vazio.
+    if (_numero.text.trim().isEmpty && widget.medidor.numero.isNotEmpty) _numero.text = widget.medidor.numero;
+    if (_leitura.text.trim().isEmpty && widget.medidor.leitura.isNotEmpty) _leitura.text = widget.medidor.leitura;
+  }
+
+  @override
   void dispose() {
     _numero.dispose();
     _leitura.dispose();
@@ -458,7 +466,9 @@ extension _VistoriaGeral on _VistoriaPageState {
                     ),
                   ),
                 ));
-                _carregar();
+                await _carregar();
+                // A Nova lê o nº e a leitura na foto e preenche o que está vazio (o vistoriador confere).
+                if (mounted) unawaited(_lerMedidorPelaFoto(m.tipo));
               },
             ))),
           ),
@@ -491,6 +501,41 @@ extension _VistoriaGeral on _VistoriaPageState {
   /// e leitura, "Não possui" ou "Sem acesso") e, na etapa obrigatória, o que
   /// falta para abrir os ambientes. Tocar num selo leva ao medidor.
   /// Imóvel sem energia, água ou gás: popup chamativo e alerta disparado na mesma hora (Tiago, 02/12/2026).
+  /// Medidor pela foto (03/12/2026): a Nova lê o nº e a leitura e preenche SÓ o que está vazio. Certeza baixa,
+  /// sem internet ou sem a Nova: nada muda. O vistoriador vê o aviso e confere (pode apagar e digitar).
+  Future<void> _lerMedidorPelaFoto(TipoMedidor tipo) async {
+    final m = _medidores.where((x) => x.tipo == tipo).firstOrNull;
+    if (m == null || m.naoPossui || m.semAcesso || !IaRemota.configurada) return;
+    if (m.numero.isNotEmpty && m.leitura.isNotEmpty) return;
+    final fotos = (await widget.servicos.banco.fotosDoItem(m.itemId)).where((f) => !f.ehVideo).toList();
+    if (fotos.isEmpty) return;
+    try {
+      final r = await IaRemota.lerFoto(
+          modo: 'medidor', tipoMedidor: rotuloMedidor(tipo).toLowerCase(), fotos: [for (final f in fotos.take(3)) f.caminho]);
+      if ('${r['confianca']}' == 'baixa' || !mounted) return;
+      final atual = _medidores.where((x) => x.tipo == tipo).firstOrNull;
+      if (atual == null || atual.naoPossui || atual.semAcesso) return;
+      final numero = atual.numero.isEmpty ? '${r['numero'] ?? ''}' : atual.numero;
+      final leitura = atual.leitura.isEmpty ? '${r['leitura'] ?? ''}' : atual.leitura;
+      if (numero == atual.numero && leitura == atual.leitura) return;
+      await widget.servicos.banco.salvarMedidor(Medidor(
+        vistoriaId: atual.vistoriaId,
+        tipo: atual.tipo,
+        ligado: atual.ligado,
+        numero: numero,
+        leitura: leitura,
+        naoPossui: atual.naoPossui,
+        semAcesso: atual.semAcesso,
+        motivoSemAcesso: atual.motivoSemAcesso,
+      ));
+      await _carregar();
+      _avisar('A Nova leu o medidor de ${rotuloMedidor(tipo).toLowerCase()} pela foto'
+          '${numero != atual.numero ? ': nº $numero' : ''}${leitura != atual.leitura ? ', leitura $leitura' : ''}. Confira.');
+    } catch (_) {
+      // Sem internet ou a Nova não leu: o vistoriador digita como sempre.
+    }
+  }
+
   Future<void> _alertarDesligado(Vistoria v, Medidor novo) async {
     String estadoDe(Medidor x) => x.naoPossui ? 'nao_possui' : (x.ligado == null ? '' : (x.ligado! ? 'ligado' : 'desligado'));
     final estado = {for (final x in _medidores) x.tipo.name: estadoDe(x.tipo == novo.tipo ? novo : x)};

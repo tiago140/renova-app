@@ -27,6 +27,7 @@ import '../tema.dart';
 import 'agenda_painel_view.dart';
 import 'equipe_page.dart';
 import 'login_page.dart';
+import 'meu_dia_page.dart';
 import 'nuvem_widgets.dart';
 import 'assinatura_page.dart';
 import 'perfil_camera_espaco.dart';
@@ -601,6 +602,25 @@ class _AgendaPageState extends State<AgendaPage> {
           for (final v in grupos[g]!) card(v),
           const SizedBox(height: 8),
         ],
+      if (Sessao.logado)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Cartao(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            aoTocar: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MeuDiaPage())),
+            child: Row(children: [
+              Icon(Icons.insights_rounded, color: CoresRenova.laranja),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Meu dia', style: TextStyle(fontWeight: FontWeight.w700)),
+                  Text('Quantas saíram sozinhas e o que segurou as outras', style: TextStyle(fontSize: 12.5)),
+                ]),
+              ),
+              Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
+            ]),
+          ),
+        ),
       if (grupos[GrupoAgenda.concluidas]!.isNotEmpty) ...[
         InkWell(
           borderRadius: BorderRadius.circular(12),

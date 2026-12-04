@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../dominio/modelos.dart';
@@ -45,6 +47,9 @@ class ChavesSheet extends StatefulWidget {
   final Future<int> Function() abrirFotos;
   final int fotos;
 
+  /// Chaves pela foto (03/12/2026): a Nova conta as chaves nas fotos. Nulo = sem a Nova (offline/sem login).
+  final Future<({int quantidade, String descricao})?> Function()? contarPelaFoto;
+
   /// Saída: como estavam na entrada ("4 · simples e tetra"). Nulo = não mostra.
   final String? naEntrada;
 
@@ -60,6 +65,7 @@ class ChavesSheet extends StatefulWidget {
     this.local = '',
     required this.abrirFotos,
     this.fotos = 0,
+    this.contarPelaFoto,
     this.naEntrada,
     this.rotuloConfirmar = 'Confirmar',
   });
@@ -82,6 +88,27 @@ class _ChavesSheetState extends State<ChavesSheet> {
   late final _motivo = TextEditingController(text: widget.motivo);
   late final _local = TextEditingController(text: widget.local);
   late int _fotos = widget.fotos;
+
+  /// O que a Nova contou na foto (nulo = não contou ainda ou não deu para contar).
+  ({int quantidade, String descricao})? _nova;
+  bool _contando = false;
+
+  Future<void> _contar() async {
+    final f = widget.contarPelaFoto;
+    if (f == null || _fotos == 0) return;
+    setState(() => _contando = true);
+    final r = await f();
+    if (!mounted) return;
+    setState(() {
+      _contando = false;
+      _nova = r;
+      // Ainda não contou: entra o número da Nova (o vistoriador confere). Já contou e deu diferente: só avisa.
+      if (r != null && _qtd == 0) {
+        _qtd = r.quantidade;
+        if (_descricao.text.trim().isEmpty) _descricao.text = r.descricao;
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -215,11 +242,39 @@ class _ChavesSheetState extends State<ChavesSheet> {
                     TextButton(onPressed: () => setState(() => _qtd = n), child: Text('Usar $n')),
                   ]),
                 ),
+              if (_contando)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('A Nova está contando as chaves na foto…',
+                      style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
+                )
+              else if (_nova case final r? when r.quantidade != _qtd)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(children: [
+                    Icon(Icons.auto_awesome_rounded, size: 18, color: CoresRenova.laranja),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text('A Nova contou ${r.quantidade} na foto e a quantidade está em $_qtd.',
+                          style: TextStyle(fontSize: 12.5, color: CoresRenova.tinta)),
+                    ),
+                    TextButton(onPressed: () => setState(() => _qtd = r.quantidade), child: Text('Usar ${r.quantidade}')),
+                  ]),
+                )
+              else if (_nova != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('A Nova conferiu: ${_nova!.quantidade} na foto.',
+                      style: TextStyle(fontSize: 12.5, color: CoresRenova.ok)),
+                ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () async {
+                  final antes = _fotos;
                   final n = await widget.abrirFotos();
-                  if (mounted) setState(() => _fotos = n);
+                  if (!mounted) return;
+                  setState(() => _fotos = n);
+                  if (n > antes) unawaited(_contar());
                 },
                 icon: Icon(_fotos > 0 ? Icons.check_circle_rounded : Icons.photo_camera_rounded,
                     color: _fotos > 0 ? CoresRenova.ok : CoresRenova.laranja),

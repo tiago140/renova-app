@@ -69,6 +69,35 @@ class IaRemota {
     return lerItemIdentificado(corpo);
   }
 
+  static String get _urlLer => _url.replaceFirst('descrever-item', 'ler-foto');
+
+  /// "Ler pela foto" (03/12/2026): a Nova lê o que o vistoriador teria de digitar. [modo]: 'medidor' (nº e
+  /// leitura), 'chaves' (quantidade e descrição) ou 'estado' (uma opção de cada [campos]). Devolve o JSON da
+  /// resposta; certeza ('confianca') baixa não deve ser usada. Sempre o modelo barato.
+  static Future<Map<String, Object?>> lerFoto({
+    required String modo,
+    required List<String> fotos,
+    String tipoMedidor = '',
+    String item = '',
+    String ambiente = '',
+    List<Map<String, Object>> campos = const [],
+  }) async {
+    if (!configurada) throw const ErroIa('Nova não configurada neste aparelho.');
+    final f = await _reduzirTodas(fotos, const [], 3, ladoMaior);
+    if (f.fotos.isEmpty) throw const ErroIa('Não consegui ler a foto.');
+    final corpo = await _postar({
+      'modo': modo,
+      'fotos': f.fotos,
+      if (tipoMedidor.isNotEmpty) 'tipoMedidor': tipoMedidor,
+      if (item.isNotEmpty) 'item': item,
+      if (ambiente.isNotEmpty) 'ambiente': ambiente,
+      if (campos.isNotEmpty) 'campos': campos,
+    }, _timeout, url: _urlLer);
+    final j = jsonDecode(corpo);
+    if (j is! Map) throw const ErroIa('Resposta da Nova fora do formato.');
+    return j.cast<String, Object?>();
+  }
+
   /// Escreve a descrição do item a partir das fotos e dos campos.
   /// [fichaId] e [camposEsperados] (rótulos dos campos da ficha do item) deixam a
   /// IA avisar o que faltou ("Faltou o estado da luminária."). [legendas] vai na

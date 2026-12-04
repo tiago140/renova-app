@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -497,7 +498,10 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   /// em nada). Só texto escrito/ditado à mão; a frase automática já sai no padrão.
   void _corrigirAoSair() {
     final item = _item;
-    if (item != null && !_ouvindo && IaRemota.configurada && Sessao.logado) _classificarAoSair(item);
+    if (item != null && !_ouvindo && IaRemota.configurada && Sessao.logado) {
+      _classificarAoSair(item);
+      if (_auto && !_saida && _fotos.any((f) => !f.ehVideo)) _estadoPelaFotoAoSair(item);
+    }
     // Ditado pela metade não vai para a correção (ela roda quando o ditado termina e o item é salvo).
     if (item == null || _auto || _ouvindo || !IaRemota.configurada || !Sessao.logado) return;
     final texto = item.descricao.trim();
@@ -515,6 +519,94 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
             tipoVistoria: widget.vistoria.tipo.name,
             aoCorrigir: _aplicarCorrecao));
   }
+
+  /// Campos de estado da ficha (estado, estado do material, pintura) visíveis e ainda sem resposta.
+  List<Campo> _camposEstadoVazios(Item item, Map<String, Object?> respostas) {
+    final ficha = widget.servicos.fichas.fichaPara(item.nome);
+    return [
+      for (final c in ficha.campos)
+        if (c.tipo == TipoCampo.escolha &&
+            (c.id == 'pintura' || c.id.startsWith('estado')) &&
+            ficha.visivel(c, respostas) &&
+            '${respostas[c.id] ?? ''}'.trim().isEmpty)
+          c,
+    ];
+  }
+
+  /// Estado pela foto (03/12/2026): ao sair de um item com foto e com estado em branco, a Nova olha as fotos e
+  /// sugere o estado (só entre as opções da ficha). Fica guardado e aparece ao voltar no item: "Usar" ou "Ignorar".
+  /// Nada é marcado sozinho.
+  void _estadoPelaFotoAoSair(Item item) {
+    final campos = _camposEstadoVazios(item, _respostas);
+    if (campos.isEmpty || _jaPediuEstado.contains(item.id)) return;
+    _jaPediuEstado.add(item.id);
+    () async {
+      try {
+        final fotos = (await widget.servicos.banco.fotosDoItem(item.id)).where((f) => !f.ehVideo).take(3).toList();
+        if (fotos.isEmpty) return;
+        final r = await IaRemota.lerFoto(
+          modo: 'estado',
+          item: item.nome,
+          ambiente: widget.ambiente.titulo,
+          fotos: [for (final f in fotos) f.caminho],
+          campos: [
+            for (final c in campos) {'id': c.id, 'rotulo': c.rotulo, 'opcoes': [for (final o in c.opcoes) o.valor]},
+          ],
+        );
+        final lista = [
+          for (final x in (r['respostas'] as List? ?? const []).whereType<Map>())
+            if ('${x['confianca']}' != 'baixa') {'campo': '${x['campo']}', 'valor': '${x['valor']}', 'confianca': '${x['confianca']}'},
+        ];
+        if (lista.isNotEmpty) _prefs.gravarTexto('nova.estado.${item.id}', jsonEncode(lista));
+      } catch (_) {
+        // Sem internet ou sem a Nova: nada a sugerir.
+      }
+    }();
+  }
+
+  static final _jaPediuEstado = <String>{};
+
+  /// Sugestões de estado guardadas para o item que ainda valem (campo ainda vazio e não ignorado).
+  List<({Campo campo, String valor, bool provavel})> _sugestoesEstado(Item item) {
+    final bruto = _prefs.lerTexto('nova.estado.${item.id}');
+    if (bruto == null || bruto.isEmpty) return const [];
+    final vazios = {for (final c in _camposEstadoVazios(item, _respostas)) c.id: c};
+    try {
+      return [
+        for (final x in (jsonDecode(bruto) as List).whereType<Map>())
+          if (vazios[x['campo']] case final c? when _prefs.lerTexto('nova.estado.ignorar.${item.id}.${c.id}') != '1')
+            (campo: c, valor: '${x['valor']}', provavel: '${x['confianca']}' != 'alta'),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  List<Widget> _faixasEstadoNova(Item item) => [
+        for (final sg in _sugestoesEstado(item))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 12, 4),
+            child: Row(children: [
+              Icon(Icons.auto_awesome_rounded, size: 16, color: CoresRenova.aviso),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text('${sg.campo.rotulo} pela foto: ${sg.provavel ? 'provavelmente ' : ''}${sg.valor}',
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ),
+              TextButton(
+                onPressed: () => _mudar(() => _respostas = {..._respostas, sg.campo.id: sg.valor}),
+                child: const Text('Usar'),
+              ),
+              TextButton(
+                onPressed: () {
+                  _prefs.gravarTexto('nova.estado.ignorar.${item.id}.${sg.campo.id}', '1');
+                  setState(() {});
+                },
+                child: const Text('Ignorar'),
+              ),
+            ]),
+          ),
+      ];
 
   /// Saída: a NOVA classifica sozinha o apontamento (estrutura do locador, desgaste, dano…) ao sair do item,
   /// pelos textos da entrada e da saída — sem o vistoriador apertar nada (Tiago, 26/11/2026). Não mexe na
@@ -841,6 +933,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
                     ),
                     if (_textoAntesDaNova case final antes?) _faixaCorrigidoPelaNova(item, antes),
                     ..._faixasDuvida(item),
+                    if (!_saida) ..._faixasEstadoNova(item),
                     // Com o teclado aberto a tela foca só na descrição.
                     if (!teclado)
                       Expanded(
