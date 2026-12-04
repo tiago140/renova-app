@@ -13,16 +13,17 @@ class RevisaoPadrao {
   static String _retida(String id) => 'revisao_padrao.retida.$id';
   static String _feita(String id) => 'revisao_padrao.feita.$id';
 
-  /// O envio final está esperando a revisão.
-  static bool retida(String vistoriaId) => Preferencias.instancia.lerBool(_retida(vistoriaId));
+  /// O envio final está esperando a revisão. Desligado em 03/12/2026 (Tiago: nada trava o app; a Nova revisa
+  /// no servidor depois que a vistoria sobe). Vistorias que ficaram retidas em versões antigas sobem sozinhas.
+  /// A "Revisão padrão" continua como botão opcional.
+  static bool retida(String vistoriaId) => false;
 
   /// A revisão já rodou inteira (ou foi liberada sem revisão).
   static bool feita(String vistoriaId) => Preferencias.instancia.lerBool(_feita(vistoriaId));
 
   /// Ao concluir: retém o envio final, a menos que a revisão já tenha sido feita.
   static void aoConcluir(String vistoriaId, {required bool novaDisponivel}) {
-    if (!novaDisponivel || feita(vistoriaId)) return;
-    Preferencias.instancia.gravarBool(_retida(vistoriaId), true);
+    // Não retém mais (ver [retida]).
   }
 
   /// Revisão feita (ou liberada sem revisão): solta o envio.

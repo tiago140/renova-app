@@ -2,31 +2,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:renova_vistoria/dados/revisao_padrao.dart';
 
 void main() {
-  test('concluir retém o envio final quando a Nova está disponível', () {
+  // 03/12/2026: a Revisão padrão não retém mais o envio (nada trava o app). Continua como botão opcional.
+  test('concluir não retém o envio final', () {
     RevisaoPadrao.aoConcluir('v1', novaDisponivel: true);
-    expect(RevisaoPadrao.retida('v1'), isTrue);
+    expect(RevisaoPadrao.retida('v1'), isFalse);
     expect(RevisaoPadrao.feita('v1'), isFalse);
   });
 
-  test('sem Nova não retém (nunca fica preso)', () {
-    RevisaoPadrao.aoConcluir('v2', novaDisponivel: false);
-    expect(RevisaoPadrao.retida('v2'), isFalse);
-  });
-
-  test('liberar solta o envio e marca como feita; concluir depois não retém de novo', () {
-    RevisaoPadrao.aoConcluir('v3', novaDisponivel: true);
+  test('liberar marca como feita', () {
     RevisaoPadrao.liberar('v3');
     expect(RevisaoPadrao.retida('v3'), isFalse);
     expect(RevisaoPadrao.feita('v3'), isTrue);
-    RevisaoPadrao.aoConcluir('v3', novaDisponivel: true);
-    expect(RevisaoPadrao.retida('v3'), isFalse);
   });
 
-  test('reabrir pede a revisão de novo', () {
+  test('reabrir pede a revisão de novo (opcional)', () {
     RevisaoPadrao.liberar('v4');
     RevisaoPadrao.reabrir('v4');
     expect(RevisaoPadrao.feita('v4'), isFalse);
-    RevisaoPadrao.aoConcluir('v4', novaDisponivel: true);
-    expect(RevisaoPadrao.retida('v4'), isTrue);
+    expect(RevisaoPadrao.retida('v4'), isFalse);
   });
 }
