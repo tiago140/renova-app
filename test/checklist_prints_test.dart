@@ -474,6 +474,8 @@ void main() {
     await _tocar(tester, find.byIcon(Icons.edit_outlined));
     await _esperar(tester, 4);
     await _print('05f_componente_aberto_tomada');
+    await _rolarAte(tester, find.text('Duplicar'));
+    await _print('05g_componente_estado_e_duplicar');
   });
 
   // 6 ---------------------------------------------------------------------
@@ -507,7 +509,7 @@ void main() {
       const _Amb('Dormitório', fichas: {
         'Paredes': {
           ..._paredes,
-          'observacao': 'tomadas na parede da cabeceira e ponto de TV na parede em frente à cama',
+          'observacao': 'parede da cabeceira com nicho de gesso embutido',
         },
       }),
     ]);
