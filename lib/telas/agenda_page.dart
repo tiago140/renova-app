@@ -82,6 +82,7 @@ class _AgendaPageState extends State<AgendaPage> {
       if (u == null || DateTime.now().difference(u) > const Duration(minutes: 2)) _carregar(remoto: true);
     });
     avisosSobreposicao.addListener(_aoMudarAvisos);
+    Sincronizacao.instancia.estado.addListener(_aoMudarNuvem);
     AvisosRenova.pendentes.addListener(_aoChegarAviso);
     NovidadesAgenda.paraAceitar.addListener(_aoChegarParaAceitar);
     _relogioAvisos = Timer.periodic(const Duration(minutes: 1), (_) {
@@ -96,6 +97,7 @@ class _AgendaPageState extends State<AgendaPage> {
     _vigia?.dispose();
     _relogioAvisos?.cancel();
     AvisosRenova.pendentes.removeListener(_aoChegarAviso);
+    Sincronizacao.instancia.estado.removeListener(_aoMudarNuvem);
     NovidadesAgenda.paraAceitar.removeListener(_aoChegarParaAceitar);
     avisosSobreposicao.removeListener(_aoMudarAvisos);
     _buscaControle.dispose();
@@ -621,18 +623,31 @@ class _AgendaPageState extends State<AgendaPage> {
             ]),
           ),
         ),
-      if (grupos[GrupoAgenda.concluidas]!.isNotEmpty) ...[
+      // Concluídas (04/12/2026): as que já subiram inteiras somem da agenda (ficam no celular só até a liberação,
+      // caso a equipe peça ajuste). Só as que ainda têm algo a enviar continuam aparecendo.
+      if (_naoEnviadas(grupos[GrupoAgenda.concluidas]!) case final faltam when faltam.isNotEmpty) ...[
+        Rotulo('Concluídas, enviando · ${faltam.length}'),
+        for (final v in faltam) card(v),
+      ],
+      if (_enviadas(grupos[GrupoAgenda.concluidas]!) case final ok when ok.isNotEmpty) ...[
         InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => setState(() => _verConcluidas = !_verConcluidas),
-          child: Rotulo(
-            'Concluídas · ${grupos[GrupoAgenda.concluidas]!.length}',
-            direita: Icon(_verConcluidas ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                color: CoresRenova.apagado),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(children: [
+              Icon(Icons.cloud_done_rounded, size: 18, color: CoresRenova.ok),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('${ok.length} ${ok.length == 1 ? 'vistoria enviada' : 'vistorias enviadas'} · saem do celular quando liberadas',
+                    style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
+              ),
+              Icon(_verConcluidas ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: CoresRenova.apagado),
+            ]),
           ),
         ),
         if (_verConcluidas || _busca.isNotEmpty)
-          for (final v in grupos[GrupoAgenda.concluidas]!) card(v),
+          for (final v in ok) card(v),
       ],
       if (_busca.isNotEmpty && grupos.values.every((l) => l.isEmpty))
         Padding(
@@ -641,6 +656,20 @@ class _AgendaPageState extends State<AgendaPage> {
         ),
     ];
   }
+
+  /// Concluída com tudo confirmado no servidor (dados e fotos).
+  bool _toda(Vistoria v) {
+    final e = Sincronizacao.instancia.estadoDa(v.id).value;
+    return e.registrada && e.total > 0 && e.confirmadas >= e.total && e.pendentes == 0 && e.enviando == 0;
+  }
+
+  /// Envio andou: a vistoria que terminou de subir sai da agenda.
+  void _aoMudarNuvem() {
+    if (mounted) setState(() {});
+  }
+
+  List<Vistoria> _enviadas(List<Vistoria> l) => [for (final v in l) if (_toda(v)) v];
+  List<Vistoria> _naoEnviadas(List<Vistoria> l) => [for (final v in l) if (!_toda(v)) v];
 
   @override
   Widget build(BuildContext context) {
