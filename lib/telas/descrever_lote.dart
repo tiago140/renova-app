@@ -7,7 +7,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../dados/cofre_fotos.dart';
 import '../dados/copiloto_regras.dart';
 import '../dados/ia_remota.dart';
 import '../dados/preferencias.dart';
