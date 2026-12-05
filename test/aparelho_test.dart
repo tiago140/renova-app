@@ -49,9 +49,9 @@ void main() {
     });
 
     test('perfis de foto mais leves e paralelismo da importação', () {
-      expect(perfilFoto(Nivel.rapido), (ladoMenor: 1600, qualidade: 84));
-      expect(perfilFoto(Nivel.medio), (ladoMenor: 1080, qualidade: 84));
-      expect(perfilFoto(Nivel.lento), (ladoMenor: 1080, qualidade: 80));
+      expect(perfilFoto(Nivel.rapido), (ladoMenor: 1600, qualidade: 80));
+      expect(perfilFoto(Nivel.medio), (ladoMenor: 1080, qualidade: 80));
+      expect(perfilFoto(Nivel.lento), (ladoMenor: 1080, qualidade: 77));
       expect(paralelismoImportacao(Nivel.rapido), 3);
       expect(paralelismoImportacao(Nivel.lento), 1);
     });

@@ -87,10 +87,11 @@ Nivel piorNivel(Nivel a, Nivel b) => a.index >= b.index ? a : b;
 /// Lado menor da foto gravada e qualidade JPEG por nível. 1600 px (1600×2133 numa foto 4:3) sobra para o PDF A4
 /// (4 fotos por linha) e para ampliar no link do laudo; acima disso e com JPEG acima de 84 o arquivo cresce sem
 /// ganho visível. Médio e antigo: 1080 px, o que a câmera deles entrega em 1080p (nítido no laudo).
+/// Espaço (Tiago, 05/12/2026): JPEG 84 → 80 (e 80 → 77 no lento), arquivo ~15% menor, mesma resolução. Não baixar mais.
 ({int ladoMenor, int qualidade}) perfilFoto(Nivel n) => switch (n) {
-  Nivel.rapido => (ladoMenor: 1600, qualidade: 84),
-  Nivel.medio => (ladoMenor: 1080, qualidade: 84),
-  Nivel.lento => (ladoMenor: 1080, qualidade: 80),
+  Nivel.rapido => (ladoMenor: 1600, qualidade: 80),
+  Nivel.medio => (ladoMenor: 1080, qualidade: 80),
+  Nivel.lento => (ladoMenor: 1080, qualidade: 77),
 };
 
 /// Quantas fotos importadas da galeria são preparadas ao mesmo tempo.

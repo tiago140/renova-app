@@ -88,6 +88,8 @@ void main() {
         // ...nem do que o laudo aproveita (1600 px, JPEG 84): acima disso só cresce o arquivo.
         expect(perfilFoto(n).ladoMenor, lessThanOrEqualTo(1600));
         expect(perfilFoto(n).qualidade, lessThanOrEqualTo(84));
+        // ...e não abaixo de 77 (05/12/2026: corte de ~15%, margem segura).
+        expect(perfilFoto(n).qualidade, greaterThanOrEqualTo(77));
       }
     });
 
