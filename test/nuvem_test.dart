@@ -290,7 +290,7 @@ void main() {
       await fila.falhar('foto:f1', t0, 'Sem internet');
       var it = (await fila.item('foto:f1'))!;
       expect(it.estado, EstadoFila.aguardando);
-      expect(it.proximoEm, t0.add(const Duration(seconds: 30)));
+      expect(it.proximoEm, t0.add(const Duration(seconds: 10)));
       await fila.falhar('foto:f1', t0, 'Sem internet');
       expect((await fila.item('foto:f1'))!.proximoEm, t0.add(const Duration(minutes: 1)));
 
@@ -534,9 +534,9 @@ void main() {
       expect(falhas.length, pedidos);
       expect((await banco.db.query('fila_envio', where: "tipo != 'dados' AND erro IS NULL")).length, 12 - pedidos);
       expect(falhas.every((l) => l['tentativas'] == 0), isTrue); // rede não gasta tentativa
-      // Uma queda = primeira espera (30 s), mesmo com 4 envios caindo juntos.
+      // Uma queda = primeira espera (10 s), mesmo com 4 envios caindo juntos.
       final pausa = motor.debugPausaRede!;
-      expect(pausa.inSeconds, inInclusiveRange(25, 30));
+      expect(pausa.inSeconds, inInclusiveRange(8, 10));
     });
   });
 }
