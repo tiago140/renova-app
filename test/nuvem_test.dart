@@ -92,11 +92,12 @@ void main() {
   group('backoff', () {
     test('30 s, 1, 2, 4 min… até 30 min, nunca desiste', () {
       expect(esperaBackoff(0), Duration.zero);
-      expect(esperaBackoff(1), const Duration(seconds: 30));
-      expect(esperaBackoff(2), const Duration(minutes: 1));
-      expect(esperaBackoff(3), const Duration(minutes: 2));
-      expect(esperaBackoff(4), const Duration(minutes: 4));
-      expect(esperaBackoff(7), const Duration(minutes: 30));
+      expect(esperaBackoff(1), const Duration(seconds: 10));
+      expect(esperaBackoff(2), const Duration(seconds: 30));
+      expect(esperaBackoff(3), const Duration(minutes: 1));
+      expect(esperaBackoff(4), const Duration(minutes: 2));
+      expect(esperaBackoff(5), const Duration(minutes: 4));
+      expect(esperaBackoff(8), const Duration(minutes: 30));
       expect(esperaBackoff(500), const Duration(minutes: 30));
     });
   });

@@ -767,6 +767,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
   /// texto e as mesmas fotos (hash) não é pago de novo.
   Future<List<Pendencia>> _revisarItemEntrada(Ambiente a, Item i) async {
     IaRemota.agendaAtual = _vistoria!.agendaId ?? '';
+    IaRemota.garantiaAtual = _vistoria!.garantia;
     final r = await conferirItemComFotos(widget.servicos, i, ambiente: a.titulo, tipoVistoria: _vistoria!.tipo.name);
     final avisos = r.avisos;
     final propostas = r.propostas;
@@ -858,6 +859,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
           // 1) Corrige a escrita (só escrita; fato fica para o vistoriador).
           if (item.descricao.trim().length >= 12) {
             IaRemota.agendaAtual = v.agendaId ?? '';
+            IaRemota.garantiaAtual = v.garantia;
             await corrigirEmSegundoPlano(widget.servicos, item, ambiente: a.titulo, tipoVistoria: v.tipo.name);
             item = (await banco.itens(a.id)).where((x) => x.id == item.id).firstOrNull ?? item;
           }

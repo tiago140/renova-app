@@ -49,6 +49,9 @@ class IaRemota {
   /// imobiliária e, se ela tiver padrão de escrita próprio, escreve nesse padrão. Vazio = padrão Renova.
   static String agendaAtual = '';
 
+  /// Garantia da vistoria aberta (fianca, loft, credaluga…): o servidor aplica a regra "tudo novo" na entrada.
+  static String garantiaAtual = '';
+
   /// Função irmã que identifica o item pela foto (mesmo projeto e mesma chave).
   static String get _urlIdentificar => _url.replaceFirst('descrever-item', 'identificar-item');
 
@@ -508,6 +511,7 @@ Map<String, Object> montarRequisicaoIa({
   opcional('textoAtual', textoAtual);
   opcional('fichaId', fichaId);
   opcional('agendaId', IaRemota.agendaAtual);
+  opcional('garantia', IaRemota.garantiaAtual);
   final f = ficha == null ? null : limparFicha(ficha);
   if (f != null && f.isNotEmpty) corpo['ficha'] = f;
   final campos = <String>[];

@@ -119,3 +119,13 @@ const opcoesDeGarantia = <(String, String)>[
   ('caucao', 'Caução'),
   ('fiador', 'Fiador'),
 ];
+
+
+/// Garantia que pede tudo novo (Tiago, 05/12/2026): na entrada, nenhum item com velho, usado, danificado ou desgastado.
+/// Devolve a palavra achada (nulo = nada). Só avisa: dano real o vistoriador confirma.
+String? palavraProibidaNaGarantia(String texto, String garantia) {
+  if (!garantiaPedePinturaNova(garantia)) return null;
+  final m = RegExp(r'(?<![\p{L}])(velh[oa]s?|usad[oa]s?|danificad[oa]s?|desgastad[oa]s?)(?![\p{L}])', caseSensitive: false, unicode: true)
+      .firstMatch(texto);
+  return m?.group(1);
+}

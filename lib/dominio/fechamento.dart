@@ -59,6 +59,11 @@ List<Pendencia> pendencias(List<Ambiente> ambientes, Map<String, List<Item>> ite
       if (marcacoes.isNotEmpty && !c.cantosCompletos) {
         lista.add(Pendencia(a, i, Falta.cantos, '${c.cantosFeitos}/$cantosPorItem'));
       }
+      final proibida = palavraProibidaNaGarantia(i.descricao, garantia);
+      if (proibida != null) {
+        lista.add(Pendencia(a, i, Falta.coerencia,
+            'garantia ${nomeDaGarantia(garantia)} pede tudo novo: o texto diz "$proibida". Confirme se é dano real ou troque'));
+      }
       if (fichas != null) {
         for (final aviso in coerenciaDoItem(i, fichas, garantia: garantia)) {
           lista.add(Pendencia(a, i, Falta.coerencia, aviso));

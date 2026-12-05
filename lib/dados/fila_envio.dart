@@ -39,10 +39,12 @@ const reservaEnvio = Duration(minutes: 3);
 const esperaMaxima = Duration(minutes: 30);
 
 /// Puro (testável): espera antes da próxima tentativa, depois de [falhas]
-/// falhas seguidas: 30 s, 1 min, 2 min, 4 min… até 30 min. Nunca desiste.
+/// falhas seguidas: 10 s (conexão que caiu no meio volta logo, 05/12/2026),
+/// depois 30 s, 1 min, 2 min, 4 min… até 30 min. Nunca desiste.
 Duration esperaBackoff(int falhas) {
   if (falhas <= 0) return Duration.zero;
-  final segundos = 30 * pow(2, min(falhas - 1, 12)).toInt();
+  if (falhas == 1) return const Duration(seconds: 10);
+  final segundos = 30 * pow(2, min(falhas - 2, 12)).toInt();
   return Duration(seconds: min(segundos, esperaMaxima.inSeconds));
 }
 

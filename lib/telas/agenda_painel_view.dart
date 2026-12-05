@@ -11,7 +11,9 @@ import '../dados/painel_remoto.dart';
 import '../dados/sessao.dart';
 import '../dados/sincronizacao.dart';
 import '../dados/sobreposicao_agenda.dart';
+import '../dados/versao_minima.dart';
 import '../dados/visita_frustrada.dart';
+import '../dominio/coerencia.dart';
 import '../dominio/modelos.dart';
 import '../main.dart';
 import '../tema.dart';
@@ -185,12 +187,16 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
   Future<void> _carregar() async {
     unawaited(_lerNovos());
     if (!Sessao.logado) {
-      setState(() => _precisaLogin = true);
+      if (mounted) setState(() => _precisaLogin = true);
       return;
     }
     final cache = await AgendaRemota.lerCache();
-    if (mounted && cache != null) setState(() => _itens = cache.itens);
-    setState(() => _carregando = true);
+    // A tela pode ter fechado enquanto lia o cache (erro "Null check" das versões 187–191).
+    if (!mounted) return;
+    setState(() {
+      if (cache != null) _itens = cache.itens;
+      _carregando = true;
+    });
     try {
       // Respostas de aceite/recusa que ficaram sem internet vão antes de baixar a agenda.
       await AceiteAgenda.enviarPendentes();
@@ -278,6 +284,46 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     unawaited(NovidadesAgenda.visto(a.id));
     final banco = widget.servicos.banco;
     final existente = await banco.vistoriaDaAgenda(a.id);
+    var garantia = a.garantia;
+    if (existente == null) {
+      // Versão mínima (migração 07/12/2026): app desatualizado não começa vistoria nova; a começada termina.
+      final bloqueio = await VersaoMinima.bloqueio();
+      if (bloqueio != null) {
+        if (mounted) {
+          await showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              icon: Icon(Icons.system_update_rounded, color: CoresRenova.aviso, size: 40),
+              title: const Text('Atualize o app'),
+              content: Text(bloqueio),
+              actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Entendi'))],
+            ),
+          );
+        }
+        return;
+      }
+      // Entrada sem garantia informada no agendamento: pergunta antes de começar (Seguro fiança, Loft, Credaluga…
+      // pedem tudo novo, e o app e a Nova seguem essa regra).
+      if (tipoDoPainel(a.tipo.codigo) == TipoVistoria.entrada && garantia.trim().isEmpty && mounted) {
+        final g = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (ctx) => SimpleDialog(
+            title: const Text('Qual a garantia da locação?'),
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+                child: Text('O agendamento veio sem a garantia. Com Seguro fiança, Loft, Credaluga e outras, nenhum item pode ficar velho, usado ou danificado.'),
+              ),
+              for (final (c, n) in opcoesDeGarantia)
+                SimpleDialogOption(onPressed: () => Navigator.pop(ctx, c.isEmpty ? 'sem' : c), child: Text(c.isEmpty ? 'Sem garantia / fiador / não sei' : n)),
+            ],
+          ),
+        );
+        if (g == null) return;
+        garantia = g == 'sem' ? '' : g;
+      }
+    }
     final v = existente ??
         await banco.criarVistoria(
           endereco: a.enderecoCompleto,
@@ -293,7 +339,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
           tipoImovel: a.tipoImovel,
           origemRemota: a.origem?.paraTexto(),
           codigoRv: a.codigo,
-          garantia: a.garantia,
+          garantia: garantia,
           // Vistoria em equipe: o mesmo id nos celulares da equipe.
           id: existente == null && a.equipe != null ? a.equipe!.vistoriaId : null,
         );

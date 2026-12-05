@@ -134,6 +134,7 @@ extension _ItemIa on _AmbienteItemPageState {
         legendas.add(f.marcacao ?? '');
       }
       IaRemota.agendaAtual = widget.vistoria.agendaId ?? '';
+    IaRemota.garantiaAtual = widget.vistoria.garantia;
       final r = corrigir
           ? await IaRemota.corrigir(
               texto: antes,

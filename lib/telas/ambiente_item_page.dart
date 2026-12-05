@@ -506,6 +506,17 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     // Ditado pela metade não vai para a correção (ela roda quando o ditado termina e o item é salvo).
     if (item == null || _auto || _ouvindo) return;
     final texto = item.descricao.trim();
+    // Garantia (fiança, Loft, Credaluga…): avisa na hora, sem travar.
+    if (widget.vistoria.tipo == TipoVistoria.entrada) {
+      final p = palavraProibidaNaGarantia(texto, widget.vistoria.garantia);
+      if (p != null && mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+          content: Text('${item.nome}: garantia ${nomeDaGarantia(widget.vistoria.garantia)} pede tudo novo, e o texto diz "$p". '
+              'Se for dano real, mantenha e fotografe; se não, troque.'),
+          duration: const Duration(seconds: 6),
+        ));
+      }
+    }
     if (texto.length < 12 || _jaCorrigidos[item.id] == texto) return;
     // Sem a Nova (sem login ou não configurada): corretor do celular com as correções aprendidas.
     if (!IaRemota.configurada || !Sessao.logado) {
@@ -516,6 +527,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     _jaCorrigidos[item.id] = texto;
     // Depois da gravação do item (fila), para a correção ler o texto já salvo.
     IaRemota.agendaAtual = widget.vistoria.agendaId ?? '';
+    IaRemota.garantiaAtual = widget.vistoria.garantia;
     final comFotos = !_saida && _fotos.any((f) => !f.ehVideo);
     _filaGravacao.then((_) => comFotos
         ? conferirItemComFotos(widget.servicos, item,
@@ -1063,6 +1075,9 @@ Future<void> corrigirNoCelularEmSegundoPlano(Servicos servicos, Item item,
     final antes = item.descricao.trim();
     if (antes.length < 12) return;
     final corrigido = const Redator().corrigirSemInternet(antes).texto.trim();
+    // Garantia que pede tudo novo: o corretor nunca põe velho/usado/danificado onde não havia.
+    final g = IaRemota.garantiaAtual;
+    if (palavraProibidaNaGarantia(corrigido, g) != null && palavraProibidaNaGarantia(antes, g) == null) return;
     if (corrigido.isEmpty || corrigido == antes || negacoes(corrigido) < negacoes(antes) - _negacoesTiradasPelasRegras(antes)) return;
     final atual = (await servicos.banco.itens(item.ambienteId)).where((i) => i.id == item.id).firstOrNull;
     if (atual == null || atual.descricao.trim() != antes) return;

@@ -35,7 +35,7 @@ Future<List<Item>> itensParaDescrever(Servicos s, String vistoriaId, Iterable<It
 
 /// A Nova escreve um item pelas fotos. Devolve o texto gravado, ou nulo (sem foto, item mudou, erro).
 Future<String?> descreverItemPelaNova(Servicos s, Item item,
-    {required String ambiente, required String tipoVistoria, String agendaId = ''}) async {
+    {required String ambiente, required String tipoVistoria, String agendaId = '', String garantia = ''}) async {
   final banco = s.banco;
   final todas = (await banco.fotosDoItem(item.id)).where((f) => !f.ehVideo).toList();
   final visiveis = todas.where((f) => !f.repetidaEscondida).toList()
@@ -53,6 +53,7 @@ Future<String?> descreverItemPelaNova(Servicos s, Item item,
   final ficha = s.fichas.fichaPara(item.nome);
   var respostas = respostasDeJson(item.ficha);
   IaRemota.agendaAtual = agendaId;
+  IaRemota.garantiaAtual = garantia;
   final r = await IaRemota.descrever(
     tipoVistoria: tipoVistoria,
     ambiente: ambiente,
@@ -154,7 +155,7 @@ class _LoteDialogoState extends State<_LoteDialogo> {
         final (amb, item) = widget.alvos[proximo++];
         try {
           final t = await descreverItemPelaNova(widget.servicos, item,
-              ambiente: amb, tipoVistoria: widget.vistoria.tipo.name, agendaId: widget.vistoria.agendaId ?? '');
+              ambiente: amb, tipoVistoria: widget.vistoria.tipo.name, agendaId: widget.vistoria.agendaId ?? '', garantia: widget.vistoria.garantia);
           if (t != null) _escritos++;
         } on ErroIa catch (e) {
           _falhas.add('${item.nome}: $e');
