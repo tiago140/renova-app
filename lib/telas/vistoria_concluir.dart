@@ -613,7 +613,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
   Future<List<Pendencia>> _revisaoCopiloto() async {
     // Texto que a Nova escreveu em lote e ninguém conferiu ainda: lembra, sem travar.
     final naoConferidos = [
-      for (final a in _ambientes)
+      for (final a in _ambientesParaConferir)
         for (final i in _itens[a.id] ?? const <Item>[])
           if (i.temTexto && textoEscritoPelaNova(i.id) == i.descricao.trim())
             Pendencia(a, i, Falta.livre, '${a.titulo} › ${i.nome}: texto escrito pela Nova, ainda não conferido'),
@@ -623,7 +623,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
 
   Future<List<Pendencia>> _revisaoCopilotoNova() async {
     final alvos = [
-      for (final a in _ambientes)
+      for (final a in _ambientesParaConferir)
         for (final i in _itens[a.id] ?? const <Item>[])
           if ((_marcacoes[i.id] ?? const []).isNotEmpty && (_saida || i.temTexto)) (a, i),
     ];
@@ -831,7 +831,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
     }
     final banco = widget.servicos.banco;
     final todos = <(Ambiente, Item)>[
-      for (final a in _ambientes)
+      for (final a in _ambientesParaConferir)
         for (final i in _itens[a.id] ?? const <Item>[]) (a, i),
     ];
     _atualizar(() => _revisandoPadrao = true);
