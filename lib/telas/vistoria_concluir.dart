@@ -9,6 +9,18 @@ extension _VistoriaConcluir on _VistoriaPageState {
       // Equipe: medidores são do líder; os outros membros não dependem deles.
       (_equipe?.souAjudante ?? false) || _faltasMedidores.isEmpty;
 
+  /// Ambientes que ESTE celular confere ao concluir. Equipe: os ambientes de outro membro ficam fora (ele confere e
+  /// entrega a parte dele; as fotos dele não estão neste celular). Tiago, 05/12/2026: o líder era travado por "faltam
+  /// fotos" nos ambientes do colega.
+  List<Ambiente> get _ambientesParaConferir {
+    final e = _equipe;
+    if (e == null) return _ambientes;
+    return [
+      for (final a in _ambientes)
+        if (() { final d = e.donoDe(a.id); return d == null || d == e.meuEmail; }()) a,
+    ];
+  }
+
   List<FaltaMedidor> get _faltasMedidores => faltasDosMedidores(_medidores, (id) => _marcacoes[id]?.length ?? 0);
 
   /// Etapa obrigatória ao abrir (regra de 27/10): enquanto faltarem os medidores,
@@ -301,7 +313,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
     if (v.tipoImovel.trim().isEmpty) return _avisarFaltaTipoImovel();
     final divergencias = <String>[
       if (v.tipo == TipoVistoria.entrada)
-        for (final f in faltasDeFotosEntrada(_ambientes, _itens, _marcacoes)) '${f.ambiente.titulo} › ${f.descricao}',
+        for (final f in faltasDeFotosEntrada(_ambientesParaConferir, _itens, _marcacoes)) '${f.ambiente.titulo} › ${f.descricao}',
     ];
     if (divergencias.isNotEmpty && !await _confirmarDivergencias(divergencias)) return;
     if (!mounted) return;
@@ -316,7 +328,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
     }
     // Revistoria: item aprovado sem foto (o reparo feito precisa aparecer no laudo). Só aviso.
     if (v.tipo == TipoVistoria.revistoria) {
-      final semFoto = aprovadosSemFoto(_ambientes, _itens, _marcacoes);
+      final semFoto = aprovadosSemFoto(_ambientesParaConferir, _itens, _marcacoes);
       if (semFoto.isNotEmpty) {
         final escolha = await _avisarAprovadosSemFoto(semFoto);
         if (!mounted) return;
@@ -326,8 +338,8 @@ extension _VistoriaConcluir on _VistoriaPageState {
     }
     final lista = [
       ...(_saida
-          ? pendenciasSaida(_ambientes, _itens, _marcacoes)
-          : pendencias(_ambientes, _itens, _marcacoes, fichas: widget.servicos.fichas, garantia: _vistoria?.garantia ?? '')),
+          ? pendenciasSaida(_ambientesParaConferir, _itens, _marcacoes)
+          : pendencias(_ambientesParaConferir, _itens, _marcacoes, fichas: widget.servicos.fichas, garantia: _vistoria?.garantia ?? '')),
     ];
     // Revisão geral do copiloto antes de concluir (opcional, precisa de internet).
     // Já passou pela Revisão padrão: não pergunta de novo.
@@ -793,7 +805,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
             ambientes: _ambientes,
             itens: _itens,
             marcacoes: _marcacoes,
-            pendencias: _saida ? pendenciasSaida(_ambientes, _itens, _marcacoes) : pendencias(_ambientes, _itens, _marcacoes),
+            pendencias: _saida ? pendenciasSaida(_ambientesParaConferir, _itens, _marcacoes) : pendencias(_ambientesParaConferir, _itens, _marcacoes),
             saida: _saida,
           ),
         ),

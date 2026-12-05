@@ -692,7 +692,7 @@ extension _VistoriaGeral on _VistoriaPageState {
   /// Fim da aba Geral: resumo do que falta e "deslize para concluir".
   Widget _finalizar(Vistoria v) {
     final concluida = v.status != StatusVistoria.emAndamento;
-    final lista = _saida ? pendenciasSaida(_ambientes, _itens, _marcacoes) : pendencias(_ambientes, _itens, _marcacoes);
+    final lista = _saida ? pendenciasSaida(_ambientesParaConferir, _itens, _marcacoes) : pendencias(_ambientesParaConferir, _itens, _marcacoes);
     return Cartao(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [

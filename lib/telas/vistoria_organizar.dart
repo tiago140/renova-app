@@ -81,8 +81,8 @@ extension _VistoriaOrganizar on _VistoriaPageState {
           () => _irAoMedidor(f.tipo)));
     }
     final itens = _saida
-        ? pendenciasSaida(_ambientes, _itens, _marcacoes)
-        : pendencias(_ambientes, _itens, _marcacoes, fichas: widget.servicos.fichas);
+        ? pendenciasSaida(_ambientesParaConferir, _itens, _marcacoes)
+        : pendencias(_ambientesParaConferir, _itens, _marcacoes, fichas: widget.servicos.fichas);
     for (final a in _ambientes) {
       for (final p in itens.where((p) => p.ambiente.id == a.id)) {
         final i = p.item;
