@@ -292,7 +292,7 @@ void main() {
       expect(it.estado, EstadoFila.aguardando);
       expect(it.proximoEm, t0.add(const Duration(seconds: 10)));
       await fila.falhar('foto:f1', t0, 'Sem internet');
-      expect((await fila.item('foto:f1'))!.proximoEm, t0.add(const Duration(minutes: 1)));
+      expect((await fila.item('foto:f1'))!.proximoEm, t0.add(const Duration(seconds: 30)));
 
       await fila.falhar('miniatura:f1', t0, 'Recusado', permanente: true);
       it = (await fila.item('miniatura:f1'))!;
