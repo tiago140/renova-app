@@ -15,6 +15,8 @@ import 'package:renova_vistoria/dominio/fechamento.dart';
 import 'package:renova_vistoria/dominio/fichas.dart';
 import 'package:renova_vistoria/dominio/marcas.dart';
 import 'package:renova_vistoria/dominio/modelos.dart';
+import 'package:renova_vistoria/dominio/modelos_painel.dart';
+import 'package:renova_vistoria/dominio/revisao.dart';
 import 'package:renova_vistoria/dominio/nome_digitado.dart';
 import 'package:renova_vistoria/dominio/organizacao.dart';
 import 'package:renova_vistoria/dominio/redator.dart';
@@ -24,6 +26,7 @@ import 'package:renova_vistoria/dominio/reparos.dart';
 external set _rvDominio(JSFunction f);
 
 Fichas? _fichas;
+ModelosPainel? _modelos;
 const _redator = Redator();
 
 void main() {
@@ -99,7 +102,34 @@ Object? _chamar(String op, Map<String, Object?> a) {
     case 'init':
       _fichas = Fichas.deJson(_s(a['fichas']));
       if (_s(a['marcas']).isNotEmpty) Marcas.instancia = Marcas.deJson(_s(a['marcas']));
-      return {'versao': _fichas!.versao, 'fichas': _fichas!.fichas.length};
+      if (_s(a['modelos']).isNotEmpty) _modelos = ModelosPainel.deJson(_s(a['modelos']));
+      return {'versao': _fichas!.versao, 'fichas': _fichas!.fichas.length, 'modelos': _modelos != null};
+
+    case 'ambiente':
+      final m = _modelos!;
+      final nome = _s(a['nome']);
+      final principal = a['principal'] == null ? null : _s(a['principal']);
+      return {
+        'tipo': m.tipoParecido(nome),
+        'itens': [for (final i in m.itensIniciais(nome, ModeloAmbiente.painel)) {'nome': i.nome, 'cantos': i.cantos}],
+        'subitens': m.subitensPara(nome, principal: principal),
+        'checklist': m.checklistPara(nome, principal),
+      };
+
+    case 'igual':
+      return Componente.deJson((a['a'] as Map).cast<String, Object?>()).igualA(Componente.deJson((a['b'] as Map).cast<String, Object?>()));
+
+    case 'situacoes':
+      return [for (final x in lerSituacoes(a['dados'])) x.paraJson()];
+
+    case 'refazer':
+      final pedidos = lerPedidosRefazer(a['dados'], vistoriaId: _s(a['vistoria']));
+      final e = _estrutura(a);
+      return {
+        'pedidos': [for (final p in pedidos) {...p.paraJson(), 'estado': p.estado.name}],
+        'liberados': itensLiberados(pedidos, e.itens),
+        'emAberto': pedidosEmAberto(pedidos),
+      };
 
     case 'trocas':
       TrocasAprendidas.usar([
@@ -135,6 +165,8 @@ Object? _chamar(String op, Map<String, Object?> a) {
         'problemas': problemasComuns(nome),
         'iluminacao': ehIluminacao(nome),
         'estruturaFixa': ehEstruturaFixa(nome),
+        'lampadas': tiposLampada,
+        'semLampada': semLampada,
       };
 
     case 'componentes':
@@ -337,7 +369,8 @@ Map<String, Object?> _ficha(Map<String, Object?> a) {
     base = fr.isEmpty ? '' : _redator.corrigir(fr).texto;
   }
   final comps = componentesDe(r);
-  var sug = sugestoesComponentes(f, f, nomeItem: nome);
+  var sug = _modelos == null || ambiente.isEmpty ? const <String>[] : _modelos!.checklistPara(ambiente, _b(a['subitem']) ? null : nome);
+  if (sug.isEmpty) sug = sugestoesComponentes(f, f, nomeItem: nome);
   if (sug.isEmpty) sug = sugestoesComponentes(f, fs.generica, nomeItem: nome);
   final fichaJson = respostasParaJson(r);
   return {
