@@ -164,7 +164,26 @@ export async function notificar(titulo: string, corpo: string) {
   } catch { /* sem suporte */ }
 }
 export const notificacoes = () => (typeof Notification === 'undefined' ? 'sem' : Notification.permission);
-export async function pedirNotificacoes() { try { return await Notification.requestPermission(); } catch { return 'sem'; } }
+const VAPID = 'BEsfKz5EW0PvTemosx0ahiDTdmE3m6Zxf50dCxO_AX4KwjmJwgoJT4hYnKE4IEzHa5eA3Zp-0tyraR1xd7Ejm-M';
+const b64 = (b: ArrayBuffer | null) => (b ? btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : '');
+/** Inscreve este aparelho para receber notificação mesmo com o app fechado. Devolve '' se deu certo, ou o motivo. */
+export async function inscreverPush(): Promise<string> {
+  try {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return 'sem permissão';
+    const reg = await navigator.serviceWorker?.ready; if (!reg?.pushManager) return 'este iPhone não oferece notificações para o app (precisa do iOS 16.4 ou mais novo, aberto pelo ícone)';
+    const chave = Uint8Array.from(atob(VAPID.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave });
+    const g = await sb.rpc('rv_push_inscrever', { p_endpoint: sub.endpoint, p_p256dh: b64(sub.getKey('p256dh')), p_auth: b64(sub.getKey('auth')), p_aparelho: aparelho() });
+    if (g.error) return g.error.message;
+    localStorage.setItem('campo-push', '1'); return '';
+  } catch (e) { return (e as Error).message; }
+}
+export async function sairPush() {
+  try { const reg = await navigator.serviceWorker?.getRegistration('/iphone/'); const sub = await reg?.pushManager?.getSubscription(); if (sub) { await sb.rpc('rv_push_sair', { p_endpoint: sub.endpoint }); await sub.unsubscribe(); } } catch { /* */ }
+  localStorage.removeItem('campo-push');
+}
+export async function pedirNotificacoes() { try { const p = await Notification.requestPermission(); if (p === 'granted') return (await inscreverPush()) || 'granted'; return p; } catch { return 'sem'; } }
 /** Compara a agenda com o que este aparelho já conhecia: devolve os agendamentos novos (na 1ª vez, nada). */
 export async function novasNaAgenda(itens: { id: string; minha: boolean; tipo: string; endereco: string; dia: string; inicio: string }[]) {
   const k = `agenda_conhecida_${((await emailAtual()) ?? '').toLowerCase()}`;

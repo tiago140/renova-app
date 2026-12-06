@@ -14,6 +14,7 @@ import { Visualizador } from './Fotos';
 import { conferir as conferirFotos, nomeCitado, proximaMarcacao } from './dominio/conferencia';
 import { AssinaturaDesenho, CartaoAjuste, FolhaFrustrada, MenuAmbiente, TelaReparos, estruturaDe } from './Extras';
 import { descreverLote, lerFoto } from './nova';
+import { inscreverPush, sairPush } from './extras';
 import { avisosRenova, notificacoes, novasNaAgenda, pedirNotificacoes, tirarSeloNovo, type AvisoRenova } from './extras';
 import { alertaFornecimento, pararRastreio, rastrear, rastreioLigado } from './extras';
 import { baixarTrocas, buscarRefazer, enviarAssinaturas, enviarFrustradas, frustradasPendentes, historicoImovel, limparAparelho, recusarAgenda, registrarAssinatura, situacoes, tenhoAssinatura, type Situacao } from './extras';
@@ -27,7 +28,7 @@ export default function App() {
   const [email, setEmail] = useState<string | null | undefined>(undefined);
   const [tela, setTela] = useState<Tela>({ t: 'inicio' });
   useEffect(() => { emailAtual().then(setEmail); pedirArmazenamentoPersistente(); aplicarAparencia(); }, []);
-  useEffect(() => { if (!email) return; aquecerDominio(); baixarTrocas(); enviarAssinaturas(); enviarFrustradas(); limparAparelho().catch(() => {}); rastrear(); return () => pararRastreio(); }, [email]);
+  useEffect(() => { if (!email) return; aquecerDominio(); baixarTrocas(); enviarAssinaturas(); enviarFrustradas(); limparAparelho().catch(() => {}); rastrear(); if (notificacoes() === 'granted') inscreverPush(); return () => pararRastreio(); }, [email]);
   useEffect(() => {
     if (!email) return;
     const ir = () => { if (document.visibilityState === 'visible') enviarTudo().then(() => { enviarAssinaturas(); enviarFrustradas(); }); };
@@ -100,7 +101,7 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
   const [, forcar] = useState(0);
   const [assinar, setAssinar] = useState(false);
   const [espaco, setEspaco] = useState<{ usado: number; total: number } | null>(null);
-  const [msgLimpeza, setMsgLimpeza] = useState('');
+  const [msgLimpeza, setMsgLimpeza] = useState(''); const [msgPush, setMsgPush] = useState('');
   const envio = useEnvio();
   useEffect(() => { if (perfil) espacoLivre().then(setEspaco); }, [perfil]);
   const [versaoNova, setVersaoNova] = useState(() => !!(window as unknown as { campoVersaoNova?: boolean }).campoVersaoNova);
@@ -187,15 +188,15 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
             <button className="linha-menu" onClick={async () => { setMsgLimpeza('Conferindo com o escritório…'); const x = await limparAparelho(true).catch(() => null); setMsgLimpeza(x ? (x.vistorias ? `Liberado: ${x.vistorias} vistoria(s) e ${x.fotos} foto(s) já liberadas no painel.` : 'Nada para limpar: só sai do aparelho o que o painel já liberou e confirmou.') : 'Sem internet agora.'); carregar(); }}><Icone n="celular" />Liberar espaço</button>
             {msgLimpeza && <p className="pq">{msgLimpeza}</p>}
             <h4 className="rot">NOTIFICAÇÕES</h4>
-            {notificacoes() === 'granted' ? <p className="pq">Ativas neste iPhone. Nova vistoria e avisos do escritório chegam enquanto o app estiver aberto ou em segundo plano recente.</p>
+            {notificacoes() === 'granted' ? <p className="pq">{localStorage.getItem('campo-push') ? 'Ativas neste iPhone: nova vistoria, recado do escritório, pedido de ajuste e pedido de envio chegam mesmo com o app fechado.' : `Permitidas, mas este aparelho ainda não foi inscrito${msgPush ? ` (${msgPush})` : ''}.`}{!localStorage.getItem('campo-push') && <button className="lnk" onClick={async () => { setMsgPush(await inscreverPush()); forcar((x) => x + 1); }}> Tentar de novo</button>}</p>
               : notificacoes() === 'sem' ? <p className="pq">Este iPhone só libera notificações com o app instalado pela Tela de Início (iOS 16.4 ou mais novo).</p>
-              : <button className="linha-menu" onClick={async () => { await pedirNotificacoes(); forcar((x) => x + 1); }}><Icone n="info" />{notificacoes() === 'denied' ? 'Notificações bloqueadas: libere em Ajustes › Notificações › Renova App' : 'Ativar notificações'}</button>}
+              : <button className="linha-menu" onClick={async () => { const r = await pedirNotificacoes(); if (r !== 'granted' && r !== 'denied' && r !== 'default') setMsgPush(r); forcar((x) => x + 1); }}><Icone n="info" />{notificacoes() === 'denied' ? 'Notificações bloqueadas: libere em Ajustes › Notificações › Renova App' : 'Ativar notificações'}</button>}
             <h4 className="rot">LOCALIZAÇÃO DO EXPEDIENTE</h4>
             <p className="pq">Durante a vistoria, o app registra por onde você passou (só com o app aberto). Fora da vistoria nada é registrado.</p>
             <div className="chips"><button className={`chip ${rastreioLigado() ? 'sel' : ''}`} onClick={() => { localStorage.setItem('campo-rastreio', '1'); rastrear(); forcar((x) => x + 1); }}>Ativa</button><button className={`chip ${!rastreioLigado() ? 'sel ruim' : ''}`} onClick={() => { localStorage.setItem('campo-rastreio', '0'); pararRastreio(); forcar((x) => x + 1); }}>Desligada</button></div>
             <h4 className="rot">CONTA</h4>
             <button className="linha-menu" onClick={() => setAssinar(true)}><Icone n="lapis" />Refazer minha assinatura</button>
-            <button className="linha-menu" onClick={sairApp}><Icone n="entrar" />Sair</button>
+            <button className="linha-menu" onClick={async () => { await sairPush(); sairApp(); }}><Icone n="entrar" />Sair</button>
             <p className="pq apagado">Renova Campo para iPhone · mesmas regras do app Android. O envio e a localização funcionam com o app aberto.</p>
             {assinar && <AssinaturaDesenho aoFechar={() => setAssinar(false)} aoSalvar={() => setAssinar(false)} />}
           </div>
