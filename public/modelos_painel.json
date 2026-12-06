@@ -1,0 +1,5036 @@
+{
+  "versao": 4,
+  "origem": "Modelo padrão montado dos 9 laudos da Renova + apostila (Módulos 1 e 2) + listas definidas pelo Tiago. O painel master substitui por este mesmo formato.",
+  "itens_padrao": [
+    {
+      "nome": "Teto",
+      "cantos": true
+    },
+    {
+      "nome": "Paredes",
+      "cantos": true
+    },
+    {
+      "nome": "Porta"
+    },
+    {
+      "nome": "Janela"
+    },
+    {
+      "nome": "Piso",
+      "cantos": true
+    }
+  ],
+  "subitens_opcionais_padrao": [
+    "Armário",
+    "Estante",
+    "Sapateira",
+    "Sofá",
+    "Cama",
+    "Mesa de jantar",
+    "Cadeira",
+    "Poltrona",
+    "Rack",
+    "Geladeira",
+    "Fogão",
+    "Micro-ondas",
+    "Máquina de lavar",
+    "TV",
+    "Ventilador",
+    "Ar-condicionado",
+    "Persiana",
+    "Cortinas",
+    "Painel de TV",
+    "Banqueta",
+    "Guarda-roupa",
+    "Utensílios domésticos",
+    "Extintor",
+    "Enxoval"
+  ],
+  "ambientes": {
+    "Academia": {
+      "subitens": [
+        "Banco",
+        "Espelho",
+        "Ar-condicionado",
+        "Espelheira"
+      ],
+      "subitens_opcionais": [
+        "Painel de TV",
+        "Bebedouro",
+        "Persiana",
+        "Estação de musculação",
+        "Banco de exercícios",
+        "Ventilador",
+        "Ventilador de teto"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone",
+          "espelho",
+          "barra de apoio"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Aspectos gerais": {
+      "itens": [
+        {
+          "nome": "Fotos gerais"
+        },
+        {
+          "nome": "Tetos"
+        },
+        {
+          "nome": "Paredes"
+        },
+        {
+          "nome": "Porta"
+        },
+        {
+          "nome": "Janela"
+        },
+        {
+          "nome": "Piso"
+        }
+      ],
+      "subitens_opcionais": [
+        "Faxina geral"
+      ],
+      "subitens": []
+    },
+    "Banheiro": {
+      "subitens": [
+        "Vaso sanitário",
+        "Pia e gabinete",
+        "Box",
+        "Chuveiro"
+      ],
+      "subitens_opcionais": [
+        "Espelheira",
+        "Espelho",
+        "Banheira",
+        "Aquecedor",
+        "Armário",
+        "Bidê",
+        "Hidromassagem/ofurô",
+        "Nicho",
+        "Barra de apoio",
+        "Exaustor",
+        "Enxoval",
+        "Nichos",
+        "Toalheiro térmico",
+        "Piso aquecido"
+      ],
+      "subitens_por_item": {
+        "piso": [
+          "Vaso sanitário",
+          "Bidê",
+          "Banheira",
+          "Hidromassagem/ofurô",
+          "Box"
+        ],
+        "parede": [
+          "Pia e gabinete",
+          "Box",
+          "Chuveiro",
+          "Espelheira",
+          "Espelho",
+          "Nicho",
+          "Aquecedor",
+          "Barra de apoio",
+          "Exaustor"
+        ],
+        "teto": [
+          "Exaustor",
+          "Lustre",
+          "Pendente",
+          "Luminária",
+          "Arandela",
+          "Fita de LED",
+          "Trilho de spots"
+        ]
+      },
+      "checklist_por_item": {
+        "piso": [
+          "ralo comum",
+          "ralo linear",
+          "ralo oculto",
+          "soleira",
+          "rodapé",
+          "degrau do box",
+          "base do box"
+        ],
+        "parede": [
+          "válvula de descarga (Hydra)",
+          "registro",
+          "ducha higiênica",
+          "porta-papel",
+          "porta-toalha",
+          "saboneteira",
+          "porta-shampoo",
+          "cabide",
+          "espelho",
+          "tomada",
+          "interruptor",
+          "nicho",
+          "revestimento da área de banho"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "exaustor",
+          "alçapão"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "tranqueta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "veneziana",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "peitoril"
+        ]
+      }
+    },
+    "Banheiro PCD": {
+      "subitens": [
+        "Vaso sanitário",
+        "Pia e gabinete",
+        "Barra de apoio"
+      ],
+      "subitens_opcionais": [
+        "Chuveiro",
+        "Espelheira",
+        "Espelho",
+        "Bidê",
+        "Banheira",
+        "Hidromassagem/ofurô",
+        "Box",
+        "Nicho",
+        "Aquecedor",
+        "Exaustor",
+        "Armário",
+        "Nichos"
+      ],
+      "subitens_por_item": {
+        "piso": [
+          "Vaso sanitário",
+          "Bidê",
+          "Banheira",
+          "Hidromassagem/ofurô",
+          "Box"
+        ],
+        "parede": [
+          "Pia e gabinete",
+          "Box",
+          "Chuveiro",
+          "Espelheira",
+          "Espelho",
+          "Nicho",
+          "Aquecedor",
+          "Barra de apoio",
+          "Exaustor"
+        ],
+        "teto": [
+          "Exaustor",
+          "Lustre",
+          "Pendente",
+          "Luminária",
+          "Arandela",
+          "Fita de LED",
+          "Trilho de spots"
+        ]
+      },
+      "checklist_por_item": {
+        "piso": [
+          "ralo comum",
+          "ralo linear",
+          "ralo oculto",
+          "soleira",
+          "rodapé",
+          "degrau do box",
+          "base do box"
+        ],
+        "parede": [
+          "válvula de descarga (Hydra)",
+          "registro",
+          "ducha higiênica",
+          "porta-papel",
+          "porta-toalha",
+          "saboneteira",
+          "porta-shampoo",
+          "cabide",
+          "espelho",
+          "tomada",
+          "interruptor",
+          "nicho",
+          "revestimento da área de banho"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "exaustor",
+          "alçapão"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "tranqueta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "veneziana",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "peitoril"
+        ]
+      }
+    },
+    "Banheiro de serviço": {
+      "subitens": [
+        "Vaso sanitário",
+        "Pia e gabinete",
+        "Chuveiro"
+      ],
+      "subitens_opcionais": [
+        "Box",
+        "Espelheira",
+        "Espelho",
+        "Bidê",
+        "Banheira",
+        "Hidromassagem/ofurô",
+        "Nicho",
+        "Aquecedor",
+        "Barra de apoio",
+        "Exaustor",
+        "Armário",
+        "Nichos"
+      ],
+      "subitens_por_item": {
+        "piso": [
+          "Vaso sanitário",
+          "Bidê",
+          "Banheira",
+          "Hidromassagem/ofurô",
+          "Box"
+        ],
+        "parede": [
+          "Pia e gabinete",
+          "Box",
+          "Chuveiro",
+          "Espelheira",
+          "Espelho",
+          "Nicho",
+          "Aquecedor",
+          "Barra de apoio",
+          "Exaustor"
+        ],
+        "teto": [
+          "Exaustor",
+          "Lustre",
+          "Pendente",
+          "Luminária",
+          "Arandela",
+          "Fita de LED",
+          "Trilho de spots"
+        ]
+      },
+      "checklist_por_item": {
+        "piso": [
+          "ralo comum",
+          "ralo linear",
+          "ralo oculto",
+          "soleira",
+          "rodapé",
+          "degrau do box",
+          "base do box"
+        ],
+        "parede": [
+          "válvula de descarga (Hydra)",
+          "registro",
+          "ducha higiênica",
+          "porta-papel",
+          "porta-toalha",
+          "saboneteira",
+          "porta-shampoo",
+          "cabide",
+          "espelho",
+          "tomada",
+          "interruptor",
+          "nicho",
+          "revestimento da área de banho"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "exaustor",
+          "alçapão"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "tranqueta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "veneziana",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "peitoril"
+        ]
+      }
+    },
+    "Banheiro suíte": {
+      "subitens": [
+        "Vaso sanitário",
+        "Pia e gabinete",
+        "Box",
+        "Chuveiro"
+      ],
+      "subitens_opcionais": [
+        "Espelheira",
+        "Espelho",
+        "Banheira",
+        "Aquecedor",
+        "Armário",
+        "Bidê",
+        "Hidromassagem/ofurô",
+        "Nicho",
+        "Barra de apoio",
+        "Exaustor",
+        "Enxoval",
+        "Nichos",
+        "Toalheiro térmico",
+        "Piso aquecido"
+      ],
+      "subitens_por_item": {
+        "piso": [
+          "Vaso sanitário",
+          "Bidê",
+          "Banheira",
+          "Hidromassagem/ofurô",
+          "Box"
+        ],
+        "parede": [
+          "Pia e gabinete",
+          "Box",
+          "Chuveiro",
+          "Espelheira",
+          "Espelho",
+          "Nicho",
+          "Aquecedor",
+          "Barra de apoio",
+          "Exaustor"
+        ],
+        "teto": [
+          "Exaustor",
+          "Lustre",
+          "Pendente",
+          "Luminária",
+          "Arandela",
+          "Fita de LED",
+          "Trilho de spots"
+        ]
+      },
+      "checklist_por_item": {
+        "piso": [
+          "ralo comum",
+          "ralo linear",
+          "ralo oculto",
+          "soleira",
+          "rodapé",
+          "degrau do box",
+          "base do box"
+        ],
+        "parede": [
+          "válvula de descarga (Hydra)",
+          "registro",
+          "ducha higiênica",
+          "porta-papel",
+          "porta-toalha",
+          "saboneteira",
+          "porta-shampoo",
+          "cabide",
+          "espelho",
+          "tomada",
+          "interruptor",
+          "nicho",
+          "revestimento da área de banho"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "exaustor",
+          "alçapão"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "tranqueta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "veneziana",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "peitoril"
+        ]
+      }
+    },
+    "Chaves": {
+      "itens": [
+        {
+          "nome": "Quantidade"
+        }
+      ],
+      "subitens_opcionais": [
+        "Controles"
+      ],
+      "subitens": []
+    },
+    "Closet": {
+      "itens": [
+        {
+          "nome": "Teto",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Armário",
+        "Estante",
+        "Sapateira"
+      ],
+      "subitens_opcionais": [
+        "Gaveteiro",
+        "Arara de roupas",
+        "Puff",
+        "Espelho",
+        "Tapete",
+        "Espelheira",
+        "Persiana",
+        "Cortinas",
+        "Enxoval",
+        "Maleiro",
+        "Ilha de closet",
+        "Cabideiro",
+        "Ar-condicionado",
+        "Ventilador de teto"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone",
+          "espelho",
+          "iluminação interna"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Copa": {
+      "subitens": [
+        "Pia e gabinete",
+        "Geladeira",
+        "Armário"
+      ],
+      "subitens_opcionais": [
+        "Bebedouro",
+        "Micro-ondas",
+        "Cafeteira",
+        "Armário aéreo",
+        "Armário inferior",
+        "Paneleiro",
+        "Torre quente",
+        "Balcão",
+        "Mesa de jantar",
+        "Cadeira",
+        "Banqueta",
+        "Utensílios domésticos",
+        "Fogão",
+        "Cooktop",
+        "Forno de embutir",
+        "Coifa",
+        "Depurador",
+        "Lava-louças",
+        "Freezer",
+        "Frigobar",
+        "Adega",
+        "Purificador de água",
+        "Air fryer",
+        "Liquidificador",
+        "Ar-condicionado",
+        "Persiana",
+        "Bancada",
+        "Filtro de água",
+        "Exaustor",
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots",
+        "Enxoval",
+        "Ilha",
+        "Nichos",
+        "Cristaleira",
+        "Bar",
+        "Ventilador de teto"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Pia e gabinete",
+          "Armário aéreo",
+          "Armário inferior",
+          "Paneleiro",
+          "Torre quente",
+          "Balcão",
+          "Coifa",
+          "Cooktop",
+          "Forno de embutir",
+          "Micro-ondas",
+          "Bancada",
+          "Filtro de água",
+          "Exaustor"
+        ],
+        "piso": [
+          "Fogão",
+          "Geladeira",
+          "Lava-louças",
+          "Freezer",
+          "Máquina de lavar",
+          "Mesa de jantar",
+          "Cadeira",
+          "Banqueta"
+        ],
+        "teto": [
+          "Lustre",
+          "Pendente",
+          "Luminária",
+          "Arandela",
+          "Fita de LED",
+          "Trilho de spots",
+          "Exaustor"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "ponto de gás",
+          "registro de gás",
+          "torneira de parede",
+          "tomada",
+          "tomada de 20 A",
+          "interruptor",
+          "ponto de água do filtro",
+          "revestimento sobre a pia",
+          "prateleira",
+          "suporte de micro-ondas"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Corredor": {
+      "subitens_opcionais": [
+        "Armário",
+        "Estante",
+        "Sapateira",
+        "Aparador",
+        "Banco",
+        "Espelho",
+        "Tapete",
+        "Puff",
+        "Espelheira",
+        "Painel ripado"
+      ],
+      "subitens": [],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Corredor externo": {
+      "itens": [
+        {
+          "nome": "Paredes externas",
+          "cantos": true
+        },
+        {
+          "nome": "Muro",
+          "cantos": true
+        },
+        {
+          "nome": "Portão"
+        },
+        {
+          "nome": "Piso externo",
+          "cantos": true
+        }
+      ],
+      "subitens_opcionais": [
+        "Gradil",
+        "Caixa de inspeção",
+        "Toldo",
+        "Refletor",
+        "Arandela",
+        "Poste de luz",
+        "Balizador",
+        "Espeto de jardim"
+      ],
+      "subitens": [],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo"
+        ],
+        "teto": [
+          "luminária",
+          "refletor",
+          "calha",
+          "rufo"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "degrau",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Cozinha": {
+      "subitens": [
+        "Pia e gabinete",
+        "Fogão",
+        "Geladeira",
+        "Armário aéreo",
+        "Armário inferior",
+        "Paneleiro",
+        "Torre quente",
+        "Balcão",
+        "Utensílios domésticos",
+        "Armário"
+      ],
+      "subitens_opcionais": [
+        "Cooktop",
+        "Forno de embutir",
+        "Coifa",
+        "Micro-ondas",
+        "Lava-louças",
+        "Máquina de lavar",
+        "Freezer",
+        "Depurador",
+        "Frigobar",
+        "Adega",
+        "Purificador de água",
+        "Air fryer",
+        "Cafeteira",
+        "Liquidificador",
+        "Mesa de jantar",
+        "Cadeira",
+        "Banqueta",
+        "Aparador",
+        "Tanque",
+        "Persiana",
+        "Cortinas",
+        "Ar-condicionado",
+        "Bancada",
+        "Filtro de água",
+        "Exaustor",
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots",
+        "Enxoval",
+        "Ilha",
+        "Nichos",
+        "Cristaleira",
+        "Bar",
+        "Ventilador de teto"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Pia e gabinete",
+          "Armário aéreo",
+          "Armário inferior",
+          "Paneleiro",
+          "Torre quente",
+          "Balcão",
+          "Coifa",
+          "Cooktop",
+          "Forno de embutir",
+          "Micro-ondas",
+          "Bancada",
+          "Filtro de água",
+          "Exaustor"
+        ],
+        "piso": [
+          "Fogão",
+          "Geladeira",
+          "Lava-louças",
+          "Freezer",
+          "Máquina de lavar",
+          "Mesa de jantar",
+          "Cadeira",
+          "Banqueta"
+        ],
+        "teto": [
+          "Lustre",
+          "Pendente",
+          "Luminária",
+          "Arandela",
+          "Fita de LED",
+          "Trilho de spots",
+          "Exaustor"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "ponto de gás",
+          "registro de gás",
+          "torneira de parede",
+          "tomada",
+          "tomada de 20 A",
+          "interruptor",
+          "ponto de água do filtro",
+          "revestimento sobre a pia",
+          "prateleira",
+          "suporte de micro-ondas"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Cozinha e lavanderia": {
+      "subitens": [
+        "Pia e gabinete",
+        "Fogão",
+        "Geladeira",
+        "Armário aéreo",
+        "Armário inferior",
+        "Paneleiro",
+        "Torre quente",
+        "Balcão",
+        "Utensílios domésticos",
+        "Tanque",
+        "Armário"
+      ],
+      "subitens_opcionais": [
+        "Cooktop",
+        "Forno de embutir",
+        "Coifa",
+        "Micro-ondas",
+        "Lava-louças",
+        "Freezer",
+        "Depurador",
+        "Frigobar",
+        "Adega",
+        "Purificador de água",
+        "Air fryer",
+        "Cafeteira",
+        "Liquidificador",
+        "Máquina de lavar",
+        "Secadora",
+        "Lava e seca",
+        "Ferro de passar",
+        "Mesa de jantar",
+        "Cadeira",
+        "Banqueta",
+        "Aparador",
+        "Persiana",
+        "Cortinas",
+        "Ar-condicionado",
+        "Aquecedor",
+        "Varal",
+        "Bancada",
+        "Filtro de água",
+        "Exaustor",
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots",
+        "Ilha",
+        "Nichos",
+        "Cristaleira",
+        "Bar",
+        "Ventilador de teto"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Pia e gabinete",
+          "Armário aéreo",
+          "Armário inferior",
+          "Paneleiro",
+          "Torre quente",
+          "Balcão",
+          "Coifa",
+          "Cooktop",
+          "Forno de embutir",
+          "Micro-ondas",
+          "Bancada",
+          "Filtro de água",
+          "Exaustor"
+        ],
+        "piso": [
+          "Fogão",
+          "Geladeira",
+          "Lava-louças",
+          "Freezer",
+          "Máquina de lavar",
+          "Mesa de jantar",
+          "Cadeira",
+          "Banqueta"
+        ],
+        "teto": [
+          "Lustre",
+          "Pendente",
+          "Luminária",
+          "Arandela",
+          "Fita de LED",
+          "Trilho de spots",
+          "Exaustor"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "ponto de gás",
+          "registro de gás",
+          "torneira de parede",
+          "tomada",
+          "tomada de 20 A",
+          "interruptor",
+          "ponto de água do filtro",
+          "revestimento sobre a pia",
+          "prateleira",
+          "suporte de micro-ondas"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Depósito": {
+      "subitens": [
+        "Estante"
+      ],
+      "subitens_opcionais": [
+        "Extintor",
+        "Quadro de energia",
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots",
+        "Ar-condicionado"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "quadro de disjuntores",
+          "extintor",
+          "placa de sinalização",
+          "arandela"
+        ],
+        "teto": [
+          "luminária",
+          "luminária tubular",
+          "refletor",
+          "sprinkler",
+          "detector de fumaça"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "soleira",
+          "faixa de sinalização"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Despensa": {
+      "subitens": [
+        "Armário",
+        "Estante",
+        "Sapateira"
+      ],
+      "subitens_opcionais": [
+        "Freezer",
+        "Geladeira"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "quadro de disjuntores",
+          "extintor",
+          "placa de sinalização",
+          "arandela"
+        ],
+        "teto": [
+          "luminária",
+          "luminária tubular",
+          "refletor",
+          "sprinkler",
+          "detector de fumaça"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "soleira",
+          "faixa de sinalização"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Doca": {
+      "subitens": [],
+      "subitens_opcionais": [
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots",
+        "Extintor",
+        "Motor do portão"
+      ],
+      "itens": [
+        {
+          "nome": "Cobertura"
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Porta de enrolar"
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "quadro de disjuntores",
+          "extintor",
+          "placa de sinalização",
+          "arandela"
+        ],
+        "teto": [
+          "luminária",
+          "luminária tubular",
+          "refletor",
+          "sprinkler",
+          "detector de fumaça"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "soleira",
+          "faixa de sinalização"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Dormitório": {
+      "subitens": [
+        "Guarda-roupa",
+        "Cama",
+        "Colchão",
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas"
+      ],
+      "subitens_opcionais": [
+        "Criado-mudo",
+        "Cômoda",
+        "Penteadeira",
+        "Escrivaninha",
+        "Cadeira",
+        "Poltrona",
+        "Tapete",
+        "Puff",
+        "Berço",
+        "Espelho",
+        "Cabeceira",
+        "Armário",
+        "Painel de TV",
+        "TV",
+        "Ventilador",
+        "Frigobar",
+        "Climatizador",
+        "Enxoval",
+        "Nichos",
+        "Painel ripado",
+        "Sapateira",
+        "Estante",
+        "Persiana motorizada",
+        "Piso aquecido",
+        "Som ambiente"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Edícula": {
+      "subitens_opcionais": [
+        "Armário aéreo",
+        "Armário inferior",
+        "Paneleiro",
+        "Torre quente",
+        "Balcão",
+        "Mesa de jantar",
+        "Cadeira",
+        "Banqueta",
+        "Aparador",
+        "Cooktop",
+        "Forno de embutir",
+        "Micro-ondas",
+        "Coifa",
+        "Depurador",
+        "Lava-louças",
+        "Freezer",
+        "Frigobar",
+        "Adega",
+        "Purificador de água",
+        "Air fryer",
+        "Cafeteira",
+        "Liquidificador",
+        "Geladeira",
+        "Fogão",
+        "Tanque",
+        "Churrasqueira",
+        "Ar-condicionado",
+        "Bancada",
+        "Filtro de água",
+        "Exaustor",
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots",
+        "Ilha",
+        "Nichos",
+        "Cristaleira",
+        "Bar",
+        "Ventilador de teto"
+      ],
+      "subitens": [
+        "Pia e gabinete",
+        "Armário"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Pia e gabinete",
+          "Armário aéreo",
+          "Armário inferior",
+          "Paneleiro",
+          "Torre quente",
+          "Balcão",
+          "Coifa",
+          "Cooktop",
+          "Forno de embutir",
+          "Micro-ondas",
+          "Bancada",
+          "Filtro de água",
+          "Exaustor"
+        ],
+        "piso": [
+          "Fogão",
+          "Geladeira",
+          "Lava-louças",
+          "Freezer",
+          "Máquina de lavar",
+          "Mesa de jantar",
+          "Cadeira",
+          "Banqueta"
+        ],
+        "teto": [
+          "Lustre",
+          "Pendente",
+          "Luminária",
+          "Arandela",
+          "Fita de LED",
+          "Trilho de spots",
+          "Exaustor"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "ponto de gás",
+          "registro de gás",
+          "torneira de parede",
+          "tomada",
+          "tomada de 20 A",
+          "interruptor",
+          "ponto de água do filtro",
+          "revestimento sobre a pia",
+          "prateleira",
+          "suporte de micro-ondas"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Escadaria": {
+      "itens": [
+        {
+          "nome": "Teto",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Corrimão e guarda-corpo"
+      ],
+      "subitens_opcionais": [
+        "Armário",
+        "Estante",
+        "Sapateira",
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Escritório": {
+      "subitens_opcionais": [
+        "Gaveteiro",
+        "Poltrona",
+        "Sofá",
+        "Aparador",
+        "Tapete",
+        "Armário",
+        "Estante",
+        "Balcão",
+        "Painel de TV",
+        "Computador",
+        "Monitor",
+        "Impressora",
+        "Roteador",
+        "TV",
+        "Ventilador",
+        "Bebedouro",
+        "Cafeteira",
+        "Frigobar",
+        "Micro-ondas",
+        "Escrivaninha",
+        "Bancada de trabalho",
+        "Nichos",
+        "Persiana motorizada"
+      ],
+      "subitens": [
+        "Mesa de escritório",
+        "Cadeira",
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "olho mágico",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "mola aérea",
+          "aparador de porta",
+          "veda-porta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tarjeta"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Estoque": {
+      "subitens": [
+        "Estante"
+      ],
+      "subitens_opcionais": [
+        "Extintor",
+        "Ar-condicionado",
+        "Quadro de energia",
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "quadro de disjuntores",
+          "extintor",
+          "placa de sinalização",
+          "arandela"
+        ],
+        "teto": [
+          "luminária",
+          "luminária tubular",
+          "refletor",
+          "sprinkler",
+          "detector de fumaça"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "soleira",
+          "faixa de sinalização"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Fachada": {
+      "itens": [
+        {
+          "nome": "Cobertura",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes externas",
+          "cantos": true
+        },
+        {
+          "nome": "Muro",
+          "cantos": true
+        },
+        {
+          "nome": "Portão"
+        },
+        {
+          "nome": "Calçada",
+          "cantos": true
+        }
+      ],
+      "subitens_opcionais": [
+        "Caixa de correspondência",
+        "Hidrômetro",
+        "Padrão de energia",
+        "Gramado",
+        "Canteiro",
+        "Árvore",
+        "Vaso de planta",
+        "Horta",
+        "Irrigação",
+        "Interfone externo",
+        "Motor do portão",
+        "Refletor",
+        "Arandela",
+        "Poste de luz",
+        "Balizador",
+        "Espeto de jardim",
+        "Caixa d'água",
+        "Calhas e rufos",
+        "Câmeras",
+        "Central de automação"
+      ],
+      "subitens": [],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo",
+          "caixa de correspondência",
+          "quadro de medidores"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "caixa de inspeção",
+          "degrau"
+        ],
+        "teto": [
+          "calha",
+          "rufo",
+          "refletor"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Garagem": {
+      "itens": [
+        {
+          "nome": "Cobertura",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Portão"
+        },
+        {
+          "nome": "Piso externo",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Vaga"
+      ],
+      "subitens_opcionais": [
+        "Motor do portão",
+        "Interfone",
+        "Armário",
+        "Estante",
+        "Sapateira",
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots",
+        "Extintor",
+        "Câmeras",
+        "Central de automação"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo",
+          "tomada",
+          "interruptor",
+          "quadro de disjuntores"
+        ],
+        "teto": [
+          "luminária",
+          "refletor",
+          "calha",
+          "rufo"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "faixa de sinalização",
+          "batente de carro"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Guarita": {
+      "subitens": [
+        "Mesa de escritório",
+        "Cadeira",
+        "Ar-condicionado"
+      ],
+      "subitens_opcionais": [
+        "Monitor",
+        "Interfone",
+        "Frigobar",
+        "Micro-ondas",
+        "Ventilador",
+        "Painel de TV"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "olho mágico",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "mola aérea",
+          "aparador de porta",
+          "veda-porta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tarjeta"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Hall": {
+      "subitens_opcionais": [
+        "Espelho",
+        "Tapete",
+        "Puff",
+        "Armário",
+        "Estante",
+        "Sapateira",
+        "Painel de TV",
+        "Espelheira",
+        "Interfone",
+        "Painel ripado",
+        "Fechadura digital",
+        "Vídeo porteiro"
+      ],
+      "subitens": [
+        "Aparador",
+        "Banco"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "olho mágico",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "mola aérea",
+          "aparador de porta",
+          "veda-porta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tarjeta"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Home office": {
+      "subitens": [
+        "Mesa de escritório",
+        "Cadeira",
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas"
+      ],
+      "subitens_opcionais": [
+        "Gaveteiro",
+        "Poltrona",
+        "Sofá",
+        "Aparador",
+        "Tapete",
+        "Armário",
+        "Estante",
+        "Balcão",
+        "Painel de TV",
+        "Computador",
+        "Monitor",
+        "Impressora",
+        "Roteador",
+        "TV",
+        "Ventilador",
+        "Bebedouro",
+        "Cafeteira",
+        "Frigobar",
+        "Micro-ondas",
+        "Escrivaninha",
+        "Bancada de trabalho",
+        "Nichos",
+        "Persiana motorizada"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Jardim": {
+      "itens": [
+        {
+          "nome": "Muro",
+          "cantos": true
+        },
+        {
+          "nome": "Gramado e canteiros",
+          "cantos": true
+        },
+        {
+          "nome": "Piso externo",
+          "cantos": true
+        }
+      ],
+      "subitens_opcionais": [
+        "Gramado",
+        "Canteiro",
+        "Árvore",
+        "Vaso de planta",
+        "Horta",
+        "Irrigação",
+        "Refletor",
+        "Arandela",
+        "Poste de luz",
+        "Balizador",
+        "Espeto de jardim",
+        "Gradil"
+      ],
+      "subitens": [],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo"
+        ],
+        "teto": [
+          "luminária",
+          "refletor",
+          "calha",
+          "rufo"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "degrau",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Lavabo": {
+      "subitens": [
+        "Vaso sanitário",
+        "Pia e gabinete"
+      ],
+      "subitens_opcionais": [
+        "Espelheira",
+        "Espelho",
+        "Armário",
+        "Bidê",
+        "Nicho",
+        "Barra de apoio",
+        "Exaustor",
+        "Nichos"
+      ],
+      "subitens_por_item": {
+        "piso": [
+          "Vaso sanitário",
+          "Bidê"
+        ],
+        "parede": [
+          "Pia e gabinete",
+          "Espelheira",
+          "Espelho",
+          "Nicho",
+          "Barra de apoio",
+          "Exaustor"
+        ],
+        "teto": [
+          "Exaustor",
+          "Lustre",
+          "Pendente",
+          "Luminária",
+          "Arandela",
+          "Fita de LED",
+          "Trilho de spots"
+        ]
+      },
+      "checklist_por_item": {
+        "piso": [
+          "ralo comum",
+          "ralo linear",
+          "ralo oculto",
+          "soleira",
+          "rodapé",
+          "degrau do box",
+          "base do box"
+        ],
+        "parede": [
+          "válvula de descarga (Hydra)",
+          "registro",
+          "ducha higiênica",
+          "porta-papel",
+          "porta-toalha",
+          "saboneteira",
+          "porta-shampoo",
+          "cabide",
+          "espelho",
+          "tomada",
+          "interruptor",
+          "nicho",
+          "revestimento da área de banho"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "exaustor",
+          "alçapão"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "tranqueta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "veneziana",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "peitoril"
+        ]
+      }
+    },
+    "Lavanderia": {
+      "subitens": [
+        "Tanque",
+        "Máquina de lavar",
+        "Armário"
+      ],
+      "subitens_opcionais": [
+        "Armário aéreo",
+        "Armário inferior",
+        "Aquecedor",
+        "Varal",
+        "Lava e seca",
+        "Ferro de passar",
+        "Toldo",
+        "Tela de proteção",
+        "Persiana",
+        "Secadora",
+        "Bancada",
+        "Enxoval",
+        "Armário de vassoura",
+        "Nicho de máquinas",
+        "Paneleiro",
+        "Exaustor",
+        "Ventilador de teto",
+        "Aquecimento solar"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Tanque",
+          "Aquecedor",
+          "Armário aéreo",
+          "Armário inferior",
+          "Varal"
+        ],
+        "piso": [
+          "Máquina de lavar",
+          "Tanque",
+          "Secadora"
+        ],
+        "teto": [
+          "Varal"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "torneira de parede",
+          "registro",
+          "ponto da máquina de lavar",
+          "tomada",
+          "ponto de gás",
+          "varal de parede"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "varal de teto",
+          "plafon",
+          "luminária"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Loja": {
+      "subitens": [
+        "Balcão",
+        "Estante",
+        "Ar-condicionado",
+        "Cadeira",
+        "Banqueta"
+      ],
+      "subitens_opcionais": [
+        "Arara de roupas",
+        "Espelho",
+        "Puff",
+        "Painel de TV",
+        "Extintor",
+        "Persiana",
+        "Cortinas",
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots",
+        "Quadro de energia",
+        "Ventilador de teto"
+      ],
+      "itens": [
+        {
+          "nome": "Teto",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Porta"
+        },
+        {
+          "nome": "Porta de enrolar"
+        },
+        {
+          "nome": "Janela"
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "quadro de disjuntores",
+          "extintor",
+          "placa de sinalização",
+          "arandela"
+        ],
+        "teto": [
+          "luminária",
+          "luminária tubular",
+          "refletor",
+          "sprinkler",
+          "detector de fumaça"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "soleira",
+          "faixa de sinalização"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "olho mágico",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "mola aérea",
+          "aparador de porta",
+          "veda-porta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tarjeta"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Mezanino": {
+      "subitens": [
+        "Corrimão e guarda-corpo",
+        "Estante"
+      ],
+      "subitens_opcionais": [
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots",
+        "Extintor"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Piscina": {
+      "itens": [
+        {
+          "nome": "Muro",
+          "cantos": true
+        },
+        {
+          "nome": "Piscina",
+          "cantos": true
+        },
+        {
+          "nome": "Piso externo",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Motor e filtro",
+        "Casa de máquinas"
+      ],
+      "subitens_opcionais": [
+        "Hidromassagem",
+        "Aquecimento",
+        "Iluminação da piscina",
+        "Mesa externa",
+        "Cadeira",
+        "Espreguiçadeira",
+        "Banco",
+        "Ombrelone",
+        "Puff",
+        "Cortina de vidro",
+        "Deck",
+        "Chuveirão",
+        "Sauna"
+      ],
+      "checklist_por_item": {
+        "piso": [
+          "ralo",
+          "grelha",
+          "chuveirão",
+          "degrau",
+          "refletor de piso"
+        ],
+        "parede": [
+          "tomada externa",
+          "refletor",
+          "torneira",
+          "quadro de comando"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Playground": {
+      "subitens": [
+        "Escorregador",
+        "Balanço",
+        "Gangorra"
+      ],
+      "subitens_opcionais": [
+        "Casa de bonecas",
+        "Banco",
+        "Espreguiçadeira",
+        "Ombrelone",
+        "Puff",
+        "Refletor",
+        "Arandela",
+        "Poste de luz",
+        "Balizador",
+        "Espeto de jardim",
+        "Tela de proteção",
+        "Mesa externa",
+        "Cadeira"
+      ],
+      "itens": [
+        {
+          "nome": "Muro"
+        },
+        {
+          "nome": "Piso externo"
+        }
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo"
+        ],
+        "teto": [
+          "luminária",
+          "refletor",
+          "calha",
+          "rufo"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "degrau",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Pátio": {
+      "subitens": [],
+      "subitens_opcionais": [
+        "Refletor",
+        "Arandela",
+        "Poste de luz",
+        "Balizador",
+        "Espeto de jardim",
+        "Gradil",
+        "Extintor",
+        "Caixa de inspeção",
+        "Motor do portão",
+        "Caixa d'água",
+        "Calhas e rufos",
+        "Interfone externo"
+      ],
+      "itens": [
+        {
+          "nome": "Muro"
+        },
+        {
+          "nome": "Portão"
+        },
+        {
+          "nome": "Piso externo"
+        },
+        {
+          "nome": "Cobertura"
+        }
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo",
+          "caixa de correspondência",
+          "quadro de medidores"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "caixa de inspeção",
+          "degrau"
+        ],
+        "teto": [
+          "calha",
+          "rufo",
+          "refletor"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Quarto de serviço": {
+      "subitens": [
+        "Guarda-roupa",
+        "Cama",
+        "Colchão"
+      ],
+      "subitens_opcionais": [
+        "Criado-mudo",
+        "Cômoda",
+        "Cadeira",
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas",
+        "TV",
+        "Ventilador",
+        "Enxoval",
+        "Armário"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Quintal": {
+      "itens": [
+        {
+          "nome": "Cobertura",
+          "cantos": true
+        },
+        {
+          "nome": "Muro",
+          "cantos": true
+        },
+        {
+          "nome": "Portão"
+        },
+        {
+          "nome": "Piso externo",
+          "cantos": true
+        }
+      ],
+      "subitens_opcionais": [
+        "Gramado",
+        "Canteiro",
+        "Árvore",
+        "Vaso de planta",
+        "Horta",
+        "Irrigação",
+        "Churrasqueira",
+        "Tanque",
+        "Toldo",
+        "Gradil",
+        "Caixa de inspeção",
+        "Refletor",
+        "Arandela",
+        "Poste de luz",
+        "Balizador",
+        "Espeto de jardim",
+        "Varal",
+        "Caixa d'água",
+        "Calhas e rufos",
+        "Interfone externo"
+      ],
+      "subitens": [],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo",
+          "caixa de correspondência",
+          "quadro de medidores"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "caixa de inspeção",
+          "degrau"
+        ],
+        "teto": [
+          "calha",
+          "rufo",
+          "refletor"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Recepção": {
+      "subitens": [
+        "Balcão",
+        "Sofá",
+        "Poltrona",
+        "Painel de TV",
+        "Ar-condicionado"
+      ],
+      "subitens_opcionais": [
+        "Mesa de jantar",
+        "Cadeira",
+        "Mesa de centro",
+        "Aparador",
+        "Tapete",
+        "Puff",
+        "Banqueta",
+        "Rack",
+        "Estante",
+        "Home theater",
+        "Bebedouro",
+        "Extintor",
+        "Interfone",
+        "Ventilador de teto"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "olho mágico",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "mola aérea",
+          "aparador de porta",
+          "veda-porta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tarjeta"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Refeitório": {
+      "subitens": [
+        "Mesa de jantar",
+        "Cadeira",
+        "Banqueta",
+        "Pia e gabinete",
+        "Geladeira",
+        "Bebedouro"
+      ],
+      "subitens_opcionais": [
+        "Micro-ondas",
+        "Fogão",
+        "Cooktop",
+        "Painel de TV",
+        "Ar-condicionado",
+        "Utensílios domésticos",
+        "Ventilador de teto"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Sacada": {
+      "itens": [
+        {
+          "nome": "Teto",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Guarda-corpo"
+      ],
+      "subitens_opcionais": [
+        "Tela de proteção",
+        "Cortina de vidro",
+        "Mesa externa",
+        "Cadeira",
+        "Espreguiçadeira",
+        "Banco",
+        "Ombrelone",
+        "Puff",
+        "Churrasqueira",
+        "Ar-condicionado",
+        "Armário",
+        "Ventilador de teto"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo"
+        ],
+        "teto": [
+          "luminária",
+          "refletor",
+          "calha",
+          "rufo"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "degrau",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Sacada gourmet": {
+      "itens": [
+        {
+          "nome": "Teto",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Janela"
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Pia e gabinete",
+        "Churrasqueira",
+        "Armário"
+      ],
+      "subitens_opcionais": [
+        "Armário aéreo",
+        "Armário inferior",
+        "Paneleiro",
+        "Torre quente",
+        "Balcão",
+        "Cortina de vidro",
+        "Guarda-corpo",
+        "Geladeira",
+        "Cooktop",
+        "Coifa",
+        "Frigobar",
+        "Forno de embutir",
+        "Micro-ondas",
+        "Adega",
+        "Freezer",
+        "Purificador de água",
+        "Mesa de jantar",
+        "Cadeira",
+        "Banqueta",
+        "Aparador",
+        "Utensílios domésticos",
+        "Bancada",
+        "Lareira",
+        "Filtro de água",
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots",
+        "Ilha",
+        "Nichos",
+        "Cristaleira",
+        "Bar",
+        "Ventilador de teto",
+        "Depurador",
+        "Exaustor",
+        "Ar-condicionado",
+        "Som ambiente"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Churrasqueira",
+          "Pia e gabinete",
+          "Bancada",
+          "Armário aéreo",
+          "Armário inferior",
+          "Paneleiro",
+          "Torre quente",
+          "Balcão",
+          "Coifa",
+          "Cooktop",
+          "Forno de pizza"
+        ],
+        "piso": [
+          "Churrasqueira",
+          "Geladeira",
+          "Mesa de jantar",
+          "Cadeira",
+          "Banqueta",
+          "Aparador",
+          "Banqueta"
+        ],
+        "teto": [
+          "Lustre",
+          "Pendente",
+          "Luminária",
+          "Arandela",
+          "Fita de LED",
+          "Trilho de spots"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "ponto de gás",
+          "registro de gás",
+          "torneira de parede",
+          "tomada",
+          "tomada de 20 A",
+          "interruptor",
+          "ponto de água do filtro",
+          "revestimento sobre a pia",
+          "prateleira",
+          "suporte de micro-ondas"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Sala": {
+      "subitens": [
+        "Sofá",
+        "Poltrona",
+        "Painel de TV",
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas"
+      ],
+      "subitens_opcionais": [
+        "Mesa de centro",
+        "Mesa lateral",
+        "Aparador",
+        "Tapete",
+        "Puff",
+        "Cristaleira",
+        "Espelho",
+        "Mesa de jantar",
+        "Cadeira",
+        "Rack",
+        "Estante",
+        "Home theater",
+        "Banqueta",
+        "TV",
+        "Ventilador",
+        "Caixa de som",
+        "Soundbar",
+        "Projetor",
+        "Climatizador",
+        "Utensílios domésticos",
+        "Lareira",
+        "Buffet",
+        "Bar",
+        "Nichos",
+        "Painel ripado",
+        "Som ambiente",
+        "Persiana motorizada",
+        "Fechadura digital",
+        "Vídeo porteiro",
+        "Piso aquecido"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "olho mágico",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "mola aérea",
+          "aparador de porta",
+          "veda-porta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tarjeta"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Sala comercial": {
+      "subitens": [
+        "Mesa de escritório",
+        "Cadeira",
+        "Ar-condicionado",
+        "Persiana"
+      ],
+      "subitens_opcionais": [
+        "Gaveteiro",
+        "Poltrona",
+        "Sofá",
+        "Aparador",
+        "Tapete",
+        "Armário",
+        "Estante",
+        "Balcão",
+        "Painel de TV",
+        "Computador",
+        "Monitor",
+        "Impressora",
+        "Roteador",
+        "TV",
+        "Ventilador",
+        "Bebedouro",
+        "Cafeteira",
+        "Frigobar",
+        "Micro-ondas",
+        "Cortinas",
+        "Extintor",
+        "Quadro de energia"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "olho mágico",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "mola aérea",
+          "aparador de porta",
+          "veda-porta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tarjeta"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Sala de jantar": {
+      "subitens": [
+        "Banqueta",
+        "Mesa de jantar",
+        "Cadeira",
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas"
+      ],
+      "subitens_opcionais": [
+        "Aparador",
+        "Buffet",
+        "Cristaleira",
+        "Tapete",
+        "Rack",
+        "Estante",
+        "Home theater",
+        "Utensílios domésticos",
+        "TV",
+        "Ventilador",
+        "Caixa de som",
+        "Soundbar",
+        "Projetor",
+        "Climatizador",
+        "Painel de TV",
+        "Lareira",
+        "Bar",
+        "Nichos",
+        "Painel ripado",
+        "Som ambiente",
+        "Persiana motorizada"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Sala de reunião": {
+      "subitens": [
+        "Mesa de jantar",
+        "Cadeira",
+        "Banqueta",
+        "Painel de TV",
+        "Ar-condicionado"
+      ],
+      "subitens_opcionais": [
+        "Sofá",
+        "Poltrona",
+        "Mesa de centro",
+        "Aparador",
+        "Tapete",
+        "Puff",
+        "Persiana",
+        "Cortinas",
+        "Projetor",
+        "Rack",
+        "Estante",
+        "Home theater",
+        "Extintor",
+        "Ventilador de teto"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Salão de festas": {
+      "subitens": [
+        "Mesa de jantar",
+        "Cadeira",
+        "Banqueta",
+        "Sofá",
+        "Poltrona",
+        "Ar-condicionado"
+      ],
+      "subitens_opcionais": [
+        "Mesa de centro",
+        "Aparador",
+        "Tapete",
+        "Puff",
+        "Pia e gabinete",
+        "Churrasqueira",
+        "Geladeira",
+        "Cooktop",
+        "Utensílios domésticos",
+        "Painel de TV",
+        "Rack",
+        "Estante",
+        "Home theater",
+        "Persiana",
+        "Cortinas",
+        "Ventilador de teto"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "olho mágico",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "mola aérea",
+          "aparador de porta",
+          "veda-porta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tarjeta"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Suíte": {
+      "subitens": [
+        "Guarda-roupa",
+        "Cama",
+        "Colchão",
+        "Ar-condicionado",
+        "Persiana",
+        "Cortinas"
+      ],
+      "subitens_opcionais": [
+        "Criado-mudo",
+        "Cômoda",
+        "Penteadeira",
+        "Escrivaninha",
+        "Cadeira",
+        "Poltrona",
+        "Tapete",
+        "Puff",
+        "Berço",
+        "Espelho",
+        "Cabeceira",
+        "Armário",
+        "Painel de TV",
+        "TV",
+        "Ventilador",
+        "Frigobar",
+        "Climatizador",
+        "Enxoval",
+        "Nichos",
+        "Painel ripado",
+        "Sapateira",
+        "Estante",
+        "Persiana motorizada",
+        "Piso aquecido",
+        "Som ambiente",
+        "Closet"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "ponto de TV",
+          "ponto de rede",
+          "ponto de ar-condicionado",
+          "suporte de TV",
+          "arandela",
+          "quadro de disjuntores",
+          "interfone"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "lustre",
+          "pendente",
+          "sanca",
+          "moldura de gesso",
+          "cortineiro",
+          "roda-teto"
+        ],
+        "piso": [
+          "rodapé",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Telhado/Cobertura": {
+      "subitens": [
+        "Calhas e rufos"
+      ],
+      "subitens_opcionais": [
+        "Caixa de inspeção",
+        "Refletor",
+        "Arandela",
+        "Poste de luz",
+        "Balizador",
+        "Espeto de jardim",
+        "Caixa d'água",
+        "Aquecimento solar"
+      ],
+      "itens": [
+        {
+          "nome": "Cobertura"
+        }
+      ],
+      "checklist_por_item": {
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Terraço": {
+      "subitens": [
+        "Guarda-corpo"
+      ],
+      "subitens_opcionais": [
+        "Churrasqueira",
+        "Mesa externa",
+        "Cadeira",
+        "Espreguiçadeira",
+        "Banco",
+        "Ombrelone",
+        "Puff",
+        "Toldo",
+        "Tela de proteção",
+        "Refletor",
+        "Arandela",
+        "Poste de luz",
+        "Balizador",
+        "Espeto de jardim",
+        "Armário",
+        "Ventilador de teto"
+      ],
+      "itens": [
+        {
+          "nome": "Paredes"
+        },
+        {
+          "nome": "Piso externo"
+        }
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo"
+        ],
+        "teto": [
+          "luminária",
+          "refletor",
+          "calha",
+          "rufo"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "degrau",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Varanda": {
+      "itens": [
+        {
+          "nome": "Teto",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Guarda-corpo"
+      ],
+      "subitens_opcionais": [
+        "Tela de proteção",
+        "Cortina de vidro",
+        "Mesa externa",
+        "Cadeira",
+        "Espreguiçadeira",
+        "Banco",
+        "Ombrelone",
+        "Puff",
+        "Churrasqueira",
+        "Toldo",
+        "Armário",
+        "Ventilador de teto"
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo"
+        ],
+        "teto": [
+          "luminária",
+          "refletor",
+          "calha",
+          "rufo"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "degrau",
+          "soleira"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Vestiário": {
+      "subitens": [
+        "Box",
+        "Chuveiro",
+        "Vaso sanitário",
+        "Pia e gabinete"
+      ],
+      "subitens_opcionais": [
+        "Armário",
+        "Espelheira",
+        "Espelho",
+        "Bidê",
+        "Banheira",
+        "Hidromassagem/ofurô",
+        "Nicho",
+        "Aquecedor",
+        "Barra de apoio",
+        "Exaustor"
+      ],
+      "subitens_por_item": {
+        "piso": [
+          "Vaso sanitário",
+          "Bidê",
+          "Banheira",
+          "Hidromassagem/ofurô",
+          "Box"
+        ],
+        "parede": [
+          "Pia e gabinete",
+          "Box",
+          "Chuveiro",
+          "Espelheira",
+          "Espelho",
+          "Nicho",
+          "Aquecedor",
+          "Barra de apoio",
+          "Exaustor"
+        ],
+        "teto": [
+          "Exaustor",
+          "Lustre",
+          "Pendente",
+          "Luminária",
+          "Arandela",
+          "Fita de LED",
+          "Trilho de spots"
+        ]
+      },
+      "checklist_por_item": {
+        "piso": [
+          "ralo comum",
+          "ralo linear",
+          "ralo oculto",
+          "soleira",
+          "rodapé",
+          "degrau do box",
+          "base do box"
+        ],
+        "parede": [
+          "válvula de descarga (Hydra)",
+          "registro",
+          "ducha higiênica",
+          "porta-papel",
+          "porta-toalha",
+          "saboneteira",
+          "porta-shampoo",
+          "cabide",
+          "espelho",
+          "tomada",
+          "interruptor",
+          "nicho",
+          "revestimento da área de banho"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "exaustor",
+          "alçapão"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "tranqueta",
+          "puxador",
+          "trilho",
+          "roldana",
+          "veneziana",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "peitoril"
+        ]
+      }
+    },
+    "Área de produção": {
+      "subitens": [
+        "Estante",
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots",
+        "Extintor",
+        "Quadro de energia"
+      ],
+      "subitens_opcionais": [
+        "Ar-condicionado",
+        "Bebedouro",
+        "Motor do portão"
+      ],
+      "itens": [
+        {
+          "nome": "Cobertura"
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Porta de enrolar"
+        },
+        {
+          "nome": "Janela"
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada",
+          "interruptor",
+          "quadro de disjuntores",
+          "extintor",
+          "placa de sinalização",
+          "arandela"
+        ],
+        "teto": [
+          "luminária",
+          "luminária tubular",
+          "refletor",
+          "sprinkler",
+          "detector de fumaça"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "soleira",
+          "faixa de sinalização"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "aparador de porta",
+          "veda-porta",
+          "vidro"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "tela de proteção",
+          "grade",
+          "persiana",
+          "veneziana",
+          "peitoril"
+        ]
+      }
+    },
+    "Área de serviço": {
+      "subitens": [
+        "Tanque",
+        "Máquina de lavar",
+        "Armário"
+      ],
+      "subitens_opcionais": [
+        "Armário aéreo",
+        "Armário inferior",
+        "Aquecedor",
+        "Varal",
+        "Lava e seca",
+        "Ferro de passar",
+        "Toldo",
+        "Tela de proteção",
+        "Persiana",
+        "Secadora",
+        "Bancada",
+        "Enxoval",
+        "Armário de vassoura",
+        "Nicho de máquinas",
+        "Paneleiro",
+        "Exaustor",
+        "Ventilador de teto",
+        "Aquecimento solar"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Tanque",
+          "Aquecedor",
+          "Armário aéreo",
+          "Armário inferior",
+          "Varal"
+        ],
+        "piso": [
+          "Máquina de lavar",
+          "Tanque",
+          "Secadora"
+        ],
+        "teto": [
+          "Varal"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "torneira de parede",
+          "registro",
+          "ponto da máquina de lavar",
+          "tomada",
+          "ponto de gás",
+          "varal de parede"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "varal de teto",
+          "plafon",
+          "luminária"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Área externa": {
+      "subitens": [],
+      "subitens_opcionais": [
+        "Gramado",
+        "Canteiro",
+        "Árvore",
+        "Vaso de planta",
+        "Horta",
+        "Irrigação",
+        "Churrasqueira",
+        "Tanque",
+        "Toldo",
+        "Refletor",
+        "Arandela",
+        "Poste de luz",
+        "Balizador",
+        "Espeto de jardim",
+        "Caixa de inspeção",
+        "Caixa d'água",
+        "Calhas e rufos",
+        "Interfone externo",
+        "Câmeras",
+        "Central de automação",
+        "Gerador",
+        "Fechadura digital",
+        "Vídeo porteiro"
+      ],
+      "itens": [
+        {
+          "nome": "Cobertura"
+        },
+        {
+          "nome": "Paredes externas"
+        },
+        {
+          "nome": "Muro"
+        },
+        {
+          "nome": "Portão"
+        },
+        {
+          "nome": "Piso externo"
+        }
+      ],
+      "checklist_por_item": {
+        "parede": [
+          "tomada externa",
+          "arandela",
+          "refletor",
+          "torneira de jardim",
+          "interfone externo",
+          "caixa de correspondência",
+          "quadro de medidores"
+        ],
+        "piso": [
+          "ralo",
+          "grelha",
+          "caixa de inspeção",
+          "degrau"
+        ],
+        "teto": [
+          "calha",
+          "rufo",
+          "refletor"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    },
+    "Área gourmet": {
+      "itens": [
+        {
+          "nome": "Cobertura",
+          "cantos": true
+        },
+        {
+          "nome": "Paredes",
+          "cantos": true
+        },
+        {
+          "nome": "Porta"
+        },
+        {
+          "nome": "Janela"
+        },
+        {
+          "nome": "Piso",
+          "cantos": true
+        }
+      ],
+      "subitens": [
+        "Churrasqueira",
+        "Pia e gabinete",
+        "Armário"
+      ],
+      "subitens_opcionais": [
+        "Armário aéreo",
+        "Armário inferior",
+        "Paneleiro",
+        "Torre quente",
+        "Balcão",
+        "Geladeira",
+        "Cooktop",
+        "Coifa",
+        "Frigobar",
+        "Forno de embutir",
+        "Micro-ondas",
+        "Adega",
+        "Freezer",
+        "Purificador de água",
+        "Mesa de jantar",
+        "Cadeira",
+        "Banqueta",
+        "Aparador",
+        "Utensílios domésticos",
+        "Toldo",
+        "Forno de pizza",
+        "Bancada",
+        "Lareira",
+        "Filtro de água",
+        "Lustre",
+        "Pendente",
+        "Luminária",
+        "Arandela",
+        "Fita de LED",
+        "Trilho de spots",
+        "Sauna",
+        "Ilha",
+        "Nichos",
+        "Cristaleira",
+        "Bar",
+        "Ventilador de teto",
+        "Depurador",
+        "Exaustor",
+        "Ar-condicionado",
+        "Som ambiente"
+      ],
+      "subitens_por_item": {
+        "parede": [
+          "Churrasqueira",
+          "Pia e gabinete",
+          "Bancada",
+          "Armário aéreo",
+          "Armário inferior",
+          "Paneleiro",
+          "Torre quente",
+          "Balcão",
+          "Coifa",
+          "Cooktop",
+          "Forno de pizza"
+        ],
+        "piso": [
+          "Churrasqueira",
+          "Geladeira",
+          "Mesa de jantar",
+          "Cadeira",
+          "Banqueta",
+          "Aparador",
+          "Banqueta"
+        ],
+        "teto": [
+          "Lustre",
+          "Pendente",
+          "Luminária",
+          "Arandela",
+          "Fita de LED",
+          "Trilho de spots"
+        ]
+      },
+      "checklist_por_item": {
+        "parede": [
+          "ponto de gás",
+          "registro de gás",
+          "torneira de parede",
+          "tomada",
+          "tomada de 20 A",
+          "interruptor",
+          "ponto de água do filtro",
+          "revestimento sobre a pia",
+          "prateleira",
+          "suporte de micro-ondas"
+        ],
+        "piso": [
+          "ralo",
+          "soleira",
+          "rodapé"
+        ],
+        "teto": [
+          "plafon",
+          "spot de embutir",
+          "luminária",
+          "sanca",
+          "moldura de gesso",
+          "roda-teto"
+        ],
+        "porta": [
+          "fechadura",
+          "maçaneta",
+          "chave",
+          "dobradiça",
+          "batente",
+          "guarnição",
+          "tranca",
+          "ferrolho",
+          "trinco",
+          "puxador",
+          "trilho",
+          "roldana",
+          "vidro",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "mola aérea",
+          "soleira"
+        ],
+        "janela": [
+          "vidro",
+          "trinco",
+          "trilho",
+          "roldana",
+          "puxador",
+          "manivela",
+          "tela mosquiteira",
+          "grade",
+          "veneziana",
+          "peitoril",
+          "pingadeira"
+        ]
+      }
+    }
+  }
+}

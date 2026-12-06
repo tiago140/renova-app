@@ -1,0 +1,181 @@
+// Conversa com o servidor (o mesmo Supabase do app Android e do painel).
+import { createClient } from '@supabase/supabase-js';
+import { banco, caminhoNoServidor, hashTexto, snapshot, type Registro } from './banco';
+
+export const URL = (import.meta.env.VITE_SUPABASE_URL as string) || 'https://xzpgufkdhtsyfiljvosi.supabase.co';
+const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+export const sb = createClient(URL, ANON, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'renova-campo-sessao' } });
+
+export async function entrar(usuario: string, senha: string) {
+  let email = usuario.trim().toLowerCase();
+  if (!email.includes('@')) {
+    const r = await sb.rpc('app_email_do_usuario', { p_usuario: email });
+    if (typeof r.data === 'string' && r.data) email = r.data;
+  }
+  const r = await sb.auth.signInWithPassword({ email, password: senha.trim() });
+  if (r.error) throw new Error(/invalid/i.test(r.error.message) ? 'Usuário ou senha incorretos. Confira com o escritório.' : r.error.message);
+  return r.data.user?.email ?? email;
+}
+export async function emailAtual() { return (await sb.auth.getSession()).data.session?.user.email ?? null; }
+export const sair = () => sb.auth.signOut({ scope: 'local' });
+
+export interface AgendaItem {
+  id: string; dia: string; inicio: string; tipo: string; imobiliaria: string; endereco: string; bairro: string; cidade: string; obs: string;
+  m2: number | null; tipo_imovel: string; mobiliado: boolean; vistoriador: string; lat: number | null; lng: number | null; codigo: string;
+  origem: { id: string; tipo: string; data?: string; endereco?: string } | null; aceite: string; garantia: string; minha: boolean;
+}
+
+/** Agenda do vistoriador (Edge Function agenda-app). Sem internet: a última cópia salva no aparelho. */
+export async function buscarAgenda(): Promise<{ itens: AgendaItem[]; doCache: boolean; em: string | null }> {
+  const cache = async (motivo?: string) => {
+    const c = await banco.chave<{ itens: AgendaItem[]; em: string }>('agenda');
+    if (!c) throw new Error(motivo ?? 'Sem internet e sem agenda salva.');
+    return { itens: c.itens, doCache: true, em: c.em };
+  };
+  const s = (await sb.auth.getSession()).data.session;
+  if (!s) throw new Error('Entre de novo.');
+  if (!navigator.onLine) return cache();
+  try {
+    const r = await fetch(`${URL}/functions/v1/agenda-app`, { headers: { Authorization: `Bearer ${s.access_token}`, apikey: ANON } });
+    if (!r.ok) return cache(`Servidor da agenda respondeu ${r.status}.`);
+    const j = await r.json();
+    const lista = (Array.isArray(j) ? j : j.itens ?? j.agenda ?? []) as Record<string, unknown>[];
+    const itens: AgendaItem[] = lista.map((x) => ({
+      id: String(x.id ?? ''), dia: String(x.dia ?? '').slice(0, 10), inicio: String(x.inicio ?? ''), tipo: String(x.tipo ?? 'ENTRADA').toUpperCase(),
+      imobiliaria: String(x.imobiliaria ?? x.empresa ?? ''), endereco: String(x.endereco ?? x.imovel ?? ''), bairro: String(x.bairro ?? ''),
+      cidade: String(x.cidade ?? ''), obs: String(x.obs ?? ''), m2: x.m2 == null || x.m2 === '' ? null : Number(x.m2), tipo_imovel: String(x.tipo_imovel ?? ''),
+      mobiliado: x.mobiliado === true || x.mobiliado === 'true', vistoriador: String(x.vistoriador ?? x.vist_nome ?? ''),
+      lat: x.lat ?? x.geo_lat ? Number(x.lat ?? x.geo_lat) : null, lng: x.lng ?? x.geo_lng ? Number(x.lng ?? x.geo_lng) : null,
+      codigo: String(x.codigo ?? x.codigo_rv ?? ''), origem: (x.origem as AgendaItem['origem']) ?? null,
+      aceite: String(x.aceite ?? '').toLowerCase() === 'pendente' ? 'pendente' : 'aceita', garantia: String(x.garantia ?? '').toLowerCase(), minha: x.minha !== false,
+    })).filter((x) => x.id && x.dia);
+    const em = new Date().toISOString();
+    await banco.guardarChave('agenda', { itens, em });
+    return { itens, doCache: false, em };
+  } catch { return cache(); }
+}
+
+export async function aceitar(agendaId: string) { const r = await sb.rpc('rv_app_aceitar', { agenda_id: agendaId }); if (r.error) throw r.error; }
+
+export async function checkin(agendaId: string, tipo: 'inicio' | 'fim') {
+  const pos = await posicao();
+  try {
+    await sb.rpc('rv_app_checkin_v2', { p_agenda_id: agendaId, p_tipo: tipo, p_lat: pos?.lat ?? null, p_lng: pos?.lng ?? null, p_acc: pos?.acc ?? null, p_bateria: null, p_em: new Date().toISOString() });
+  } catch { /* sem internet: segue */ }
+  return pos;
+}
+export function posicao(): Promise<{ lat: number; lng: number; acc: number } | null> {
+  return new Promise((ok) => {
+    if (!navigator.geolocation) return ok(null);
+    navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }), () => ok(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+  });
+}
+
+/** Saída/revistoria: baixa a vistoria de origem (entrada) para comparar item a item. */
+export async function baixarOrigem(id: string): Promise<Record<string, unknown> | null> {
+  const r = await sb.rpc('app_baixar_vistoria', { p_id: id });
+  if (r.error) throw r.error;
+  return (r.data as Record<string, unknown>) ?? null;
+}
+
+// ===================== Envio =====================
+export interface EstadoEnvio { pendentes: number; enviando: boolean; erro: string | null; ultima: string | null }
+let estado: EstadoEnvio = { pendentes: 0, enviando: false, erro: null, ultima: null };
+const ouvintes = new Set<(e: EstadoEnvio) => void>();
+export const ouvirEnvio = (f: (e: EstadoEnvio) => void) => { ouvintes.add(f); f(estado); return () => { ouvintes.delete(f); }; };
+const avisar = (p: Partial<EstadoEnvio>) => { estado = { ...estado, ...p }; ouvintes.forEach((f) => f(estado)); };
+
+export async function contarPendentes() {
+  const l = await banco.listar();
+  let n = 0;
+  for (const r of l) { n += r.fotos.filter((f) => !f.enviada_em).length; if (await precisaDados(r)) n++; }
+  return n;
+}
+async function precisaDados(r: Registro) { return r.enviado_hash !== (await hashTexto(JSON.stringify(snapshot(r)))); }
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+/** Depois de cada mudança: atualiza o contador e envia em alguns segundos (junta várias fotos num envio). */
+export function agendarEnvio() {
+  contarPendentes().then((n) => avisar({ pendentes: n }));
+  clearTimeout(timer);
+  timer = setTimeout(() => { enviarTudo(); }, 4000);
+}
+let rodando = false;
+let wake: { release: () => Promise<void> } | null = null;
+/** Envia tudo o que falta (fotos primeiro, depois os dados de cada vistoria). Só com o app aberto (limite do iPhone). */
+export async function enviarTudo() {
+  if (rodando) { clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 5000); return; }
+  if (!navigator.onLine) { avisar({ erro: 'Sem internet: as fotos ficam guardadas no aparelho.', pendentes: await contarPendentes() }); return; }
+  if (!(await sb.auth.getSession()).data.session) return;
+  rodando = true; avisar({ enviando: true, erro: null });
+  try { wake = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<typeof wake> } }).wakeLock?.request('screen') ?? null; } catch { wake = null; }
+  try {
+    for (const r0 of await banco.listar()) {
+      const vid = r0.vistoria.id;
+      // fotos, 3 por vez
+      const faltam = r0.fotos.filter((f) => !f.enviada_em);
+      let i = 0;
+      const trabalhador = async () => {
+        while (i < faltam.length) {
+          const f = faltam[i++];
+          const blob = await banco.arquivo(f.id);
+          if (!blob) continue;
+          const caminho = caminhoNoServidor(f);
+          const up = await sb.storage.from('vistorias').upload(caminho, blob, { contentType: f.midia === 'video' ? 'video/mp4' : 'image/jpeg', upsert: true });
+          if (up.error && !/exists/i.test(up.error.message)) throw up.error;
+          const mini = await banco.arquivo(`${f.id}.mini`);
+          if (mini) await sb.storage.from('vistorias').upload(caminho.replace(/\.(jpg|mp4)$/, '.mini.jpg'), mini, { contentType: 'image/jpeg', upsert: true });
+          const agora = new Date().toISOString();
+          const g = await sb.from('app_fotos').upsert({ id: f.id, vistoria_id: vid, item_id: f.item_id, storage_path: caminho, sha256: f.sha256, bytes: blob.size,
+            midia: f.midia, marcacao: f.marcacao, origem: f.origem, capturada_em: f.capturada_em, confirmada: true, confirmada_em: agora });
+          if (g.error) throw g.error;
+          const r = await banco.ler(vid); if (!r) return;
+          const x = r.fotos.find((y) => y.id === f.id); if (x) x.enviada_em = agora;
+          await banco.gravar(r);
+          avisar({ pendentes: Math.max(0, estado.pendentes - 1) });
+        }
+      };
+      await Promise.all([trabalhador(), trabalhador(), trabalhador()]);
+      const r = await banco.ler(vid); if (!r) continue;
+      const snap = snapshot(r);
+      const hash = await hashTexto(JSON.stringify(snap));
+      if (r.enviado_hash !== hash) {
+        const g = await sb.from('app_vistorias').upsert({ id: vid, tipo: r.vistoria.tipo, status: r.vistoria.status, endereco: r.vistoria.endereco, agenda_id: r.vistoria.agenda_id,
+          entrada_id: r.vistoria.entrada_id, snapshot: snap, snapshot_hash: hash, total_fotos: snap.fotos.length, atualizado_em: new Date().toISOString() });
+        if (g.error) throw g.error;
+        r.enviado_hash = hash; r.enviado_em = new Date().toISOString();
+        await banco.gravar(r);
+      }
+    }
+    await conferirPedidosDoPainel();
+    avisar({ ultima: new Date().toISOString() });
+  } catch (e) {
+    avisar({ erro: `Não consegui enviar agora: ${(e as Error).message}. Tento de novo sozinho.` });
+  } finally {
+    rodando = false;
+    try { await wake?.release(); } catch { /* */ }
+    avisar({ enviando: false, pendentes: await contarPendentes() });
+  }
+}
+
+/** Controle do escritório: "forçar envio" e "tirar do celular" (rv_app_reenvios). */
+export async function conferirPedidosDoPainel() {
+  const r = await sb.rpc('rv_app_reenvios');
+  if (r.error || !Array.isArray(r.data)) return;
+  for (const p of r.data as { id: string; vistoria_id: string; forcar?: boolean; remover?: boolean; fotos?: string[] }[]) {
+    const reg = await banco.ler(p.vistoria_id);
+    if (!reg) continue;
+    const noServidor = new Set((p.fotos ?? []).map(String));
+    let reabriu = false;
+    for (const f of reg.fotos) if (f.enviada_em && !noServidor.has(f.id) && p.fotos) { f.enviada_em = null; reabriu = true; }
+    if (reabriu) { reg.enviado_hash = null; await banco.gravar(reg); continue; }  // o próximo ciclo reenvia
+    if (reg.fotos.every((f) => f.enviada_em) && reg.enviado_hash) {
+      await sb.rpc('rv_app_reenvio_feito', { p_pedido: p.id, p_resultado: { fotos: reg.fotos.length, origem: 'webapp' } });
+      if (p.remover) {
+        for (const f of reg.fotos) { await banco.apagarArquivo(f.id); await banco.apagarArquivo(`${f.id}.mini`); }
+        await banco.apagar(reg.vistoria.id);
+        await sb.rpc('rv_app_reenvio_removido', { p_pedido: p.id });
+      }
+    }
+  }
+}
