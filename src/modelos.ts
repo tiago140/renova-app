@@ -30,5 +30,7 @@ export function nomeNumerado(tipo: string, existentes: string[]) {
 }
 export const ESTADOS = ['novo', 'em bom estado', 'com desgastes', 'danificado'];
 export const PINTURA = ['nova', 'em bom estado', 'velha'];
-export const REPAROS = ['Fazer pintura', 'Fazer reparo', 'Fazer substituição', 'Fazer faxina', 'Trocar a lâmpada', 'Verificar'];
+export const REPAROS = ['Fazer pintura', 'Fazer reparo', 'Fazer faxina', 'Fazer substituição', 'Trocar a lâmpada', 'Trocar torneira', 'Fazer ajuste', 'Retornar conforme a entrada'];
+export const CLASSIFICACOES: [string, string][] = [['dano', 'Dano · cobrar'], ['desgaste', 'Desgaste natural · não cobrável do locatário'],
+  ['alteracao', 'Alteração do locatário · verificar'], ['manutencao', 'A cargo do locador · estrutura'], ['faxina', 'Faxina']];
 export const usaPintura = (n: string) => /teto|parede|porta|janela|portão/i.test(n);

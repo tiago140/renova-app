@@ -32,7 +32,8 @@ export async function miniatura(b: Blob, lado = 360): Promise<Blob> {
   return c.convertToBlob({ type: 'image/jpeg', quality: 0.7 });
 }
 
-export function Camera({ titulo, aoTirar, aoFechar, contagem }: { titulo: string; aoTirar: (c: Capturada) => Promise<void>; aoFechar: () => void; contagem: number }) {
+export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titulo: string; aoTirar: (c: Capturada) => Promise<void>; aoFechar: () => void; contagem: number; proximo?: () => void }) {
+  const [ultima, setUltima] = useState('');
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const [lentes, setLentes] = useState<Lente[]>([]);
@@ -85,7 +86,9 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem }: { titulo: string
         blob = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/jpeg', 0.92));
       }
       const rot = lentes.find((x) => x.id === t.getSettings().deviceId)?.rotulo ?? '1x';
-      await aoTirar({ blob, mini: await miniatura(blob), lente: rot, largura: v.videoWidth, altura: v.videoHeight });
+      const mini = await miniatura(blob);
+      await aoTirar({ blob, mini, lente: rot, largura: v.videoWidth, altura: v.videoHeight });
+      setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mini); });
       navigator.vibrate?.(30);
     } catch (e) { setErro(`Não gravei a foto: ${(e as Error).message}`); } finally { setOcupado(false); }
   }
@@ -101,23 +104,27 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem }: { titulo: string
     } finally { setOcupado(false); if (nativa.current) nativa.current.value = ''; }
   }
 
+  const atual = stream.current?.getVideoTracks()[0]?.getSettings().deviceId ?? lente;
   return (
     <div className="cam">
-      <div className="cam-topo">
-        <button className="cam-x" onClick={aoFechar}>Concluir</button>
-        <div className="cam-tit">{titulo}<span>{contagem} foto{contagem === 1 ? '' : 's'}{res ? ` · ${res}` : ''}</span></div>
-      </div>
       <video ref={video} playsInline muted autoPlay className="cam-video" />
+      <div className="cam-grade" />
+      <div className="cam-topo">
+        <button className="cam-circ" onClick={aoFechar} aria-label="Fechar">✕</button>
+        <div className="cam-tit"><b>{titulo}</b><span>Fotos: {contagem}{res ? ` · ${res}` : ''}</span></div>
+        <span className="cam-esp" />
+      </div>
       {flash && <div className="cam-flash" />}
       {erro && <div className="cam-erro">{erro}</div>}
       <div className="cam-baixo">
-        <div className="cam-lentes">
-          {lentes.map((l) => <button key={l.id} className={l.id === (stream.current?.getVideoTracks()[0]?.getSettings().deviceId ?? lente) ? 'sel' : ''} onClick={() => trocar(l)}>{l.rotulo}</button>)}
-        </div>
+        {lentes.length > 1 && <div className="cam-lentes">
+          {lentes.map((l) => <button key={l.id} className={l.id === atual ? 'sel' : ''} onClick={() => trocar(l)}>{l.id === atual && l.rotulo === '1x' ? '1×' : l.rotulo}</button>)}
+        </div>}
+        <div className="cam-modos"><b>FOTO</b><label>CÂMERA DO IPHONE<input ref={nativa} type="file" accept="image/*" capture="environment" hidden onChange={(e) => daNativa(e.target.files)} /></label>{proximo && <button onClick={proximo}>Próximo item ›</button>}</div>
         <div className="cam-acoes">
-          <label className="cam-nativa">Câmera do iPhone<input ref={nativa} type="file" accept="image/*" capture="environment" hidden onChange={(e) => daNativa(e.target.files)} /></label>
+          <span className="cam-ult">{ultima && <img src={ultima} alt="" />}</span>
           <button className="cam-disparo" disabled={ocupado} onClick={tirar} aria-label="Tirar foto" />
-          <span className="cam-esp" />
+          <button className="cam-pronto" onClick={aoFechar}>Pronto ({contagem})</button>
         </div>
       </div>
     </div>
