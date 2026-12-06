@@ -37,8 +37,8 @@ export function EscolherMarcacao({ texto, exigeCantos, atual, aoEscolher, aoFech
   );
 }
 
-export function Visualizador({ fotos, inicial, texto, exigeCantos, editavel, aoFechar, aoMarcar, aoApagar, aoEditar }: {
-  fotos: Foto[]; inicial: string; texto: string; exigeCantos: boolean; editavel: boolean; aoFechar: () => void;
+export function Visualizador({ fotos, inicial, texto, exigeCantos, editavel, aoFechar, aoMarcar, aoApagar, aoEditar, soApagar }: {
+  fotos: Foto[]; inicial: string; texto: string; exigeCantos: boolean; editavel: boolean; aoFechar: () => void; soApagar?: boolean;
   aoMarcar: (f: Foto, m: string | null) => Promise<void>; aoApagar: (f: Foto) => Promise<void>; aoEditar: (f: Foto, jpeg: Blob, mini: Blob) => Promise<void>;
 }) {
   const [i, setI] = useState(() => Math.max(0, fotos.findIndex((f) => f.id === inicial)));
@@ -66,8 +66,8 @@ export function Visualizador({ fotos, inicial, texto, exigeCantos, editavel, aoF
       </div>
       {f.marcacao && <div className="visu-marca">{nomeCitado(f.marcacao)}</div>}
       {editavel && <div className="visu-acoes">
-        <button onClick={() => setMarcar(true)}><Icone n="etiqueta" cor="#fff" />Marcar</button>
-        {f.midia === 'foto' && <button onClick={() => setEditar(true)}><Icone n="lapis" cor="#fff" />Desenhar</button>}
+        {!soApagar && <button onClick={() => setMarcar(true)}><Icone n="etiqueta" cor="#fff" />Marcar</button>}
+        {!soApagar && f.midia === 'foto' && <button onClick={() => setEditar(true)}><Icone n="lapis" cor="#fff" />Desenhar</button>}
         <button onClick={() => setConfirmar(true)}><Icone n="lixo" cor="#fff" />Apagar</button>
       </div>}
       {marcar && <EscolherMarcacao texto={texto} exigeCantos={exigeCantos} atual={f.marcacao} aoFechar={() => setMarcar(false)}

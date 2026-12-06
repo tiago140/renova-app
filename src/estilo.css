@@ -302,3 +302,23 @@ select { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(
 :root[data-tema="escuro"] .campo-ic input, :root[data-tema="escuro"] .busca input { background: transparent; border: 0; color: var(--tinta); }
 :root[data-tema="escuro"] .campo-ic svg, :root[data-tema="escuro"] .busca svg { fill: var(--apagado); }
 :root[data-tema="escuro"] .passo b, :root[data-tema="escuro"] .cartao b { color: var(--tinta); }
+/* faixa atrás do relógio/bateria do iPhone: o conteúdo não passa por baixo */
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--fundo); z-index: 30; }
+:root[data-tema="escuro"] .obs { background: #1B2558; color: var(--tinta); }
+:root[data-tema="escuro"] .codigo { background: #1B2558; color: var(--tinta); }
+:root[data-tema="escuro"] .segmento { background: #131C4A; }
+:root[data-tema="escuro"] .segmento button { color: var(--tinta); }
+:root[data-tema="escuro"] .faixa-conf, :root[data-tema="escuro"] .aviso-l { background: var(--aviso-suave); color: var(--aviso); }
+:root[data-tema="escuro"] .cartao.ajuste { border-color: #6b2a23; }
+:root[data-tema="escuro"] .linha-item, :root[data-tema="escuro"] .lista-amb { background: transparent; color: var(--tinta); }
+:root[data-tema="escuro"] .tipo-card, :root[data-tema="escuro"] .cartao-ag { background: var(--cartao); }
+:root[data-tema="escuro"] .etapa, :root[data-tema="escuro"] .chaves.pend { background: #2A1D12; }
+:root[data-tema="escuro"] .selo.cinza { background: #24307A; color: var(--tinta); }
+:root[data-tema="escuro"] .nova-res { background: #1B2A63; color: var(--tinta); }
+:root[data-tema="escuro"] .comp-l, :root[data-tema="escuro"] .linha-item b, :root[data-tema="escuro"] .fone { color: var(--tinta); }
+.cam-circ.rec { background: #E5322B; animation: pulsa 1.2s infinite; }
+.cam-ditado { position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 64px); background: rgba(7,11,31,.72); color: #fff; border-radius: 12px; padding: 8px 12px; font-size: 13px; z-index: 3; max-height: 30vh; overflow: hidden; }
+.cam-ditado b { color: #ff7a70; } .cam-ditado i { opacity: .7; }
+.cartao.lote { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; text-align: left; border: 1px solid var(--laranja-suave); width: 100%; font: inherit; color: var(--tinta); } .cartao.lote .pq { flex-basis: 100%; }
+.faixa-nova { background: #fff; color: #0B1640; border-radius: 12px; padding: 8px 12px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 600; }
+.faixa-nova button { border: 1px solid #DDE1EC; background: #fff; border-radius: 99px; padding: 5px 12px; margin-left: 6px; font: 600 12px Poppins, sans-serif; color: #0B1650; }

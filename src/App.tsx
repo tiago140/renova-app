@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { banco, pedirArmazenamentoPersistente, sha256, uuid, type Ambiente, type Foto, type Item, type Registro, type Vistoria } from './banco';
 import { aceitar, agendarEnvio, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, enviarTudo, ouvirEnvio, sair, type AgendaItem, type EstadoEnvio } from './servidor';
 import { Camera } from './Camera';
-import { Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
+import { Entrada, Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
 import { TelaItem } from './Item';
 import { Icone } from './Icone';
 import { donoDe, ehLider, iniciaisDe, lerEstado, pedir, podeEditar, podePegar, primeiroNome, progressoDosMembros, sincronizarEquipe, juntarAgora } from './equipe';
@@ -13,7 +13,7 @@ import { comFatos, ditar, juntarDitado, pedirNova, temDitado, type Alteracao, ty
 import { Visualizador } from './Fotos';
 import { conferir as conferirFotos, nomeCitado, proximaMarcacao } from './dominio/conferencia';
 import { AssinaturaDesenho, CartaoAjuste, FolhaFrustrada, MenuAmbiente, TelaReparos, estruturaDe } from './Extras';
-import { lerFoto } from './nova';
+import { descreverLote, lerFoto } from './nova';
 import { alertaFornecimento, pararRastreio, rastrear, rastreioLigado } from './extras';
 import { baixarTrocas, buscarRefazer, enviarAssinaturas, enviarFrustradas, frustradasPendentes, historicoImovel, limparAparelho, recusarAgenda, registrarAssinatura, situacoes, tenhoAssinatura, type Situacao } from './extras';
 import { aquecerDominio, dominio, type Pendencia, type ReparoL } from './dominio';
@@ -311,6 +311,8 @@ async function criarVistoria(a: AgendaItem, email: string) {
 const MED: Record<string, { nome: string; ic: string }> = { energia: { nome: 'Energia', ic: 'raio' }, agua: { nome: 'Água', ic: 'gota' }, gas: { nome: 'Gás', ic: 'chama' } };
 function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambientes' | 'geral'; ir: (t: Tela) => void }) {
   const { r, salvar, recarregar, desfazer, pilha } = useRegistro(id);
+  const [lote, setLote] = useState<null | { fase: 'perguntar' | 'rodando' | 'fim'; total: number; feitos: number; escritos: number; falhas: string[] }>(null); const loteCancel = useRef(false);
+  const [verG, setVerG] = useState<{ itemId: string; foto: string } | null>(null);
   const [menuAmb, setMenuAmb] = useState<Ambiente | null>(null);
   const [buscaItem, setBuscaItem] = useState<string | null>(null);
   const [toast, setToast] = useState('');
@@ -415,6 +417,8 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         <button className={aba === 'geral' ? 'sel' : ''} onClick={() => setAba('geral')}>Geral e medidores</button>
       </div>
       {aba === 'ambientes' && (<>
+        {(() => { if (!r || v.tipo !== 'entrada' || !aberta) return null; const alvos = r.itens.filter((i) => !i.descricao.trim() && r.fotos.some((f) => f.item_id === i.id && !f.oculta && f.midia === 'foto') && (!eq || donoDe(eq, i.ambiente_id) === eq.eu)); if (!alvos.length) return null;
+          return <button className="cartao lote" onClick={() => setLote({ fase: 'perguntar', total: alvos.length, feitos: 0, escritos: 0, falhas: [] })}><Icone n="brilho" cor="var(--laranja)" /><b>Descrever com a Nova · {alvos.length} {alvos.length === 1 ? 'item' : 'itens'}</b><span className="pq apagado">A Nova escreve pelas fotos os itens em branco.</span></button>; })()}
         {medPend.length > 0 && aberta && <div className="cartao etapa"><h3><Icone n="velocimetro" cor="var(--laranja)" />Primeira etapa: medidores</h3><p>Obrigatório em cada medidor: 2 fotos, o nº e a leitura (ou marque "Não possui"). Depois disso os ambientes abrem.</p><button className="lnk" onClick={() => setAba('geral')}>Ir aos medidores ›</button></div>}
         {!r.ambientes.length && <div className="cartao vazio"><b>Nenhum ambiente ainda</b><p>Toque em <b>Ambiente</b> lá embaixo para começar pela Fachada.</p></div>}
         {eq && <button className="cartao faixa-eq" onClick={() => setVerEquipe(true)}>
@@ -471,9 +475,9 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
                 })}
               </div>
               {m.nao_possui ? <p className="apagado pq">Fotografe o local comprovando que não há medidor (quadro, cavalete ou área do gás).</p> : (
-                <div className="dois"><input placeholder="Nº do medidor" value={m.numero} disabled={!aberta || !lider} onChange={(e) => set({ numero: e.target.value })} />
-                  <input placeholder="Leitura" inputMode="numeric" value={m.leitura} disabled={!aberta || !lider} onChange={(e) => set({ leitura: e.target.value })} /></div>)}
-              {fs.length > 0 && <div className="tira">{fs.map((f) => <Mini key={f.id} id={f.id} f={f} />)}</div>}
+                <div className="dois"><Entrada placeholder="Nº do medidor" valor={String(m.numero)} disabled={!aberta || !lider} aoGravar={(val) => set({ numero: val })} />
+                  <Entrada placeholder="Leitura" inputMode="numeric" valor={String(m.leitura)} disabled={!aberta || !lider} aoGravar={(val) => set({ leitura: val })} /></div>)}
+              {fs.length > 0 && <div className="tira">{fs.map((f) => <Mini key={f.id} id={f.id} f={f} abrir={() => setVerG({ itemId: fid, foto: f.id })} />)}</div>}
               {aberta && lider && <button className="grande laranja" onClick={() => setCam({ itemId: fid, titulo: `Medidor de ${MED[t].nome.toLowerCase()}` })}><Icone n="camera" />{m.nao_possui ? (fs.length ? `Fotografar o local (${fs.length})` : 'Fotografar o local (obrigatório)') : fs.length ? `Fotografar (${fs.length})` : 'Fotografar o medidor'}</button>}
             </div>
           );
@@ -484,13 +488,13 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
             {v.com_chaves == null && <p className="c-ruim pq">Falta: dizer se tem chaves. Sem isso, a conclusão fica com divergência.</p>}</div></div>
           <div className="chips">{[[1, 'Com chaves'], [0, 'Sem chaves']].map(([k, t]) => <button key={k} disabled={!aberta} className={`chip ${v.com_chaves === k ? 'sel' : ''}`} onClick={() => salvar((x) => { x.vistoria.com_chaves = k as number; })}>{t}</button>)}</div>
           {v.com_chaves === 1 && <>
-            <div className="dois"><input inputMode="numeric" placeholder="Quantidade" value={v.qtd_chaves || ''} disabled={!aberta} onChange={(e) => salvar((x) => { x.vistoria.qtd_chaves = Number(e.target.value) || 0; })} />
-              <input placeholder="Ex.: simples e tetra" value={v.desc_chaves} disabled={!aberta} onChange={(e) => salvar((x) => { x.vistoria.desc_chaves = e.target.value; })} /></div>
+            <div className="dois"><Entrada inputMode="numeric" placeholder="Quantidade" valor={String(v.qtd_chaves || '')} disabled={!aberta} aoGravar={(val) => salvar((x) => { x.vistoria.qtd_chaves = Number(val) || 0; })} />
+              <Entrada placeholder="Ex.: simples e tetra" valor={String(v.desc_chaves)} disabled={!aberta} aoGravar={(val) => salvar((x) => { x.vistoria.desc_chaves = val; })} /></div>
             <div className="chips">{['Com a imobiliária', 'Ficaram no imóvel', 'Com o proprietário', 'Com o locatário', 'Na portaria'].map((o) => <button key={o} disabled={!aberta} className={`chip ${v.local_chaves === o ? 'sel' : ''}`} onClick={() => salvar((x) => { x.vistoria.local_chaves = o; })}>{o}</button>)}</div>
-            {fotosDe(`chaves:${id}`).length > 0 && <div className="tira">{fotosDe(`chaves:${id}`).map((f) => <Mini key={f.id} id={f.id} />)}</div>}
+            {fotosDe(`chaves:${id}`).length > 0 && <div className="tira">{fotosDe(`chaves:${id}`).map((f) => <Mini key={f.id} id={f.id} f={f} abrir={() => setVerG({ itemId: `chaves:${id}`, foto: f.id })} />)}</div>}
             {aberta && <button className="grande laranja" onClick={() => setCam({ itemId: `chaves:${id}`, titulo: 'Chaves' })}><Icone n="camera" />Fotografar as chaves</button>}
           </>}
-          {v.com_chaves === 0 && <input placeholder="Motivo (fechadura com senha, portaria…)" value={v.motivo_sem_chaves} disabled={!aberta} onChange={(e) => salvar((x) => { x.vistoria.motivo_sem_chaves = e.target.value; })} />}
+          {v.com_chaves === 0 && <Entrada placeholder="Motivo (fechadura com senha, portaria…)" valor={String(v.motivo_sem_chaves)} disabled={!aberta} aoGravar={(val) => salvar((x) => { x.vistoria.motivo_sem_chaves = val; })} />}
         </div>
         <h3 className="sec">TIPO DO IMÓVEL</h3>
         <div className="cartao"><div className="chips">{['apartamento', 'casa', 'sobrado', 'kitnet', 'comercial', 'galpão', 'terreno'].map((t) => <button key={t} disabled={!aberta || !lider} className={`chip ${v.tipo_imovel === t ? 'sel' : ''}`} onClick={() => salvar((x) => { x.vistoria.tipo_imovel = t; })}>{t}</button>)}</div>
@@ -533,7 +537,29 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
           </div>
         </div>
       )}
- {menuAmb && <MenuAmbiente r={r} am={menuAmb} salvar={salvar} aoFechar={() => setMenuAmb(null)} />}
+ {lote && <div className="folha-fundo centro"><div className="dialogo">
+        {lote.fase === 'perguntar' && <><h2>Nova descreve {lote.total} {lote.total === 1 ? 'item' : 'itens'}?</h2><p>A Nova lê as fotos e escreve o texto dos itens que estão em branco. O que você já escreveu não muda. Depois confira cada item. Precisa de internet.</p>
+          <div className="linha"><button className="bt-lar" onClick={() => setLote(null)}>Cancelar</button><button className="bt-lar" onClick={async () => {
+            const reg = await banco.ler(id); if (!reg) return; const alvos = reg.itens.filter((i) => !i.descricao.trim() && reg.fotos.some((f) => f.item_id === i.id && !f.oculta && f.midia === 'foto') && (!reg.equipe || donoDe(reg.equipe, i.ambiente_id) === reg.equipe.eu));
+            loteCancel.current = false; setLote({ fase: 'rodando', total: alvos.length, feitos: 0, escritos: 0, falhas: [] });
+            const fim = await descreverLote(alvos.map((i) => ({ id: i.id, nome: `${reg.ambientes.find((a) => a.id === i.ambiente_id)?.nome} › ${i.nome}` })), async (iid) => {
+              const atual = await banco.ler(id); const it = atual?.itens.find((i) => i.id === iid); if (!atual || !it || it.descricao.trim()) return false;
+              const res = await pedirNova({ modo: 'descrever', tipoVistoria: atual.vistoria.tipo, ambiente: atual.ambientes.find((a) => a.id === it.ambiente_id)?.nome ?? '', item: it.nome, quantidade: it.quantidade, pintura: it.pintura, estado: it.estado, fotos: atual.fotos.filter((f) => f.item_id === iid && !f.oculta), agendaId: atual.vistoria.agenda_id, garantia: atual.vistoria.garantia });
+              if (!res.texto.trim()) return false;
+              await salvar((x) => { const y = x.itens.find((i) => i.id === iid); if (y && !y.descricao.trim()) { y.descricao = res.texto; let c: Record<string, unknown> = {}; try { c = JSON.parse(y.copiloto || '{}'); } catch { /* */ } y.copiloto = JSON.stringify({ ...c, escrito_nova: res.texto }); } }); return true;
+            }, (feitos, escritos, falhas) => setLote((l) => (l ? { ...l, feitos, escritos, falhas } : l)), () => loteCancel.current);
+            setLote({ fase: 'fim', total: alvos.length, ...fim });
+          }}>Descrever</button></div></>}
+        {lote.fase !== 'perguntar' && <><h2>{lote.fase === 'fim' ? 'A Nova terminou' : 'A Nova está escrevendo'}</h2><p>{lote.feitos} de {lote.total} itens</p><span className="barra-prog"><i style={{ width: `${lote.total ? Math.round((lote.feitos / lote.total) * 100) : 0}%` }} /></span>
+          <p>{lote.escritos} {lote.escritos === 1 ? 'item escrito' : 'itens escritos'} pelas fotos.</p>
+          {lote.fase === 'fim' && <p className="pq">Confira cada um: o item abre com a faixa "Escrito pela Nova". Toque em Conferi ou corrija o texto.</p>}
+          {lote.falhas.length > 0 && <p className="pq c-ruim">Ficaram em branco ({lote.falhas.length}): {lote.falhas.slice(0, 4).join('; ')}{lote.falhas.length > 4 ? '…' : ''}</p>}
+          <div className="linha">{lote.fase === 'rodando' ? <button className="bt-lar" onClick={() => { loteCancel.current = true; }}>Parar</button> : <button className="bt-lar" onClick={() => setLote(null)}>OK</button>}</div></>}
+      </div></div>}
+      {verG && <Visualizador fotos={fotosDe(verG.itemId)} inicial={verG.foto} texto="" exigeCantos={false} editavel={aberta && lider} soApagar aoFechar={() => setVerG(null)}
+        aoMarcar={async () => {}} aoEditar={async () => {}}
+        aoApagar={(f) => salvar((x) => { const y = x.fotos.find((z) => z.id === f.id); if (y) y.oculta = 1; }, 'Apagar foto')} />}
+      {menuAmb && <MenuAmbiente r={r} am={menuAmb} salvar={salvar} aoFechar={() => setMenuAmb(null)} />}
       {buscaItem != null && <div className="folha-fundo" onClick={() => setBuscaItem(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
         <span className="puxador" /><label className="busca"><Icone n="busca" /><input autoFocus placeholder="Buscar item ou ambiente" value={buscaItem} onChange={(e) => setBuscaItem(e.target.value)} /></label>
         {r.itens.filter((i) => { const q = buscaItem.trim().toLowerCase(); const am = r.ambientes.find((a) => a.id === i.ambiente_id)?.nome ?? ''; return q && (`${am} ${i.nome} ${i.descricao}`).toLowerCase().includes(q); }).slice(0, 30).map((i) => <button key={i.id} className="comp-l" onClick={() => ir({ t: 'item', id, item: i.id })}><b>{r.ambientes.find((a) => a.id === i.ambiente_id)?.nome} › {i.nome}</b><span className="txt">{i.descricao}</span></button>)}

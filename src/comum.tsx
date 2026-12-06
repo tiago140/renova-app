@@ -1,5 +1,5 @@
 // Peças usadas por várias telas do app de campo.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { banco, sha256, uuid, type Foto, type Item, type Registro } from './banco';
 import { agendarEnvio } from './servidor';
 import { type Capturada } from './Camera';
@@ -80,3 +80,11 @@ export function Barra({ r, voltar }: { r: Registro; voltar: () => void }) {
   );
 }
 
+
+/** Campo de texto que guarda o que se digita na hora (sem perder letra no iPhone) e grava ao sair ou após 0,6 s. */
+export function Entrada({ valor, aoGravar, ...resto }: { valor: string; aoGravar: (v: string) => void } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'>) {
+  const [t, setT] = useState(valor); const foco = useRef(false); const tm = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => { if (!foco.current) setT(valor); }, [valor]);
+  const gravar = (v: string) => { clearTimeout(tm.current); if (v !== valor) aoGravar(v); };
+  return <input {...resto} value={t} onFocus={() => { foco.current = true; }} onChange={(e) => { const v = e.target.value; setT(v); clearTimeout(tm.current); tm.current = setTimeout(() => gravar(v), 600); }} onBlur={() => { foco.current = false; gravar(t); }} />;
+}

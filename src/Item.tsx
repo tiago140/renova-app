@@ -82,6 +82,8 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   const repetidas = gruposRepetidas(fotos.filter((f) => f.midia === 'foto'));
   const fotosEntrada = (it.entrada_item_id && r.entrada_fotos?.[it.entrada_item_id]) || [];
   const auto = !saida && !!vm && (it.descricao.trim() === '' || it.descricao === vm.frase);
+  const cop = (() => { try { return JSON.parse(it.copiloto || '{}') as Record<string, unknown>; } catch { return {}; } })();
+  const escritoNova = !!cop.escrito_nova && cop.escrito_nova === it.descricao;
   const muda = (p: Partial<Item>) => salvar((x) => { Object.assign(x.itens.find((i) => i.id === itemId)!, p); });
   const salvarTexto = async () => { if (txt != null && txt !== it.descricao) await muda({ descricao: txt }); };
   const irPara = async (alvo?: Item) => { await salvarTexto(); if (alvo) ir({ t: 'item', id, item: alvo.id }); };
@@ -197,14 +199,16 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
           {aberta && <div className="txt-ferr">
             <button className={ouvindo ? 'ouvindo' : ''} onClick={alternarDitado}><Icone n="mic" t={16} cor={ouvindo ? '#fff' : undefined} />{ouvindo ? 'Parar' : temDitado() ? 'Ditar' : 'Ditar (teclado)'}</button>
             {!saida && <button onClick={async () => { await salvarTexto(); setDetalhes('campos'); }}><Icone n="ajustes" t={16} />Detalhes</button>}
-            {texto.trim() && <button className="nova" onClick={() => chamarNova('corrigir')}><Icone n="brilho" t={16} cor="#fff" />Corrigir</button>}
-            {!saida && fotos.some((f) => f.midia === 'foto') && <button className="nova" onClick={() => chamarNova('descrever')}><Icone n="brilho" t={16} cor="#fff" />Descrever pela foto</button>}
+            <button className="nova" onClick={() => (texto.trim() ? chamarNova('corrigir') : setNova({ erro: 'Escreva ou dite o texto primeiro. A Nova corrige a escrita e confere com as fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Nova: corrigir</button>
+            {!saida && <button className="nova" onClick={() => (fotos.some((f) => f.midia === 'foto') ? chamarNova('descrever') : setNova({ erro: 'Tire ao menos uma foto do item: a Nova descreve pelo que aparece nas fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Nova: descrever pela foto</button>}
             {saida && <button className="nova" onClick={comparar}><Icone n="brilho" t={16} cor="#fff" />Nova</button>}
             {saida && todosEntrada() !== '{}' && <button onClick={abrirPecas}>Conferir peças</button>}
             {favs.length > 0 && <button onClick={() => setFolha('favoritas')} aria-label="Frases favoritas">★</button>}
           </div>}
           {!saida && !auto && vm?.frase && texto.trim() !== vm.frase && aberta && <button className="lnk claro" onClick={async () => { setTxt(vm.frase); await muda({ descricao: vm.frase }); }}>Voltar ao texto dos campos</button>}
         </div>}
+        {escritoNova && aberta && <div className="faixa-nova"><span><Icone n="brilho" t={16} cor="var(--laranja)" /> Escrito pela Nova. Confira o texto.</span>
+          <span><button onClick={() => muda({ copiloto: JSON.stringify({ ...cop, escrito_nova: '' }) })}>Conferi</button><button onClick={async () => { setTxt(''); await muda({ descricao: '', copiloto: JSON.stringify({ ...cop, escrito_nova: '' }) }); }}>Apagar</button></span></div>}
         {saida && (it.situacao === 'igual' || it.situacao === 'aprovado') && <p className="pq claro">{it.situacao === 'igual' ? 'Devolvido conforme a entrada.' : 'Reparo feito: APROVADO.'} Fotografe para comprovar.</p>}
         {saida && !it.situacao && <p className="pq claro">Compare com a {revist ? 'origem' : 'entrada'} e escolha.</p>}
         {saida && it.classificacao && <p className="mono claro pq">{ARTIGO[it.classificacao]}</p>}
@@ -215,6 +219,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
           : <span className="linha-ic"><span className="ic-cam"><Icone n="camera" t={18} cor="var(--laranja)" /></span><b>{saida ? 'Fotos da saída · 0' : 'Fotos · nenhuma ainda'}</b></span>}
         {aberta && <button className="cam-redonda" onClick={async () => { await salvarTexto(); setCam(true); }} aria-label="Fotografar"><Icone n="camera" cor="#fff" /></button>}
       </div>
+      {fotos.length > 0 && aberta && <p className="pq apagado" style={{ margin: '-4px 16px 0' }}>Toque numa foto para ver, marcar, desenhar ou apagar.</p>}
       {(conf.faltamFotos.length > 0 || conf.faltaNoTexto.length > 0 || (conf.exigeCantos && conf.cantosFeitos < 4 && fotos.length > 0) || repetidas.length > 0 || (vm?.coerencia.length ?? 0) > 0) && <div className="faixa-conf">
         {conf.exigeCantos && fotos.length > 0 && conf.cantosFeitos < 4 && <div><Icone n="info" t={16} />Fotos em X: {conf.cantosFeitos} de 4 cantos</div>}
         {conf.faltamFotos.length > 0 && <div><Icone n="info" t={16} />O texto cita e falta a foto: <b>{conf.faltamFotos.map(nomeCitado).join(', ')}</b></div>}
@@ -362,7 +367,8 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
       )}
       {cam && <Camera titulo={it.nome} contagem={fotos.length} aoFechar={() => setCam(false)}
         aoTirar={async (c) => { const f = await guardarFoto(id, it.id, it.nome, am.nome, c); if (!c.midia || c.midia === 'foto') f.marcacao = proximaMarcacao(conf, fotos.map((y) => y.marcacao)); await salvar((x) => { x.fotos.push(f); }); }}
-        proximo={ti < todos.length - 1 ? () => { setCam(false); irPara(todos[ti + 1]); } : undefined} />}
+        proximo={ti < todos.length - 1 ? () => { setCam(false); irPara(todos[ti + 1]); } : undefined}
+        ditado={!saida || it.situacao === 'alterado' || it.situacao === 'reprovado' ? { texto, aoMudar: (t) => { setTxt(t); muda({ descricao: t }); } } : undefined} />}
     </div>
   );
 }

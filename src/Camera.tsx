@@ -3,10 +3,16 @@
 // Foto: o maior quadro que o iPhone entrega pela câmera do navegador (normalmente 4032×3024 ou 3840×2160).
 // "Câmera do iPhone" abre a câmera nativa (12 MP cheios, com a 0,5), um clique a mais por foto.
 import { useEffect, useRef, useState } from 'react';
+import { ditar, juntarDitado, temDitado } from './nova';
 import { decidirTremida, ligarSensores, medir, mensagemFotoPreta, mensagemFotoTremida } from './qualidade';
 
 export interface Capturada { blob: Blob; mini: Blob; lente: string; largura: number; altura: number; midia?: 'foto' | 'video'; nitidez?: number; hash?: string }
 type Modo = 'foto' | '12mp' | 'video';
+// A câmera fica aberta entre uma foto e outra (até 5 min sem uso, ou até o app sair da tela):
+// no iPhone, cada abertura nova da câmera pode pedir a permissão de novo.
+let guardada: { s: MediaStream; id: string; audio: boolean } | null = null; let soltar: ReturnType<typeof setTimeout> | undefined;
+function soltarCamera() { clearTimeout(soltar); guardada?.s.getTracks().forEach((t) => t.stop()); guardada = null; }
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') soltarCamera(); });
 
 interface Lente { id: string; nome: string; rotulo: string }
 
@@ -34,7 +40,16 @@ export async function miniatura(b: Blob, lado = 360): Promise<Blob> {
   return c.convertToBlob({ type: 'image/jpeg', quality: 0.7 });
 }
 
-export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titulo: string; aoTirar: (c: Capturada) => Promise<void>; aoFechar: () => void; contagem: number; proximo?: () => void }) {
+export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }: { titulo: string; aoTirar: (c: Capturada) => Promise<void>; aoFechar: () => void; contagem: number; proximo?: () => void;
+  /** Ditar enquanto fotografa: texto atual do item e onde gravar o texto novo. Sem isto, o botão do microfone não aparece. */
+  ditado?: { texto: string; aoMudar: (t: string) => void } }) {
+  const [ouvindo, setOuvindo] = useState(false); const [falado, setFalado] = useState(ditado?.texto ?? ''); const [parcial, setParcial] = useState(''); const pararDitado = useRef<() => void>(() => {});
+  useEffect(() => () => pararDitado.current(), []);
+  function alternarDitado() {
+    if (ouvindo) { pararDitado.current(); return; }
+    let base = falado; setOuvindo(true);
+    pararDitado.current = ditar((f) => { base = juntarDitado(base, f); setFalado(base); setParcial(''); ditado?.aoMudar(base); }, setParcial, (e) => { setOuvindo(false); setParcial(''); if (e) avisar(e); });
+  }
   const [ultima, setUltima] = useState('');
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -55,13 +70,20 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titul
   const avisar = (t: string) => { setAviso(t); setTimeout(() => setAviso((a) => (a === t ? '' : a)), 3500); };
 
   async function abrir(id: string, comAudio = modo === 'video') {
-    stream.current?.getTracks().forEach((t) => t.stop());
+    clearTimeout(soltar);
     setErro('');
     try {
-      const s = await navigator.mediaDevices.getUserMedia({
-        audio: comAudio,
-        video: { ...(id ? { deviceId: { exact: id } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 4032 }, height: { ideal: 3024 } },
-      });
+      let s: MediaStream;
+      const viva = guardada && guardada.s.getVideoTracks()[0]?.readyState === 'live';
+      if (viva && (guardada!.id === id || !id) && (guardada!.audio || !comAudio)) s = guardada!.s;
+      else {
+        soltarCamera();
+        s = await navigator.mediaDevices.getUserMedia({
+          audio: comAudio,
+          video: { ...(id ? { deviceId: { exact: id } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 4032 }, height: { ideal: 3024 } },
+        });
+        guardada = { s, id: id || s.getVideoTracks()[0]?.getSettings().deviceId || '', audio: comAudio };
+      }
       stream.current = s;
       if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => {}); }
       const st = s.getVideoTracks()[0]?.getSettings();
@@ -70,7 +92,8 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titul
       setLentes(ls);
       if (!id) {
         const pref = ls.find((l) => l.rotulo === (localStorage.getItem('campo-lente-rotulo') ?? '0,5')) ?? ls.find((l) => l.rotulo === '1x');
-        if (pref && pref.id !== st?.deviceId) { setLente(pref.id); return abrir(pref.id); }
+        if (pref && pref.id !== st?.deviceId) { setLente(pref.id); localStorage.setItem('campo-lente', pref.id); return abrir(pref.id); }
+        if (st?.deviceId) localStorage.setItem('campo-lente', st.deviceId);
       }
     } catch (e) {
       if (comAudio) return abrir(id, false);
@@ -78,7 +101,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titul
       setErro(`Não consegui abrir a câmera (${(e as Error).name}). Libere a câmera em Ajustes › Safari › Câmera, ou use a "Câmera do iPhone".`);
     }
   }
-  useEffect(() => { abrir(lente); return () => { gravador.current?.stop(); stream.current?.getTracks().forEach((t) => t.stop()); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { abrir(lente); return () => { gravador.current?.stop(); clearTimeout(soltar); soltar = setTimeout(soltarCamera, 5 * 60000); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function trocar(l: Lente) { setLente(l.id); localStorage.setItem('campo-lente', l.id); localStorage.setItem('campo-lente-rotulo', l.rotulo); await abrir(l.id); }
 
@@ -178,8 +201,9 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titul
       <div className="cam-topo">
         <button className="cam-circ" onClick={aoFechar} aria-label="Fechar">✕</button>
         <div className="cam-tit"><b>{titulo}</b><span>Fotos: {contagem}{res ? ` · ${res}` : ''}</span></div>
-        <span className="cam-esp" />
+        {ditado && temDitado() ? <button className={`cam-circ ${ouvindo ? 'rec' : ''}`} onClick={alternarDitado} aria-label={ouvindo ? 'Parar o ditado' : 'Ditar enquanto fotografa'}>🎙</button> : <span className="cam-esp" />}
       </div>
+      {ditado && (ouvindo || falado) && <div className="cam-ditado">{ouvindo && <b>● Ouvindo… </b>}{falado.slice(-160)}{parcial && <i> {parcial}…</i>}</div>}
       {flash && <div className="cam-flash" />}
       {erro && <div className="cam-erro">{erro}</div>}
       {aviso && <div className="cam-erro aviso">{aviso}</div>}

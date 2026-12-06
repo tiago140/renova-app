@@ -26,13 +26,14 @@ export async function pedirNova(p: {
   const s = (await sb.auth.getSession()).data.session;
   if (!s) throw new Error('Entre de novo para usar a Nova.');
   const max = p.modo === 'descrever' ? 4 : 3;
-  const fotos: string[] = [];
+  const fotos: string[] = []; const legendas: string[] = [];
   for (const f of p.fotos.filter((x) => x.midia === 'foto' && !x.oculta).slice(-max)) {
-    const b = await banco.arquivo(f.id); if (b) fotos.push(await reduzir(b));
+    const b = await banco.arquivo(f.id); if (b) { fotos.push(await reduzir(b)); legendas.push(f.marcacao ?? ''); }
   }
   if (p.modo === 'descrever' && !fotos.length) throw new Error('Tire ao menos uma foto do item para a Nova descrever.');
   if (p.modo === 'corrigir' && !p.textoAtual?.trim()) throw new Error('Escreva ou dite o texto antes de pedir a revisão.');
   const corpo: Record<string, unknown> = { modo: p.modo, tipoVistoria: p.tipoVistoria === 'saida' ? 'saida' : p.tipoVistoria, quantidade: Math.max(1, p.quantidade), fotos };
+  if (legendas.some(Boolean)) corpo.legendas = legendas;
   const op = (k: string, v?: string | null) => { if (v?.trim()) corpo[k] = v.trim(); };
   op('ambiente', p.ambiente); op('item', p.item); op('pintura', p.pintura); op('estado', p.estado); op('textoAtual', p.textoAtual);
   op('agendaId', p.agendaId); op('garantia', p.garantia);
@@ -48,7 +49,8 @@ export async function pedirNova(p: {
     throw new Error((e as Error).name === 'AbortError' ? 'A Nova demorou demais para responder. Tente de novo.' : 'Não foi possível falar com a Nova. Confira a internet.');
   } finally { clearTimeout(t); }
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(String(j.error ?? j.erro ?? `A Nova respondeu ${r.status}.`));
+  if (!r.ok) { const m = String(j.error ?? j.erro ?? `A Nova respondeu ${r.status}.`);
+    throw new Error(/fora do formato/i.test(m) && p.modo === 'descrever' ? `A Nova não conseguiu descrever "${p.item}" por estas fotos. Confira se as fotos mostram mesmo este item (de perto e com luz) e tente de novo, ou escreva/dite o texto.` : m); }
   return {
     texto: String(j.texto ?? ''),
     alteracoes: Array.isArray(j.alteracoes) ? j.alteracoes.map((a: Record<string, unknown>) => ({ de: String(a.de ?? ''), para: String(a.para ?? ''), motivo: String(a.motivo ?? ''), tipo: String(a.tipo ?? 'escrita') })) : [],
@@ -129,4 +131,11 @@ export async function lerFoto(modo: 'medidor' | 'chaves', fotos: Foto[], tipoMed
     const r = await fetch(`${URL}/functions/v1/ler-foto`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string }, body: JSON.stringify({ modo, fotos: fs, ...(tipoMedidor ? { tipoMedidor } : {}) }) });
     if (!r.ok) return null; const j = await r.json(); return j && typeof j === 'object' && String(j.confianca) !== 'baixa' ? j : null;
   } catch { return null; }
+}
+
+/** "Descrever com a Nova" em lote: escreve pelas fotos todos os itens em branco (entrada). Um por vez, sem parar no erro. */
+export async function descreverLote(alvos: { id: string; nome: string }[], um: (id: string) => Promise<boolean>, progresso: (feitos: number, escritos: number, falhas: string[]) => void, cancelado: () => boolean) {
+  let feitos = 0, escritos = 0; const falhas: string[] = [];
+  for (const a of alvos) { if (cancelado()) break; let ok = false; try { ok = await um(a.id); } catch { ok = false; } feitos++; if (ok) escritos++; else falhas.push(a.nome); progresso(feitos, escritos, [...falhas]); }
+  return { feitos, escritos, falhas };
 }
