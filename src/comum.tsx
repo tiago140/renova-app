@@ -6,7 +6,7 @@ import { type Capturada } from './Camera';
 import { Icone } from './Icone';
 import { nomeCitado } from './dominio/conferencia';
 
-export type Tela = { t: 'inicio' } | { t: 'vistoria'; id: string; aba?: 'ambientes' | 'geral' } | { t: 'item'; id: string; item: string };
+export type Tela = { t: 'inicio' } | { t: 'vistoria'; id: string; aba?: 'ambientes' | 'geral' } | { t: 'item'; id: string; item: string } | { t: 'reparos'; id: string };
 export const TIPO_ROT: Record<string, string> = { entrada: 'Entrada', saida: 'Saída', revistoria: 'Revistoria', constatacao: 'Constatação' };
 export const Tipo = ({ t }: { t: string }) => <span className={`selo t-${t}`}>{(TIPO_ROT[t] ?? t).toUpperCase()}</span>;
 export function useTempo(inicio: string | null, fim: string | null) {

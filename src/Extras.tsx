@@ -1,0 +1,151 @@
+// Telas de apoio: sugestão de reparos, assinatura desenhada, visita frustrada, pedidos de refazer, menu do ambiente.
+import { useEffect, useRef, useState } from 'react';
+import { type Ambiente, type Registro } from './banco';
+import { BotaoBaixo, useRegistro, type Tela } from './comum';
+import { dominio, type ReparoL } from './dominio';
+import { cadastrarAssinatura, enviarAjustes, motivosFrustrada, registrarFrustrada, termoAssinatura } from './extras';
+import { Icone } from './Icone';
+import { REPAROS } from './modelos';
+import { miniatura } from './Camera';
+import { enviarTudo } from './servidor';
+
+const marcacoesDe = (r: Registro) => { const m: Record<string, (string | null)[]> = {}; for (const f of r.fotos) if (!f.oculta) (m[f.item_id] ??= []).push(f.marcacao); return m; };
+export const estruturaDe = (r: Registro) => ({ ambientes: r.ambientes, itens: r.itens, marcacoes: marcacoesDe(r) });
+
+// ---------- Sugestão de reparos ----------
+export function TelaReparos({ id, ir }: { id: string; ir: (t: Tela) => void }) {
+  const { r, salvar } = useRegistro(id);
+  const [lista, setLista] = useState<ReparoL[]>([]);
+  const [removidos, setRemovidos] = useState(false);
+  const [ed, setEd] = useState<ReparoL | null>(null);
+  const [novo, setNovo] = useState<{ item: string; descricao: string; reparo: string } | null>(null);
+  const [txt, setTxt] = useState('');
+  useEffect(() => { if (r) dominio<ReparoL[]>('reparos', { ...estruturaDe(r), incluirRemovidos: removidos }).then(setLista).catch(() => setLista([])); }, [r, removidos]);
+  if (!r) return <div className="carregando">Abrindo…</div>;
+  const aberta = r.vistoria.status === 'emAndamento';
+  const ajustar = async (x: ReparoL, p: { reparo?: string; removido?: boolean }) => {
+    const it = r.itens.find((i) => i.id === x.item_id); if (!it) return;
+    const ficha = await dominio<string>('ajustarReparo', { ficha: it.ficha, chave: x.chave, ...p });
+    await salvar((reg) => { reg.itens.find((i) => i.id === x.item_id)!.ficha = ficha; });
+  };
+  return (
+    <div className="pag com-baixo">
+      <header className="barra">
+        <button className="redondo" onClick={() => ir({ t: 'vistoria', id, aba: 'geral' })} aria-label="Voltar"><Icone n="voltar" /></button>
+        <div className="barra-t"><b>Sugestão de reparos</b><span><span className="selo laranja-s">{lista.filter((x) => !x.removido).length} REPAROS</span> {r.vistoria.endereco}</span></div>
+        <button className={`redondo ${removidos ? 'sel' : ''}`} onClick={() => setRemovidos(!removidos)} aria-label="Mostrar os removidos"><Icone n="olho" /></button>
+      </header>
+      <p className="pq apagado" style={{ padding: '0 16px' }}>Defeitos constatados nesta vistoria, um a um. Toque para trocar o reparo ou tirar o que não é defeito.</p>
+      {!lista.length && <div className="cartao vazio"><b>Nenhum defeito encontrado</b><p>Os defeitos escritos no texto, marcados nas fotos ou nos componentes aparecem aqui.</p></div>}
+      {lista.map((x) => (
+        <div key={x.chave + x.numero} className={`cartao reparo ${x.removido ? 'removido' : ''}`}>
+          <span className="mono c-azul">{x.numero}</span>
+          <div><b>{x.ambiente} › {x.item}</b><p>{x.defeito}</p>
+            <button className="chip-rep" disabled={!aberta} onClick={() => { setEd(x); setTxt(x.reparo); }}>→ {x.reparo}</button>
+            <span className="origem">{{ texto: 'do texto', foto: 'da foto', ficha: 'dos detalhes', componente: 'componente', ia: 'Nova', manual: 'acrescentado', revistoria: 'revistoria' }[x.origem] ?? x.origem}{x.editado ? ' · editado' : ''}{x.removido ? ' · removido' : ''}</span></div>
+          <button className="redondo pq" onClick={() => ir({ t: 'item', id, item: x.item_id })} aria-label="Abrir o item">↗</button>
+        </div>))}
+      {aberta && <BotaoBaixo onClick={() => setNovo({ item: r.itens[0]?.id ?? '', descricao: '', reparo: 'Fazer reparo' })}><Icone n="mais" />Acrescentar reparo</BotaoBaixo>}
+      {ed && <div className="folha-fundo" onClick={() => setEd(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
+        <span className="puxador" /><h3>{ed.ambiente} › {ed.item}</h3><p className="pq">{ed.defeito}</p>
+        <h4 className="rot">REPARO</h4><input value={txt} onChange={(e) => setTxt(e.target.value)} />
+        <div className="chips">{REPAROS.map((o) => <button key={o} className={`chip ${txt === o ? 'sel' : ''}`} onClick={() => setTxt(o)}>{o}</button>)}</div>
+        {ed.editado && <p className="pq apagado">Sugestão original: {ed.reparoSugerido}</p>}
+        <button className="grande laranja" disabled={!txt.trim()} onClick={async () => { await ajustar(ed, { reparo: txt.trim(), removido: false }); setEd(null); }}>Salvar</button>
+        <button className="grande claro" onClick={async () => { await ajustar(ed, { removido: !ed.removido }); setEd(null); }}>{ed.removido ? 'Voltar a sugerir' : 'Não é defeito: tirar da lista'}</button>
+      </div></div>}
+      {novo && <div className="folha-fundo" onClick={() => setNovo(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
+        <span className="puxador" /><h3>Acrescentar reparo</h3>
+        <h4 className="rot">ITEM</h4>
+        <select value={novo.item} onChange={(e) => setNovo({ ...novo, item: e.target.value })}>{r.ambientes.map((a) => <optgroup key={a.id} label={a.nome}>{r.itens.filter((i) => i.ambiente_id === a.id).map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}</optgroup>)}</select>
+        <h4 className="rot">DEFEITO</h4><input value={novo.descricao} placeholder="Ex.: mancha próxima ao rodapé" onChange={(e) => setNovo({ ...novo, descricao: e.target.value })} />
+        <h4 className="rot">REPARO</h4><div className="chips">{REPAROS.map((o) => <button key={o} className={`chip ${novo.reparo === o ? 'sel' : ''}`} onClick={() => setNovo({ ...novo, reparo: o })}>{o}</button>)}</div>
+        <button className="grande laranja" disabled={!novo.descricao.trim() || !novo.item} onClick={async () => {
+          const it = r.itens.find((i) => i.id === novo.item)!; const ficha = await dominio<string>('reparoManual', { ficha: it.ficha, descricao: novo.descricao.trim(), reparo: novo.reparo });
+          await salvar((reg) => { reg.itens.find((i) => i.id === novo.item)!.ficha = ficha; }); setNovo(null);
+        }}>Acrescentar</button>
+      </div></div>}
+    </div>
+  );
+}
+
+// ---------- Assinatura desenhada ----------
+export function AssinaturaDesenho({ aoSalvar, aoFechar }: { aoSalvar: () => void; aoFechar: () => void }) {
+  const cv = useRef<HTMLCanvasElement>(null); const tracos = useRef<number[][][]>([]); const [n, setN] = useState(0); const [salvando, setSalvando] = useState(false);
+  const redesenhar = () => { const c = cv.current!; const x = c.getContext('2d')!; x.clearRect(0, 0, c.width, c.height); x.strokeStyle = '#0B1650'; x.lineWidth = 4; x.lineCap = 'round'; x.lineJoin = 'round';
+    for (const t of tracos.current) { x.beginPath(); t.forEach((p, i) => (i ? x.lineTo(p[0] * c.width, p[1] * c.height) : x.moveTo(p[0] * c.width, p[1] * c.height))); x.stroke(); } };
+  const pt = (e: React.PointerEvent) => { const b = cv.current!.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), Math.min(1, Math.max(0, (e.clientY - b.top) / b.height))].map((v) => Number(v.toFixed(3))); };
+  return (
+    <div className="folha-fundo" onClick={aoFechar}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
+      <span className="puxador" /><h3>Sua assinatura</h3><p className="pq">{termoAssinatura}</p>
+      <canvas ref={cv} width={700} height={300} className="assinatura" onPointerDown={(e) => { (e.target as Element).setPointerCapture(e.pointerId); tracos.current.push([pt(e)]); }}
+        onPointerMove={(e) => { if (e.buttons || e.pointerType === 'touch') { const t = tracos.current[tracos.current.length - 1]; if (t) { t.push(pt(e)); redesenhar(); setN((x) => x + 1); } } }} />
+      <div className="linha"><button className="lnk" disabled={!n} onClick={() => { tracos.current = []; redesenhar(); setN(0); }}>Limpar</button><span className="pq apagado">Assine com o dedo</span></div>
+      <button className="grande laranja" disabled={n < 10 || salvando} onClick={async () => { setSalvando(true); await cadastrarAssinatura(tracos.current); aoSalvar(); }}>Aceito e salvar assinatura</button>
+    </div></div>
+  );
+}
+
+// ---------- Visita frustrada ----------
+export function FolhaFrustrada({ agendaId, endereco, aoFechar, aoRegistrar }: { agendaId: string; endereco: string; aoFechar: () => void; aoRegistrar: () => void }) {
+  const [motivo, setMotivo] = useState(''); const [obs, setObs] = useState(''); const [foto, setFoto] = useState<Blob | null>(null); const [u, setU] = useState(''); const [ocupado, setOcupado] = useState(false);
+  return (
+    <div className="folha-fundo" onClick={aoFechar}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
+      <span className="puxador" /><h3>Visita frustrada</h3><p className="pq apagado">{endereco}. Registre o motivo e uma foto do local (fachada ou portão): o escritório é avisado e reagenda.</p>
+      <h4 className="rot">MOTIVO</h4>
+      {Object.entries(motivosFrustrada).map(([k, t]) => <button key={k} className={`comp-l ${motivo === k ? 'ruim' : ''}`} onClick={() => setMotivo(k)}><span>{motivo === k ? '◉' : '○'}</span><b>{t}</b></button>)}
+      <h4 className="rot">FOTO DO LOCAL (OBRIGATÓRIA)</h4>
+      {u && <img src={u} alt="" style={{ width: '100%', borderRadius: 12 }} />}
+      <label className="grande claro" style={{ display: 'block', textAlign: 'center' }}><Icone n="camera" /> {foto ? 'Tirar outra' : 'Fotografar'}<input type="file" accept="image/*" capture="environment" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const b = await miniatura(f, 1600); setFoto(b); setU(URL.createObjectURL(b)); }} /></label>
+      <h4 className="rot">OBSERVAÇÃO (OPCIONAL)</h4><input value={obs} onChange={(e) => setObs(e.target.value)} placeholder="Ex.: aguardei 20 minutos" />
+      <button className="grande vermelho" disabled={!motivo || !foto || ocupado} onClick={async () => { setOcupado(true); await registrarFrustrada(agendaId, motivo, obs.trim(), foto!); aoRegistrar(); }}>Registrar visita frustrada</button>
+    </div></div>
+  );
+}
+
+// ---------- Em ajuste (pedidos de refazer do escritório) ----------
+export function CartaoAjuste({ r, ir, recarregar }: { r: Registro; ir: (t: Tela) => void; recarregar: () => void }) {
+  const [msg, setMsg] = useState('');
+  const ped = (r.refazer?.pedidos ?? []) as { id: string; ambiente?: string; item?: string; item_id?: string | null; ambiente_id?: string; motivo?: string; estado?: string }[];
+  const abertos = ped.filter((p) => p.estado === 'pendente' || p.estado === 'aberto');
+  if (!abertos.length) return null;
+  return (
+    <div className="cartao ajuste">
+      <h3><Icone n="sync" cor="var(--pendente)" />Em ajuste · {abertos.length} {abertos.length === 1 ? 'pedido' : 'pedidos'}</h3>
+      <p className="pq">Refaça só o que o escritório pediu. Os outros itens ficam como foram enviados.</p>
+      {abertos.map((p) => { const alvo = p.item_id ?? r.itens.find((i) => i.ambiente_id === p.ambiente_id)?.id; return (
+        <button key={p.id} className="comp-l" onClick={() => alvo && ir({ t: 'item', id: r.vistoria.id, item: alvo })}><span>↳</span><b>{p.ambiente}{p.item ? ` › ${p.item}` : ''}<br /><span className="txt" style={{ whiteSpace: 'normal' }}>{p.motivo}</span></b><Icone n="dir" t={18} /></button>); })}
+      <button className="grande laranja" onClick={async () => { setMsg('Enviando…'); try { await enviarTudo(); const n = await enviarAjustes(r.vistoria.id); setMsg(`${n} ajuste(s) enviado(s) ao escritório.`); recarregar(); } catch (e) { setMsg(`Não deu para enviar agora: ${(e as Error).message}`); } }}><Icone n="nuvem" cor="#fff" />Enviar ajustes</button>
+      {msg && <p className="pq">{msg}</p>}
+    </div>
+  );
+}
+
+// ---------- Menu do ambiente: renomear, complemento, duplicar, mover, excluir ----------
+export function MenuAmbiente({ r, am, aoFechar, salvar }: { r: Registro; am: Ambiente; aoFechar: () => void; salvar: (f: (r: Registro) => void, desfazer?: string) => Promise<void> }) {
+  const [nome, setNome] = useState(am.nome); const [comp, setComp] = useState(am.complemento ?? ''); const [obs, setObs] = useState(am.observacao ?? ''); const [excluir, setExcluir] = useState(false);
+  const ord = [...r.ambientes].sort((a, b) => a.ordem - b.ordem); const k = ord.findIndex((a) => a.id === am.id);
+  const mover = (d: number) => salvar((x) => { const l = [...x.ambientes].sort((a, b) => a.ordem - b.ordem); const i = l.findIndex((a) => a.id === am.id); const [y] = l.splice(i, 1); l.splice(i + d, 0, y); l.forEach((a, n) => { a.ordem = n; }); });
+  const nItens = r.itens.filter((i) => i.ambiente_id === am.id).length; const nFotos = r.fotos.filter((f) => !f.oculta && r.itens.some((i) => i.id === f.item_id && i.ambiente_id === am.id)).length;
+  return (
+    <div className="folha-fundo" onClick={aoFechar}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
+      <span className="puxador" /><h3>Ambiente · {am.nome}</h3>
+      <h4 className="rot">NOME</h4><input value={nome} onChange={(e) => setNome(e.target.value)} />
+      <h4 className="rot">COMPLEMENTO (OPCIONAL)</h4><input value={comp} placeholder="Ex.: suíte do casal, fundos" onChange={(e) => setComp(e.target.value)} />
+      <h4 className="rot">OBSERVAÇÃO DO AMBIENTE (OPCIONAL)</h4><input value={obs} onChange={(e) => setObs(e.target.value)} />
+      <button className="grande marinho" disabled={!nome.trim()} onClick={async () => { const n = await dominio<string>('nome', { nome: nome.trim() }).catch(() => nome.trim()); await salvar((x) => { const a = x.ambientes.find((y) => y.id === am.id)!; a.nome = n; a.complemento = comp.trim(); a.observacao = obs.trim(); x.fotos.forEach((f) => { if (x.itens.some((i) => i.id === f.item_id && i.ambiente_id === am.id)) f.ambiente = n; }); }, `Editar ${am.nome}`); aoFechar(); }}>Salvar</button>
+      <div className="linha"><button className="chip" disabled={k <= 0} onClick={() => mover(-1)}>↑ Subir</button><button className="chip" disabled={k >= ord.length - 1} onClick={() => mover(1)}>↓ Descer</button>
+        <button className="chip" onClick={async () => {
+          await salvar((x) => { const nid = crypto.randomUUID(); let n = 2; const base = am.nome.replace(/\s+\d+$/, ''); while (x.ambientes.some((a) => a.nome === `${base} ${n}`)) n++;
+            x.ambientes.push({ ...am, id: nid, nome: `${base} ${n}`, ordem: x.ambientes.length }); const mapa = new Map<string, string>();
+            const its = x.itens.filter((i) => i.ambiente_id === am.id); its.forEach((i) => mapa.set(i.id, crypto.randomUUID()));
+            its.forEach((i) => x.itens.push({ ...i, id: mapa.get(i.id)!, ambiente_id: nid, pai_id: i.pai_id ? mapa.get(i.pai_id) ?? null : null, situacao: '', reparo: '', classificacao: '', entrada_item_id: null, entrada_texto: '' }));
+            if (x.equipe) x.equipe.pendentes.push({ chave: nid, acao: 'pegar', em: new Date().toISOString() }); }, `Duplicar ${am.nome}`); aoFechar(); }}>Duplicar</button>
+        <button className="chip c-ruim" onClick={() => setExcluir(true)}>Excluir</button></div>
+      {excluir && <div className="folha-fundo centro" onClick={() => setExcluir(false)}><div className="dialogo" onClick={(e) => e.stopPropagation()}>
+        <h2>Excluir {am.nome}?</h2><p>Saem da vistoria {nItens} itens e {nFotos} fotos. Dá para desfazer.</p>
+        <div className="linha"><button className="bt-lar" onClick={() => setExcluir(false)}>Cancelar</button><button className="bt-lar c-ruim" onClick={async () => { await salvar((x) => { const ids = new Set(x.itens.filter((i) => i.ambiente_id === am.id).map((i) => i.id)); x.ambientes = x.ambientes.filter((a) => a.id !== am.id); x.itens = x.itens.filter((i) => !ids.has(i.id)); x.fotos.forEach((f) => { if (ids.has(f.item_id)) f.oculta = 1; }); x.ambientes.sort((a, b) => a.ordem - b.ordem).forEach((a, n) => { a.ordem = n; }); }, `Excluir ${am.nome}`); aoFechar(); }}>Excluir</button></div>
+      </div></div>}
+    </div></div>
+  );
+}

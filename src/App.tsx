@@ -12,6 +12,12 @@ import { donoDe, ehLider, iniciaisDe, lerEstado, pedir, podeEditar, podePegar, p
 import { comFatos, ditar, juntarDitado, pedirNova, temDitado, type Alteracao, type RespostaNova } from './nova';
 import { Visualizador } from './Fotos';
 import { conferir as conferirFotos, nomeCitado, proximaMarcacao } from './dominio/conferencia';
+import { AssinaturaDesenho, CartaoAjuste, FolhaFrustrada, MenuAmbiente, TelaReparos, estruturaDe } from './Extras';
+import { lerFoto } from './nova';
+import { alertaFornecimento, pararRastreio, rastrear, rastreioLigado } from './extras';
+import { baixarTrocas, buscarRefazer, enviarAssinaturas, enviarFrustradas, frustradasPendentes, historicoImovel, limparAparelho, recusarAgenda, registrarAssinatura, situacoes, tenhoAssinatura, type Situacao } from './extras';
+import { aquecerDominio, dominio, type Pendencia, type ReparoL } from './dominio';
+import { espacoLivre } from './banco';
 import { AMBIENTES, CLASSIFICACOES, ESTADOS, PINTURA, REPAROS, itensDoAmbiente, nomeNumerado, usaPintura } from './modelos';
 
 
@@ -19,10 +25,11 @@ import { AMBIENTES, CLASSIFICACOES, ESTADOS, PINTURA, REPAROS, itensDoAmbiente, 
 export default function App() {
   const [email, setEmail] = useState<string | null | undefined>(undefined);
   const [tela, setTela] = useState<Tela>({ t: 'inicio' });
-  useEffect(() => { emailAtual().then(setEmail); pedirArmazenamentoPersistente(); }, []);
+  useEffect(() => { emailAtual().then(setEmail); pedirArmazenamentoPersistente(); aplicarAparencia(); }, []);
+  useEffect(() => { if (!email) return; aquecerDominio(); baixarTrocas(); enviarAssinaturas(); enviarFrustradas(); limparAparelho().catch(() => {}); rastrear(); return () => pararRastreio(); }, [email]);
   useEffect(() => {
     if (!email) return;
-    const ir = () => { if (document.visibilityState === 'visible') enviarTudo(); };
+    const ir = () => { if (document.visibilityState === 'visible') enviarTudo().then(() => { enviarAssinaturas(); enviarFrustradas(); }); };
     ir();
     const t = setInterval(ir, 120000);
     window.addEventListener('online', ir); document.addEventListener('visibilitychange', ir);
@@ -32,10 +39,18 @@ export default function App() {
   if (email === undefined) return <div className="carregando">Abrindo…</div>;
   if (!email) return <Login aoEntrar={setEmail} />;
   if (tela.t === 'vistoria') return <TelaVistoria key={tela.id} id={tela.id} abaInicial={tela.aba} ir={setTela} />;
+  if (tela.t === 'reparos') return <TelaReparos key={tela.id} id={tela.id} ir={setTela} />;
   if (tela.t === 'item') return <TelaItem key={tela.item} id={tela.id} itemId={tela.item} ir={setTela} />;
   return <Inicio email={email} ir={setTela} sair={async () => { await sair(); setEmail(null); }} />;
 }
 
+// ---------- aparência (Perfil): tema, alto contraste, letras ----------
+export function aplicarAparencia() {
+  const d = document.documentElement; const tema = localStorage.getItem('campo-tema') ?? 'sistema';
+  const escuro = tema === 'escuro' || (tema === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches);
+  d.dataset.tema = escuro ? 'escuro' : 'claro'; d.dataset.contraste = localStorage.getItem('campo-contraste') === '1' ? 'alto' : '';
+  d.style.fontSize = { normal: '', grande: '112%', extra: '125%' }[localStorage.getItem('campo-letras') ?? 'normal'] ?? '';
+}
 // ---------- comuns ----------
 
 const tipoDe = (t: string): Vistoria['tipo'] => (/SA[IÍ]DA/i.test(t) ? 'saida' : /REVIST/i.test(t) ? 'revistoria' : /CONSTAT/i.test(t) ? 'constatacao' : 'entrada');
@@ -78,10 +93,19 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
   const [locais, setLocais] = useState<Registro[]>([]);
   const [busca, setBusca] = useState('');
   const [perfil, setPerfil] = useState(false);
+  const [sit, setSit] = useState<Record<string, Situacao>>({});
+  const [frust, setFrust] = useState<Set<string>>(new Set());
+  const [, forcar] = useState(0);
+  const [assinar, setAssinar] = useState(false);
+  const [espaco, setEspaco] = useState<{ usado: number; total: number } | null>(null);
+  const [msgLimpeza, setMsgLimpeza] = useState('');
   const envio = useEnvio();
+  useEffect(() => { if (perfil) espacoLivre().then(setEspaco); }, [perfil]);
   const carregar = useCallback(async () => {
     setErro('');
-    banco.listar().then(setLocais);
+    banco.listar().then(async (l) => { setLocais(l); const fechadas = l.filter((r) => r.vistoria.status !== 'emAndamento').map((r) => r.vistoria.id); const s = await situacoes(fechadas); setSit(s);
+      for (const id of fechadas) if ((s[id]?.refazer_pendentes ?? 0) > 0) await buscarRefazer(id); if (fechadas.some((id) => (s[id]?.refazer_pendentes ?? 0) > 0)) setLocais(await banco.listar()); });
+    frustradasPendentes().then(setFrust);
     try { setAg(await buscarAgenda()); } catch (e) { setErro((e as Error).message); }
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
@@ -119,10 +143,12 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
         {andamento.length > 1 && <h3 className="sec">TAMBÉM EM ANDAMENTO · {andamento.length - 1}</h3>}
         {andamento.slice(1).filter((r) => filtra(r.vistoria.endereco)).map((r) => <LinhaLocal key={r.vistoria.id} r={r} abrir={() => ir({ t: 'vistoria', id: r.vistoria.id })} />)}
         {locais.some((r) => r.vistoria.status !== 'emAndamento') && <h3 className="sec">CONCLUÍDAS NO CELULAR</h3>}
-        {locais.filter((r) => r.vistoria.status !== 'emAndamento' && filtra(r.vistoria.endereco)).map((r) => <LinhaLocal key={r.vistoria.id} r={r} abrir={() => ir({ t: 'vistoria', id: r.vistoria.id })} />)}
+        {locais.filter((r) => r.vistoria.status !== 'emAndamento' && filtra(r.vistoria.endereco)).map((r) => <LinhaLocal key={r.vistoria.id} r={r} sit={sit[r.vistoria.id]} abrir={() => ir({ t: 'vistoria', id: r.vistoria.id })} />)}
         {!locais.length && <div className="cartao vazio"><b>Nenhuma vistoria no celular</b><p>Abra a Agenda e toque em Iniciar vistoria.</p></div>}
       </>)}
       {aba === 'agenda' && (<>
+        {(() => { const hoje = (ag?.itens ?? []).filter((x) => x.minha && x.dia === hojeIso()); if (!hoje.length) return null; const feitas = hoje.filter((a) => locais.some((r) => r.vistoria.agenda_id === a.id && r.vistoria.status !== 'emAndamento')).length; const prox = hoje.find((a) => !locais.some((r) => r.vistoria.agenda_id === a.id && r.vistoria.status !== 'emAndamento'));
+          return <div className="cartao meu-dia"><div className="linha"><b>Meu dia</b><span className="apagado">{feitas} de {hoje.length} concluídas</span></div><span className="barra-prog"><i style={{ width: `${Math.round((feitas / hoje.length) * 100)}%` }} /></span>{prox && <span className="pq">Próxima: <b>{hhmm(prox.inicio)}</b> · {prox.endereco}</span>}</div>; })()}
         {ag?.doCache && <div className="faixa aviso"><Icone n="nuvem" t={16} />Sem internet. — agenda salva em {ag.em ? new Date(ag.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às') : '—'}</div>}
         {erro && <div className="faixa ruim">{erro}</div>}
         {!ag && !erro && <p className="apagado">Carregando a agenda…</p>}
@@ -130,7 +156,7 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
         {dias.map(([dia, lista]) => (
           <div key={dia} className="pilha">
             <h3 className="sec">{dia === hojeIso() ? 'HOJE' : ddmm(dia)} · {lista.length}</h3>
-            {lista.map((a) => <CartaoAgenda key={a.id} a={a} local={locais.find((r) => r.vistoria.agenda_id === a.id)} iniciar={() => iniciar(a)} aceitou={carregar} />)}
+            {lista.map((a) => <CartaoAgenda key={a.id} a={a} local={locais.find((r) => r.vistoria.agenda_id === a.id)} iniciar={() => iniciar(a)} aceitou={carregar} frustrada={frust.has(a.id)} outras={lista} />)}
           </div>
         ))}
       </>)}
@@ -141,7 +167,22 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
             <span className="puxador" />
             <h3>{email}</h3>
             <EnvioCard />
+            <h4 className="rot">APARÊNCIA</h4>
+            <div className="chips">{[['sistema', 'Do aparelho'], ['claro', 'Claro'], ['escuro', 'Escuro']].map(([k, t]) => <button key={k} className={`chip ${(localStorage.getItem('campo-tema') ?? 'sistema') === k ? 'sel' : ''}`} onClick={() => { localStorage.setItem('campo-tema', k); aplicarAparencia(); forcar((x) => x + 1); }}>{t}</button>)}</div>
+            <div className="chips">{[['normal', 'Letras normais'], ['grande', 'Grandes'], ['extra', 'Extra grandes']].map(([k, t]) => <button key={k} className={`chip ${(localStorage.getItem('campo-letras') ?? 'normal') === k ? 'sel' : ''}`} onClick={() => { localStorage.setItem('campo-letras', k); aplicarAparencia(); forcar((x) => x + 1); }}>{t}</button>)}
+              <button className={`chip ${localStorage.getItem('campo-contraste') === '1' ? 'sel' : ''}`} onClick={() => { localStorage.setItem('campo-contraste', localStorage.getItem('campo-contraste') === '1' ? '0' : '1'); aplicarAparencia(); forcar((x) => x + 1); }}>Alto contraste</button></div>
+            <h4 className="rot">CÂMERA E ESPAÇO</h4>
+            {espaco && <p className="pq">Usando {(espaco.usado / 1048576).toFixed(0)} MB de {(espaco.total / 1073741824).toFixed(1)} GB liberados pelo iPhone para o app.</p>}
+            <button className="linha-menu" onClick={async () => { setMsgLimpeza('Conferindo com o escritório…'); const x = await limparAparelho(true).catch(() => null); setMsgLimpeza(x ? (x.vistorias ? `Liberado: ${x.vistorias} vistoria(s) e ${x.fotos} foto(s) já liberadas no painel.` : 'Nada para limpar: só sai do aparelho o que o painel já liberou e confirmou.') : 'Sem internet agora.'); carregar(); }}><Icone n="celular" />Liberar espaço</button>
+            {msgLimpeza && <p className="pq">{msgLimpeza}</p>}
+            <h4 className="rot">LOCALIZAÇÃO DO EXPEDIENTE</h4>
+            <p className="pq">Durante a vistoria, o app registra por onde você passou (só com o app aberto). Fora da vistoria nada é registrado.</p>
+            <div className="chips"><button className={`chip ${rastreioLigado() ? 'sel' : ''}`} onClick={() => { localStorage.setItem('campo-rastreio', '1'); rastrear(); forcar((x) => x + 1); }}>Ativa</button><button className={`chip ${!rastreioLigado() ? 'sel ruim' : ''}`} onClick={() => { localStorage.setItem('campo-rastreio', '0'); pararRastreio(); forcar((x) => x + 1); }}>Desligada</button></div>
+            <h4 className="rot">CONTA</h4>
+            <button className="linha-menu" onClick={() => setAssinar(true)}><Icone n="lapis" />Refazer minha assinatura</button>
             <button className="linha-menu" onClick={sairApp}><Icone n="entrar" />Sair</button>
+            <p className="pq apagado">Renova Campo para iPhone · mesmas regras do app Android. O envio e a localização funcionam com o app aberto.</p>
+            {assinar && <AssinaturaDesenho aoFechar={() => setAssinar(false)} aoSalvar={() => setAssinar(false)} />}
           </div>
         </div>
       )}
@@ -160,7 +201,7 @@ function Hero({ r, abrir }: { r: Registro; abrir: () => void }) {
     </div>
   );
 }
-function LinhaLocal({ r, abrir }: { r: Registro; abrir: () => void }) {
+function LinhaLocal({ r, abrir, sit }: { r: Registro; abrir: () => void; sit?: Situacao }) {
   const falta = r.fotos.filter((f) => !f.enviada_em).length;
   const quando = r.vistoria.inicio;
   return (
@@ -168,16 +209,22 @@ function LinhaLocal({ r, abrir }: { r: Registro; abrir: () => void }) {
       <span className={`hora h-${r.vistoria.tipo}`}><b>{new Date(quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b><small>{ddmm(quando)}</small></span>
       <span className="meio"><b>{r.vistoria.endereco}</b>
         <span className="selos"><Tipo t={r.vistoria.tipo} /><span className="selo cinza">{r.vistoria.status === 'emAndamento' ? 'EM ANDAMENTO' : 'CONCLUÍDA'}</span>
-          {falta > 0 ? <span className="selo cinza"><Icone n="nuvem" t={13} />{falta} para enviar</span> : <span className="selo verde">ENVIADA</span>}</span></span>
+          {falta > 0 ? <span className="selo cinza"><Icone n="nuvem" t={13} />{falta} para enviar</span> : <span className="selo verde">ENVIADA</span>}
+          {sit?.codigo_rv && <span className="codigo">{sit.codigo_rv}</span>}
+          {sit?.situacao && <span className={`selo ${sit.situacao === 'liberada' || sit.situacao === 'encerrada' ? 'verde' : 'cinza'}`}>{{ emRevisao: 'EM REVISÃO', liberada: 'LIBERADA', emContestacao: 'EM CONTESTAÇÃO', encerrada: 'ENCERRADA' }[sit.situacao] ?? sit.situacao.toUpperCase()}</span>}
+          {(sit?.refazer_pendentes ?? 0) > 0 && <span className="selo vermelho-s">REFAZER · {sit!.refazer_pendentes}</span>}</span></span>
       <Icone n="dir" />
     </button>
   );
 }
-function CartaoAgenda({ a, local, iniciar, aceitou }: { a: AgendaItem; local?: Registro; iniciar: () => Promise<void>; aceitou: () => void }) {
+function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras }: { a: AgendaItem; local?: Registro; iniciar: () => Promise<void>; aceitou: () => void; frustrada?: boolean; outras?: AgendaItem[] }) {
   const t = tipoDe(a.tipo);
   const [ocupado, setOcupado] = useState(false);
   const mapa = a.lat && a.lng ? `https://maps.apple.com/?daddr=${a.lat},${a.lng}` : `https://maps.apple.com/?daddr=${encodeURIComponent([a.endereco, a.bairro, a.cidade].join(', '))}`;
   const grande = (a.m2 ?? 0) >= 200;
+  const [folha, setFolha] = useState<null | 'frustrada' | 'recusar' | 'historico'>(null);
+  const [motivo, setMotivo] = useState(''); const [hist, setHist] = useState<Record<string, unknown>[] | null>(null); const [erro, setErro] = useState('');
+  const conflito = (outras ?? []).find((o) => o.id !== a.id && hhmm(o.inicio) === hhmm(a.inicio));
   return (
     <div className={`cartao agenda f-${t}`}>
       <div className="linha"><span className="selos"><Tipo t={t} /><b className={`hora-t c-${t}`}>{hhmm(a.inicio)}</b></span><span className="imob">{a.imobiliaria}</span></div>
@@ -187,6 +234,27 @@ function CartaoAgenda({ a, local, iniciar, aceitou }: { a: AgendaItem; local?: R
       {grande ? <span className="faixa laranja-s">Imóvel grande: {a.m2} m²{a.mobiliado ? ' · mobiliado' : ''} — reserve mais tempo</span>
         : (a.m2 || a.mobiliado) ? <span className="apagado">{a.m2 ? `${a.m2} m² · ` : ''}{a.mobiliado ? 'mobiliado' : 'sem móveis'}</span> : null}
       {a.obs && <div className="obs">{a.obs}</div>}
+      {a.equipe && <span className="faixa azul-s"><Icone n="grupo" t={16} />Vistoria em equipe · {a.equipe.membros.length} vistoriadores</span>}
+      {conflito && <span className="faixa aviso">Mesmo horário de outra vistoria ({conflito.endereco}). Avise o escritório.</span>}
+      {frustrada && <span className="faixa ruim">Visita frustrada registrada. Sobe quando houver internet.</span>}
+      {erro && <span className="faixa ruim">{erro}</span>}
+      <div className="chips">
+        <button className="chip" onClick={async () => { setFolha('historico'); setHist(null); try { setHist(await historicoImovel(a.endereco)); } catch { setHist([]); } }}>Histórico do imóvel</button>
+        {!local && a.aceite !== 'pendente' && <button className="chip" onClick={() => setFolha('frustrada')}>Visita frustrada</button>}
+        {a.aceite === 'pendente' && <button className="chip c-ruim" onClick={() => setFolha('recusar')}>Recusar</button>}
+      </div>
+      {folha === 'frustrada' && <FolhaFrustrada agendaId={a.id} endereco={a.endereco} aoFechar={() => setFolha(null)} aoRegistrar={() => { setFolha(null); aceitou(); }} />}
+      {folha === 'recusar' && <div className="folha-fundo centro" onClick={() => setFolha(null)}><div className="dialogo" onClick={(e) => e.stopPropagation()}>
+        <h2>Recusar esta vistoria?</h2><p>O escritório é avisado e passa para outro vistoriador.</p><input autoFocus placeholder="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+        <div className="linha"><button className="bt-lar" onClick={() => setFolha(null)}>Voltar</button><button className="bt-lar c-ruim" disabled={!motivo.trim()} onClick={async () => { try { await recusarAgenda(a.id, motivo.trim()); setFolha(null); aceitou(); } catch (e) { setErro((e as Error).message); setFolha(null); } }}>Recusar</button></div>
+      </div></div>}
+      {folha === 'historico' && <div className="folha-fundo" onClick={() => setFolha(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
+        <span className="puxador" /><h3>Histórico do imóvel</h3><p className="pq apagado">{a.endereco}</p>
+        {!hist && <p className="carregando">Buscando…</p>}
+        {hist && !hist.length && <p className="pq">Nenhuma vistoria anterior encontrada neste endereço.</p>}
+        {(hist ?? []).map((h, k) => <div key={k} className="comp-l"><b>{String(h.tipo ?? '').toUpperCase()} · {h.data ? new Date(String(h.data)).toLocaleDateString('pt-BR') : ''}<br /><span className="txt">{String(h.codigo ?? h.codigo_rv ?? '')} {String(h.endereco ?? '')}</span></b></div>)}
+        <button className="grande marinho" onClick={() => setFolha(null)}>Fechar</button>
+      </div></div>}
       <div className="dois-bt">
         <a className="bt-cl" href={mapa}><Icone n="mapa" />Mapa</a>
         {a.aceite === 'pendente'
@@ -242,7 +310,14 @@ async function criarVistoria(a: AgendaItem, email: string) {
 // ---------- Vistoria: Ambientes / Geral e medidores ----------
 const MED: Record<string, { nome: string; ic: string }> = { energia: { nome: 'Energia', ic: 'raio' }, agua: { nome: 'Água', ic: 'gota' }, gas: { nome: 'Gás', ic: 'chama' } };
 function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambientes' | 'geral'; ir: (t: Tela) => void }) {
-  const { r, salvar, recarregar } = useRegistro(id);
+  const { r, salvar, recarregar, desfazer, pilha } = useRegistro(id);
+  const [menuAmb, setMenuAmb] = useState<Ambiente | null>(null);
+  const [buscaItem, setBuscaItem] = useState<string | null>(null);
+  const [toast, setToast] = useState('');
+  const [etapa, setEtapa] = useState<null | { t: 'tipo' } | { t: 'chaves' } | { t: 'semMedidor' } | { t: 'confira'; lista: Pendencia[] } | { t: 'aprovados'; lista: Item[] } | { t: 'fora'; msg: string } | { t: 'assinar' } | { t: 'desenhar' }>(null);
+  const pulos = useRef<Set<string>>(new Set());
+  const [nReparos, setNReparos] = useState(0);
+  useEffect(() => { if (r) dominio<ReparoL[]>('reparos', estruturaDe(r)).then((l) => setNReparos(l.length)).catch(() => {}); }, [r]);
   const [aba, setAba] = useState<'ambientes' | 'geral'>(abaInicial ?? 'geral');
   const [verEquipe, setVerEquipe] = useState(false);
   const temEquipe = !!r?.equipe;
@@ -257,6 +332,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   useEffect(() => { if (r && !abaInicial && r.ambientes.length) setAba('ambientes'); }, [r?.vistoria.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!r) return <div className="carregando">Abrindo…</div>;
   const v = r.vistoria; const eq = r.equipe ?? null; const lider = !eq || ehLider(eq);
+  const emAjuste = Object.keys(r.refazer?.liberados ?? {}).length > 0;
   const aberta = v.status === 'emAndamento' && !(eq && !lider && eq.parte_concluida);
   const fotosDe = (itemId: string) => r.fotos.filter((f) => f.item_id === itemId && !f.oculta);
   const faltaMed = (t: string) => { const m = r.medidores.find((x) => x.tipo === t)!; const f = fotosDe(`medidor:${id}:${t}`).length;
@@ -290,16 +366,50 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
     if (v.com_chaves === 0 && !v.motivo_sem_chaves.trim()) e.push('Chaves: motivo de estar sem chaves');
     return e;
   }
-  async function concluir() {
-    const e = conferir(); if (e.length) { setFaltas(e); return false; }
-    if (!lider) { await salvar((x) => { if (x.equipe) x.equipe.parte_concluida = true; x.enviado_hash = null; }); enviarTudo(); return true; }
-    await checkin(v.agenda_id ?? '', 'fim');
+  /** Conclusão no passo a passo do Android: medidores e tipo travam; o resto avisa e deixa "concluir assim mesmo". */
+  async function concluir(): Promise<boolean> {
+    const pula = pulos.current;
+    if (!lider) { const e = conferir(); if (e.length) { setFaltas(e); return false; } await salvar((x) => { if (x.equipe) x.equipe.parte_concluida = true; x.enviado_hash = null; }); enviarTudo(); return true; }
+    if (medPend.length) { setFaltas(medPend.map((t) => `Medidor de ${MED[t].nome.toLowerCase()}: ${faltaMed(t)}`)); return false; }
+    if (!r!.ambientes.length) { setFaltas(['Nenhum ambiente']); return false; }
+    if (!v.tipo_imovel) { setEtapa({ t: 'tipo' }); return false; }
+    const chavesOk = v.com_chaves === 0 ? !!v.motivo_sem_chaves.trim() : v.com_chaves === 1 && !!v.qtd_chaves && !!v.local_chaves && fotosDe(`chaves:${id}`).length > 0;
+    if (!chavesOk && !pula.has('chaves')) { setEtapa({ t: 'chaves' }); return false; }
+    if (r!.medidores.every((m) => m.nao_possui) && !pula.has('semMedidor')) { setEtapa({ t: 'semMedidor' }); return false; }
+    if (v.tipo === 'revistoria' && !pula.has('aprovados')) { const l = r!.itens.filter((i) => i.situacao === 'aprovado' && !fotosDe(i.id).length); if (l.length) { setEtapa({ t: 'aprovados', lista: l }); return false; } }
+    if (!pula.has('confira')) {
+      let lista: Pendencia[] = [];
+      try { lista = await dominio<Pendencia[]>('pendencias', { ...estruturaDe(r!), saida: v.tipo !== 'entrada', garantia: v.garantia }); } catch { /* sem as regras: segue */ }
+      for (const it of r!.itens) { const am = r!.ambientes.find((x) => x.id === it.ambiente_id); if (/\bteste\b/i.test(it.nome)) lista.push({ ambiente_id: it.ambiente_id, item_id: it.id, falta: 'livre', detalhe: '', descricao: `${am?.nome} › ${it.nome}: nome de teste no item`, importante: true });
+        if ((it.situacao === 'alterado' || it.situacao === 'reprovado') && !it.reparo) lista.push({ ambiente_id: it.ambiente_id, item_id: it.id, falta: 'livre', detalhe: '', descricao: `${am?.nome} › ${it.nome}: com alteração e sem o reparo`, importante: true }); }
+      if (lista.length) { setEtapa({ t: 'confira', lista }); return false; }
+    }
+    if (!pula.has('fora') && v.latitude != null && v.longitude != null) {
+      setToast('Conferindo a localização…');
+      const pos = await checkin(v.agenda_id ?? '', 'fim'); pula.add('checkin');
+      if (pos) { const R = 6371000, rad = Math.PI / 180; const dLat = (pos.lat - v.latitude) * rad, dLon = (pos.lng - v.longitude) * rad; const h = Math.sin(dLat / 2) ** 2 + Math.cos(v.latitude * rad) * Math.cos(pos.lat * rad) * Math.sin(dLon / 2) ** 2; const d = 2 * R * Math.asin(Math.sqrt(h));
+        await salvar((x) => { x.vistoria.distancia_conclusao = Math.round(d); });
+        if (d > (v.raio_m || 300) + (pos.acc || 0) && !v.excecao_local) { setEtapa({ t: 'fora', msg: `Você está a ${d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`} do endereço da vistoria.` }); return false; } }
+    }
+    setToast('');
+    if (!pula.has('assinar')) { setEtapa((await tenhoAssinatura()) ? { t: 'assinar' } : { t: 'desenhar' }); return false; }
+    if (!pula.has('checkin')) await checkin(v.agenda_id ?? '', 'fim');
     await salvar((x) => { x.vistoria.status = 'finalizadaAguardandoEnvio'; x.vistoria.fim = new Date().toISOString(); });
-    enviarTudo(); return true;
+    const fim = await banco.ler(id); if (fim) await registrarAssinatura(fim, 'toque');
+    pulos.current = new Set(); setEtapa(null); setToast('Vistoria concluída. Ela sobe sozinha com internet e o app aberto.');
+    enviarTudo().then(() => enviarAssinaturas()); return true;
   }
+  const seguir = (k: string) => { pulos.current.add(k); setEtapa(null); concluir(); };
   return (
     <div className="pag com-baixo">
       <Barra r={r} voltar={() => ir({ t: 'inicio' })} />
+      <div className="acoes-vist">
+        <button onClick={() => setBuscaItem('')}><Icone n="busca" t={18} />Buscar item</button>
+        {pilha.length > 0 && aberta && <button onClick={async () => { const x = await desfazer(); if (x) setToast(`Desfeito: ${x}`); }}>↶ Desfazer ({pilha.length})</button>}
+        {nReparos > 0 && <button onClick={() => ir({ t: 'reparos', id })}>🔧 {nReparos} reparos</button>}
+      </div>
+      {emAjuste && <CartaoAjuste r={r} ir={ir} recarregar={recarregar} />}
+      {toast && <div className="toast" onClick={() => setToast('')}>{toast}</div>}
       <div className="segmento suave">
         <button className={aba === 'ambientes' ? 'sel' : ''} onClick={() => setAba('ambientes')}>Ambientes</button>
         <button className={aba === 'geral' ? 'sel' : ''} onClick={() => setAba('geral')}>Geral e medidores</button>
@@ -314,7 +424,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         </button>}
         {[...r.ambientes].sort((a, b) => a.ordem - b.ordem).map((am, ai) => { const dono = eq ? donoDe(eq, am.id) : null; const meu = !eq || dono === eq.eu; const pp = eq ? podePegar(eq, am.id) : 'jaEMeu'; const mk = eq ? eq.membros.findIndex((m) => m.email === dono) : -1; return (
           <div key={am.id} className={`lista-amb ${meu ? '' : 'travado'}`}>
-            <h4>Ambiente: {am.nome}{eq && <span className="eq-dono">
+            <h4>Ambiente: {am.nome}{am.complemento ? ` – ${am.complemento}` : ''}{aberta && meu && <button className="lnk" onClick={() => setMenuAmb(am)} aria-label={`Opções de ${am.nome}`}>⋯</button>}{eq && <span className="eq-dono">
               {dono ? <span className={`eq-m c${mk}`}><i>{iniciaisDe(eq.membros[mk]?.nome || dono)}</i>{meu ? 'comigo' : `com ${primeiroNome(eq.membros[mk] ?? { email: dono, nome: dono })}`}</span> : <span className="apagado">livre</span>}
               {aberta && (meu ? <button className="lnk" onClick={() => pedir(id, am.id, 'liberar').then(recarregar)}>Liberar</button>
                 : pp === 'comOutro' ? null : <button className="lnk" onClick={() => pedir(id, am.id, 'pegar').then(recarregar)}>{pp === 'livre' ? 'Pegar' : pp === 'abandonado' ? 'Pegar (sem sinal há 90 min)' : 'Pegar para mim'}</button>)}
@@ -354,14 +464,17 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
               <div className="chips">
                 {[['ligado', 'Ligado'], ['desligado', 'Desligado'], ['nao', 'Não possui']].map(([k, rot]) => {
                   const sel = k === 'nao' ? !!m.nao_possui : !m.nao_possui && (k === 'ligado' ? m.ligado === 1 : m.ligado === 0);
-                  return <button key={k} disabled={!aberta || !lider} className={`chip ${sel ? 'sel' : ''}`} onClick={() => set(k === 'nao' ? { nao_possui: m.nao_possui ? 0 : 1 } : { nao_possui: 0, ligado: k === 'ligado' ? 1 : 0 })}>{rot}</button>;
+                  return <button key={k} disabled={!aberta || !lider} className={`chip ${sel ? 'sel' : ''}`} onClick={async () => { await set(k === 'nao' ? { nao_possui: m.nao_possui ? 0 : 1 } : { nao_possui: 0, ligado: k === 'ligado' ? 1 : 0 });
+                    if (k === 'desligado' && !sel) { const est = (x: typeof m) => (x.nao_possui ? 'nao_possui' : x.ligado ? 'ligado' : 'desligado'); const estado: Record<string, string> = {}; r.medidores.forEach((x) => { estado[x.tipo] = x.tipo === t ? 'desligado' : est(x); });
+                      alertaFornecimento({ vistoria_id: id, agenda_id: v.agenda_id ?? '', endereco: v.endereco, tipo_vistoria: v.tipo, tipo: t, estado });
+                      setToast(`${MED[t].nome.toUpperCase()} DESLIGADO. ${{ energia: 'Não dá para testar tomadas, luzes, chuveiro e equipamentos elétricos.', agua: 'Não dá para testar torneiras, descargas, chuveiros e vazamentos.', gas: 'Não dá para testar fogão, aquecedor e pontos de gás.' }[t]} O escritório e a imobiliária foram avisados.`); } }}>{rot}</button>;
                 })}
               </div>
               {m.nao_possui ? <p className="apagado pq">Fotografe o local comprovando que não há medidor (quadro, cavalete ou área do gás).</p> : (
                 <div className="dois"><input placeholder="Nº do medidor" value={m.numero} disabled={!aberta || !lider} onChange={(e) => set({ numero: e.target.value })} />
                   <input placeholder="Leitura" inputMode="numeric" value={m.leitura} disabled={!aberta || !lider} onChange={(e) => set({ leitura: e.target.value })} /></div>)}
               {fs.length > 0 && <div className="tira">{fs.map((f) => <Mini key={f.id} id={f.id} f={f} />)}</div>}
-              {aberta && lider && <button className="grande laranja" onClick={() => setCam({ itemId: fid, titulo: `Medidor de ${MED[t].nome.toLowerCase()}` })}><Icone n="camera" />{m.nao_possui ? 'Fotografar o local (obrigatório)' : fs.length ? `Fotografar (${fs.length})` : 'Fotografar o medidor'}</button>}
+              {aberta && lider && <button className="grande laranja" onClick={() => setCam({ itemId: fid, titulo: `Medidor de ${MED[t].nome.toLowerCase()}` })}><Icone n="camera" />{m.nao_possui ? (fs.length ? `Fotografar o local (${fs.length})` : 'Fotografar o local (obrigatório)') : fs.length ? `Fotografar (${fs.length})` : 'Fotografar o medidor'}</button>}
             </div>
           );
         })}
@@ -379,6 +492,11 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
           </>}
           {v.com_chaves === 0 && <input placeholder="Motivo (fechadura com senha, portaria…)" value={v.motivo_sem_chaves} disabled={!aberta} onChange={(e) => salvar((x) => { x.vistoria.motivo_sem_chaves = e.target.value; })} />}
         </div>
+        <h3 className="sec">TIPO DO IMÓVEL</h3>
+        <div className="cartao"><div className="chips">{['apartamento', 'casa', 'sobrado', 'kitnet', 'comercial', 'galpão', 'terreno'].map((t) => <button key={t} disabled={!aberta || !lider} className={`chip ${v.tipo_imovel === t ? 'sel' : ''}`} onClick={() => salvar((x) => { x.vistoria.tipo_imovel = t; })}>{t}</button>)}</div>
+          {v.tipo !== 'entrada' && <><h4 className="rot">IMÓVEL ENTREGUE LIMPO?</h4><div className="chips">{[[1, 'Sim, faxinado'], [0, 'Não, precisa de faxina']].map(([k, t]) => <button key={k} disabled={!aberta || !lider} className={`chip ${v.faxinado === k ? (k ? 'sel' : 'sel ruim') : ''}`} onClick={() => salvar((x) => { x.vistoria.faxinado = k as number; })}>{t}</button>)}</div></>}
+          <h4 className="rot">OBSERVAÇÕES GERAIS</h4><textarea rows={2} disabled={!aberta || !lider} defaultValue={v.observacoes} onBlur={(e) => { const t = e.target.value; if (t !== v.observacoes) salvar((x) => { x.vistoria.observacoes = t; }); }} placeholder="O que vale para o imóvel todo" /></div>
+        <button className="cartao linha-rep" onClick={() => ir({ t: 'reparos', id })}><Icone n="ajustes" cor="var(--laranja)" /><b>Sugestão de reparos · {nReparos}</b><Icone n="dir" /></button>
         <div className="cartao finalizar">
           <h3><Icone n="bandeira" />{lider ? 'Finalizar vistoria' : 'Concluir minha parte'}</h3>
           {!lider ? (eq!.parte_concluida ? <p className="c-ok">Sua parte foi concluída. O líder fecha a vistoria.</p> : <>
@@ -415,6 +533,32 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
           </div>
         </div>
       )}
+ {menuAmb && <MenuAmbiente r={r} am={menuAmb} salvar={salvar} aoFechar={() => setMenuAmb(null)} />}
+      {buscaItem != null && <div className="folha-fundo" onClick={() => setBuscaItem(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
+        <span className="puxador" /><label className="busca"><Icone n="busca" /><input autoFocus placeholder="Buscar item ou ambiente" value={buscaItem} onChange={(e) => setBuscaItem(e.target.value)} /></label>
+        {r.itens.filter((i) => { const q = buscaItem.trim().toLowerCase(); const am = r.ambientes.find((a) => a.id === i.ambiente_id)?.nome ?? ''; return q && (`${am} ${i.nome} ${i.descricao}`).toLowerCase().includes(q); }).slice(0, 30).map((i) => <button key={i.id} className="comp-l" onClick={() => ir({ t: 'item', id, item: i.id })}><b>{r.ambientes.find((a) => a.id === i.ambiente_id)?.nome} › {i.nome}</b><span className="txt">{i.descricao}</span></button>)}
+        {(() => { const pend = r.itens.filter((i) => (v.tipo === 'entrada' ? !i.descricao.trim() || !fotosDe(i.id).length : !i.situacao)); return !buscaItem.trim() && pend.length ? <><h4 className="rot">PRÓXIMOS PENDENTES · {pend.length}</h4>{pend.slice(0, 15).map((i) => <button key={i.id} className="comp-l" onClick={() => ir({ t: 'item', id, item: i.id })}><b>{r.ambientes.find((a) => a.id === i.ambiente_id)?.nome} › {i.nome}</b></button>)}</> : null; })()}
+      </div></div>}
+      {etapa?.t === 'desenhar' && <AssinaturaDesenho aoFechar={() => setEtapa(null)} aoSalvar={() => setEtapa({ t: 'assinar' })} />}
+      {etapa && etapa.t !== 'desenhar' && <div className="folha-fundo centro" onClick={() => setEtapa(null)}><div className="dialogo" onClick={(e) => e.stopPropagation()}>
+        {etapa.t === 'tipo' && <><h2>Falta o tipo do imóvel</h2><p>A vistoria fica salva, mas só pode ser concluída com o tipo do imóvel (apartamento, casa…).</p>
+          <div className="chips">{['apartamento', 'casa', 'sobrado', 'kitnet', 'comercial', 'galpão', 'terreno'].map((t) => <button key={t} className="chip" onClick={async () => { await salvar((x) => { x.vistoria.tipo_imovel = t; }); setEtapa(null); }}>{t}</button>)}</div></>}
+        {etapa.t === 'chaves' && <><h2>Faltam as chaves</h2><p>As chaves ainda não estão completas: conte, fotografe e diga com quem ficaram. Sem isso, a conclusão fica com divergência.</p>
+          <div className="linha"><button className="bt-lar" onClick={() => setEtapa(null)}>Voltar</button><button className="bt-lar" onClick={() => seguir('chaves')}>Concluir assim mesmo</button></div></>}
+        {etapa.t === 'semMedidor' && <><h2>Nenhum medidor no imóvel?</h2><p>Energia, água e gás estão marcados como "Não possui". É raro um imóvel sem nenhum medidor, e a vistoria vai sair dizendo que ele não tem. Se algum existe (mesmo trancado), volte e preencha.</p>
+          <div className="linha"><button className="bt-lar" onClick={() => setEtapa(null)}>Voltar e preencher</button><button className="bt-lar" onClick={() => seguir('semMedidor')}>Confirmo: não tem medidores</button></div></>}
+        {etapa.t === 'aprovados' && <><h2>{etapa.lista.length === 1 ? 'Item aprovado sem foto' : `${etapa.lista.length} itens aprovados sem foto`}</h2><p>A revistoria mostra a foto do reparo feito. Toque num item para fotografar agora:</p>
+          <ul>{etapa.lista.slice(0, 10).map((i) => <li key={i.id}><button className="lnk" onClick={() => ir({ t: 'item', id, item: i.id })}>{r.ambientes.find((a) => a.id === i.ambiente_id)?.nome} › {i.nome}</button></li>)}</ul>
+          <div className="linha"><button className="bt-lar" onClick={() => setEtapa(null)}>Voltar</button><button className="bt-lar" onClick={() => seguir('aprovados')}>Concluir mesmo assim</button></div></>}
+        {etapa.t === 'confira' && <><h2>Confira antes de concluir ({etapa.lista.length})</h2><p>Nada aqui impede de concluir. Toque num ponto para ajustar agora, ou conclua: fica anotado para a revisão.</p>
+          <ul>{etapa.lista.slice(0, 14).map((p, k) => <li key={k}><Icone n="info" t={18} cor={p.importante ? 'var(--pendente)' : 'var(--laranja)'} />{p.item_id ? <button className="lnk" style={{ textAlign: 'left' }} onClick={() => ir({ t: 'item', id, item: p.item_id! })}>{p.descricao}</button> : p.descricao}</li>)}</ul>
+          {etapa.lista.length > 14 && <p className="apagado">e mais {etapa.lista.length - 14}.</p>}
+          <div className="linha"><button className="bt-lar" onClick={() => setEtapa(null)}>Voltar e ajustar</button><button className="bt-lar" onClick={() => seguir('confira')}>Concluir assim mesmo</button></div></>}
+        {etapa.t === 'fora' && <><h2>Fora do endereço</h2><p>{etapa.msg} Pode concluir assim mesmo: a distância fica registrada na vistoria e no painel.</p>
+          <div className="linha"><button className="bt-lar" onClick={() => setEtapa(null)}>Voltar</button><button className="bt-lar" onClick={() => seguir('fora')}>Concluir assim mesmo</button></div></>}
+        {etapa.t === 'assinar' && <><h2>Assinar e concluir</h2><p>Ao assinar, você declara que vistoriou este imóvel e que as fotos e as descrições são verdadeiras. A assinatura fica registrada com data, hora, local e aparelho.</p>
+          <div className="linha"><button className="bt-lar" onClick={() => setEtapa(null)}>Voltar</button><button className="bt-lar" onClick={() => seguir('assinar')}>Assinar e concluir</button></div></>}
+      </div></div>}
       {faltas && (
         <div className="folha-fundo centro" onClick={() => setFaltas(null)}>
           <div className="dialogo" onClick={(e) => e.stopPropagation()}>
@@ -427,7 +571,11 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
           </div>
         </div>
       )}
-      {cam && <Camera titulo={cam.titulo} contagem={fotosDe(cam.itemId).length} aoFechar={() => setCam(null)}
+      {cam && <Camera titulo={cam.titulo} contagem={fotosDe(cam.itemId).length} aoFechar={async () => {
+          const c = cam; setCam(null); const reg = await banco.ler(id); if (!reg) return; const fs = reg.fotos.filter((f) => f.item_id === c.itemId && !f.oculta);
+          if (c.itemId.startsWith('medidor:')) { const t = c.itemId.split(':')[2]; const m = reg.medidores.find((x) => x.tipo === t); if (m && !m.nao_possui && (!m.numero || !m.leitura)) { const j = await lerFoto('medidor', fs, MED[t].nome.toLowerCase()); if (j) { await salvar((x) => { const y = x.medidores.find((z) => z.tipo === t)!; if (!y.numero && j.numero) y.numero = String(j.numero); if (!y.leitura && j.leitura) y.leitura = String(j.leitura); }); setToast('A Nova leu o medidor pela foto. Confira o nº e a leitura.'); } } }
+          else if (c.itemId.startsWith('chaves:') && !reg.vistoria.qtd_chaves) { const j = await lerFoto('chaves', fs); if (j?.quantidade) { await salvar((x) => { x.vistoria.qtd_chaves = Number(j.quantidade) || 0; if (!x.vistoria.desc_chaves && j.descricao) x.vistoria.desc_chaves = String(j.descricao); }); setToast('A Nova contou as chaves pela foto. Confira.'); } }
+        }}
         aoTirar={async (c) => { const f = await guardarFoto(id, cam.itemId, cam.titulo, cam.itemId.startsWith('chaves') ? 'Geral' : 'Medidores', c); await salvar((x) => { x.fotos.push(f); }); }} />}
     </div>
   );

@@ -118,3 +118,15 @@ export async function compararNova(p: { ambiente: string; item: string; textoEnt
   return { texto: str(j.texto), avisos: Array.isArray(j.avisos) ? j.avisos.map(str).filter(Boolean) : [],
     pendencias: (Array.isArray(j.pendencias) ? j.pendencias : []).filter((x: Record<string, unknown>) => str(x.descricao)).map((x: Record<string, unknown>) => ({ descricao: str(x.descricao), reparo: str(x.reparo), classificacao: str(x.classificacao).toLowerCase(), certeza: str(x.certeza) || 'media', artigo: str(x.artigo), regra: str(x.regra) })) };
 }
+
+/** "Ler pela foto": a Nova lê o nº e a leitura do medidor (ou a quantidade de chaves). Certeza baixa não é usada. */
+export async function lerFoto(modo: 'medidor' | 'chaves', fotos: Foto[], tipoMedidor = ''): Promise<Record<string, unknown> | null> {
+  if (!navigator.onLine) return null;
+  const s = (await sb.auth.getSession()).data.session; if (!s) return null;
+  const fs: string[] = []; for (const f of fotos.filter((x) => x.midia === 'foto' && !x.oculta).slice(0, 3)) { const b = await banco.arquivo(f.id); if (b) fs.push(await reduzir(b)); }
+  if (!fs.length) return null;
+  try {
+    const r = await fetch(`${URL}/functions/v1/ler-foto`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string }, body: JSON.stringify({ modo, fotos: fs, ...(tipoMedidor ? { tipoMedidor } : {}) }) });
+    if (!r.ok) return null; const j = await r.json(); return j && typeof j === 'object' && String(j.confianca) !== 'baixa' ? j : null;
+  } catch { return null; }
+}

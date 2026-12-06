@@ -195,6 +195,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titul
         <div className="cam-modos">
           {(['foto', '12mp', 'video'] as Modo[]).map((m) => <button key={m} className={modo === m ? 'sel' : ''} disabled={!!gravando} onClick={() => mudarModo(m)}>{m === 'foto' ? 'FOTO' : m === '12mp' ? '12 MP' : 'VÍDEO'}</button>)}
           <input ref={nativa} type="file" accept="image/*" capture="environment" hidden onChange={(e) => daNativa(e.target.files)} />
+          <label className="cam-gal">GALERIA<input type="file" accept="image/*" multiple hidden onChange={(e) => { daNativa(e.target.files); e.target.value = ''; }} /></label>
           {proximo && !gravando && <button onClick={proximo}>Próximo item ›</button>}
         </div>
         {modo === '12mp' && <p className="cam-dica">Abre a câmera do iPhone: 12 MP e 0,5 de verdade. Um toque a mais por foto.</p>}
