@@ -19,11 +19,12 @@ export interface Medidor { vistoria_id: string; tipo: 'agua' | 'energia' | 'gas'
 export interface Foto {
   id: string; vistoria_id: string; item_id: string; item: string; ambiente: string; midia: 'foto' | 'video'; lente: string;
   bytes: number; sha256: string; capturada_em: string; oculta: number; origem: string; marcacao: string | null;
-  enviada_em?: string | null; mini_enviada?: boolean;
+  origem_id?: string | null; enviada_em?: string | null; mini_enviada?: boolean;
 }
 export interface Registro {
   vistoria: Vistoria; ambientes: Ambiente[]; itens: Item[]; medidores: Medidor[]; fotos: Foto[];
   atualizado_em: string; enviado_hash?: string | null; enviado_em?: string | null; dono: string;
+  equipe?: import('./equipe').Equipe | null;
 }
 
 const NOME = 'renova-campo';
@@ -93,10 +94,12 @@ export function snapshot(r: Registro) {
     ambientes: [...r.ambientes].sort((a, b) => a.ordem - b.ordem),
     itens: r.itens,
     medidores: r.medidores,
-    fotos: r.fotos.map(({ enviada_em: _e, mini_enviada: _m, ...f }) => ({ ...f, storage_path: caminhoNoServidor(f) })),
+    fotos: r.fotos.map(({ enviada_em: _e, mini_enviada: _m, ...f }) => ({ ...f, storage_path: caminhoNoServidor(f, pasta(r)) })),
   };
 }
-export const caminhoNoServidor = (f: Pick<Foto, 'vistoria_id' | 'id' | 'midia'>) => `${f.vistoria_id}/${f.id}.${f.midia === 'video' ? 'mp4' : 'jpg'}`;
+/** Na vistoria em equipe as fotos vão na subpasta do membro: {vistoria}/{membro}/{foto}. */
+export const pasta = (r: Registro) => (r.equipe ? r.equipe.eu.trim().toLowerCase().replace(/[^a-z0-9]/g, '_') : '');
+export const caminhoNoServidor = (f: Pick<Foto, 'vistoria_id' | 'id' | 'midia'>, sub = '') => `${f.vistoria_id}/${sub ? `${sub}/` : ''}${f.id}.${f.midia === 'video' ? 'mp4' : 'jpg'}`;
 export async function hashTexto(t: string) {
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
   return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('');

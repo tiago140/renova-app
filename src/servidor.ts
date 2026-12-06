@@ -1,6 +1,7 @@
 // Conversa com o servidor (o mesmo Supabase do app Android e do painel).
 import { createClient } from '@supabase/supabase-js';
-import { banco, caminhoNoServidor, hashTexto, snapshot, type Registro } from './banco';
+import { banco, caminhoNoServidor, hashTexto, pasta, snapshot, type Registro } from './banco';
+import { ehLider, lerEstado, prepararParte, sincronizarEquipe } from './equipe';
 
 export const URL = (import.meta.env.VITE_SUPABASE_URL as string) || 'https://xzpgufkdhtsyfiljvosi.supabase.co';
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -16,6 +17,7 @@ export async function entrar(usuario: string, senha: string) {
   if (r.error) throw new Error(/invalid/i.test(r.error.message) ? 'Usuário ou senha incorretos. Confira com o escritório.' : r.error.message);
   return r.data.user?.email ?? email;
 }
+export { lerEstado };
 export async function emailAtual() { return (await sb.auth.getSession()).data.session?.user.email ?? null; }
 export const sair = () => sb.auth.signOut({ scope: 'local' });
 
@@ -23,6 +25,7 @@ export interface AgendaItem {
   id: string; dia: string; inicio: string; tipo: string; imobiliaria: string; endereco: string; bairro: string; cidade: string; obs: string;
   m2: number | null; tipo_imovel: string; mobiliado: boolean; vistoriador: string; lat: number | null; lng: number | null; codigo: string;
   origem: { id: string; tipo: string; data?: string; endereco?: string } | null; aceite: string; garantia: string; minha: boolean;
+  equipe: { vistoria_id: string; lider: string; membros: unknown[] } | null;
 }
 
 /** Agenda do vistoriador (Edge Function agenda-app). Sem internet: a última cópia salva no aparelho. */
@@ -48,6 +51,7 @@ export async function buscarAgenda(): Promise<{ itens: AgendaItem[]; doCache: bo
       lat: x.lat ?? x.geo_lat ? Number(x.lat ?? x.geo_lat) : null, lng: x.lng ?? x.geo_lng ? Number(x.lng ?? x.geo_lng) : null,
       codigo: String(x.codigo ?? x.codigo_rv ?? ''), origem: (x.origem as AgendaItem['origem']) ?? null,
       aceite: String(x.aceite ?? '').toLowerCase() === 'pendente' ? 'pendente' : 'aceita', garantia: String(x.garantia ?? '').toLowerCase(), minha: x.minha !== false,
+      equipe: x.equipe && typeof x.equipe === 'object' && (x.equipe as { vistoria_id?: string }).vistoria_id ? (x.equipe as AgendaItem['equipe']) : null,
     })).filter((x) => x.id && x.dia);
     const em = new Date().toISOString();
     await banco.guardarChave('agenda', { itens, em });
@@ -120,7 +124,7 @@ export async function enviarTudo() {
           const f = faltam[i++];
           const blob = await banco.arquivo(f.id);
           if (!blob) continue;
-          const caminho = caminhoNoServidor(f);
+          const caminho = caminhoNoServidor(f, pasta(r0));
           const up = await sb.storage.from('vistorias').upload(caminho, blob, { contentType: f.midia === 'video' ? 'video/mp4' : 'image/jpeg', upsert: true });
           if (up.error && !/exists/i.test(up.error.message)) throw up.error;
           const mini = await banco.arquivo(`${f.id}.mini`);
@@ -139,7 +143,14 @@ export async function enviarTudo() {
       const r = await banco.ler(vid); if (!r) continue;
       const snap = snapshot(r);
       const hash = await hashTexto(JSON.stringify(snap));
-      if (r.enviado_hash !== hash) {
+      if (r.enviado_hash !== hash && r.equipe) {
+        await sincronizarEquipe(vid);
+        const r2 = (await banco.ler(vid)) ?? r; const e = r2.equipe!;
+        const concluida = e.parte_concluida || (ehLider(e) && r2.vistoria.status !== 'emAndamento');
+        const g = await sb.rpc('rv_equipe_enviar_parte', { p_vistoria: vid, p_snapshot: prepararParte(snapshot(r2), e, concluida), p_hash: hash, p_concluida: concluida });
+        if (g.error) throw g.error;
+        r2.enviado_hash = hash; r2.enviado_em = new Date().toISOString(); await banco.gravar(r2);
+      } else if (r.enviado_hash !== hash) {
         const g = await sb.from('app_vistorias').upsert({ id: vid, tipo: r.vistoria.tipo, status: r.vistoria.status, endereco: r.vistoria.endereco, agenda_id: r.vistoria.agenda_id,
           entrada_id: r.vistoria.entrada_id, snapshot: snap, snapshot_hash: hash, total_fotos: snap.fotos.length, atualizado_em: new Date().toISOString() });
         if (g.error) throw g.error;

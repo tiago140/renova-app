@@ -4,7 +4,8 @@
 // "Câmera do iPhone" abre a câmera nativa (12 MP cheios, com a 0,5), um clique a mais por foto.
 import { useEffect, useRef, useState } from 'react';
 
-export interface Capturada { blob: Blob; mini: Blob; lente: string; largura: number; altura: number }
+export interface Capturada { blob: Blob; mini: Blob; lente: string; largura: number; altura: number; midia?: 'foto' | 'video' }
+type Modo = 'foto' | '12mp' | 'video';
 
 interface Lente { id: string; nome: string; rotulo: string }
 
@@ -43,13 +44,17 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titul
   const [ocupado, setOcupado] = useState(false);
   const [res, setRes] = useState('');
   const nativa = useRef<HTMLInputElement>(null);
+  const [modo, setModo] = useState<Modo>(() => (localStorage.getItem('campo-modo') as Modo) || 'foto');
+  const gravador = useRef<MediaRecorder | null>(null);
+  const [gravando, setGravando] = useState(0); // segundos
+  const relogio = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
 
-  async function abrir(id: string) {
+  async function abrir(id: string, comAudio = modo === 'video') {
     stream.current?.getTracks().forEach((t) => t.stop());
     setErro('');
     try {
       const s = await navigator.mediaDevices.getUserMedia({
-        audio: false,
+        audio: comAudio,
         video: { ...(id ? { deviceId: { exact: id } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 4032 }, height: { ideal: 3024 } },
       });
       stream.current = s;
@@ -63,13 +68,57 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titul
         if (pref && pref.id !== st?.deviceId) { setLente(pref.id); return abrir(pref.id); }
       }
     } catch (e) {
+      if (comAudio) return abrir(id, false);
       if (id) { localStorage.removeItem('campo-lente'); return abrir(''); }
       setErro(`Não consegui abrir a câmera (${(e as Error).name}). Libere a câmera em Ajustes › Safari › Câmera, ou use a "Câmera do iPhone".`);
     }
   }
-  useEffect(() => { abrir(lente); return () => stream.current?.getTracks().forEach((t) => t.stop()); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { abrir(lente); return () => { gravador.current?.stop(); stream.current?.getTracks().forEach((t) => t.stop()); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function trocar(l: Lente) { setLente(l.id); localStorage.setItem('campo-lente', l.id); localStorage.setItem('campo-lente-rotulo', l.rotulo); await abrir(l.id); }
+
+  async function mudarModo(m: Modo) {
+    if (gravando) return;
+    setModo(m); localStorage.setItem('campo-modo', m);
+    if ((m === 'video') !== (modo === 'video')) await abrir(lente, m === 'video');
+  }
+
+  function quadro(): Promise<Blob> {
+    const v = video.current!; const c = document.createElement('canvas');
+    c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d')!.drawImage(v, 0, 0);
+    return new Promise((ok) => c.toBlob((b) => ok(b!), 'image/jpeg', 0.85));
+  }
+
+  async function video_() {
+    if (gravador.current) { gravador.current.stop(); return; }
+    const s = stream.current; if (!s) return;
+    const tipo = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'].find((t) => (window.MediaRecorder as typeof MediaRecorder | undefined)?.isTypeSupported?.(t));
+    if (!window.MediaRecorder) { setErro('Este iPhone não grava vídeo pelo app. Atualize o iOS.'); return; }
+    const capa = await quadro();
+    const partes: Blob[] = [];
+    const g = new MediaRecorder(s, { ...(tipo ? { mimeType: tipo } : {}), videoBitsPerSecond: 2_500_000 });
+    g.ondataavailable = (e) => { if (e.data.size) partes.push(e.data); };
+    g.onstop = async () => {
+      clearInterval(relogio.current); setGravando(0); gravador.current = null;
+      const blob = new Blob(partes, { type: g.mimeType || 'video/mp4' });
+      setOcupado(true);
+      try {
+        const mini = await miniatura(capa);
+        const rot = lentes.find((x) => x.id === s.getVideoTracks()[0]?.getSettings().deviceId)?.rotulo ?? '1x';
+        await aoTirar({ blob, mini, lente: rot, largura: video.current?.videoWidth ?? 0, altura: video.current?.videoHeight ?? 0, midia: 'video' });
+        setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mini); });
+      } catch (e) { setErro(`Não gravei o vídeo: ${(e as Error).message}`); } finally { setOcupado(false); }
+    };
+    g.start(1000); gravador.current = g; setGravando(1);
+    const t0 = Date.now();
+    relogio.current = setInterval(() => { const seg = Math.round((Date.now() - t0) / 1000); setGravando(Math.max(1, seg)); if (seg >= 120) g.stop(); }, 500);
+  }
+
+  async function disparar() {
+    if (modo === '12mp') { nativa.current?.click(); return; }
+    if (modo === 'video') return video_();
+    return tirar();
+  }
 
   async function tirar() {
     const v = video.current; const t = stream.current?.getVideoTracks()[0];
@@ -120,11 +169,17 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titul
         {lentes.length > 1 && <div className="cam-lentes">
           {lentes.map((l) => <button key={l.id} className={l.id === atual ? 'sel' : ''} onClick={() => trocar(l)}>{l.id === atual && l.rotulo === '1x' ? '1×' : l.rotulo}</button>)}
         </div>}
-        <div className="cam-modos"><b>FOTO</b><label>CÂMERA DO IPHONE<input ref={nativa} type="file" accept="image/*" capture="environment" hidden onChange={(e) => daNativa(e.target.files)} /></label>{proximo && <button onClick={proximo}>Próximo item ›</button>}</div>
+        <div className="cam-modos">
+          {(['foto', '12mp', 'video'] as Modo[]).map((m) => <button key={m} className={modo === m ? 'sel' : ''} disabled={!!gravando} onClick={() => mudarModo(m)}>{m === 'foto' ? 'FOTO' : m === '12mp' ? '12 MP' : 'VÍDEO'}</button>)}
+          <input ref={nativa} type="file" accept="image/*" capture="environment" hidden onChange={(e) => daNativa(e.target.files)} />
+          {proximo && !gravando && <button onClick={proximo}>Próximo item ›</button>}
+        </div>
+        {modo === '12mp' && <p className="cam-dica">Abre a câmera do iPhone: 12 MP e 0,5 de verdade. Um toque a mais por foto.</p>}
+        {gravando > 0 && <p className="cam-rec">● REC {String(Math.floor(gravando / 60)).padStart(2, '0')}:{String(gravando % 60).padStart(2, '0')} · até 2 min</p>}
         <div className="cam-acoes">
           <span className="cam-ult">{ultima && <img src={ultima} alt="" />}</span>
-          <button className="cam-disparo" disabled={ocupado} onClick={tirar} aria-label="Tirar foto" />
-          <button className="cam-pronto" onClick={aoFechar}>Pronto ({contagem})</button>
+          <button className={`cam-disparo ${modo === 'video' ? 'video' : ''} ${gravando ? 'rec' : ''}`} disabled={ocupado} onClick={disparar} aria-label={modo === 'video' ? (gravando ? 'Parar vídeo' : 'Gravar vídeo') : 'Tirar foto'} />
+          <button className="cam-pronto" disabled={!!gravando} onClick={aoFechar}>Pronto ({contagem})</button>
         </div>
       </div>
     </div>

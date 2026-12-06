@@ -1,0 +1,101 @@
+// Nova (IA) e ditado por voz — os mesmos serviços do app Android.
+// descrever-item: modo 'descrever' (texto a partir das fotos) ou 'corrigir' (revisa o texto escrito/ditado).
+import { banco, type Foto } from './banco';
+import { sb, URL } from './servidor';
+
+export interface Alteracao { de: string; para: string; motivo: string; tipo: string }
+export interface RespostaNova { texto: string; alteracoes: Alteracao[]; avisos: string[] }
+
+const LADO = 768; // o mesmo "lado econômico" do Android
+async function reduzir(b: Blob): Promise<string> {
+  const img = await createImageBitmap(b);
+  const k = Math.min(1, LADO / Math.max(img.width, img.height));
+  const c = new OffscreenCanvas(Math.round(img.width * k), Math.round(img.height * k));
+  c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+  const j = await c.convertToBlob({ type: 'image/jpeg', quality: 0.75 });
+  const bytes = new Uint8Array(await j.arrayBuffer());
+  let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+export async function pedirNova(p: {
+  modo: 'descrever' | 'corrigir'; tipoVistoria: string; ambiente: string; item: string; quantidade: number;
+  pintura?: string; estado?: string; textoAtual?: string; fotos: Foto[]; agendaId?: string | null; garantia?: string;
+}): Promise<RespostaNova> {
+  if (!navigator.onLine) throw new Error('Sem internet. A Nova precisa de conexão.');
+  const s = (await sb.auth.getSession()).data.session;
+  if (!s) throw new Error('Entre de novo para usar a Nova.');
+  const max = p.modo === 'descrever' ? 4 : 3;
+  const fotos: string[] = [];
+  for (const f of p.fotos.filter((x) => x.midia === 'foto' && !x.oculta).slice(-max)) {
+    const b = await banco.arquivo(f.id); if (b) fotos.push(await reduzir(b));
+  }
+  if (p.modo === 'descrever' && !fotos.length) throw new Error('Tire ao menos uma foto do item para a Nova descrever.');
+  if (p.modo === 'corrigir' && !p.textoAtual?.trim()) throw new Error('Escreva ou dite o texto antes de pedir a revisão.');
+  const corpo: Record<string, unknown> = { modo: p.modo, tipoVistoria: p.tipoVistoria === 'saida' ? 'saida' : p.tipoVistoria, quantidade: Math.max(1, p.quantidade), fotos };
+  const op = (k: string, v?: string | null) => { if (v?.trim()) corpo[k] = v.trim(); };
+  op('ambiente', p.ambiente); op('item', p.item); op('pintura', p.pintura); op('estado', p.estado); op('textoAtual', p.textoAtual);
+  op('agendaId', p.agendaId); op('garantia', p.garantia);
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 60000);
+  let r: Response;
+  try {
+    r = await fetch(`${URL}/functions/v1/descrever-item`, {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string },
+      body: JSON.stringify(corpo),
+    });
+  } catch (e) {
+    throw new Error((e as Error).name === 'AbortError' ? 'A Nova demorou demais para responder. Tente de novo.' : 'Não foi possível falar com a Nova. Confira a internet.');
+  } finally { clearTimeout(t); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(String(j.error ?? j.erro ?? `A Nova respondeu ${r.status}.`));
+  return {
+    texto: String(j.texto ?? ''),
+    alteracoes: Array.isArray(j.alteracoes) ? j.alteracoes.map((a: Record<string, unknown>) => ({ de: String(a.de ?? ''), para: String(a.para ?? ''), motivo: String(a.motivo ?? ''), tipo: String(a.tipo ?? 'escrita') })) : [],
+    avisos: Array.isArray(j.avisos) ? j.avisos.map(String) : [],
+  };
+}
+
+/** Aplica as propostas de "fato" que o vistoriador aceitou (troca a 1ª ocorrência). */
+export function comFatos(texto: string, aceitas: Alteracao[]) {
+  let t = texto; for (const a of aceitas) if (a.de && t.includes(a.de)) t = t.replace(a.de, a.para); return t;
+}
+
+// ---------- Ditado ----------
+type Reconhecedor = { lang: string; continuous: boolean; interimResults: boolean; start: () => void; stop: () => void;
+  onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+  onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null };
+const Ctor = () => (window as unknown as { SpeechRecognition?: new () => Reconhecedor; webkitSpeechRecognition?: new () => Reconhecedor }).SpeechRecognition
+  ?? (window as unknown as { webkitSpeechRecognition?: new () => Reconhecedor }).webkitSpeechRecognition;
+export const temDitado = () => !!Ctor();
+
+/** Começa a ditar. aoParcial recebe o trecho ainda em reconhecimento; aoFinal, cada frase pronta. Devolve "parar". */
+export function ditar(aoFinal: (t: string) => void, aoParcial: (t: string) => void, aoFim: (erro?: string) => void): () => void {
+  const C = Ctor();
+  if (!C) { aoFim('Este iPhone não liberou o ditado no app. Use o microfone do teclado.'); return () => {}; }
+  const r = new C();
+  r.lang = 'pt-BR'; r.continuous = true; r.interimResults = true;
+  r.onresult = (e) => {
+    let parcial = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const x = e.results[i]; const t = x[0].transcript.trim();
+      if (x.isFinal) { if (t) aoFinal(t); } else parcial += ` ${t}`;
+    }
+    aoParcial(parcial.trim());
+  };
+  r.onerror = (e) => aoFim(e.error === 'not-allowed' || e.error === 'service-not-allowed'
+    ? 'Libere o microfone e o reconhecimento de fala em Ajustes › Safari.' : e.error === 'no-speech' ? undefined : `Ditado parou (${e.error}).`);
+  r.onend = () => aoFim();
+  try { r.start(); } catch (e) { aoFim((e as Error).message); }
+  return () => { try { r.stop(); } catch { /* */ } };
+}
+
+/** Junta o ditado ao texto: maiúscula no começo, ponto entre frases. */
+export function juntarDitado(atual: string, frase: string) {
+  let f = frase.trim(); if (!f) return atual;
+  f = f[0].toUpperCase() + f.slice(1);
+  if (!/[.!?;:]$/.test(f)) f += '.';
+  const a = atual.trimEnd();
+  if (!a) return f;
+  return `${a}${/[.!?;:]$/.test(a) ? '' : '.'} ${f}`;
+}
