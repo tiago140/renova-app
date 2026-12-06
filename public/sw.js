@@ -1,7 +1,7 @@
 // Renova Campo: guarda o app no aparelho para abrir sem internet. Só arquivos do próprio app (/iphone/);
 // chamadas ao servidor (Supabase) nunca passam pelo cache.
-const CACHE = 'renova-campo-v4';
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/iphone/', '/iphone/modelos_painel.json', '/iphone/dominio.js', '/iphone/fichas_itens.json', '/iphone/marcas.json', '/iphone/logo_renova_branco.png', '/iphone/icon-192.png']))); self.skipWaiting(); });
+const CACHE = 'renova-campo-v5';
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/iphone/', '/iphone/modelos_painel.json', '/iphone/dominio.js', '/iphone/fichas_itens.json', '/iphone/marcas.json', '/iphone/logo_renova_branco.png', '/iphone/icon-192.png', '/iphone/icon-180.png']))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
