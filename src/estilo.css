@@ -298,3 +298,7 @@ select { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(
 .cam-gal { color: #fff; font-weight: 600; font-size: 13px; }
 :root[data-tema="escuro"] .bt-cl, :root[data-tema="escuro"] .linha-menu, :root[data-tema="escuro"] .acoes-vist button { background: var(--cartao); color: var(--tinta); border-color: var(--linha); }
 :root[data-tema="escuro"] .bt-cl svg, :root[data-tema="escuro"] .redondo svg { fill: var(--tinta); }
+:root[data-tema="escuro"] .campo-ic, :root[data-tema="escuro"] .busca { background: #1B2558; color: var(--tinta); }
+:root[data-tema="escuro"] .campo-ic input, :root[data-tema="escuro"] .busca input { background: transparent; border: 0; color: var(--tinta); }
+:root[data-tema="escuro"] .campo-ic svg, :root[data-tema="escuro"] .busca svg { fill: var(--apagado); }
+:root[data-tema="escuro"] .passo b, :root[data-tema="escuro"] .cartao b { color: var(--tinta); }

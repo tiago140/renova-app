@@ -46,7 +46,7 @@ export default function App() {
 
 // ---------- aparência (Perfil): tema, alto contraste, letras ----------
 export function aplicarAparencia() {
-  const d = document.documentElement; const tema = localStorage.getItem('campo-tema') ?? 'sistema';
+  const d = document.documentElement; const tema = localStorage.getItem('campo-tema') ?? 'claro';
   const escuro = tema === 'escuro' || (tema === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches);
   d.dataset.tema = escuro ? 'escuro' : 'claro'; d.dataset.contraste = localStorage.getItem('campo-contraste') === '1' ? 'alto' : '';
   d.style.fontSize = { normal: '', grande: '112%', extra: '125%' }[localStorage.getItem('campo-letras') ?? 'normal'] ?? '';
@@ -168,7 +168,7 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
             <h3>{email}</h3>
             <EnvioCard />
             <h4 className="rot">APARÊNCIA</h4>
-            <div className="chips">{[['sistema', 'Do aparelho'], ['claro', 'Claro'], ['escuro', 'Escuro']].map(([k, t]) => <button key={k} className={`chip ${(localStorage.getItem('campo-tema') ?? 'sistema') === k ? 'sel' : ''}`} onClick={() => { localStorage.setItem('campo-tema', k); aplicarAparencia(); forcar((x) => x + 1); }}>{t}</button>)}</div>
+            <div className="chips">{[['sistema', 'Do aparelho'], ['claro', 'Claro'], ['escuro', 'Escuro']].map(([k, t]) => <button key={k} className={`chip ${(localStorage.getItem('campo-tema') ?? 'claro') === k ? 'sel' : ''}`} onClick={() => { localStorage.setItem('campo-tema', k); aplicarAparencia(); forcar((x) => x + 1); }}>{t}</button>)}</div>
             <div className="chips">{[['normal', 'Letras normais'], ['grande', 'Grandes'], ['extra', 'Extra grandes']].map(([k, t]) => <button key={k} className={`chip ${(localStorage.getItem('campo-letras') ?? 'normal') === k ? 'sel' : ''}`} onClick={() => { localStorage.setItem('campo-letras', k); aplicarAparencia(); forcar((x) => x + 1); }}>{t}</button>)}
               <button className={`chip ${localStorage.getItem('campo-contraste') === '1' ? 'sel' : ''}`} onClick={() => { localStorage.setItem('campo-contraste', localStorage.getItem('campo-contraste') === '1' ? '0' : '1'); aplicarAparencia(); forcar((x) => x + 1); }}>Alto contraste</button></div>
             <h4 className="rot">CÂMERA E ESPAÇO</h4>
