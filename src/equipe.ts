@@ -92,15 +92,13 @@ export function prepararParte(snap: ReturnType<typeof snapshot>, e: Equipe, conc
 
 /** Pegar/liberar: fica guardado no aparelho (otimista) e sobe na próxima sincronização. */
 export async function pedir(vid: string, chave: string, acao: 'pegar' | 'liberar') {
-  const r = await banco.ler(vid); if (!r?.equipe) return;
-  r.equipe.pendentes = [...r.equipe.pendentes.filter((p) => p.chave !== chave), { chave, acao, em: new Date().toISOString() }];
-  await banco.gravar(r);
+  await banco.mudar(vid, (r) => { if (!r.equipe) return false; r.equipe.pendentes = [...r.equipe.pendentes.filter((p) => p.chave !== chave), { chave, acao, em: new Date().toISOString() }]; });
   await sincronizarEquipe(vid);
 }
 
 /** Sobe pedidos e ambientes, baixa o estado e cria no aparelho os ambientes que os colegas criaram. */
 export async function sincronizarEquipe(vid: string): Promise<Equipe | null> {
-  let r = await banco.ler(vid); if (!r?.equipe) return null;
+  const r = await banco.ler(vid); if (!r?.equipe) return null;
   if (!navigator.onLine) return r.equipe;
   const avisos: string[] = [];
   try {
@@ -121,19 +119,25 @@ export async function sincronizarEquipe(vid: string): Promise<Equipe | null> {
     }
     const est = await sb.rpc('rv_equipe_estado', { p_vistoria: vid });
     if (est.error || !est.data) return r.equipe;
-    r = (await banco.ler(vid))!; if (!r?.equipe) return null;
-    r.equipe.pendentes = r.equipe.pendentes.filter((p) => !feitos.some((f) => f.chave === p.chave && f.em === p.em));
-    const novo = lerEstado(est.data as Record<string, unknown>, r.equipe);
-    novo.avisos = avisos.length ? avisos : r.equipe.avisos;
-    // ambientes que os colegas criaram: cria aqui com o MESMO id
-    const tem = new Set(r.ambientes.map((a) => a.id));
-    for (const a of novo.estrutura.filter((x) => !tem.has(x.chave))) {
-      r.ambientes.push({ id: a.chave, vistoria_id: vid, nome: a.nome, ordem: a.ordem, observacao: '', complemento: a.complemento, faxina: null, faxina_texto: '' });
-      const modelo = await itensDoAmbiente(a.tipo || a.nome).catch(() => ({ itens: [] as { nome: string; cantos?: boolean }[], subitens: [] as string[] }));
-      modelo.itens.forEach((m, k) => r!.itens.push({ id: uuid(), ambiente_id: a.chave, nome: m.nome, ordem: k, descricao: '', estado: '', material: '', cor: '', pintura: '', situacao: '', reparo: '', classificacao: '',
-        quantidade: 1, cantos: m.cantos ? 1 : 0, subitem: 0, pai_id: null, ficha: '{}', copiloto: '{}', entrada_texto: '', entrada_item_id: null }));
-    }
-    r.equipe = novo; await banco.gravar(r);
+    const base = await banco.ler(vid); if (!base?.equipe) return null;
+    const prev = lerEstado(est.data as Record<string, unknown>, base.equipe);
+    // modelos dos ambientes que os colegas criaram (busca antes: dentro da gravação não pode esperar nada)
+    const tem0 = new Set(base.ambientes.map((a) => a.id)); const modelos = new Map<string, { nome: string; cantos?: boolean }[]>();
+    for (const a of prev.estrutura.filter((x) => !tem0.has(x.chave))) modelos.set(a.chave, (await itensDoAmbiente(a.tipo || a.nome).catch(() => ({ itens: [] as { nome: string; cantos?: boolean }[] }))).itens);
+    let novo: Equipe = prev;
+    await banco.mudar(vid, (r) => {
+      if (!r.equipe) return false;
+      r.equipe.pendentes = r.equipe.pendentes.filter((p) => !feitos.some((f) => f.chave === p.chave && f.em === p.em));
+      novo = lerEstado(est.data as Record<string, unknown>, r.equipe);
+      novo.avisos = avisos.length ? avisos : r.equipe.avisos;
+      const tem = new Set(r.ambientes.map((a) => a.id));
+      for (const a of novo.estrutura.filter((x) => !tem.has(x.chave))) {
+        r.ambientes.push({ id: a.chave, vistoria_id: vid, nome: a.nome, ordem: a.ordem, observacao: '', complemento: a.complemento, faxina: null, faxina_texto: '' });
+        (modelos.get(a.chave) ?? []).forEach((m, k) => r.itens.push({ id: uuid(), ambiente_id: a.chave, nome: m.nome, ordem: k, descricao: '', estado: '', material: '', cor: '', pintura: '', situacao: '', reparo: '', classificacao: '',
+          quantidade: 1, cantos: m.cantos ? 1 : 0, subitem: 0, pai_id: null, ficha: '{}', copiloto: '{}', entrada_texto: '', entrada_item_id: null }));
+      }
+      r.equipe = novo;
+    });
     return novo;
   } catch { return r.equipe ?? null; }
 }

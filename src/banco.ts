@@ -63,6 +63,13 @@ export const banco = {
   listar: () => tx<Registro[]>('vistorias', 'readonly', (s) => s.getAll()),
   ler: (id: string) => tx<Registro | undefined>('vistorias', 'readonly', (s) => s.get(id)),
   gravar: (r: Registro) => { r.atualizado_em = new Date().toISOString(); return tx('vistorias', 'readwrite', (s) => s.put(r)); },
+  /** Lê, muda e grava na MESMA transação: nada que aconteça ao mesmo tempo (foto, ditado, envio) se perde. */
+  mudar: (id: string, f: (r: Registro) => void | false) => abrir().then((db) => new Promise<Registro | undefined>((ok, erro) => {
+    const t = db.transaction('vistorias', 'readwrite'); const st = t.objectStore('vistorias'); let fim: Registro | undefined;
+    const g = st.get(id);
+    g.onsuccess = () => { const r = g.result as Registro | undefined; if (!r) return; try { if (f(r) === false) { fim = r; return; } } catch (e) { t.abort(); erro(e); return; } r.atualizado_em = new Date().toISOString(); st.put(r); fim = r; };
+    t.oncomplete = () => ok(fim); t.onerror = () => erro(t.error); t.onabort = () => erro(t.error ?? new Error('Gravação cancelada (memória do aparelho cheia?)'));
+  })),
   apagar: (id: string) => tx('vistorias', 'readwrite', (s) => s.delete(id)),
   arquivo: (k: string) => tx<Blob | undefined>('arquivos', 'readonly', (s) => s.get(k)),
   guardarArquivo: (k: string, b: Blob) => tx('arquivos', 'readwrite', (s) => s.put(b, k)),

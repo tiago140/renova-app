@@ -117,11 +117,12 @@ export async function enviarTudo() {
     for (const r0 of await banco.listar()) {
       const vid = r0.vistoria.id;
       // fotos, 3 por vez
-      const faltam = r0.fotos.filter((f) => !f.enviada_em);
+      const faltam = r0.fotos.filter((f) => !f.enviada_em).sort((a, b) => (a.oculta ?? 0) - (b.oculta ?? 0)); let falhas = 0; let ultimoErro = '';
       let i = 0;
       const trabalhador = async () => {
         while (i < faltam.length) {
           const f = faltam[i++];
+          try {
           const blob = await banco.arquivo(f.id);
           if (!blob) continue;
           const caminho = caminhoNoServidor(f, pasta(r0));
@@ -133,13 +134,13 @@ export async function enviarTudo() {
           const g = await sb.from('app_fotos').upsert({ id: f.id, vistoria_id: vid, item_id: f.item_id, storage_path: caminho, sha256: f.sha256, bytes: blob.size,
             midia: f.midia, marcacao: f.marcacao, origem: f.origem, capturada_em: f.capturada_em, confirmada: true, confirmada_em: agora });
           if (g.error) throw g.error;
-          const r = await banco.ler(vid); if (!r) return;
-          const x = r.fotos.find((y) => y.id === f.id); if (x) x.enviada_em = agora;
-          await banco.gravar(r);
+          await banco.mudar(vid, (r) => { const x = r.fotos.find((y) => y.id === f.id); if (x) x.enviada_em = agora; });
           avisar({ pendentes: Math.max(0, estado.pendentes - 1) });
+          } catch (e) { falhas++; ultimoErro = (e as Error).message; if (!navigator.onLine || falhas >= 6) throw e; }
         }
       };
       await Promise.all([trabalhador(), trabalhador(), trabalhador()]);
+      if (falhas) { avisar({ erro: `${falhas} foto(s) não subiram agora (${ultimoErro}). Tento de novo sozinho.` }); clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 30000); }
       const r = await banco.ler(vid); if (!r) continue;
       const snap = snapshot(r);
       const hash = await hashTexto(JSON.stringify(snap));
@@ -149,19 +150,19 @@ export async function enviarTudo() {
         const concluida = e.parte_concluida || (ehLider(e) && r2.vistoria.status !== 'emAndamento');
         const g = await sb.rpc('rv_equipe_enviar_parte', { p_vistoria: vid, p_snapshot: prepararParte(snapshot(r2), e, concluida), p_hash: hash, p_concluida: concluida });
         if (g.error) throw g.error;
-        r2.enviado_hash = hash; r2.enviado_em = new Date().toISOString(); await banco.gravar(r2);
+        await banco.mudar(vid, (x) => { x.enviado_hash = hash; x.enviado_em = new Date().toISOString(); });
       } else if (r.enviado_hash !== hash) {
         const g = await sb.from('app_vistorias').upsert({ id: vid, tipo: r.vistoria.tipo, status: r.vistoria.status, endereco: r.vistoria.endereco, agenda_id: r.vistoria.agenda_id,
           entrada_id: r.vistoria.entrada_id, snapshot: snap, snapshot_hash: hash, total_fotos: snap.fotos.length, atualizado_em: new Date().toISOString() });
         if (g.error) throw g.error;
-        r.enviado_hash = hash; r.enviado_em = new Date().toISOString();
-        await banco.gravar(r);
+        await banco.mudar(vid, (x) => { x.enviado_hash = hash; x.enviado_em = new Date().toISOString(); });
       }
     }
     await conferirPedidosDoPainel();
     avisar({ ultima: new Date().toISOString() });
   } catch (e) {
     avisar({ erro: `Não consegui enviar agora: ${(e as Error).message}. Tento de novo sozinho.` });
+    clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 30000);
   } finally {
     rodando = false;
     try { await wake?.release(); } catch { /* */ }
@@ -179,7 +180,7 @@ export async function conferirPedidosDoPainel() {
     const noServidor = new Set((p.fotos ?? []).map(String));
     let reabriu = false;
     for (const f of reg.fotos) if (f.enviada_em && !noServidor.has(f.id) && p.fotos) { f.enviada_em = null; reabriu = true; }
-    if (reabriu) { reg.enviado_hash = null; await banco.gravar(reg); continue; }  // o próximo ciclo reenvia
+    if (reabriu) { await banco.mudar(p.vistoria_id, (x) => { x.enviado_hash = null; }); continue; }  // o próximo ciclo reenvia
     if (reg.fotos.every((f) => f.enviada_em) && reg.enviado_hash) {
       await sb.rpc('rv_app_reenvio_feito', { p_pedido: p.id, p_resultado: { fotos: reg.fotos.length, origem: 'webapp' } });
       if (p.remover) {

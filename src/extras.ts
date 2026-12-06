@@ -83,14 +83,13 @@ export async function buscarRefazer(vid: string) {
   const pedidos = x.pedidos.map((p) => (feitos.has(p.id) && p.estado === 'pendente' ? { ...p, estado: 'enviado' } : p));
   const abertos = pedidos.filter((p) => p.estado === 'pendente' || p.estado === 'aberto');
   const liberados: Record<string, string> = {}; for (const [k, m] of Object.entries(x.liberados)) if (abertos.some((p) => p.item_id === k || (!p.item_id && r.itens.find((i) => i.id === k)?.ambiente_id === p.ambiente_id))) liberados[k] = m;
-  const atual = await banco.ler(vid); if (!atual) return;
-  atual.refazer = pedidos.length ? { pedidos, liberados, em: new Date().toISOString() } : null; await banco.gravar(atual);
+  await banco.mudar(vid, (x) => { x.refazer = pedidos.length ? { pedidos, liberados, em: new Date().toISOString() } : null; });
 }
 /** "Enviar ajustes": marca os pedidos como feitos no painel (depois de os dados subirem). */
 export async function enviarAjustes(vid: string) {
   const r = await banco.ler(vid); if (!r?.refazer) return 0; let n = 0;
   for (const p of r.refazer.pedidos) if (p.estado === 'pendente' || p.estado === 'aberto') { const g = await sb.rpc('rv_app_refazer_feito', { p_refazer_id: p.id }); if (g.error) throw g.error; p.estado = 'feito'; n++; }
-  r.refazer.liberados = {}; await banco.gravar(r); return n;
+  const ped = r.refazer.pedidos; await banco.mudar(vid, (x) => { if (x.refazer) { x.refazer.pedidos = ped; x.refazer.liberados = {}; } }); return n;
 }
 
 // ---------- correções offline, perfil, histórico, alertas ----------

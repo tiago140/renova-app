@@ -38,12 +38,13 @@ export function useRegistro(id: string) {
   const [pilha, setPilha] = useState<Desfazer[]>([]);
   useEffect(() => { banco.ler(id).then((x) => setR(x ?? null)); banco.chave<Desfazer[]>(`desfazer:${id}`).then((p) => setPilha(p ?? [])); }, [id]);
   const salvar = useCallback((f: (r: Registro) => void, desfazer?: string) => emFila(id, async () => {
-    const atual = await banco.ler(id); if (!atual) return;
     if (desfazer) {
-      const p = [...((await banco.chave<Desfazer[]>(`desfazer:${id}`)) ?? []), { rotulo: desfazer, registro: structuredClone(atual) }].slice(-3);
+      const antes = await banco.ler(id); if (!antes) return;
+      const p = [...((await banco.chave<Desfazer[]>(`desfazer:${id}`)) ?? []), { rotulo: desfazer, registro: structuredClone(antes) }].slice(-3);
       await banco.guardarChave(`desfazer:${id}`, p); setPilha(p);
     }
-    f(atual); await banco.gravar(atual); setR({ ...atual }); agendarEnvio();
+    const atual = await banco.mudar(id, f); if (!atual) return;
+    setR({ ...atual }); agendarEnvio();
   }), [id]);
   const recarregar = useCallback(async () => { const x = await banco.ler(id); if (x) setR(x); }, [id]);
   const desfazer = useCallback(async () => {

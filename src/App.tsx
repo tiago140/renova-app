@@ -101,6 +101,8 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
   const [msgLimpeza, setMsgLimpeza] = useState('');
   const envio = useEnvio();
   useEffect(() => { if (perfil) espacoLivre().then(setEspaco); }, [perfil]);
+  const [versaoNova, setVersaoNova] = useState(() => !!(window as unknown as { campoVersaoNova?: boolean }).campoVersaoNova);
+  useEffect(() => { const f = () => setVersaoNova(true); window.addEventListener('campo-versao', f); return () => window.removeEventListener('campo-versao', f); }, []);
   const carregar = useCallback(async () => {
     setErro('');
     banco.listar().then(async (l) => { setLocais(l); const fechadas = l.filter((r) => r.vistoria.status !== 'emAndamento').map((r) => r.vistoria.id); const s = await situacoes(fechadas); setSit(s);
@@ -146,6 +148,7 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
         {locais.filter((r) => r.vistoria.status !== 'emAndamento' && filtra(r.vistoria.endereco)).map((r) => <LinhaLocal key={r.vistoria.id} r={r} sit={sit[r.vistoria.id]} abrir={() => ir({ t: 'vistoria', id: r.vistoria.id })} />)}
         {!locais.length && <div className="cartao vazio"><b>Nenhuma vistoria no celular</b><p>Abra a Agenda e toque em Iniciar vistoria.</p></div>}
       </>)}
+      {versaoNova && <button className="faixa azul-s" style={{ border: 0, width: '100%', justifyContent: 'center' }} onClick={() => location.reload()}>Versão nova do app pronta. Toque para atualizar.</button>}
       {aba === 'agenda' && (<>
         {(() => { const hoje = (ag?.itens ?? []).filter((x) => x.minha && x.dia === hojeIso()); if (!hoje.length) return null; const feitas = hoje.filter((a) => locais.some((r) => r.vistoria.agenda_id === a.id && r.vistoria.status !== 'emAndamento')).length; const prox = hoje.find((a) => !locais.some((r) => r.vistoria.agenda_id === a.id && r.vistoria.status !== 'emAndamento'));
           return <div className="cartao meu-dia"><div className="linha"><b>Meu dia</b><span className="apagado">{feitas} de {hoje.length} concluídas</span></div><span className="barra-prog"><i style={{ width: `${Math.round((feitas / hoje.length) * 100)}%` }} /></span>{prox && <span className="pq">Próxima: <b>{hhmm(prox.inicio)}</b> · {prox.endereco}</span>}</div>; })()}

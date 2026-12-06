@@ -201,7 +201,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
             {!saida && <button onClick={async () => { await salvarTexto(); setDetalhes('campos'); }}><Icone n="ajustes" t={16} />Detalhes</button>}
             <button className="nova" onClick={() => (texto.trim() ? chamarNova('corrigir') : setNova({ erro: 'Escreva ou dite o texto primeiro. A Nova corrige a escrita e confere com as fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Nova: corrigir</button>
             {!saida && <button className="nova" onClick={() => (fotos.some((f) => f.midia === 'foto') ? chamarNova('descrever') : setNova({ erro: 'Tire ao menos uma foto do item: a Nova descreve pelo que aparece nas fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Nova: descrever pela foto</button>}
-            {saida && <button className="nova" onClick={comparar}><Icone n="brilho" t={16} cor="#fff" />Nova</button>}
+            {saida && <button className="nova" onClick={comparar}><Icone n="brilho" t={16} cor="#fff" />Nova: comparar com a entrada</button>}
             {saida && todosEntrada() !== '{}' && <button onClick={abrirPecas}>Conferir peças</button>}
             {favs.length > 0 && <button onClick={() => setFolha('favoritas')} aria-label="Frases favoritas">★</button>}
           </div>}

@@ -55,6 +55,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   ditado?: { texto: string; aoMudar: (t: string) => void } }) {
   const [ouvindo, setOuvindo] = useState(false); const [falado, setFalado] = useState(ditado?.texto ?? ''); const [parcial, setParcial] = useState(''); const pararDitado = useRef<() => void>(() => {});
   useEffect(() => () => pararDitado.current(), []);
+  useEffect(() => { navigator.storage?.estimate?.().then((e) => { const livre = (e.quota ?? 0) - (e.usage ?? 0); if (e.quota && livre < 200 * 1048576) avisar(`Pouco espaço no iPhone para o app (${Math.round(livre / 1048576)} MB). Deixe o app aberto com internet para enviar as fotos e libere espaço no Perfil.`); }).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   function alternarDitado() {
     if (ouvindo) { pararDitado.current(); return; }
     let base = falado; setOuvindo(true);
@@ -177,41 +178,48 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
     return () => { v.removeEventListener('pause', tocar); clearInterval(vigia); };
   }, [lente]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Disparo rápido: o quadro é copiado na hora (já na posição certa) e a câmera fica livre para a próxima foto;
+  // gravar, medir nitidez e guardar acontecem em segundo plano (até 2 fotos na fila).
+  const fila = useRef(0); const [naFila, setNaFila] = useState(0); const sensores = useRef(false);
+  const paraBlob = (c: HTMLCanvasElement, q: number) => new Promise<Blob | null>((ok) => c.toBlob((b) => ok(b), 'image/jpeg', q));
   async function tirar() {
     const v = video.current; const t = stream.current?.getVideoTracks()[0];
-    if (!v || !t || ocupado) return;
+    if (!v || !t || ocupado || fila.current >= 2) return;
     setOcupado(true); setFlash(true); setTimeout(() => setFlash(false), 120);
-    const guarda = setTimeout(() => setOcupado(false), 15000);
-    const disparo = Date.now(); await comPrazo(ligarSensores(), 1500); if (giroDaFoto() == null) await new Promise((ok) => setTimeout(ok, 150));
-    const pose = giroDaFoto();
+    const disparo = Date.now();
     try {
-      let blob: Blob | null = null;
-      const IC = (window as unknown as { ImageCapture?: new (t: MediaStreamTrack) => { takePhoto: () => Promise<Blob> } }).ImageCapture;
-      if (IC && t.readyState === 'live' && !t.muted) blob = await comPrazo(new IC(t).takePhoto(), 4000);
-      if (!blob) {
-        const c = document.createElement('canvas');
-        c.width = v.videoWidth; c.height = v.videoHeight;
-        c.getContext('2d')!.drawImage(v, 0, 0);
-        blob = await comPrazo(new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/jpeg', 0.92)), 6000);
-      }
-      if (!blob || !blob.size) { avisar('A câmera não respondeu. Tente de novo.'); reabrir(); return; }
-      const rot = lentes.find((x) => x.id === t.getSettings().deviceId)?.rotulo ?? '1x';
-      // celular deitado com a tela travada em pé: a foto sai de lado. Gira pelo sensor para ela ficar como foi tirada.
-      const giro = pose; const telaEmPe = window.innerHeight >= window.innerWidth;
-      if (giro && telaEmPe) blob = (await comPrazo(girar(blob, giro), 6000)) ?? blob;
-      const mini = (await comPrazo(miniatura(blob), 6000)) ?? blob;
-      const q = mini === blob ? null : await comPrazo(medir(mini), 3000);
-      const cap: Capturada = { blob, mini, lente: rot, largura: giro && telaEmPe && giro !== 180 ? v.videoHeight : v.videoWidth, altura: giro && telaEmPe && giro !== 180 ? v.videoWidth : v.videoHeight, nitidez: q?.nitidez, hash: q?.hash };
-      if (q?.preta) { navigator.vibrate?.([60, 60, 60]); avisar(mensagemFotoPreta); return; }
-      const dec = q ? decidirTremida(q.nitidez, disparo, recusas.current) : 'aceitar';
-      if (dec === 'refazer') { recusas.current++; navigator.vibrate?.([60, 60, 60]); avisar(mensagemFotoTremida); return; }
-      if (dec === 'perguntar') { setDuvida(cap); return; }
-      if (dec === 'avisar') avisar('A foto pode ter saído tremida. Confira e, se precisar, tire de novo.');
-      recusas.current = 0;
-      await aoTirar(cap);
-      setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mini); });
+      if (!sensores.current) { sensores.current = true; await comPrazo(ligarSensores(), 1500); if (giroDaFoto() == null) await new Promise((ok) => setTimeout(ok, 150)); }
+      const vw = v.videoWidth, vh = v.videoHeight;
+      if (!vw || !vh || t.readyState !== 'live') { avisar('A câmera não respondeu. Tente de novo.'); reabrir(); return; }
+      // celular deitado com a tela travada em pé: gira pelo sensor para a foto ficar como foi tirada
+      const pose = giroDaFoto(); const giro = pose && window.innerHeight >= window.innerWidth ? pose : 0; const lado = giro % 180 !== 0;
+      const c = document.createElement('canvas'); c.width = lado ? vh : vw; c.height = lado ? vw : vh;
+      const x = c.getContext('2d')!; x.translate(c.width / 2, c.height / 2); x.rotate((giro * Math.PI) / 180); x.drawImage(v, -vw / 2, -vh / 2);
+      const k = Math.min(1, 360 / Math.max(c.width, c.height)); const m = document.createElement('canvas'); m.width = Math.round(c.width * k); m.height = Math.round(c.height * k);
+      m.getContext('2d')!.drawImage(c, 0, 0, m.width, m.height);
+      const rot = lentes.find((l) => l.id === t.getSettings().deviceId)?.rotulo ?? '1x';
+      const largura = c.width, altura = c.height;
       navigator.vibrate?.(30);
-    } catch (e) { setErro(`Não gravei a foto: ${(e as Error).message}`); } finally { clearTimeout(guarda); setOcupado(false); }
+      fila.current++; setNaFila(fila.current);
+      (async () => {
+        try {
+          const [blob, mini] = await Promise.all([comPrazo(paraBlob(c, 0.9), 10000), comPrazo(paraBlob(m, 0.7), 5000)]);
+          c.width = c.height = 0; m.width = m.height = 0; // devolve a memória já
+          if (!blob || !blob.size) { avisar('Não consegui gravar esta foto. Tire de novo.'); return; }
+          const mn = mini ?? blob;
+          const q = mini ? await comPrazo(medir(mini), 3000) : null;
+          const cap: Capturada = { blob, mini: mn, lente: rot, largura, altura, nitidez: q?.nitidez, hash: q?.hash };
+          if (q?.preta) { navigator.vibrate?.([60, 60, 60]); avisar(mensagemFotoPreta); return; }
+          const dec = q ? decidirTremida(q.nitidez, disparo, recusas.current) : 'aceitar';
+          if (dec === 'refazer') { recusas.current++; navigator.vibrate?.([60, 60, 60]); avisar(mensagemFotoTremida); return; }
+          if (dec === 'perguntar') { setDuvida(cap); return; }
+          if (dec === 'avisar') avisar('A foto pode ter saído tremida. Confira e, se precisar, tire de novo.');
+          recusas.current = 0;
+          await aoTirar(cap);
+          setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mn); });
+        } catch (e) { setErro(`Não gravei a foto: ${(e as Error).message}`); } finally { fila.current--; setNaFila(fila.current); }
+      })();
+    } catch (e) { setErro(`Não gravei a foto: ${(e as Error).message}`); } finally { setOcupado(false); }
   }
 
   async function daNativa(fs: FileList | null) {
@@ -262,7 +270,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
         <div className="cam-acoes">
           <span className="cam-ult">{ultima && <img src={ultima} alt="" />}</span>
           <button className={`cam-disparo ${modo === 'video' ? 'video' : ''} ${gravando ? 'rec' : ''}`} disabled={ocupado} onClick={disparar} aria-label={modo === 'video' ? (gravando ? 'Parar vídeo' : 'Gravar vídeo') : 'Tirar foto'} />
-          <button className="cam-pronto" disabled={!!gravando} onClick={aoFechar}>Pronto ({contagem})</button>
+          <button className="cam-pronto" disabled={!!gravando || naFila > 0} onClick={aoFechar}>{naFila > 0 ? 'Salvando…' : `Pronto (${contagem})`}</button>
         </div>
       </div>
     </div>
