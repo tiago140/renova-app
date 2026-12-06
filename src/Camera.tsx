@@ -11,6 +11,8 @@ type Modo = 'foto' | '12mp' | 'video';
 // A câmera fica aberta entre uma foto e outra (até 5 min sem uso, ou até o app sair da tela):
 // no iPhone, cada abertura nova da câmera pode pedir a permissão de novo.
 let guardada: { s: MediaStream; id: string; audio: boolean } | null = null; let soltar: ReturnType<typeof setTimeout> | undefined;
+/** Nada na câmera pode esperar para sempre: passou do prazo, segue com o plano B. */
+function comPrazo<T>(p: Promise<T>, ms: number): Promise<T | null> { return Promise.race([p.catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), ms))]); }
 function soltarCamera() { clearTimeout(soltar); guardada?.s.getTracks().forEach((t) => t.stop()); guardada = null; }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') soltarCamera(); });
 
@@ -48,7 +50,8 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   function alternarDitado() {
     if (ouvindo) { pararDitado.current(); return; }
     let base = falado; setOuvindo(true);
-    pararDitado.current = ditar((f) => { base = juntarDitado(base, f); setFalado(base); setParcial(''); ditado?.aoMudar(base); }, setParcial, (e) => { setOuvindo(false); setParcial(''); if (e) avisar(e); });
+    pararDitado.current = ditar((f) => { base = juntarDitado(base, f); setFalado(base); setParcial(''); ditado?.aoMudar(base); }, setParcial, (e) => { setOuvindo(false); setParcial(''); if (e) avisar(e); video.current?.play().catch(() => {}); });
+    setTimeout(() => video.current?.play().catch(() => {}), 600);
   }
   const [ultima, setUltima] = useState('');
   const video = useRef<HTMLVideoElement>(null);
@@ -148,24 +151,44 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
     return tirar();
   }
 
+  // Câmera travada (acontece no iPhone quando o microfone do ditado entra ou sai): retoma a imagem sozinha; se não voltar, reabre.
+  const reabrir = () => { soltarCamera(); abrir(lente); };
+  const parado = useRef({ t: -1, desde: 0 });
+  useEffect(() => {
+    const v = video.current; if (!v) return;
+    const tocar = () => { v.play().catch(() => {}); };
+    v.addEventListener('pause', tocar);
+    const vigia = setInterval(() => {
+      if (document.visibilityState !== 'visible' || !stream.current) return;
+      const tr = stream.current.getVideoTracks()[0];
+      if (!tr || tr.readyState === 'ended') { reabrir(); return; }
+      if (v.currentTime !== parado.current.t) { parado.current = { t: v.currentTime, desde: Date.now() }; return; }
+      const seg = Date.now() - parado.current.desde;
+      if (seg > 6000) { parado.current.desde = Date.now(); reabrir(); } else if (seg > 2000) tocar();
+    }, 1000);
+    return () => { v.removeEventListener('pause', tocar); clearInterval(vigia); };
+  }, [lente]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function tirar() {
     const v = video.current; const t = stream.current?.getVideoTracks()[0];
     if (!v || !t || ocupado) return;
     setOcupado(true); setFlash(true); setTimeout(() => setFlash(false), 120);
+    const guarda = setTimeout(() => setOcupado(false), 15000);
     const disparo = Date.now(); ligarSensores();
     try {
       let blob: Blob | null = null;
       const IC = (window as unknown as { ImageCapture?: new (t: MediaStreamTrack) => { takePhoto: () => Promise<Blob> } }).ImageCapture;
-      if (IC) { try { blob = await new IC(t).takePhoto(); } catch { blob = null; } }
+      if (IC && t.readyState === 'live' && !t.muted) blob = await comPrazo(new IC(t).takePhoto(), 4000);
       if (!blob) {
         const c = document.createElement('canvas');
         c.width = v.videoWidth; c.height = v.videoHeight;
         c.getContext('2d')!.drawImage(v, 0, 0);
-        blob = await new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/jpeg', 0.92));
+        blob = await comPrazo(new Promise<Blob>((ok) => c.toBlob((b) => ok(b!), 'image/jpeg', 0.92)), 6000);
       }
+      if (!blob || !blob.size) { avisar('A câmera não respondeu. Tente de novo.'); reabrir(); return; }
       const rot = lentes.find((x) => x.id === t.getSettings().deviceId)?.rotulo ?? '1x';
-      const mini = await miniatura(blob);
-      const q = await medir(mini).catch(() => null);
+      const mini = (await comPrazo(miniatura(blob), 6000)) ?? blob;
+      const q = mini === blob ? null : await comPrazo(medir(mini), 3000);
       const cap: Capturada = { blob, mini, lente: rot, largura: v.videoWidth, altura: v.videoHeight, nitidez: q?.nitidez, hash: q?.hash };
       if (q?.preta) { navigator.vibrate?.([60, 60, 60]); avisar(mensagemFotoPreta); return; }
       const dec = q ? decidirTremida(q.nitidez, disparo, recusas.current) : 'aceitar';
@@ -176,7 +199,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       await aoTirar(cap);
       setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mini); });
       navigator.vibrate?.(30);
-    } catch (e) { setErro(`Não gravei a foto: ${(e as Error).message}`); } finally { setOcupado(false); }
+    } catch (e) { setErro(`Não gravei a foto: ${(e as Error).message}`); } finally { clearTimeout(guarda); setOcupado(false); }
   }
 
   async function daNativa(fs: FileList | null) {

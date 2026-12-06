@@ -26,20 +26,25 @@ export function novoItem(ambiente_id: string, nome: string, ordem: number, extra
     quantidade: 1, cantos: 0, subitem: 0, pai_id: null, ficha: '{}', copiloto: '{}', entrada_texto: '', entrada_item_id: null, ...extra };
 }
 
+// Uma gravação por vez em cada vistoria: foto, ditado e texto ao mesmo tempo não se atropelam (nada se perde).
+const filas = new Map<string, Promise<unknown>>();
+function emFila<T>(id: string, f: () => Promise<T>): Promise<T> {
+  const p = (filas.get(id) ?? Promise.resolve()).then(f, f); filas.set(id, p.catch(() => {})); return p;
+}
 export interface Desfazer { rotulo: string; registro: Registro }
 /** Registro da vistoria + gravação. Com `desfazer`, guarda como estava antes (até 3 ações) para "Desfazer". */
 export function useRegistro(id: string) {
   const [r, setR] = useState<Registro | null>(null);
   const [pilha, setPilha] = useState<Desfazer[]>([]);
   useEffect(() => { banco.ler(id).then((x) => setR(x ?? null)); banco.chave<Desfazer[]>(`desfazer:${id}`).then((p) => setPilha(p ?? [])); }, [id]);
-  const salvar = useCallback(async (f: (r: Registro) => void, desfazer?: string) => {
+  const salvar = useCallback((f: (r: Registro) => void, desfazer?: string) => emFila(id, async () => {
     const atual = await banco.ler(id); if (!atual) return;
     if (desfazer) {
       const p = [...((await banco.chave<Desfazer[]>(`desfazer:${id}`)) ?? []), { rotulo: desfazer, registro: structuredClone(atual) }].slice(-3);
       await banco.guardarChave(`desfazer:${id}`, p); setPilha(p);
     }
     f(atual); await banco.gravar(atual); setR({ ...atual }); agendarEnvio();
-  }, [id]);
+  }), [id]);
   const recarregar = useCallback(async () => { const x = await banco.ler(id); if (x) setR(x); }, [id]);
   const desfazer = useCallback(async () => {
     const p = (await banco.chave<Desfazer[]>(`desfazer:${id}`)) ?? []; const u = p.pop(); if (!u) return null;
