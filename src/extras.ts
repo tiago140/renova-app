@@ -152,3 +152,43 @@ export async function rastrear() {
 export function pararRastreio() { if (rastreio != null) navigator.geolocation.clearWatch(rastreio); rastreio = null; }
 /** Medidor desligado / sem fornecimento: avisa o escritório na hora (igual ao Android). */
 export async function alertaFornecimento(p: Record<string, unknown>) { try { await sb.rpc('rv_app_alerta_fornecimento', { p }); } catch { /* só aviso */ } }
+
+// ---------- avisos: nova vistoria na agenda e recados do escritório ----------
+export interface AvisoRenova { id: string; titulo: string; texto: string }
+/** Mostra a notificação do iPhone quando o app está fora da tela (precisa da permissão); com o app na tela, quem mostra é o próprio app. */
+export async function notificar(titulo: string, corpo: string) {
+  try {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
+    const reg = await navigator.serviceWorker?.getRegistration('/iphone/');
+    if (reg) await reg.showNotification(titulo, { body: corpo, icon: '/iphone/icon-192.png', badge: '/iphone/icon-192.png', tag: titulo + corpo });
+  } catch { /* sem suporte */ }
+}
+export const notificacoes = () => (typeof Notification === 'undefined' ? 'sem' : Notification.permission);
+export async function pedirNotificacoes() { try { return await Notification.requestPermission(); } catch { return 'sem'; } }
+/** Compara a agenda com o que este aparelho já conhecia: devolve os agendamentos novos (na 1ª vez, nada). */
+export async function novasNaAgenda(itens: { id: string; minha: boolean; tipo: string; endereco: string; dia: string; inicio: string }[]) {
+  const k = `agenda_conhecida_${((await emailAtual()) ?? '').toLowerCase()}`;
+  const est = await banco.chave<{ conhecidos: string[]; novos: Record<string, string> }>(k);
+  const minhas = itens.filter((i) => i.minha); const conhecidos = new Set(est?.conhecidos ?? []); const novos = { ...(est?.novos ?? {}) };
+  const chegaram = est ? minhas.filter((i) => !conhecidos.has(i.id)) : [];
+  for (const i of chegaram) novos[i.id] = new Date().toISOString();
+  for (const [id, em] of Object.entries(novos)) if (Date.now() - Date.parse(em) > 3 * 864e5 || !minhas.some((i) => i.id === id)) delete novos[id];
+  await banco.guardarChave(k, { conhecidos: minhas.map((i) => i.id), novos });
+  for (const i of chegaram) notificar('Nova vistoria', `${i.tipo} · ${i.endereco}`);
+  return { chegaram, novos: new Set(Object.keys(novos)) };
+}
+export async function tirarSeloNovo(id: string) {
+  const k = `agenda_conhecida_${((await emailAtual()) ?? '').toLowerCase()}`; const est = await banco.chave<{ conhecidos: string[]; novos: Record<string, string> }>(k);
+  if (est?.novos?.[id]) { delete est.novos[id]; await banco.guardarChave(k, est); }
+}
+export async function avisosRenova(): Promise<AvisoRenova[]> {
+  if (!on()) return [];
+  try {
+    const g = await sb.rpc('rv_app_avisos', {}); if (g.error || !Array.isArray(g.data)) return [];
+    const l = (g.data as Record<string, unknown>[]).map((x) => ({ id: String(x.id ?? '').trim(), titulo: String(x.titulo ?? '').trim(), texto: String(x.texto ?? '').trim() })).filter((a) => a.id && a.texto);
+    const vistos = new Set((await banco.chave<string[]>('avisos_mostrados')) ?? []);
+    for (const a of l) if (!vistos.has(a.id)) { notificar(a.titulo || 'Aviso da Renova', a.texto); vistos.add(a.id); }
+    await banco.guardarChave('avisos_mostrados', [...vistos].slice(-200));
+    return l;
+  } catch { return []; }
+}

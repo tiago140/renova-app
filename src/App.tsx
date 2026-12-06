@@ -3,7 +3,7 @@
 // Mesmo servidor e mesmo formato de dados do app Android.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { banco, pedirArmazenamentoPersistente, sha256, uuid, type Ambiente, type Foto, type Item, type Registro, type Vistoria } from './banco';
-import { aceitar, agendarEnvio, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, enviarTudo, ouvirEnvio, sair, type AgendaItem, type EstadoEnvio } from './servidor';
+import { aceitar, agendarEnvio, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, enviarTudo, ouvirEnvio, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
 import { Camera } from './Camera';
 import { Entrada, Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
 import { TelaItem } from './Item';
@@ -14,6 +14,7 @@ import { Visualizador } from './Fotos';
 import { conferir as conferirFotos, nomeCitado, proximaMarcacao } from './dominio/conferencia';
 import { AssinaturaDesenho, CartaoAjuste, FolhaFrustrada, MenuAmbiente, TelaReparos, estruturaDe } from './Extras';
 import { descreverLote, lerFoto } from './nova';
+import { avisosRenova, notificacoes, novasNaAgenda, pedirNotificacoes, tirarSeloNovo, type AvisoRenova } from './extras';
 import { alertaFornecimento, pararRastreio, rastrear, rastreioLigado } from './extras';
 import { baixarTrocas, buscarRefazer, enviarAssinaturas, enviarFrustradas, frustradasPendentes, historicoImovel, limparAparelho, recusarAgenda, registrarAssinatura, situacoes, tenhoAssinatura, type Situacao } from './extras';
 import { aquecerDominio, dominio, type Pendencia, type ReparoL } from './dominio';
@@ -93,6 +94,7 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
   const [locais, setLocais] = useState<Registro[]>([]);
   const [busca, setBusca] = useState('');
   const [perfil, setPerfil] = useState(false);
+  const [novos, setNovos] = useState<Set<string>>(new Set()); const [chegou, setChegou] = useState<string[]>([]); const [avisos, setAvisos] = useState<AvisoRenova[]>([]);
   const [sit, setSit] = useState<Record<string, Situacao>>({});
   const [frust, setFrust] = useState<Set<string>>(new Set());
   const [, forcar] = useState(0);
@@ -108,9 +110,12 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
     banco.listar().then(async (l) => { setLocais(l); const fechadas = l.filter((r) => r.vistoria.status !== 'emAndamento').map((r) => r.vistoria.id); const s = await situacoes(fechadas); setSit(s);
       for (const id of fechadas) if ((s[id]?.refazer_pendentes ?? 0) > 0) await buscarRefazer(id); if (fechadas.some((id) => (s[id]?.refazer_pendentes ?? 0) > 0)) setLocais(await banco.listar()); });
     frustradasPendentes().then(setFrust);
-    try { setAg(await buscarAgenda()); } catch (e) { setErro((e as Error).message); }
+    try { const a = await buscarAgenda(); setAg(a); const n = await novasNaAgenda(a.itens); setNovos(n.novos); if (n.chegaram.length) setChegou(n.chegaram.map((i) => `${i.tipo} · ${i.endereco}`)); } catch (e) { setErro((e as Error).message); }
+    avisosRenova().then(setAvisos);
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
+  // com o app aberto: confere a agenda e os avisos do escritório a cada minuto e ao voltar para o app
+  useEffect(() => { const f = () => { if (document.visibilityState === 'visible' && navigator.onLine) carregar(); }; const t = setInterval(f, 60000); document.addEventListener('visibilitychange', f); return () => { clearInterval(t); document.removeEventListener('visibilitychange', f); }; }, [carregar]);
   useEffect(() => { localStorage.setItem('campo-aba', aba); }, [aba]);
   const andamento = locais.filter((r) => r.vistoria.status === 'emAndamento').sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
   const q = busca.trim().toLowerCase();
@@ -148,6 +153,9 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
         {locais.filter((r) => r.vistoria.status !== 'emAndamento' && filtra(r.vistoria.endereco)).map((r) => <LinhaLocal key={r.vistoria.id} r={r} sit={sit[r.vistoria.id]} abrir={() => ir({ t: 'vistoria', id: r.vistoria.id })} />)}
         {!locais.length && <div className="cartao vazio"><b>Nenhuma vistoria no celular</b><p>Abra a Agenda e toque em Iniciar vistoria.</p></div>}
       </>)}
+      {chegou.length > 0 && <button className="faixa azul-s" style={{ border: 0, width: '100%' }} onClick={() => { setChegou([]); setAba('agenda'); }}><b>{chegou.length === 1 ? 'Nova vistoria na sua agenda' : `${chegou.length} vistorias novas na sua agenda`}:</b>&nbsp;{chegou.slice(0, 2).join('; ')}</button>}
+      {avisos.length > 0 && <div className="folha-fundo centro"><div className="dialogo"><h2>{avisos[0].titulo || 'Aviso da Renova'}</h2><p style={{ whiteSpace: 'pre-wrap' }}>{avisos[0].texto}</p>
+        <div className="linha"><span /><button className="bt-lar" onClick={async () => { const a = avisos[0]; setAvisos(avisos.slice(1)); try { await sb.rpc('rv_app_aviso_visto', { p_id: a.id }); } catch { /* vai na próxima */ } }}>Entendi</button></div></div></div>}
       {versaoNova && <button className="faixa azul-s" style={{ border: 0, width: '100%', justifyContent: 'center' }} onClick={() => location.reload()}>Versão nova do app pronta. Toque para atualizar.</button>}
       {aba === 'agenda' && (<>
         {(() => { const hoje = (ag?.itens ?? []).filter((x) => x.minha && x.dia === hojeIso()); if (!hoje.length) return null; const feitas = hoje.filter((a) => locais.some((r) => r.vistoria.agenda_id === a.id && r.vistoria.status !== 'emAndamento')).length; const prox = hoje.find((a) => !locais.some((r) => r.vistoria.agenda_id === a.id && r.vistoria.status !== 'emAndamento'));
@@ -159,7 +167,7 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
         {dias.map(([dia, lista]) => (
           <div key={dia} className="pilha">
             <h3 className="sec">{dia === hojeIso() ? 'HOJE' : ddmm(dia)} · {lista.length}</h3>
-            {lista.map((a) => <CartaoAgenda key={a.id} a={a} local={locais.find((r) => r.vistoria.agenda_id === a.id)} iniciar={() => iniciar(a)} aceitou={carregar} frustrada={frust.has(a.id)} outras={lista} />)}
+            {lista.map((a) => <CartaoAgenda key={a.id} a={a} local={locais.find((r) => r.vistoria.agenda_id === a.id)} iniciar={async () => { await tirarSeloNovo(a.id); await iniciar(a); }} aceitou={carregar} frustrada={frust.has(a.id)} outras={lista} novo={novos.has(a.id)} />)}
           </div>
         ))}
       </>)}
@@ -178,6 +186,10 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
             {espaco && <p className="pq">Usando {(espaco.usado / 1048576).toFixed(0)} MB de {(espaco.total / 1073741824).toFixed(1)} GB liberados pelo iPhone para o app.</p>}
             <button className="linha-menu" onClick={async () => { setMsgLimpeza('Conferindo com o escritório…'); const x = await limparAparelho(true).catch(() => null); setMsgLimpeza(x ? (x.vistorias ? `Liberado: ${x.vistorias} vistoria(s) e ${x.fotos} foto(s) já liberadas no painel.` : 'Nada para limpar: só sai do aparelho o que o painel já liberou e confirmou.') : 'Sem internet agora.'); carregar(); }}><Icone n="celular" />Liberar espaço</button>
             {msgLimpeza && <p className="pq">{msgLimpeza}</p>}
+            <h4 className="rot">NOTIFICAÇÕES</h4>
+            {notificacoes() === 'granted' ? <p className="pq">Ativas neste iPhone. Nova vistoria e avisos do escritório chegam enquanto o app estiver aberto ou em segundo plano recente.</p>
+              : notificacoes() === 'sem' ? <p className="pq">Este iPhone só libera notificações com o app instalado pela Tela de Início (iOS 16.4 ou mais novo).</p>
+              : <button className="linha-menu" onClick={async () => { await pedirNotificacoes(); forcar((x) => x + 1); }}><Icone n="info" />{notificacoes() === 'denied' ? 'Notificações bloqueadas: libere em Ajustes › Notificações › Renova App' : 'Ativar notificações'}</button>}
             <h4 className="rot">LOCALIZAÇÃO DO EXPEDIENTE</h4>
             <p className="pq">Durante a vistoria, o app registra por onde você passou (só com o app aberto). Fora da vistoria nada é registrado.</p>
             <div className="chips"><button className={`chip ${rastreioLigado() ? 'sel' : ''}`} onClick={() => { localStorage.setItem('campo-rastreio', '1'); rastrear(); forcar((x) => x + 1); }}>Ativa</button><button className={`chip ${!rastreioLigado() ? 'sel ruim' : ''}`} onClick={() => { localStorage.setItem('campo-rastreio', '0'); pararRastreio(); forcar((x) => x + 1); }}>Desligada</button></div>
@@ -220,7 +232,7 @@ function LinhaLocal({ r, abrir, sit }: { r: Registro; abrir: () => void; sit?: S
     </button>
   );
 }
-function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras }: { a: AgendaItem; local?: Registro; iniciar: () => Promise<void>; aceitou: () => void; frustrada?: boolean; outras?: AgendaItem[] }) {
+function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, novo }: { a: AgendaItem; local?: Registro; iniciar: () => Promise<void>; aceitou: () => void; frustrada?: boolean; outras?: AgendaItem[]; novo?: boolean }) {
   const t = tipoDe(a.tipo);
   const [ocupado, setOcupado] = useState(false);
   const mapa = a.lat && a.lng ? `https://maps.apple.com/?daddr=${a.lat},${a.lng}` : `https://maps.apple.com/?daddr=${encodeURIComponent([a.endereco, a.bairro, a.cidade].join(', '))}`;
@@ -237,6 +249,7 @@ function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras }: { a: Ag
       {grande ? <span className="faixa laranja-s">Imóvel grande: {a.m2} m²{a.mobiliado ? ' · mobiliado' : ''} — reserve mais tempo</span>
         : (a.m2 || a.mobiliado) ? <span className="apagado">{a.m2 ? `${a.m2} m² · ` : ''}{a.mobiliado ? 'mobiliado' : 'sem móveis'}</span> : null}
       {a.obs && <div className="obs">{a.obs}</div>}
+      {novo && <span className="selo laranja-s" style={{ alignSelf: 'flex-start' }}>NOVO</span>}
       {a.equipe && <span className="faixa azul-s"><Icone n="grupo" t={16} />Vistoria em equipe · {a.equipe.membros.length} vistoriadores</span>}
       {conflito && <span className="faixa aviso">Mesmo horário de outra vistoria ({conflito.endereco}). Avise o escritório.</span>}
       {frustrada && <span className="faixa ruim">Visita frustrada registrada. Sobe quando houver internet.</span>}

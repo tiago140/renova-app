@@ -1,6 +1,6 @@
 // Renova Campo: guarda o app no aparelho para abrir sem internet. Só arquivos do próprio app (/iphone/);
 // chamadas ao servidor (Supabase) nunca passam pelo cache.
-const CACHE = 'renova-campo-v10';
+const CACHE = 'renova-campo-v11';
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/iphone/', '/iphone/modelos_painel.json', '/iphone/dominio.js', '/iphone/fichas_itens.json', '/iphone/marcas.json', '/iphone/logo_renova_branco.png', '/iphone/icon-192.png', '/iphone/icon-180.png']))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
@@ -22,4 +22,15 @@ self.addEventListener('fetch', (e) => {
     if (r.ok) c.put(e.request, r.clone());
     return r;
   })());
+});
+
+// Notificações: tocar abre (ou traz para a frente) o app.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => { const c = cs.find((x) => x.url.includes('/iphone/')); return c ? c.focus() : self.clients.openWindow('/iphone/'); }));
+});
+// Aviso enviado pelo servidor (push), quando existir: mostra mesmo com o app fechado.
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = { corpo: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Renova App', { body: d.corpo || '', icon: '/iphone/icon-192.png', badge: '/iphone/icon-192.png', tag: d.tag || undefined }));
 });
