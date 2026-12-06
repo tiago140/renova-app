@@ -154,7 +154,7 @@ Object? _chamar(String op, Map<String, Object?> a) {
         'rotuloTipo': p.rotuloTipo,
         'tipos': p.tipos,
         'materiais': materiaisDaPeca(nome, ficha: _s(a['ficha']), item: _s(a['item'])),
-        'marcas': Marcas.instancia == null || p.marcas.isEmpty ? <String>[] : Marcas.instancia!.sugerir(p.marcas, _s(a['texto']), limite: 8),
+        'marcas': Marcas.instancia == null || p.marcas.isEmpty ? <String>[] : Marcas.instancia!.sugerir(p.marcas, _s(a['texto']), limite: _b(a['todas']) ? 400 : 8),
         'completo': p.completo,
         'funciona': p.funciona,
         'rotuloVariante': p.rotuloVariante,
