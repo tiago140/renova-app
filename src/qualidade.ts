@@ -56,7 +56,20 @@ export const representante = <T extends Assinatura>(g: T[]) => g.reduce((a, b) =
 // ---------- movimento do celular (giroscópio) ----------
 const leituras: { t: number; giro: number; acel: number }[] = [];
 let ouvindo = false;
+let grav: { x: number; y: number; t: number } | null = null;
+const IOS = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/.test(navigator.userAgent);
+/** Como o celular estava na hora da foto: 0 = em pé; -90 = deitado com o topo para a esquerda; 90 = topo para a direita; 180 = de ponta-cabeça.
+ *  É quanto a foto precisa girar (sentido horário) para ficar em pé. Nulo = sem sensor. */
+export function giroDaFoto(): 0 | 90 | -90 | 180 | null {
+  if (!grav || Date.now() - grav.t > 1500) return null;
+  // o iPhone informa a gravidade com o sinal trocado em relação ao padrão
+  const x = IOS ? -grav.x : grav.x, y = IOS ? -grav.y : grav.y;
+  if (Math.abs(x) < 5.5 && Math.abs(y) < 5.5) return null; // celular apontado para o teto ou o piso: não dá para saber
+  if (Math.abs(x) > Math.abs(y)) return x > 0 ? -90 : 90;
+  return y > 0 ? 0 : 180;
+}
 function aoMover(e: DeviceMotionEvent) {
+  const g = e.accelerationIncludingGravity; if (g && g.x != null && g.y != null) grav = { x: g.x, y: g.y, t: Date.now() };
   const r = e.rotationRate; const a = e.acceleration; const rad = Math.PI / 180;
   leituras.push({ t: Date.now(), giro: r ? Math.hypot((r.alpha ?? 0) * rad, (r.beta ?? 0) * rad, (r.gamma ?? 0) * rad) : NaN, acel: a ? Math.hypot(a.x ?? 0, a.y ?? 0, a.z ?? 0) : NaN });
   while (leituras.length && leituras[0].t < Date.now() - 3000) leituras.shift();

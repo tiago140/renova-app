@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { banco, type Foto } from './banco';
 import { citadosNoTexto, marcacaoCanto, cantosPorItem, marcacoesDeComponente, marcacoesDeDefeito, nomeCitado } from './dominio/conferencia';
-import { miniatura } from './Camera';
+import { girar, miniatura } from './Camera';
 import { Icone } from './Icone';
 
 function useArquivo(id: string | null) {
@@ -45,6 +45,7 @@ export function Visualizador({ fotos, inicial, texto, exigeCantos, editavel, aoF
   const [marcar, setMarcar] = useState(false);
   const [editar, setEditar] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
+  const [girando, setGirando] = useState(false);
   const f = fotos[Math.min(i, fotos.length - 1)];
   const url = useArquivo(f?.id ?? null);
   const toque = useRef<number | null>(null);
@@ -68,6 +69,7 @@ export function Visualizador({ fotos, inicial, texto, exigeCantos, editavel, aoF
       {editavel && <div className="visu-acoes">
         {!soApagar && <button onClick={() => setMarcar(true)}><Icone n="etiqueta" cor="#fff" />Marcar</button>}
         {!soApagar && f.midia === 'foto' && <button onClick={() => setEditar(true)}><Icone n="lapis" cor="#fff" />Desenhar</button>}
+        {!soApagar && f.midia === 'foto' && url && <button disabled={girando} onClick={async () => { setGirando(true); try { const b = await (await fetch(url)).blob(); const g = await girar(b, 90); await aoEditar(f, g, await miniatura(g)); } finally { setGirando(false); } }}><Icone n="sync" cor="#fff" />{girando ? 'Girando…' : 'Girar'}</button>}
         <button onClick={() => setConfirmar(true)}><Icone n="lixo" cor="#fff" />Apagar</button>
       </div>}
       {marcar && <EscolherMarcacao texto={texto} exigeCantos={exigeCantos} atual={f.marcacao} aoFechar={() => setMarcar(false)}

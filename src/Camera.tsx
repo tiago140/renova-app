@@ -4,6 +4,7 @@
 // "Câmera do iPhone" abre a câmera nativa (12 MP cheios, com a 0,5), um clique a mais por foto.
 import { useEffect, useRef, useState } from 'react';
 import { ditar, juntarDitado, temDitado } from './nova';
+import { giroDaFoto } from './qualidade';
 import { decidirTremida, ligarSensores, medir, mensagemFotoPreta, mensagemFotoTremida } from './qualidade';
 
 export interface Capturada { blob: Blob; mini: Blob; lente: string; largura: number; altura: number; midia?: 'foto' | 'video'; nitidez?: number; hash?: string }
@@ -11,6 +12,13 @@ type Modo = 'foto' | '12mp' | 'video';
 // A câmera fica aberta entre uma foto e outra (até 5 min sem uso, ou até o app sair da tela):
 // no iPhone, cada abertura nova da câmera pode pedir a permissão de novo.
 let guardada: { s: MediaStream; id: string; audio: boolean } | null = null; let soltar: ReturnType<typeof setTimeout> | undefined;
+/** Gira a foto (graus no sentido horário: 90, -90 ou 180) e devolve um JPEG novo. */
+export async function girar(b: Blob, graus: number): Promise<Blob> {
+  const img = await createImageBitmap(b); const lado = graus % 180 !== 0;
+  const c = document.createElement('canvas'); c.width = lado ? img.height : img.width; c.height = lado ? img.width : img.height;
+  const x = c.getContext('2d')!; x.translate(c.width / 2, c.height / 2); x.rotate((graus * Math.PI) / 180); x.drawImage(img, -img.width / 2, -img.height / 2);
+  return new Promise((ok, erro) => c.toBlob((r) => (r ? ok(r) : erro(new Error('giro'))), 'image/jpeg', 0.92));
+}
 /** Nada na câmera pode esperar para sempre: passou do prazo, segue com o plano B. */
 function comPrazo<T>(p: Promise<T>, ms: number): Promise<T | null> { return Promise.race([p.catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), ms))]); }
 function soltarCamera() { clearTimeout(soltar); guardada?.s.getTracks().forEach((t) => t.stop()); guardada = null; }
@@ -174,7 +182,8 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
     if (!v || !t || ocupado) return;
     setOcupado(true); setFlash(true); setTimeout(() => setFlash(false), 120);
     const guarda = setTimeout(() => setOcupado(false), 15000);
-    const disparo = Date.now(); ligarSensores();
+    const disparo = Date.now(); await comPrazo(ligarSensores(), 1500); if (giroDaFoto() == null) await new Promise((ok) => setTimeout(ok, 150));
+    const pose = giroDaFoto();
     try {
       let blob: Blob | null = null;
       const IC = (window as unknown as { ImageCapture?: new (t: MediaStreamTrack) => { takePhoto: () => Promise<Blob> } }).ImageCapture;
@@ -187,9 +196,12 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       }
       if (!blob || !blob.size) { avisar('A câmera não respondeu. Tente de novo.'); reabrir(); return; }
       const rot = lentes.find((x) => x.id === t.getSettings().deviceId)?.rotulo ?? '1x';
+      // celular deitado com a tela travada em pé: a foto sai de lado. Gira pelo sensor para ela ficar como foi tirada.
+      const giro = pose; const telaEmPe = window.innerHeight >= window.innerWidth;
+      if (giro && telaEmPe) blob = (await comPrazo(girar(blob, giro), 6000)) ?? blob;
       const mini = (await comPrazo(miniatura(blob), 6000)) ?? blob;
       const q = mini === blob ? null : await comPrazo(medir(mini), 3000);
-      const cap: Capturada = { blob, mini, lente: rot, largura: v.videoWidth, altura: v.videoHeight, nitidez: q?.nitidez, hash: q?.hash };
+      const cap: Capturada = { blob, mini, lente: rot, largura: giro && telaEmPe && giro !== 180 ? v.videoHeight : v.videoWidth, altura: giro && telaEmPe && giro !== 180 ? v.videoWidth : v.videoHeight, nitidez: q?.nitidez, hash: q?.hash };
       if (q?.preta) { navigator.vibrate?.([60, 60, 60]); avisar(mensagemFotoPreta); return; }
       const dec = q ? decidirTremida(q.nitidez, disparo, recusas.current) : 'aceitar';
       if (dec === 'refazer') { recusas.current++; navigator.vibrate?.([60, 60, 60]); avisar(mensagemFotoTremida); return; }
