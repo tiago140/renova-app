@@ -99,3 +99,22 @@ export function juntarDitado(atual: string, frase: string) {
   if (!a) return f;
   return `${a}${/[.!?;:]$/.test(a) ? '' : '.'} ${f}`;
 }
+
+// ---------- Copiloto da saída: entrada × saída ----------
+export interface PendenciaIa { descricao: string; reparo: string; classificacao: string; certeza: string; artigo: string; regra: string }
+export interface RespostaComparacao { texto: string; pendencias: PendenciaIa[]; avisos: string[] }
+export async function compararNova(p: { ambiente: string; item: string; textoEntrada: string; textoSaida: string; situacao: string; fotosSaida: Foto[]; fotosEntrada?: Blob[] }): Promise<RespostaComparacao> {
+  if (!navigator.onLine) throw new Error('Sem internet. A Nova precisa de conexão.');
+  const s = (await sb.auth.getSession()).data.session; if (!s) throw new Error('Entre de novo para usar a Nova.');
+  const fs: string[] = []; for (const f of p.fotosSaida.filter((x) => x.midia === 'foto' && !x.oculta).slice(-4)) { const b = await banco.arquivo(f.id); if (b) fs.push(await reduzir(b)); }
+  const fe: string[] = []; for (const b of (p.fotosEntrada ?? []).slice(0, 4)) fe.push(await reduzir(b));
+  const corpo: Record<string, unknown> = { modo: 'comparar', ambiente: p.ambiente.trim(), item: p.item.trim(), fotosEntrada: fe, fotosSaida: fs };
+  if (p.textoEntrada.trim()) corpo.textoEntrada = p.textoEntrada.trim(); if (p.textoSaida.trim()) corpo.textoSaida = p.textoSaida.trim(); if (p.situacao) corpo.situacao = p.situacao;
+  const r = await fetch(`${URL}/functions/v1/descrever-item`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string }, body: JSON.stringify(corpo) })
+    .catch(() => { throw new Error('Não foi possível falar com a Nova. Confira a internet.'); });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(String(j.error ?? j.erro ?? `A Nova respondeu ${r.status}.`));
+  const str = (v: unknown) => (v == null ? '' : String(v).trim());
+  return { texto: str(j.texto), avisos: Array.isArray(j.avisos) ? j.avisos.map(str).filter(Boolean) : [],
+    pendencias: (Array.isArray(j.pendencias) ? j.pendencias : []).filter((x: Record<string, unknown>) => str(x.descricao)).map((x: Record<string, unknown>) => ({ descricao: str(x.descricao), reparo: str(x.reparo), classificacao: str(x.classificacao).toLowerCase(), certeza: str(x.certeza) || 'media', artigo: str(x.artigo), regra: str(x.regra) })) };
+}

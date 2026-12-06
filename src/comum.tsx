@@ -1,0 +1,82 @@
+// Peças usadas por várias telas do app de campo.
+import { useCallback, useEffect, useState } from 'react';
+import { banco, sha256, uuid, type Foto, type Item, type Registro } from './banco';
+import { agendarEnvio } from './servidor';
+import { type Capturada } from './Camera';
+import { Icone } from './Icone';
+import { nomeCitado } from './dominio/conferencia';
+
+export type Tela = { t: 'inicio' } | { t: 'vistoria'; id: string; aba?: 'ambientes' | 'geral' } | { t: 'item'; id: string; item: string };
+export const TIPO_ROT: Record<string, string> = { entrada: 'Entrada', saida: 'Saída', revistoria: 'Revistoria', constatacao: 'Constatação' };
+export const Tipo = ({ t }: { t: string }) => <span className={`selo t-${t}`}>{(TIPO_ROT[t] ?? t).toUpperCase()}</span>;
+export function useTempo(inicio: string | null, fim: string | null) {
+  const [, set] = useState(0);
+  useEffect(() => { if (fim) return; const t = setInterval(() => set((x) => x + 1), 30000); return () => clearInterval(t); }, [fim]);
+  if (!inicio) return '00:00';
+  const m = Math.max(0, Math.floor(((fim ? new Date(fim) : new Date()).getTime() - new Date(inicio).getTime()) / 60000));
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+export function BotaoBaixo({ children, onClick, cor = 'laranja', disabled }: { children: React.ReactNode; onClick: () => void; cor?: 'laranja' | 'marinho'; disabled?: boolean }) {
+  return <div className="baixo"><button className={`grande ${cor}`} disabled={disabled} onClick={onClick}>{children}</button></div>;
+}
+
+export function novoItem(ambiente_id: string, nome: string, ordem: number, extra: Partial<Item> = {}): Item {
+  return { id: uuid(), ambiente_id, nome, ordem, descricao: '', estado: '', material: '', cor: '', pintura: '', situacao: '', reparo: '', classificacao: '',
+    quantidade: 1, cantos: 0, subitem: 0, pai_id: null, ficha: '{}', copiloto: '{}', entrada_texto: '', entrada_item_id: null, ...extra };
+}
+
+export interface Desfazer { rotulo: string; registro: Registro }
+/** Registro da vistoria + gravação. Com `desfazer`, guarda como estava antes (até 3 ações) para "Desfazer". */
+export function useRegistro(id: string) {
+  const [r, setR] = useState<Registro | null>(null);
+  const [pilha, setPilha] = useState<Desfazer[]>([]);
+  useEffect(() => { banco.ler(id).then((x) => setR(x ?? null)); banco.chave<Desfazer[]>(`desfazer:${id}`).then((p) => setPilha(p ?? [])); }, [id]);
+  const salvar = useCallback(async (f: (r: Registro) => void, desfazer?: string) => {
+    const atual = await banco.ler(id); if (!atual) return;
+    if (desfazer) {
+      const p = [...((await banco.chave<Desfazer[]>(`desfazer:${id}`)) ?? []), { rotulo: desfazer, registro: structuredClone(atual) }].slice(-3);
+      await banco.guardarChave(`desfazer:${id}`, p); setPilha(p);
+    }
+    f(atual); await banco.gravar(atual); setR({ ...atual }); agendarEnvio();
+  }, [id]);
+  const recarregar = useCallback(async () => { const x = await banco.ler(id); if (x) setR(x); }, [id]);
+  const desfazer = useCallback(async () => {
+    const p = (await banco.chave<Desfazer[]>(`desfazer:${id}`)) ?? []; const u = p.pop(); if (!u) return null;
+    const atual = await banco.ler(id);
+    // as fotos tiradas depois continuam; só volta o que a ação mudou
+    const fotosNovas = (atual?.fotos ?? []).filter((f) => !u.registro.fotos.some((x) => x.id === f.id));
+    u.registro.fotos = [...u.registro.fotos.map((f) => ({ ...f, enviada_em: atual?.fotos.find((x) => x.id === f.id)?.enviada_em ?? f.enviada_em })), ...fotosNovas];
+    u.registro.enviado_hash = null; if (atual?.equipe) u.registro.equipe = atual.equipe;
+    await banco.gravar(u.registro); await banco.guardarChave(`desfazer:${id}`, p); setPilha(p); setR({ ...u.registro }); agendarEnvio();
+    return u.rotulo;
+  }, [id]);
+  return { r, salvar, recarregar, desfazer, pilha };
+}
+export async function guardarFoto(vid: string, itemId: string, item: string, ambiente: string, c: Capturada): Promise<Foto> {
+  const id = uuid();
+  await banco.guardarArquivo(id, c.blob);
+  await banco.guardarArquivo(`${id}.mini`, c.mini);
+  return { id, vistoria_id: vid, item_id: itemId, item, ambiente, midia: c.midia ?? 'foto', lente: c.lente, bytes: c.blob.size, sha256: await sha256(c.blob),
+    capturada_em: new Date().toISOString(), oculta: 0, origem: 'app', marcacao: null, enviada_em: null, nitidez: c.nitidez ?? null, hash: c.hash ?? null };
+}
+
+export function Mini({ id, f, abrir }: { id: string; f?: Foto; abrir?: () => void }) {
+  const [u, setU] = useState('');
+  useEffect(() => { let url = ''; banco.arquivo(`${id}.mini`).then((b) => { if (b) { url = URL.createObjectURL(b); setU(url); } }); return () => { if (url) URL.revokeObjectURL(url); }; }, [id]);
+  return <span className={`mini ${f?.midia === 'video' ? 'video' : ''}`} onClick={abrir} role={abrir ? 'button' : undefined}>{u ? <img src={u} alt="" /> : null}{f?.marcacao && <i className="marca">{nomeCitado(f.marcacao)}</i>}</span>;
+}
+
+
+export function Barra({ r, voltar }: { r: Registro; voltar: () => void }) {
+  const tempo = useTempo(r.vistoria.inicio, r.vistoria.fim);
+  const v = r.vistoria;
+  return (
+    <header className="barra">
+      <button className="redondo" onClick={voltar} aria-label="Voltar"><Icone n="voltar" /></button>
+      <div className="barra-t"><b>{v.endereco}</b><span><Tipo t={v.tipo} /> Tempo {tempo}</span></div>
+      <a className="redondo" href={v.latitude ? `https://maps.apple.com/?daddr=${v.latitude},${v.longitude}` : `https://maps.apple.com/?daddr=${encodeURIComponent(v.endereco)}`} aria-label="Mapa"><Icone n="mapa" /></a>
+    </header>
+  );
+}
+

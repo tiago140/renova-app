@@ -4,7 +4,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { banco, pedirArmazenamentoPersistente, sha256, uuid, type Ambiente, type Foto, type Item, type Registro, type Vistoria } from './banco';
 import { aceitar, agendarEnvio, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, enviarTudo, ouvirEnvio, sair, type AgendaItem, type EstadoEnvio } from './servidor';
-import { Camera, type Capturada } from './Camera';
+import { Camera } from './Camera';
+import { Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
+import { TelaItem } from './Item';
 import { Icone } from './Icone';
 import { donoDe, ehLider, iniciaisDe, lerEstado, pedir, podeEditar, podePegar, primeiroNome, progressoDosMembros, sincronizarEquipe, juntarAgora } from './equipe';
 import { comFatos, ditar, juntarDitado, pedirNova, temDitado, type Alteracao, type RespostaNova } from './nova';
@@ -12,7 +14,7 @@ import { Visualizador } from './Fotos';
 import { conferir as conferirFotos, nomeCitado, proximaMarcacao } from './dominio/conferencia';
 import { AMBIENTES, CLASSIFICACOES, ESTADOS, PINTURA, REPAROS, itensDoAmbiente, nomeNumerado, usaPintura } from './modelos';
 
-type Tela = { t: 'inicio' } | { t: 'vistoria'; id: string; aba?: 'ambientes' | 'geral' } | { t: 'item'; id: string; item: string };
+
 
 export default function App() {
   const [email, setEmail] = useState<string | null | undefined>(undefined);
@@ -35,22 +37,12 @@ export default function App() {
 }
 
 // ---------- comuns ----------
-const TIPO_ROT: Record<string, string> = { entrada: 'Entrada', saida: 'Saída', revistoria: 'Revistoria', constatacao: 'Constatação' };
+
 const tipoDe = (t: string): Vistoria['tipo'] => (/SA[IÍ]DA/i.test(t) ? 'saida' : /REVIST/i.test(t) ? 'revistoria' : /CONSTAT/i.test(t) ? 'constatacao' : 'entrada');
-const Tipo = ({ t }: { t: string }) => <span className={`selo t-${t}`}>{(TIPO_ROT[t] ?? t).toUpperCase()}</span>;
+
 const hojeIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const hhmm = (s: string) => { const m = s.match(/(\d{1,2}):(\d{2})/); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : ''; };
 const ddmm = (iso: string) => iso.slice(0, 10).split('-').reverse().slice(0, 2).join('/');
-function useTempo(inicio: string | null, fim: string | null) {
-  const [, set] = useState(0);
-  useEffect(() => { if (fim) return; const t = setInterval(() => set((x) => x + 1), 30000); return () => clearInterval(t); }, [fim]);
-  if (!inicio) return '00:00';
-  const m = Math.max(0, Math.floor(((fim ? new Date(fim) : new Date()).getTime() - new Date(inicio).getTime()) / 60000));
-  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-}
-function BotaoBaixo({ children, onClick, cor = 'laranja', disabled }: { children: React.ReactNode; onClick: () => void; cor?: 'laranja' | 'marinho'; disabled?: boolean }) {
-  return <div className="baixo"><button className={`grande ${cor}`} disabled={disabled} onClick={onClick}>{children}</button></div>;
-}
 function useEnvio() { const [e, setE] = useState<EstadoEnvio | null>(null); useEffect(() => ouvirEnvio(setE), []); return e; }
 
 function Login({ aoEntrar }: { aoEntrar: (e: string) => void }) {
@@ -217,10 +209,6 @@ function EnvioCard() {
 }
 
 // ---------- criar vistoria a partir da agenda ----------
-function novoItem(ambiente_id: string, nome: string, ordem: number, extra: Partial<Item> = {}): Item {
-  return { id: uuid(), ambiente_id, nome, ordem, descricao: '', estado: '', material: '', cor: '', pintura: '', situacao: '', reparo: '', classificacao: '',
-    quantidade: 1, cantos: 0, subitem: 0, pai_id: null, ficha: '{}', copiloto: '{}', entrada_texto: '', entrada_item_id: null, ...extra };
-}
 async function criarVistoria(a: AgendaItem, email: string) {
   const id = a.equipe?.vistoria_id || uuid();
   if (a.equipe && (await banco.ler(id))) return id; // já comecei esta vistoria de equipe neste aparelho
@@ -241,46 +229,14 @@ async function criarVistoria(a: AgendaItem, email: string) {
       const o = await baixarOrigem(a.origem.id);
       const mapa = new Map<string, string>();
       ((o?.ambientes as Ambiente[]) ?? []).forEach((x, i) => { const nid = uuid(); mapa.set(x.id, nid); r.ambientes.push({ id: nid, vistoria_id: id, nome: x.nome, ordem: i, observacao: '', complemento: x.complemento ?? '', faxina: null, faxina_texto: '' }); });
-      for (const x of ((o?.itens as Item[]) ?? [])) { const am = mapa.get(x.ambiente_id); if (am) r.itens.push(novoItem(am, x.nome, x.ordem, { entrada_texto: x.descricao ?? '', entrada_item_id: x.id, subitem: x.subitem ?? 0, cantos: x.cantos ?? 0 })); }
+      r.entrada_fotos = {}; for (const f of ((o?.fotos as { item_id: string; storage_path?: string; oculta?: number; midia?: string }[]) ?? [])) if (f.storage_path && !f.oculta && f.midia !== 'video') (r.entrada_fotos[f.item_id] ??= []).push(f.storage_path);
+      const idsItens = new Map<string, string>(); const pais: [Item, string | null][] = [];
+      for (const x of ((o?.itens as Item[]) ?? [])) { const am = mapa.get(x.ambiente_id); if (am) { const n = novoItem(am, x.nome, x.ordem, { entrada_texto: x.descricao ?? '', entrada_item_id: x.id, subitem: x.subitem ?? 0, cantos: x.cantos ?? 0, copiloto: JSON.stringify({ ficha_entrada: x.ficha ?? '{}' }) }); idsItens.set(x.id, n.id); pais.push([n, x.pai_id]); r.itens.push(n); } }
+      for (const [n, p] of pais) if (p) n.pai_id = idsItens.get(p) ?? null;
     } catch { /* sem a origem: monta vazio */ }
   }
   await banco.gravar(r);
   return id;
-}
-
-function useRegistro(id: string) {
-  const [r, setR] = useState<Registro | null>(null);
-  useEffect(() => { banco.ler(id).then((x) => setR(x ?? null)); }, [id]);
-  const salvar = useCallback(async (f: (r: Registro) => void) => {
-    const atual = await banco.ler(id); if (!atual) return;
-    f(atual); await banco.gravar(atual); setR({ ...atual }); agendarEnvio();
-  }, [id]);
-  const recarregar = useCallback(async () => { const x = await banco.ler(id); if (x) setR(x); }, [id]);
-  return { r, salvar, recarregar };
-}
-async function guardarFoto(vid: string, itemId: string, item: string, ambiente: string, c: Capturada): Promise<Foto> {
-  const id = uuid();
-  await banco.guardarArquivo(id, c.blob);
-  await banco.guardarArquivo(`${id}.mini`, c.mini);
-  return { id, vistoria_id: vid, item_id: itemId, item, ambiente, midia: c.midia ?? 'foto', lente: c.lente, bytes: c.blob.size, sha256: await sha256(c.blob),
-    capturada_em: new Date().toISOString(), oculta: 0, origem: 'app', marcacao: null, enviada_em: null };
-}
-function Mini({ id, f, abrir }: { id: string; f?: Foto; abrir?: () => void }) {
-  const [u, setU] = useState('');
-  useEffect(() => { let url = ''; banco.arquivo(`${id}.mini`).then((b) => { if (b) { url = URL.createObjectURL(b); setU(url); } }); return () => { if (url) URL.revokeObjectURL(url); }; }, [id]);
-  return <span className={`mini ${f?.midia === 'video' ? 'video' : ''}`} onClick={abrir} role={abrir ? 'button' : undefined}>{u ? <img src={u} alt="" /> : null}{f?.marcacao && <i className="marca">{nomeCitado(f.marcacao)}</i>}</span>;
-}
-
-function Barra({ r, voltar }: { r: Registro; voltar: () => void }) {
-  const tempo = useTempo(r.vistoria.inicio, r.vistoria.fim);
-  const v = r.vistoria;
-  return (
-    <header className="barra">
-      <button className="redondo" onClick={voltar} aria-label="Voltar"><Icone n="voltar" /></button>
-      <div className="barra-t"><b>{v.endereco}</b><span><Tipo t={v.tipo} /> Tempo {tempo}</span></div>
-      <a className="redondo" href={v.latitude ? `https://maps.apple.com/?daddr=${v.latitude},${v.longitude}` : `https://maps.apple.com/?daddr=${encodeURIComponent(v.endereco)}`} aria-label="Mapa"><Icone n="mapa" /></a>
-    </header>
-  );
 }
 
 // ---------- Vistoria: Ambientes / Geral e medidores ----------
@@ -494,157 +450,3 @@ function Deslizar({ texto, aoConcluir }: { texto: string; aoConcluir: () => Prom
 }
 
 // ---------- Item (uma tela por item, como no Android) ----------
-function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (t: Tela) => void }) {
-  const { r, salvar } = useRegistro(id);
-  const [cam, setCam] = useState(false);
-  const [subs, setSubs] = useState<string[]>([]);
-  const [detalhes, setDetalhes] = useState(false);
-  const [txt, setTxt] = useState<string | null>(null);
-  const [ver, setVer] = useState<string | null>(null);
-  const [ouvindo, setOuvindo] = useState(false); const [parcial, setParcial] = useState(''); const parar = useRef<() => void>(() => {});
-  const [nova, setNova] = useState<{ carregando?: string; erro?: string; res?: RespostaNova; modo?: 'descrever' | 'corrigir'; aceitas?: Alteracao[] } | null>(null);
-  useEffect(() => () => parar.current(), [itemId]);
-  const it = r?.itens.find((i) => i.id === itemId);
-  const am = r?.ambientes.find((a) => a.id === it?.ambiente_id);
-  useEffect(() => { if (am) itensDoAmbiente(am.nome).then((x) => setSubs(x.subitens)); }, [am?.nome]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!r || !it || !am) return <div className="carregando">Abrindo…</div>;
-  const texto = txt ?? it.descricao;
-  const v = r.vistoria; const eq = r.equipe ?? null; const meuAmb = podeEditar(eq, am.id);
-  const aberta = v.status === 'emAndamento' && meuAmb && !(eq && !ehLider(eq) && eq.parte_concluida); const saida = v.tipo !== 'entrada';
-  const ambs = [...r.ambientes].sort((a, b) => a.ordem - b.ordem); const ai = ambs.findIndex((a) => a.id === am.id);
-  const doAmb = r.itens.filter((i) => i.ambiente_id === am.id).sort((a, b) => a.ordem - b.ordem); const ii = doAmb.findIndex((i) => i.id === it.id);
-  const todos = ambs.flatMap((a) => r.itens.filter((i) => i.ambiente_id === a.id).sort((x, y) => x.ordem - y.ordem)); const ti = todos.findIndex((i) => i.id === it.id);
-  const fotos = r.fotos.filter((f) => f.item_id === it.id && !f.oculta);
-  const conf = conferirFotos(texto, fotos.map((f) => f.marcacao), !!it.cantos && !saida);
-  const muda = (p: Partial<Item>) => salvar((x) => { Object.assign(x.itens.find((i) => i.id === itemId)!, p); });
-  const salvarTexto = async () => { if (txt != null && txt !== it.descricao) await muda({ descricao: txt }); };
-  const irPara = async (alvo?: Item) => { await salvarTexto(); if (alvo) ir({ t: 'item', id, item: alvo.id }); };
-  const pint = usaPintura(it.nome);
-  function alternarDitado() {
-    if (ouvindo) { parar.current(); return; }
-    let base = texto; setOuvindo(true);
-    parar.current = ditar((f) => { base = juntarDitado(base, f); setTxt(base); setParcial(''); }, setParcial,
-      (erro) => { setOuvindo(false); setParcial(''); if (erro) setNova({ erro }); muda({ descricao: base }); });
-  }
-  async function chamarNova(modo: 'descrever' | 'corrigir') {
-    await salvarTexto(); setNova({ carregando: modo === 'descrever' ? 'A Nova está olhando as fotos…' : 'A Nova está revisando o texto…', modo });
-    try {
-      const res = await pedirNova({ modo, tipoVistoria: v.tipo, ambiente: am!.nome, item: it!.nome, quantidade: it!.quantidade, pintura: it!.pintura, estado: it!.estado, textoAtual: texto, fotos, agendaId: v.agenda_id, garantia: v.garantia });
-      setNova({ res, modo, aceitas: [] });
-    } catch (e) { setNova({ erro: (e as Error).message }); }
-  }
-  async function addSub(nome: string) {
-    const novo = novoItem(am!.id, nomeNumerado(nome, doAmb.map((i) => i.nome)), it!.ordem + 0.5, { subitem: 1, pai_id: it!.id });
-    await salvarTexto();
-    await salvar((x) => { x.itens.push(novo); x.itens.filter((i) => i.ambiente_id === am!.id).sort((a, b) => a.ordem - b.ordem).forEach((i, k) => { i.ordem = k; }); });
-    ir({ t: 'item', id, item: novo.id });
-  }
-  return (
-    <div className="pag com-baixo">
-      <header className="barra">
-        <button className="redondo" onClick={async () => { await salvarTexto(); ir({ t: 'vistoria', id, aba: 'ambientes' }); }} aria-label="Voltar"><Icone n="voltar" /></button>
-        <div className="barra-t"><b>{it.nome}</b><span className="c-azul">{ai + 1}.{ii + 1} · {am.nome} · {ii + 1} de {doAmb.length}</span></div>
-        <span className="nav2"><button disabled={ti <= 0} onClick={() => irPara(todos[ti - 1])}><Icone n="esq" /></button><button disabled={ti >= todos.length - 1} onClick={() => irPara(todos[ti + 1])}><Icone n="dir" /></button></span>
-      </header>
-      <div className="pontos">{doAmb.map((x, k) => <span key={x.id} className={k === ii ? 'at' : r.fotos.some((f) => f.item_id === x.id && !f.oculta) || x.descricao ? 'ok' : ''} />)}</div>
-      {saida && <div className="cartao entrada"><div className="linha-ic pq"><Icone n="relogio" t={16} /><b>ENTRADA</b></div><p>{it.entrada_texto || 'Sem texto na entrada.'}</p></div>}
-      <div className="texto-item">
-        {saida && <div className="seg-saida">
-          <button disabled={!aberta} className={it.situacao === 'igual' ? 'sel igual' : ''} onClick={() => muda({ situacao: 'igual', reparo: '', classificacao: '' })}><Icone n="ok" t={18} />Sem alteração</button>
-          <button disabled={!aberta} className={it.situacao === 'alterado' ? 'sel alterado' : ''} onClick={() => muda({ situacao: 'alterado' })}><Icone n="alerta" t={18} />Com alteração</button>
-        </div>}
-        {(!saida || it.situacao === 'alterado') && <div className="txt-caixa">
-          {!saida && <b className="txt-rot">{it.nome}:</b>}
-          <textarea rows={saida ? 3 : 5} disabled={!aberta} value={texto} onChange={(e) => setTxt(e.target.value)} onBlur={salvarTexto}
-            placeholder={saida ? 'O que mudou, onde, e o que fazer (um problema por item)' : 'Material, cor, estado e o que tem neste item'} />
-          {parcial && <p className="parcial">{parcial}…</p>}
-          {aberta && <div className="txt-ferr">
-            <button className={ouvindo ? 'ouvindo' : ''} onClick={alternarDitado}><Icone n="mic" t={16} cor={ouvindo ? '#fff' : undefined} />{ouvindo ? 'Parar' : temDitado() ? 'Ditar' : 'Ditar (teclado)'}</button>
-            {texto.trim() && <button className="nova" onClick={() => chamarNova('corrigir')}><Icone n="brilho" t={16} cor="#fff" />Corrigir</button>}
-            {fotos.some((f) => f.midia === 'foto') && <button className="nova" onClick={() => chamarNova('descrever')}><Icone n="brilho" t={16} cor="#fff" />Descrever pela foto</button>}
-          </div>}
-          {(conf.faltamFotos.length > 0 || conf.faltaNoTexto.length > 0) && <div className="aviso-l">
-            {conf.faltamFotos.length > 0 && <>O texto cita e falta foto marcada: <b>{conf.faltamFotos.map(nomeCitado).join(', ')}</b>. </>}
-            {conf.faltaNoTexto.length > 0 && <>Foto marcada e sem citar no texto: <b>{conf.faltaNoTexto.map(nomeCitado).join(', ')}</b>.</>}
-          </div>}
-          {conf.exigeCantos && conf.cantosFeitos < 4 && <p className="pq claro">Fotos em X: {conf.cantosFeitos} de 4 cantos.</p>}
-        </div>}
-        {eq && !meuAmb && <div className="faixa aviso">Este ambiente {donoDe(eq, am.id) ? 'está com outro colega' : 'está livre: pegue-o na lista de ambientes'}. Aqui é só para ver.</div>}
-        {saida && it.situacao === 'igual' && <p className="pq claro">Igual à entrada. Fotografe para comprovar.</p>}
-        {saida && !it.situacao && <p className="pq claro">Compare com a entrada e escolha.</p>}
-        {!saida && <div className="chips-esc"><button onClick={() => setDetalhes(true)}><Icone n="ajustes" t={16} />Detalhes</button></div>}
-      </div>
-      <div className="cartao fotos-item">
-        {fotos.length ? <div className="tira">{fotos.map((f) => <Mini key={f.id} id={f.id} f={f} abrir={() => setVer(f.id)} />)}</div>
-          : <span className="linha-ic"><span className="ic-cam"><Icone n="camera" t={18} cor="var(--laranja)" /></span><b>{saida ? 'Fotos da saída · 0' : 'Fotos · nenhuma ainda'}</b></span>}
-        {aberta && <button className="cam-redonda" onClick={async () => { await salvarTexto(); setCam(true); }} aria-label="Fotografar"><Icone n="camera" cor="#fff" /></button>}
-      </div>
-      {saida && it.situacao === 'alterado' && <div className="cartao">
-        <h4 className="rot">REPARO</h4>
-        <div className="chips">{REPAROS.map((e) => <button key={e} disabled={!aberta} className={`chip ${it.reparo === e ? 'sel' : ''}`} onClick={() => muda({ reparo: e })}>{e}</button>)}</div>
-        <h4 className="rot">CLASSIFICAÇÃO</h4>
-        <div className="chips">{CLASSIFICACOES.map(([k, e]) => <button key={k} disabled={!aberta} className={`chip ${it.classificacao === k ? (k === 'dano' ? 'sel ruim' : 'sel') : ''}`} onClick={() => muda({ classificacao: it.classificacao === k ? '' : k })}>{e}</button>)}</div>
-      </div>}
-      {aberta && <div className="subitens"><span className="seta">↳</span>{subs.slice(0, 10).map((n) => <button key={n} className="chip" onClick={() => addSub(n)}>○ {n}</button>)}
-        <button className="chip azul" onClick={() => { const n = prompt('Nome do subitem'); if (n?.trim()) addSub(n.trim()); }}>+ Subitem</button></div>}
-      <div className="lista-amb">
-        <h4>Ambiente: {am.nome}</h4>
-        {doAmb.map((x, k) => {
-          const nf = r.fotos.filter((f) => f.item_id === x.id && !f.oculta).length;
-          return (
-            <button key={x.id} className={`linha-item ${x.id === it.id ? 'at' : ''} ${x.subitem ? 'sub' : ''}`} onClick={() => irPara(x)}>
-              <span className="mono">{ai + 1}.{k + 1}</span><b>{x.nome}</b>
-              {saida && x.situacao ? <span className={x.situacao === 'alterado' ? 'c-ruim' : 'c-ok'}>{x.situacao === 'alterado' ? 'com alteração' : 'sem alteração'}</span>
-                : x.descricao ? <span className="txt">{x.descricao}</span> : <i className="falta">{saida ? 'a verificar' : 'sem texto'}</i>}
-              {nf > 0 && <span className="nf"><Icone n="camera" t={13} />{nf}</span>}
-            </button>
-          );
-        })}
-      </div>
-      {aberta && <BotaoBaixo onClick={async () => { await salvarTexto(); setCam(true); }}><Icone n="camera" />Fotografar{fotos.length ? ` (${fotos.length})` : ''}</BotaoBaixo>}
-      {detalhes && (
-        <div className="folha-fundo" onClick={() => setDetalhes(false)}>
-          <div className="folha" onClick={(e) => e.stopPropagation()}>
-            <span className="puxador" /><h3>Detalhes · {it.nome}</h3>
-            <h4 className="rot">{pint ? 'ESTADO DA PINTURA' : 'ESTADO'}</h4>
-            <div className="chips">{(pint ? PINTURA : ESTADOS).map((e) => <button key={e} className={`chip ${(pint ? it.pintura : it.estado) === e ? 'sel' : ''}`} onClick={() => muda(pint ? { pintura: e } : { estado: e })}>{e}</button>)}</div>
-            <h4 className="rot">QUANTIDADE</h4>
-            <div className="qtd"><button onClick={() => muda({ quantidade: Math.max(1, it.quantidade - 1) })}>−</button><b>{it.quantidade}</b><button onClick={() => muda({ quantidade: it.quantidade + 1 })}>+</button></div>
-            <button className="grande marinho" onClick={() => setDetalhes(false)}>Pronto</button>
-          </div>
-        </div>
-      )}
-      {ver && <Visualizador fotos={fotos} inicial={ver} texto={texto} exigeCantos={!!it.cantos && !saida} editavel={aberta} aoFechar={() => setVer(null)}
-        aoMarcar={(f, m) => salvar((x) => { const y = x.fotos.find((z) => z.id === f.id); if (y) y.marcacao = m; x.enviado_hash = null; })}
-        aoApagar={(f) => salvar((x) => { const y = x.fotos.find((z) => z.id === f.id); if (y) y.oculta = 1; })}
-        aoEditar={async (f, jpeg, mini) => {
-          const nf = await guardarFoto(id, it.id, it.nome, am.nome, { blob: jpeg, mini, lente: f.lente, largura: 0, altura: 0 });
-          nf.origem = 'edicao'; nf.origem_id = f.id; nf.marcacao = f.marcacao; nf.capturada_em = f.capturada_em;
-          await salvar((x) => { x.fotos.push(nf); const y = x.fotos.find((z) => z.id === f.id); if (y) y.oculta = 1; }); setVer(nf.id);
-        }} />}
-      {nova && (
-        <div className="folha-fundo" onClick={() => !nova.carregando && setNova(null)}>
-          <div className="folha alta" onClick={(e) => e.stopPropagation()}>
-            <span className="puxador" /><h3><Icone n="brilho" cor="var(--laranja)" /> Nova</h3>
-            {nova.carregando && <p className="carregando">{nova.carregando}</p>}
-            {nova.erro && <><div className="faixa ruim">{nova.erro}</div><button className="grande marinho" onClick={() => setNova(null)}>Fechar</button></>}
-            {nova.res && (() => { const res = nova.res!; const fatos = res.alteracoes.filter((a) => a.tipo === 'fato'); const escrita = res.alteracoes.filter((a) => a.tipo !== 'fato'); const final = comFatos(res.texto, nova.aceitas ?? []); return (<>
-              <h4 className="rot">{nova.modo === 'descrever' ? 'TEXTO SUGERIDO PELAS FOTOS' : 'TEXTO REVISADO'}</h4>
-              <div className="nova-res">{final || 'A Nova não devolveu texto.'}</div>
-              {escrita.length > 0 && <><h4 className="rot">O QUE MUDOU</h4>{escrita.slice(0, 8).map((a, k) => <div key={k} className="nova-alt"><s>{a.de}</s> → <ins>{a.para}</ins>{a.motivo && <span className="apagado"> · {a.motivo}</span>}</div>)}</>}
-              {fatos.length > 0 && <><h4 className="rot">CONFIRA: MUDA O FATO</h4>{fatos.map((a, k) => { const sel = (nova.aceitas ?? []).includes(a); return (
-                <button key={k} className={`nova-alt ${sel ? 'sel' : ''}`} style={{ width: '100%', textAlign: 'left', background: sel ? 'var(--ok-suave)' : '#fff' }} onClick={() => setNova({ ...nova, aceitas: sel ? nova.aceitas!.filter((x) => x !== a) : [...(nova.aceitas ?? []), a] })}>
-                  {sel ? '☑' : '☐'} Trocar <s>{a.de}</s> por <ins>{a.para}</ins>{a.motivo && <span className="apagado"> · {a.motivo}</span>}</button>); })}</>}
-              {res.avisos.map((a) => <div key={a} className="aviso-l">{a}</div>)}
-              {aberta && final && <button className="grande laranja" onClick={async () => { setTxt(final); await muda({ descricao: final }); setNova(null); }}>Usar este texto</button>}
-              <button className="grande claro" onClick={() => setNova(null)}>Manter o meu</button>
-            </>); })()}
-          </div>
-        </div>
-      )}
-      {cam && <Camera titulo={it.nome} contagem={fotos.length} aoFechar={() => setCam(false)}
-        aoTirar={async (c) => { const f = await guardarFoto(id, it.id, it.nome, am.nome, c); if (!c.midia || c.midia === 'foto') f.marcacao = proximaMarcacao(conf, fotos.map((y) => y.marcacao)); await salvar((x) => { x.fotos.push(f); }); }}
-        proximo={ti < todos.length - 1 ? () => { setCam(false); irPara(todos[ti + 1]); } : undefined} />}
-    </div>
-  );
-}

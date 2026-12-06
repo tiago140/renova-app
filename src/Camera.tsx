@@ -3,8 +3,9 @@
 // Foto: o maior quadro que o iPhone entrega pela câmera do navegador (normalmente 4032×3024 ou 3840×2160).
 // "Câmera do iPhone" abre a câmera nativa (12 MP cheios, com a 0,5), um clique a mais por foto.
 import { useEffect, useRef, useState } from 'react';
+import { decidirTremida, ligarSensores, medir, mensagemFotoPreta, mensagemFotoTremida } from './qualidade';
 
-export interface Capturada { blob: Blob; mini: Blob; lente: string; largura: number; altura: number; midia?: 'foto' | 'video' }
+export interface Capturada { blob: Blob; mini: Blob; lente: string; largura: number; altura: number; midia?: 'foto' | 'video'; nitidez?: number; hash?: string }
 type Modo = 'foto' | '12mp' | 'video';
 
 interface Lente { id: string; nome: string; rotulo: string }
@@ -48,6 +49,10 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titul
   const gravador = useRef<MediaRecorder | null>(null);
   const [gravando, setGravando] = useState(0); // segundos
   const relogio = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const recusas = useRef(0);
+  const [aviso, setAviso] = useState('');
+  const [duvida, setDuvida] = useState<Capturada | null>(null);
+  const avisar = (t: string) => { setAviso(t); setTimeout(() => setAviso((a) => (a === t ? '' : a)), 3500); };
 
   async function abrir(id: string, comAudio = modo === 'video') {
     stream.current?.getTracks().forEach((t) => t.stop());
@@ -124,6 +129,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titul
     const v = video.current; const t = stream.current?.getVideoTracks()[0];
     if (!v || !t || ocupado) return;
     setOcupado(true); setFlash(true); setTimeout(() => setFlash(false), 120);
+    const disparo = Date.now(); ligarSensores();
     try {
       let blob: Blob | null = null;
       const IC = (window as unknown as { ImageCapture?: new (t: MediaStreamTrack) => { takePhoto: () => Promise<Blob> } }).ImageCapture;
@@ -136,7 +142,15 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titul
       }
       const rot = lentes.find((x) => x.id === t.getSettings().deviceId)?.rotulo ?? '1x';
       const mini = await miniatura(blob);
-      await aoTirar({ blob, mini, lente: rot, largura: v.videoWidth, altura: v.videoHeight });
+      const q = await medir(mini).catch(() => null);
+      const cap: Capturada = { blob, mini, lente: rot, largura: v.videoWidth, altura: v.videoHeight, nitidez: q?.nitidez, hash: q?.hash };
+      if (q?.preta) { navigator.vibrate?.([60, 60, 60]); avisar(mensagemFotoPreta); return; }
+      const dec = q ? decidirTremida(q.nitidez, disparo, recusas.current) : 'aceitar';
+      if (dec === 'refazer') { recusas.current++; navigator.vibrate?.([60, 60, 60]); avisar(mensagemFotoTremida); return; }
+      if (dec === 'perguntar') { setDuvida(cap); return; }
+      if (dec === 'avisar') avisar('A foto pode ter saído tremida. Confira e, se precisar, tire de novo.');
+      recusas.current = 0;
+      await aoTirar(cap);
       setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mini); });
       navigator.vibrate?.(30);
     } catch (e) { setErro(`Não gravei a foto: ${(e as Error).message}`); } finally { setOcupado(false); }
@@ -147,8 +161,11 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titul
     setOcupado(true);
     try {
       for (const f of Array.from(fs)) {
-        const img = await createImageBitmap(f);
-        await aoTirar({ blob: f, mini: await miniatura(f), lente: 'iPhone', largura: img.width, altura: img.height });
+        const img = await createImageBitmap(f); const mini = await miniatura(f); const q = await medir(mini).catch(() => null);
+        if (q?.preta) { avisar(mensagemFotoPreta); continue; }
+        if (q && q.nitidez > 0 && q.nitidez < 25) avisar('A foto pode ter saído tremida. Confira e, se precisar, tire de novo.');
+        await aoTirar({ blob: f, mini, lente: 'iPhone', largura: img.width, altura: img.height, nitidez: q?.nitidez, hash: q?.hash });
+        setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mini); });
       }
     } finally { setOcupado(false); if (nativa.current) nativa.current.value = ''; }
   }
@@ -165,6 +182,12 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo }: { titul
       </div>
       {flash && <div className="cam-flash" />}
       {erro && <div className="cam-erro">{erro}</div>}
+      {aviso && <div className="cam-erro aviso">{aviso}</div>}
+      {duvida && <div className="folha-fundo centro"><div className="dialogo">
+        <h2>Foto tremida de novo</h2><p>Se a superfície é lisa (parede, teto) e a foto está boa, pode manter.</p>
+        <div className="linha"><button className="bt-lar" onClick={() => { setDuvida(null); }}>Tirar de novo</button>
+          <button className="bt-lar" onClick={async () => { const c = duvida; setDuvida(null); recusas.current = 0; await aoTirar(c); }}>Manter assim mesmo</button></div>
+      </div></div>}
       <div className="cam-baixo">
         {lentes.length > 1 && <div className="cam-lentes">
           {lentes.map((l) => <button key={l.id} className={l.id === atual ? 'sel' : ''} onClick={() => trocar(l)}>{l.id === atual && l.rotulo === '1x' ? '1×' : l.rotulo}</button>)}

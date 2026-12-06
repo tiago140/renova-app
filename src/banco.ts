@@ -19,12 +19,16 @@ export interface Medidor { vistoria_id: string; tipo: 'agua' | 'energia' | 'gas'
 export interface Foto {
   id: string; vistoria_id: string; item_id: string; item: string; ambiente: string; midia: 'foto' | 'video'; lente: string;
   bytes: number; sha256: string; capturada_em: string; oculta: number; origem: string; marcacao: string | null;
-  origem_id?: string | null; enviada_em?: string | null; mini_enviada?: boolean;
+  origem_id?: string | null; nitidez?: number | null; hash?: string | null; enviada_em?: string | null; mini_enviada?: boolean;
 }
 export interface Registro {
   vistoria: Vistoria; ambientes: Ambiente[]; itens: Item[]; medidores: Medidor[]; fotos: Foto[];
   atualizado_em: string; enviado_hash?: string | null; enviado_em?: string | null; dono: string;
   equipe?: import('./equipe').Equipe | null;
+  /** Saída/revistoria: fotos da vistoria de origem por item (caminho no servidor), para comparar. */
+  entrada_fotos?: Record<string, string[]>;
+  /** Pedidos de "refazer" do escritório e itens reabertos (vistoria em ajuste). */
+  refazer?: { pedidos: Record<string, unknown>[]; liberados: Record<string, string>; em: string } | null;
 }
 
 const NOME = 'renova-campo';
@@ -94,7 +98,7 @@ export function snapshot(r: Registro) {
     ambientes: [...r.ambientes].sort((a, b) => a.ordem - b.ordem),
     itens: r.itens,
     medidores: r.medidores,
-    fotos: r.fotos.map(({ enviada_em: _e, mini_enviada: _m, ...f }) => ({ ...f, storage_path: caminhoNoServidor(f, pasta(r)) })),
+    fotos: r.fotos.map(({ enviada_em: _e, mini_enviada: _m, hash: _h, ...f }) => ({ ...f, storage_path: caminhoNoServidor(f, pasta(r)) })),
   };
 }
 /** Na vistoria em equipe as fotos vão na subpasta do membro: {vistoria}/{membro}/{foto}. */
