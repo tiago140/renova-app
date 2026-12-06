@@ -1,3 +1,3 @@
-{ "name": "Renova Campo", "short_name": "Renova Campo", "start_url": "/iphone/", "scope": "/iphone/", "display": "standalone",
+{ "name": "Renova App", "short_name": "Renova App", "start_url": "/iphone/", "scope": "/iphone/", "display": "standalone",
   "background_color": "#182F50", "theme_color": "#182F50", "orientation": "portrait",
   "icons": [{ "src": "/iphone/icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "/iphone/icon-512.png", "sizes": "512x512", "type": "image/png" }] }
