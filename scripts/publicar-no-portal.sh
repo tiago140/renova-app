@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Gera o app de campo (webapp para iPhone) e copia para plataforma-escolar/gestao/campo/
-# (servido em https://portal.renovavistoria.com.br/campo/). Mesma URL e chave pública do painel.
+# Gera o app de campo (webapp para iPhone) e copia para plataforma-escolar/gestao/iphone/
+# (servido em https://portal.renovavistoria.com.br/iphone/). Mesma URL e chave pública do painel.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PORTAL_DIR="${1:-/home/user/plataforma-escolar}"
@@ -8,5 +8,5 @@ export VITE_SUPABASE_URL="https://xzpgufkdhtsyfiljvosi.supabase.co"
 export VITE_SUPABASE_ANON_KEY="$(grep -o 'eyJ[^}"]*' "$DIR/../painel/scripts/publicar-no-portal.sh" | head -1)"
 cd "$DIR"; [ -d node_modules ] || npm ci
 npx tsc -b && npx vite build
-rm -rf "$PORTAL_DIR/gestao/campo"; mkdir -p "$PORTAL_DIR/gestao/campo"; cp -R dist/. "$PORTAL_DIR/gestao/campo/"
-echo "Campo copiado para $PORTAL_DIR/gestao/campo"
+rm -rf "$PORTAL_DIR/gestao/iphone"; mkdir -p "$PORTAL_DIR/gestao/iphone"; cp -R dist/. "$PORTAL_DIR/gestao/iphone/"
+echo "Campo copiado para $PORTAL_DIR/gestao/iphone"
