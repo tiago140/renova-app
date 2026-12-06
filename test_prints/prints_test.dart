@@ -134,7 +134,7 @@ void main() {
       for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Poppins-$p.ttf',
     ]);
     await _fonte('JetBrainsMono', ['assets/fonts/JetBrainsMono.ttf']);
-    await _fonte('MaterialIcons', ['/home/user/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
+    await _fonte('MaterialIcons', ['${Platform.environment['FLUTTER_ROOT'] ?? '/home/user/flutter'}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
     Directory(pasta).createSync(recursive: true);
     // Pasta do app (preferências e cache da agenda) e Supabase sem sessão.
     suporte = Directory.systemTemp.createTempSync('prints_suporte_');
