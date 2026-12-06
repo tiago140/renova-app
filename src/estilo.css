@@ -322,3 +322,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .cartao.lote { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; text-align: left; border: 1px solid var(--laranja-suave); width: 100%; font: inherit; color: var(--tinta); } .cartao.lote .pq { flex-basis: 100%; }
 .faixa-nova { background: #fff; color: #0B1640; border-radius: 12px; padding: 8px 12px; margin-top: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 600; }
 .faixa-nova button { border: 1px solid #DDE1EC; background: #fff; border-radius: 99px; padding: 5px 12px; margin-left: 6px; font: 600 12px Poppins, sans-serif; color: #0B1650; }
+.envio-tela { text-align: center; } .envio-num { font-size: 44px; font-weight: 800; margin: 4px 0; color: var(--marinho); } :root[data-tema="escuro"] .envio-num { color: #fff; }
+:root[data-tema="escuro"] .abas button.sel { color: #fff; border-bottom-color: var(--laranja); }
+:root[data-tema="escuro"] .nav2 button, :root[data-tema="escuro"] .nav2 .tres { color: var(--tinta); }
+.cartao.linha-rep { flex-direction: row; width: 100%; }

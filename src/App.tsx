@@ -280,13 +280,37 @@ function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, novo }: {
     </div>
   );
 }
-function EnvioCard() {
+/** Tela de envio: mostra o andamento e segura a tela acesa. No iPhone o envio só anda com o app aberto. */
+export function TelaEnvio({ aoFechar }: { aoFechar: () => void }) {
   const e = useEnvio();
+  useEffect(() => { enviarTudo(); const t = setInterval(() => { if (!document.hidden) enviarTudo(); }, 15000); return () => clearInterval(t); }, []);
+  const total = Math.max(e?.total ?? 1, 1); const falta = e?.pendentes ?? 0; const feito = Math.max(0, total - falta); const pct = falta ? Math.min(99, Math.round((feito / total) * 100)) : 100;
+  const vel = e?.bytesSeg ? `${(e.bytesSeg / 1048576).toFixed(1)} MB/s` : '';
+  return (
+    <div className="folha-fundo centro"><div className="dialogo envio-tela">
+      {falta > 0 ? <>
+        <h2>Enviando a vistoria</h2>
+        <p className="envio-num">{pct}%</p><span className="barra-prog"><i style={{ width: `${pct}%` }} /></span>
+        <p>Faltam <b>{falta}</b> {falta === 1 ? 'arquivo' : 'arquivos'}{vel ? ` · ${vel}` : ''}</p>
+        <div className="faixa aviso"><b>Deixe o app aberto nesta tela.</b> Se sair do app ou bloquear o celular, o envio para e continua quando você voltar.</div>
+        {e?.erro && <div className="faixa ruim">{e.erro}</div>}
+        {!navigator.onLine && <div className="faixa ruim">Sem internet. Conecte no Wi-Fi ou no 4G.</div>}
+        <div className="linha"><button className="bt-lar" onClick={aoFechar}>Continuar usando o app</button><button className="bt-lar" onClick={() => enviarTudo()}>Tentar agora</button></div>
+      </> : <>
+        <h2 className="c-ok">Tudo enviado ✓</h2><p>A vistoria e as fotos já estão no escritório. Pode fechar o app.</p>
+        <div className="linha"><span /><button className="bt-lar" onClick={aoFechar}>OK</button></div>
+      </>}
+    </div></div>
+  );
+}
+function EnvioCard() {
+  const e = useEnvio(); const [ver, setVer] = useState(false);
   return (
     <div className="cartao envio-card">
       <div className="linha-ic"><Icone n="nuvem" t={24} />{e?.enviando ? `Enviando… faltam ${e.pendentes}` : e?.pendentes ? `${e.pendentes} para enviar` : 'Nada para enviar'}</div>
       {e?.erro && <div className="faixa ruim">{e.erro}</div>}
-      <button className="grande cinza" onClick={() => enviarTudo()}><Icone n="sync" />Enviar agora</button>
+      <button className="grande cinza" onClick={() => setVer(true)}><Icone n="sync" />Enviar agora</button>
+      {ver && <TelaEnvio aoFechar={() => setVer(false)} />}
       <p className="apagado pq">No iPhone o envio só anda com o app aberto na tela. Ao abrir o app, recomeça de onde parou.</p>
     </div>
   );
@@ -328,6 +352,7 @@ const MED: Record<string, { nome: string; ic: string }> = { energia: { nome: 'En
 function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambientes' | 'geral'; ir: (t: Tela) => void }) {
   const { r, salvar, recarregar, desfazer, pilha } = useRegistro(id);
   const [lote, setLote] = useState<null | { fase: 'perguntar' | 'rodando' | 'fim'; total: number; feitos: number; escritos: number; falhas: string[] }>(null); const loteCancel = useRef(false);
+  const [verEnvio, setVerEnvio] = useState(false);
   const [verG, setVerG] = useState<{ itemId: string; foto: string } | null>(null);
   const [menuAmb, setMenuAmb] = useState<Ambiente | null>(null);
   const [buscaItem, setBuscaItem] = useState<string | null>(null);
@@ -411,11 +436,11 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
     }
     setToast('');
     if (!pula.has('assinar')) { setEtapa((await tenhoAssinatura()) ? { t: 'assinar' } : { t: 'desenhar' }); return false; }
-    if (!pula.has('checkin')) await checkin(v.agenda_id ?? '', 'fim');
     await salvar((x) => { x.vistoria.status = 'finalizadaAguardandoEnvio'; x.vistoria.fim = new Date().toISOString(); });
-    const fim = await banco.ler(id); if (fim) await registrarAssinatura(fim, 'toque');
-    pulos.current = new Set(); setEtapa(null); setToast('Vistoria concluída. Ela sobe sozinha com internet e o app aberto.');
-    enviarTudo().then(() => enviarAssinaturas()); return true;
+    const jaFezCheckin = pula.has('checkin'); pulos.current = new Set(); setEtapa(null); setVerEnvio(true);
+    // localização e assinatura seguem por trás: a tela de envio abre na hora
+    (async () => { if (!jaFezCheckin) await checkin(v.agenda_id ?? '', 'fim'); const fim = await banco.ler(id); if (fim) await registrarAssinatura(fim, 'toque'); await enviarTudo(); enviarAssinaturas(); })();
+    return true;
   }
   const seguir = (k: string) => { pulos.current.add(k); setEtapa(null); concluir(); };
   return (
@@ -553,7 +578,8 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
           </div>
         </div>
       )}
- {lote && <div className="folha-fundo centro"><div className="dialogo">
+ {verEnvio && <TelaEnvio aoFechar={() => setVerEnvio(false)} />}
+      {lote && <div className="folha-fundo centro"><div className="dialogo">
         {lote.fase === 'perguntar' && <><h2>Nova descreve {lote.total} {lote.total === 1 ? 'item' : 'itens'}?</h2><p>A Nova lê as fotos e escreve o texto dos itens que estão em branco. O que você já escreveu não muda. Depois confira cada item. Precisa de internet.</p>
           <div className="linha"><button className="bt-lar" onClick={() => setLote(null)}>Cancelar</button><button className="bt-lar" onClick={async () => {
             const reg = await banco.ler(id); if (!reg) return; const alvos = reg.itens.filter((i) => !i.descricao.trim() && reg.fotos.some((f) => f.item_id === i.id && !f.oculta && f.midia === 'foto') && (!reg.equipe || donoDe(reg.equipe, i.ambiente_id) === reg.equipe.eu));

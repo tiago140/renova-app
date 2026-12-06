@@ -21,7 +21,8 @@ async function reduzir(b: Blob): Promise<string> {
 export async function pedirNova(p: {
   modo: 'descrever' | 'corrigir'; tipoVistoria: string; ambiente: string; item: string; quantidade: number;
   pintura?: string; estado?: string; textoAtual?: string; fotos: Foto[]; agendaId?: string | null; garantia?: string;
-}): Promise<RespostaNova> {
+  fichaId?: string; camposEsperados?: string[]; ficha?: Record<string, unknown>;
+}, tentativa = 0): Promise<RespostaNova> {
   if (!navigator.onLine) throw new Error('Sem internet. A Nova precisa de conexão.');
   const s = (await sb.auth.getSession()).data.session;
   if (!s) throw new Error('Entre de novo para usar a Nova.');
@@ -34,6 +35,9 @@ export async function pedirNova(p: {
   if (p.modo === 'corrigir' && !p.textoAtual?.trim()) throw new Error('Escreva ou dite o texto antes de pedir a revisão.');
   const corpo: Record<string, unknown> = { modo: p.modo, tipoVistoria: p.tipoVistoria === 'saida' ? 'saida' : p.tipoVistoria, quantidade: Math.max(1, p.quantidade), fotos };
   if (legendas.some(Boolean)) corpo.legendas = legendas;
+  if (p.fichaId && p.fichaId !== 'generica') corpo.fichaId = p.fichaId;
+  if (p.camposEsperados?.length) corpo.camposEsperados = p.camposEsperados.slice(0, 30);
+  if (p.ficha && Object.keys(p.ficha).length && JSON.stringify(p.ficha).length < 3000) corpo.ficha = p.ficha;
   const op = (k: string, v?: string | null) => { if (v?.trim()) corpo[k] = v.trim(); };
   op('ambiente', p.ambiente); op('item', p.item); op('pintura', p.pintura); op('estado', p.estado); op('textoAtual', p.textoAtual);
   op('agendaId', p.agendaId); op('garantia', p.garantia);
@@ -50,6 +54,7 @@ export async function pedirNova(p: {
   } finally { clearTimeout(t); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const m = String(j.error ?? j.erro ?? `A Nova respondeu ${r.status}.`);
+    if (/fora do formato|incompleta/i.test(m) && tentativa < 1) return pedirNova(p, tentativa + 1); // a 2ª tentativa costuma resolver
     throw new Error(/fora do formato/i.test(m) && p.modo === 'descrever' ? `A Nova não conseguiu descrever "${p.item}" por estas fotos. Confira se as fotos mostram mesmo este item (de perto e com luz) e tente de novo, ou escreva/dite o texto.` : m); }
   return {
     texto: String(j.texto ?? ''),

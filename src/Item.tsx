@@ -124,7 +124,8 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   async function chamarNova(modo: 'descrever' | 'corrigir') {
     await salvarTexto(); setNova({ carregando: modo === 'descrever' ? 'A Nova está olhando as fotos…' : 'A Nova está revisando o texto…', modo });
     try {
-      const res = await pedirNova({ modo, tipoVistoria: v.tipo, ambiente: am!.nome, item: it!.nome, quantidade: it!.quantidade, pintura: it!.pintura, estado: it!.estado, textoAtual: texto, fotos, agendaId: v.agenda_id, garantia: v.garantia });
+      const res = await pedirNova({ modo, tipoVistoria: v.tipo, ambiente: am!.nome, item: it!.nome, quantidade: it!.quantidade, pintura: it!.pintura, estado: it!.estado, textoAtual: texto, fotos, agendaId: v.agenda_id, garantia: v.garantia,
+        fichaId: vm?.fichaId, camposEsperados: vm?.campos.map((c) => c.rotulo), ficha: vm?.respostas });
       setNova({ res, modo, aceitas: [] });
     } catch (e) {
       // sem internet: o corretor do próprio app (mesmas regras do Android)

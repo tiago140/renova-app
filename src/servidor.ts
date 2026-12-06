@@ -83,8 +83,8 @@ export async function baixarOrigem(id: string): Promise<Record<string, unknown> 
 }
 
 // ===================== Envio =====================
-export interface EstadoEnvio { pendentes: number; enviando: boolean; erro: string | null; ultima: string | null }
-let estado: EstadoEnvio = { pendentes: 0, enviando: false, erro: null, ultima: null };
+export interface EstadoEnvio { pendentes: number; enviando: boolean; erro: string | null; ultima: string | null; total: number; bytesSeg: number }
+let estado: EstadoEnvio = { pendentes: 0, enviando: false, erro: null, ultima: null, total: 0, bytesSeg: 0 };
 const ouvintes = new Set<(e: EstadoEnvio) => void>();
 export const ouvirEnvio = (f: (e: EstadoEnvio) => void) => { ouvintes.add(f); f(estado); return () => { ouvintes.delete(f); }; };
 const avisar = (p: Partial<EstadoEnvio>) => { estado = { ...estado, ...p }; ouvintes.forEach((f) => f(estado)); };
@@ -111,10 +111,12 @@ export async function enviarTudo() {
   if (rodando) { clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 5000); return; }
   if (!navigator.onLine) { avisar({ erro: 'Sem internet: as fotos ficam guardadas no aparelho.', pendentes: await contarPendentes() }); return; }
   if (!(await sb.auth.getSession()).data.session) return;
-  rodando = true; avisar({ enviando: true, erro: null });
+  rodando = true; { const n = await contarPendentes(); avisar({ enviando: true, erro: null, pendentes: n, total: Math.max(n, 1) }); }
+  let bytes = 0; const t0 = Date.now();
   try { wake = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<typeof wake> } }).wakeLock?.request('screen') ?? null; } catch { wake = null; }
   try {
-    for (const r0 of await banco.listar()) {
+    // a vistoria mexida por último sobe primeiro
+    for (const r0 of (await banco.listar()).sort((a, b) => (b.atualizado_em ?? '').localeCompare(a.atualizado_em ?? ''))) {
       const vid = r0.vistoria.id;
       // fotos, 3 por vez
       const faltam = r0.fotos.filter((f) => !f.enviada_em).sort((a, b) => (a.oculta ?? 0) - (b.oculta ?? 0)); let falhas = 0; let ultimoErro = '';
@@ -126,20 +128,24 @@ export async function enviarTudo() {
           const blob = await banco.arquivo(f.id);
           if (!blob) continue;
           const caminho = caminhoNoServidor(f, pasta(r0));
-          const up = await sb.storage.from('vistorias').upload(caminho, blob, { contentType: f.midia === 'video' ? 'video/mp4' : 'image/jpeg', upsert: true });
-          if (up.error && !/exists/i.test(up.error.message)) throw up.error;
           const mini = await banco.arquivo(`${f.id}.mini`);
-          if (mini) await sb.storage.from('vistorias').upload(caminho.replace(/\.(jpg|mp4)$/, '.mini.jpg'), mini, { contentType: 'image/jpeg', upsert: true });
+          const [up] = await Promise.all([
+            sb.storage.from('vistorias').upload(caminho, blob, { contentType: f.midia === 'video' ? 'video/mp4' : 'image/jpeg', upsert: true }),
+            mini ? sb.storage.from('vistorias').upload(caminho.replace(/\.(jpg|mp4)$/, '.mini.jpg'), mini, { contentType: 'image/jpeg', upsert: true }) : null,
+          ]);
+          if (up.error && !/exists/i.test(up.error.message)) throw up.error;
+          bytes += blob.size;
           const agora = new Date().toISOString();
           const g = await sb.from('app_fotos').upsert({ id: f.id, vistoria_id: vid, item_id: f.item_id, storage_path: caminho, sha256: f.sha256, bytes: blob.size,
             midia: f.midia, marcacao: f.marcacao, origem: f.origem, capturada_em: f.capturada_em, confirmada: true, confirmada_em: agora });
           if (g.error) throw g.error;
           await banco.mudar(vid, (r) => { const x = r.fotos.find((y) => y.id === f.id); if (x) x.enviada_em = agora; });
-          avisar({ pendentes: Math.max(0, estado.pendentes - 1) });
+          avisar({ pendentes: Math.max(0, estado.pendentes - 1), bytesSeg: Math.round(bytes / Math.max(1, (Date.now() - t0) / 1000)) });
           } catch (e) { falhas++; ultimoErro = (e as Error).message; if (!navigator.onLine || falhas >= 6) throw e; }
         }
       };
-      await Promise.all([trabalhador(), trabalhador(), trabalhador()]);
+      // 5 envios ao mesmo tempo (vídeo pesa: com vídeo na fila, 3)
+      await Promise.all(Array.from({ length: faltam.some((f) => f.midia === 'video') ? 3 : 5 }, trabalhador));
       if (falhas) { avisar({ erro: `${falhas} foto(s) não subiram agora (${ultimoErro}). Tento de novo sozinho.` }); clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 30000); }
       const r = await banco.ler(vid); if (!r) continue;
       const snap = snapshot(r);
