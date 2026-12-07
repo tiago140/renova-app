@@ -320,6 +320,18 @@ function EnvioCard() {
 }
 
 // ---------- criar vistoria a partir da agenda ----------
+/** Monta a saída (ambientes, itens, textos e fotos) a partir da vistoria de origem já guardada no servidor. */
+async function montarDaOrigem(r: Registro, origemId: string) {
+  const id = r.vistoria.id;
+  const o = await baixarOrigem(origemId);
+  const mapa = new Map<string, string>();
+  ((o?.ambientes as Ambiente[]) ?? []).forEach((x, i) => { const nid = uuid(); mapa.set(x.id, nid); r.ambientes.push({ id: nid, vistoria_id: id, nome: x.nome, ordem: i, observacao: '', complemento: x.complemento ?? '', faxina: null, faxina_texto: '' }); });
+  r.entrada_fotos = {}; for (const f of ((o?.fotos as { item_id: string; storage_path?: string; oculta?: number; midia?: string }[]) ?? [])) if (f.storage_path && !f.oculta && f.midia !== 'video') (r.entrada_fotos[f.item_id] ??= []).push(f.storage_path);
+  const idsItens = new Map<string, string>(); const pais: [Item, string | null][] = [];
+  for (const x of ((o?.itens as Item[]) ?? [])) { const am = mapa.get(x.ambiente_id); if (am) { const n = novoItem(am, x.nome, x.ordem, { entrada_texto: x.descricao ?? '', entrada_item_id: x.id, subitem: x.subitem ?? 0, cantos: x.cantos ?? 0, copiloto: JSON.stringify({ ficha_entrada: x.ficha ?? '{}' }) }); idsItens.set(x.id, n.id); pais.push([n, x.pai_id]); r.itens.push(n); } }
+  for (const [n, p] of pais) if (p) n.pai_id = idsItens.get(p) ?? null;
+  return r.ambientes.length;
+}
 async function criarVistoria(a: AgendaItem, email: string) {
   const id = a.equipe?.vistoria_id || uuid();
   if (a.equipe && (await banco.ler(id))) return id; // já comecei esta vistoria de equipe neste aparelho
@@ -336,14 +348,7 @@ async function criarVistoria(a: AgendaItem, email: string) {
   const r: Registro = { vistoria: v, ambientes: [], itens: [], medidores: (['energia', 'agua', 'gas'] as const).map((t) => ({ vistoria_id: id, tipo: t, numero: '', leitura: '', ligado: 1, nao_possui: 0 })), fotos: [], atualizado_em: '', dono: email,
     equipe: a.equipe ? lerEstado({ vistoria_id: id, agenda_id: a.id, lider: a.equipe.lider, membros: a.equipe.membros }, undefined, email) : null };
   if (a.origem?.id && tipo !== 'entrada' && navigator.onLine) {
-    try {
-      const o = await baixarOrigem(a.origem.id);
-      const mapa = new Map<string, string>();
-      ((o?.ambientes as Ambiente[]) ?? []).forEach((x, i) => { const nid = uuid(); mapa.set(x.id, nid); r.ambientes.push({ id: nid, vistoria_id: id, nome: x.nome, ordem: i, observacao: '', complemento: x.complemento ?? '', faxina: null, faxina_texto: '' }); });
-      r.entrada_fotos = {}; for (const f of ((o?.fotos as { item_id: string; storage_path?: string; oculta?: number; midia?: string }[]) ?? [])) if (f.storage_path && !f.oculta && f.midia !== 'video') (r.entrada_fotos[f.item_id] ??= []).push(f.storage_path);
-      const idsItens = new Map<string, string>(); const pais: [Item, string | null][] = [];
-      for (const x of ((o?.itens as Item[]) ?? [])) { const am = mapa.get(x.ambiente_id); if (am) { const n = novoItem(am, x.nome, x.ordem, { entrada_texto: x.descricao ?? '', entrada_item_id: x.id, subitem: x.subitem ?? 0, cantos: x.cantos ?? 0, copiloto: JSON.stringify({ ficha_entrada: x.ficha ?? '{}' }) }); idsItens.set(x.id, n.id); pais.push([n, x.pai_id]); r.itens.push(n); } }
-      for (const [n, p] of pais) if (p) n.pai_id = idsItens.get(p) ?? null;
+    try { await montarDaOrigem(r, a.origem.id);
     } catch { /* sem a origem: monta vazio */ }
   }
   await banco.gravar(r);
@@ -354,6 +359,7 @@ async function criarVistoria(a: AgendaItem, email: string) {
 const MED: Record<string, { nome: string; ic: string }> = { energia: { nome: 'Energia', ic: 'raio' }, agua: { nome: 'Água', ic: 'gota' }, gas: { nome: 'Gás', ic: 'chama' } };
 function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambientes' | 'geral'; ir: (t: Tela) => void }) {
   const { r, salvar, recarregar, desfazer, pilha } = useRegistro(id);
+  const [puxando, setPuxando] = useState(false); const [msgOrigem, setMsgOrigem] = useState('');
   const [lote, setLote] = useState<null | { fase: 'perguntar' | 'rodando' | 'fim'; total: number; feitos: number; escritos: number; falhas: string[] }>(null); const loteCancel = useRef(false);
   const [verEnvio, setVerEnvio] = useState(false);
   const [verG, setVerG] = useState<{ itemId: string; foto: string } | null>(null);
@@ -464,6 +470,17 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         {(() => { if (!r || v.tipo !== 'entrada' || !aberta) return null; const alvos = r.itens.filter((i) => !i.descricao.trim() && r.fotos.some((f) => f.item_id === i.id && !f.oculta && f.midia === 'foto') && (!eq || donoDe(eq, i.ambiente_id) === eq.eu)); if (!alvos.length) return null;
           return <button className="cartao lote" onClick={() => setLote({ fase: 'perguntar', total: alvos.length, feitos: 0, escritos: 0, falhas: [] })}><Icone n="brilho" cor="var(--laranja)" /><b>Descrever com a Nova · {alvos.length} {alvos.length === 1 ? 'item' : 'itens'}</b><span className="pq apagado">A Nova escreve pelas fotos os itens em branco.</span></button>; })()}
         {medPend.length > 0 && aberta && <div className="cartao etapa"><h3><Icone n="velocimetro" cor="var(--laranja)" />Primeira etapa: medidores</h3><p>Obrigatório em cada medidor: 2 fotos, o nº e a leitura (ou marque "Não possui"). Depois disso os ambientes abrem.</p><button className="lnk" onClick={() => setAba('geral')}>Ir aos medidores ›</button></div>}
+        {!r.ambientes.length && v.tipo !== 'entrada' && v.entrada_id && aberta && <div className="cartao" style={{ background: 'var(--laranja-suave, #FFF4EC)' }}>
+          <b>Indicada pelo painel</b><p className="pq">Esta vistoria tem uma {v.tipo === 'revistoria' ? 'saída' : 'entrada'} de origem que ainda não foi baixada. Com internet, toque para trazer os ambientes, os textos e as fotos.</p>
+          {msgOrigem && <p className="pq">{msgOrigem}</p>}
+          <button className="bt-lar" disabled={puxando} onClick={async () => {
+            setPuxando(true); setMsgOrigem('');
+            try { const c: Registro = { ...r, ambientes: [], itens: [] }; const n = await montarDaOrigem(c, v.entrada_id!);
+              if (!n) setMsgOrigem('A origem veio sem ambientes. Monte os ambientes pelo botão lá embaixo.');
+              else await salvar((x) => { if (!x.ambientes.length) { x.ambientes = c.ambientes; x.itens = [...x.itens, ...c.itens]; x.entrada_fotos = c.entrada_fotos; } });
+            } catch { setMsgOrigem('Não deu para baixar agora. Confira a internet e tente de novo.'); }
+            setPuxando(false);
+          }}>{puxando ? 'Baixando…' : 'Usar esta'}</button></div>}
         {!r.ambientes.length && <div className="cartao vazio"><b>Nenhum ambiente ainda</b><p>Toque em <b>Ambiente</b> lá embaixo para começar pela Fachada.</p></div>}
         {eq && <button className="cartao faixa-eq" onClick={() => setVerEquipe(true)}>
           <span className="linha-ic"><Icone n="grupo" cor="var(--azul)" /><b>Vistoria em equipe · {eq.membros.length} vistoriadores</b></span>
