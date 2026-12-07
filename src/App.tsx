@@ -20,6 +20,7 @@ import { alertaFornecimento, pararRastreio, rastrear, rastreioLigado } from './e
 import { baixarTrocas, buscarRefazer, enviarAssinaturas, enviarFrustradas, frustradasPendentes, historicoImovel, limparAparelho, recusarAgenda, registrarAssinatura, situacoes, tenhoAssinatura, type Situacao } from './extras';
 import { aquecerDominio, dominio, type Pendencia, type ReparoL } from './dominio';
 import { espacoLivre } from './banco';
+import { textoDePreenchimento } from './qualidade';
 import { AMBIENTES, CLASSIFICACOES, ESTADOS, PINTURA, REPAROS, itensDoAmbiente, nomeNumerado, usaPintura } from './modelos';
 
 
@@ -407,20 +408,15 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
     if (eq) sincronizarEquipe(id);
     setNovoAmb(false); if (novos[0]) ir({ t: 'item', id, item: novos[0].id });
   }
-  // Trava da conclusão (Tiago, 07/12/2026, caso Rua dos Jatobás; igual ao Android, dominio/trava_conclusao.dart):
-  // texto de preenchimento ("Sistema.", menos de 5 letras) e, na entrada, item sem descrição ou sem foto não concluem.
-  const preenchimento = (t: string) => { const x = t.trim(); if (!x) return false; const l = x.toLowerCase().replace(/[^a-zà-ÿ]/g, '');
-    return l.length < 5 || ['sistema', 'teste', 'testes', 'testando', 'texto', 'descricao', 'descrição', 'nada', 'item'].includes(l); };
+  // Trava da conclusão (Tiago, 07/12/2026, caso Rua dos Jatobás; igual ao Android, dominio/trava_conclusao.dart): só o
+  // defeito que aconteceu — descrição de preenchimento ("Sistema."), já avisada na hora, no item. Item sem descrição ou
+  // sem foto continua como aviso. Na saída, só os itens com alteração (os demais guardam o texto da entrada).
   function travas(): string[] {
     const e: string[] = []; const saida = v.tipo !== 'entrada';
     for (const am of r!.ambientes.filter((a) => !eq || donoDe(eq, a.id) === eq.eu)) for (const it of r!.itens.filter((i) => i.ambiente_id === am.id)) {
-      const onde = `${am.nome} › ${it.nome}`; const texto = (it.descricao ?? '').trim();
-      if (saida) { if (it.situacao === 'alterado' && preenchimento(texto)) e.push(`${onde}: "${texto}" não descreve o item`); continue; }
-      const semFoto = !fotosDe(it.id).length;
-      if (preenchimento(texto)) e.push(`${onde}: "${texto}" não descreve o item`);
-      else if (!texto && semFoto) e.push(`${onde}: sem descrição e sem foto`);
-      else if (!texto) e.push(`${onde}: sem descrição`);
-      else if (semFoto) e.push(`${onde}: sem foto`);
+      if (saida && it.situacao !== 'alterado') continue;
+      const texto = (it.descricao ?? '').trim();
+      if (textoDePreenchimento(texto)) e.push(`${am.nome} › ${it.nome}: "${texto}" não descreve o item`);
     }
     return e;
   }
@@ -682,7 +678,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
           <div className="dialogo" onClick={(e) => e.stopPropagation()}>
             <Icone n="velocimetro" t={34} cor="var(--laranja-escuro)" />
             <h2>Falta resolver antes de concluir</h2>
-            <p>A vistoria fica salva, mas só pode ser enviada completa. Em cada item, escreva a descrição de verdade e tire ao menos 1 foto; se o item não existe no imóvel, remova o item. Resolva:</p>
+            <p>A vistoria fica salva, mas só pode ser enviada completa. Resolva:</p>
             <ul>{faltas.slice(0, 10).map((f) => <li key={f}><Icone n="info" t={18} cor="var(--pendente)" />{f}</li>)}</ul>
             {faltas.length > 10 && <p className="apagado">e mais {faltas.length - 10}.</p>}
             <div className="linha"><span /><button className="bt-lar" onClick={() => setFaltas(null)}>Voltar</button></div>

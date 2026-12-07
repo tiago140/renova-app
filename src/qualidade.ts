@@ -4,6 +4,13 @@ export const mensagemFotoPreta = 'Foto saiu preta: a câmera estava tapada ou no
 /** Foto vazia (caso Rua dos Jatobás, 07/12/2026): imagem lisa, sem nada. Mesmo limite do Android (nitidezMaximaFotoVazia). */
 export const nitidezMaximaFotoVazia = 0.5;
 export const mensagemFotoVazia = 'A foto saiu vazia, sem imagem. Tire de novo.';
+// Texto de preenchimento (mesma regra do Android, dominio/trava_conclusao.dart).
+const PREENCHIMENTOS = ['sistema', 'teste', 'testes', 'testando', 'texto', 'descricao', 'descrição', 'nada', 'item'];
+const soLetras = (t: string) => t.trim().toLowerCase().replace(/[^a-zà-ÿ]/g, '');
+/** A descrição é só uma palavra de preenchimento ("Sistema.")? Para avisar na hora, no item. */
+export const palavraDePreenchimento = (t: string) => PREENCHIMENTOS.includes(soLetras(t));
+/** Texto que não descreve nada ("Sistema.", menos de 5 letras). Vazio não entra aqui. Trava a conclusão. */
+export const textoDePreenchimento = (t: string) => { if (!t.trim()) return false; const l = soLetras(t); return l.length < 5 || PREENCHIMENTOS.includes(l); };
 export const mensagemFotoTremida = 'Foto tremida: tire de novo com o celular parado.';
 const nitidezMinima = 25, nitidezCritica = 8, giroForte = 0.5, giroModerado = 0.25, aceleracaoForte = 2.0;
 export const limiteRepetida = 6; const janelaRepetidaMs = 3 * 60000;
