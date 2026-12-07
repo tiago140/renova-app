@@ -9,4 +9,9 @@ void main() {
     expect(textoDePreenchimento(''), isFalse);
     expect(textoDePreenchimento('Pintura nova na cor branca, em bom estado.'), isFalse);
   });
+  test('palavra de preenchimento (aviso na hora) não pega texto pela metade', () {
+    expect(palavraDePreenchimento('Sistema.'), isTrue);
+    expect(palavraDePreenchimento('Si'), isFalse);
+    expect(palavraDePreenchimento(''), isFalse);
+  });
 }

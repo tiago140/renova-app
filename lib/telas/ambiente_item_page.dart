@@ -28,6 +28,7 @@ import '../dominio/organizacao.dart';
 import '../dominio/redator.dart';
 import '../dominio/reparos.dart';
 import '../dominio/resumo_ambiente.dart';
+import '../dominio/trava_conclusao.dart';
 import '../main.dart';
 import '../tema.dart';
 import 'camera_sequencia_page.dart';
@@ -450,7 +451,16 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
 
   /// Salva sem perguntar a cada troca de tela: nada se perde. Fotografa o
   /// formulário agora (memória atualizada na hora) e grava na fila, por trás.
+  /// Último texto de preenchimento já avisado (para não repetir o aviso a cada gravação).
+  String? _preenchimentoAvisado;
+
   Future<void> _salvar() {
+    // Aviso NA HORA (07/12/2026): "Sistema." e afins não descrevem o item, e a vistoria não conclui com isso.
+    final escrito = _descricao.text.trim();
+    if (mounted && escrito != _preenchimentoAvisado && palavraDePreenchimento(escrito)) {
+      _preenchimentoAvisado = escrito;
+      _avisar('"$escrito" não descreve o item. Escreva material, cor e estado: com esse texto a vistoria não conclui.');
+    }
     if (_mudancaPendente) {
       _mudancaPendente = false;
       if (_auto && _item != null) _trocarTexto(_fraseDosCampos(_doFormulario().copyWith(descricao: '')));

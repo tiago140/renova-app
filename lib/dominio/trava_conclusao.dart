@@ -1,9 +1,9 @@
 import 'modelos.dart';
 
 // Trava da conclusão (Tiago, 07/12/2026, caso Rua dos Jatobás): um ambiente subiu com "Sistema." em todos os itens e
-// só fotos vazias, o app deixou concluir e o laudo foi liberado assim. Estes defeitos NÃO têm "concluir mesmo assim":
-// o vistoriador resolve o item (descrição de verdade e ao menos 1 foto) ou remove o item que não existe no imóvel.
-// As demais pendências continuam como aviso.
+// só fotos vazias, o app deixou concluir e o laudo foi liberado assim. A foto vazia é recusada na hora do disparo
+// (dominio/foto_preta.dart); o texto de preenchimento é avisado na hora, no item, e NÃO tem "concluir mesmo assim".
+// As demais pendências continuam como aviso: o app só trava o defeito que aconteceu.
 
 const _preenchimentos = {'sistema', 'teste', 'testes', 'testando', 'texto', 'descricao', 'descrição', 'nada', 'item'};
 
@@ -15,31 +15,22 @@ bool textoDePreenchimento(String texto) {
   return letras.length < 5 || _preenchimentos.contains(letras);
 }
 
+/// Puro: a descrição é só uma palavra de preenchimento ("Sistema.", "teste")? Usado para avisar NA HORA, enquanto o
+/// vistoriador ainda está no item (texto curto pela metade não conta aqui, para não avisar no meio da digitação).
+bool palavraDePreenchimento(String texto) =>
+    _preenchimentos.contains(texto.trim().toLowerCase().replaceAll(RegExp(r'[^a-zà-ÿ]'), ''));
+
 /// Puro: o que impede concluir, um texto por item ("Ambiente › Item: motivo"). Vazio = pode concluir.
-/// Entrada e constatação: todo item precisa de descrição de verdade e ao menos 1 foto. Saída e revistoria
-/// ([saida]): só confere o texto dos itens com alteração (item sem alteração não tem texto nem foto próprios).
-List<String> travasDaConclusao(
-    List<Ambiente> ambientes, Map<String, List<Item>> itensPorAmbiente, Map<String, List<String?>> marcacoesPorItem,
-    {required bool saida}) {
+/// Só trava o defeito que aconteceu de verdade (Tiago, 07/12/2026): descrição de preenchimento. Item sem descrição
+/// ou sem foto continua como aviso na lista de pendências, com "concluir mesmo assim". Na saída e na revistoria
+/// ([saida]), só os itens com alteração (os demais guardam o texto da entrada).
+List<String> travasDaConclusao(List<Ambiente> ambientes, Map<String, List<Item>> itensPorAmbiente, {required bool saida}) {
   final lista = <String>[];
   for (final a in ambientes) {
     for (final i in itensPorAmbiente[a.id] ?? const <Item>[]) {
-      final onde = '${a.titulo} › ${i.nome}';
+      if (saida && !i.alterado) continue;
       final texto = i.descricao.trim();
-      if (saida) {
-        if (i.alterado && textoDePreenchimento(texto)) lista.add('$onde: "$texto" não descreve o item');
-        continue;
-      }
-      final semFoto = (marcacoesPorItem[i.id] ?? const <String?>[]).isEmpty;
-      if (textoDePreenchimento(texto)) {
-        lista.add('$onde: "$texto" não descreve o item');
-      } else if (texto.isEmpty && semFoto) {
-        lista.add('$onde: sem descrição e sem foto');
-      } else if (texto.isEmpty) {
-        lista.add('$onde: sem descrição');
-      } else if (semFoto) {
-        lista.add('$onde: sem foto');
-      }
+      if (textoDePreenchimento(texto)) lista.add('${a.titulo} › ${i.nome}: "$texto" não descreve o item');
     }
   }
   return lista;

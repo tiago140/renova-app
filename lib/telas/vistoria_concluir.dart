@@ -336,9 +336,9 @@ extension _VistoriaConcluir on _VistoriaPageState {
         if (escolha != true) return;
       }
     }
-    // Trava (07/12/2026): texto de preenchimento ("Sistema.") e, na entrada, item sem descrição ou sem foto.
+    // Trava (07/12/2026): só o texto de preenchimento ("Sistema."), que já foi avisado na hora, no item.
     // Não tem "concluir mesmo assim" (ver dominio/trava_conclusao.dart).
-    final travas = travasDaConclusao(_ambientesParaConferir, _itens, _marcacoes, saida: _saida);
+    final travas = travasDaConclusao(_ambientesParaConferir, _itens, saida: _saida);
     if (travas.isNotEmpty) {
       await _mostrarTravas(travas);
       return;
@@ -523,8 +523,8 @@ extension _VistoriaConcluir on _VistoriaPageState {
           title: Text(travas.length == 1 ? 'Falta resolver 1 item' : 'Falta resolver ${travas.length} itens'),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('A vistoria fica salva, mas não conclui assim. Em cada item: escreva a descrição de verdade e tire ao '
-                  'menos 1 foto. Se o item não existe no imóvel, remova o item.'),
+              const Text('A vistoria fica salva, mas não conclui assim. Escreva a descrição de verdade em cada item '
+                  '(material, cor e estado). Se o item não existe no imóvel, remova o item.'),
               const SizedBox(height: 8),
               for (final t in travas.take(15)) Padding(padding: const EdgeInsets.only(top: 4), child: Text('• $t')),
               if (travas.length > 15)
