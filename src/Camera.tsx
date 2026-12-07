@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ditar, juntarDitado, temDitado } from './nova';
 import { avisarCamera } from './servidor';
 import { anotar } from './medidor';
-import { giroDaFoto } from './qualidade';
+import { giroDaFoto, mensagemFotoVazia, nitidezMaximaFotoVazia } from './qualidade';
 import { decidirTremida, ligarSensores, medir, mensagemFotoPreta, mensagemFotoTremida } from './qualidade';
 
 export interface Capturada { blob: Blob; mini: Blob; lente: string; largura: number; altura: number; midia?: 'foto' | 'video'; nitidez?: number; hash?: string }
@@ -264,6 +264,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
           const q = mini ? await comPrazo(medir(mini), 3000) : null;
           const cap: Capturada = { blob, mini: mn, lente: rot, largura, altura, nitidez: q?.nitidez, hash: q?.hash };
           if (q?.preta) { navigator.vibrate?.([60, 60, 60]); avisar(mensagemFotoPreta); return; }
+          if (q && q.nitidez < nitidezMaximaFotoVazia) { navigator.vibrate?.([60, 60, 60]); anotar('foto_recusada_vazia', null, { nitidez: q.nitidez }); avisar(mensagemFotoVazia); return; }
           const dec = q ? decidirTremida(q.nitidez, disparo, recusas.current) : 'aceitar';
           if (dec === 'refazer') { recusas.current++; navigator.vibrate?.([60, 60, 60]); avisar(mensagemFotoTremida); return; }
           if (dec === 'perguntar') { setDuvida(cap); return; }

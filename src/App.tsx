@@ -407,6 +407,23 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
     if (eq) sincronizarEquipe(id);
     setNovoAmb(false); if (novos[0]) ir({ t: 'item', id, item: novos[0].id });
   }
+  // Trava da conclusão (Tiago, 07/12/2026, caso Rua dos Jatobás; igual ao Android, dominio/trava_conclusao.dart):
+  // texto de preenchimento ("Sistema.", menos de 5 letras) e, na entrada, item sem descrição ou sem foto não concluem.
+  const preenchimento = (t: string) => { const x = t.trim(); if (!x) return false; const l = x.toLowerCase().replace(/[^a-zà-ÿ]/g, '');
+    return l.length < 5 || ['sistema', 'teste', 'testes', 'testando', 'texto', 'descricao', 'descrição', 'nada', 'item'].includes(l); };
+  function travas(): string[] {
+    const e: string[] = []; const saida = v.tipo !== 'entrada';
+    for (const am of r!.ambientes.filter((a) => !eq || donoDe(eq, a.id) === eq.eu)) for (const it of r!.itens.filter((i) => i.ambiente_id === am.id)) {
+      const onde = `${am.nome} › ${it.nome}`; const texto = (it.descricao ?? '').trim();
+      if (saida) { if (it.situacao === 'alterado' && preenchimento(texto)) e.push(`${onde}: "${texto}" não descreve o item`); continue; }
+      const semFoto = !fotosDe(it.id).length;
+      if (preenchimento(texto)) e.push(`${onde}: "${texto}" não descreve o item`);
+      else if (!texto && semFoto) e.push(`${onde}: sem descrição e sem foto`);
+      else if (!texto) e.push(`${onde}: sem descrição`);
+      else if (semFoto) e.push(`${onde}: sem foto`);
+    }
+    return e;
+  }
   function conferir(): string[] {
     const e: string[] = [];
     for (const t of medPend) e.push(`Medidor de ${MED[t].nome.toLowerCase()}: ${faltaMed(t)}`);
@@ -429,6 +446,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   /** Conclusão no passo a passo do Android: medidores e tipo travam; o resto avisa e deixa "concluir assim mesmo". */
   async function concluir(): Promise<boolean> {
     const pula = pulos.current;
+    { const t = travas(); if (t.length) { setFaltas(t); return false; } }
     if (!lider) { const e = conferir(); if (e.length) { setFaltas(e); return false; } await salvar((x) => { if (x.equipe) x.equipe.parte_concluida = true; x.enviado_hash = null; }); enviarTudo(); return true; }
     if (medPend.length) { setFaltas(medPend.map((t) => `Medidor de ${MED[t].nome.toLowerCase()}: ${faltaMed(t)}`)); return false; }
     if (!r!.ambientes.length) { setFaltas(['Nenhum ambiente']); return false; }
@@ -664,7 +682,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
           <div className="dialogo" onClick={(e) => e.stopPropagation()}>
             <Icone n="velocimetro" t={34} cor="var(--laranja-escuro)" />
             <h2>Falta resolver antes de concluir</h2>
-            <p>A vistoria fica salva, mas só pode ser enviada completa. Resolva:</p>
+            <p>A vistoria fica salva, mas só pode ser enviada completa. Em cada item, escreva a descrição de verdade e tire ao menos 1 foto; se o item não existe no imóvel, remova o item. Resolva:</p>
             <ul>{faltas.slice(0, 10).map((f) => <li key={f}><Icone n="info" t={18} cor="var(--pendente)" />{f}</li>)}</ul>
             {faltas.length > 10 && <p className="apagado">e mais {faltas.length - 10}.</p>}
             <div className="linha"><span /><button className="bt-lar" onClick={() => setFaltas(null)}>Voltar</button></div>

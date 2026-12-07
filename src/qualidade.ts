@@ -1,6 +1,9 @@
 // Qualidade da foto na hora do disparo. Porte de app/lib/dominio: foto_preta.dart, tremida.dart, repetidas.dart
 // (mesmos limites). Mede na miniatura, como o Android.
 export const mensagemFotoPreta = 'Foto saiu preta: a câmera estava tapada ou no escuro. Tire de novo.';
+/** Foto vazia (caso Rua dos Jatobás, 07/12/2026): imagem lisa, sem nada. Mesmo limite do Android (nitidezMaximaFotoVazia). */
+export const nitidezMaximaFotoVazia = 0.5;
+export const mensagemFotoVazia = 'A foto saiu vazia, sem imagem. Tire de novo.';
 export const mensagemFotoTremida = 'Foto tremida: tire de novo com o celular parado.';
 const nitidezMinima = 25, nitidezCritica = 8, giroForte = 0.5, giroModerado = 0.25, aceleracaoForte = 2.0;
 export const limiteRepetida = 6; const janelaRepetidaMs = 3 * 60000;
