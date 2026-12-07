@@ -133,6 +133,36 @@ async function inteiro(b: Blob | undefined): Promise<Blob | null> {
   if (!b || !b.size) return null;
   try { return (await b.slice(0, 1).arrayBuffer()).byteLength === 1 ? b : null; } catch { return null; }
 }
+/** Cópia da foto com 1024 px no lado maior, JPEG 80 (mesmos números do Android). Falhou: segue sem ela. */
+async function versaoIa(b: Blob): Promise<Blob | null> {
+  try {
+    const img = await createImageBitmap(b); const k = Math.min(1, 1024 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height); img.close?.();
+    const r = await new Promise<Blob | null>((ok) => c.toBlob((y) => ok(y), 'image/jpeg', 0.8)); c.width = c.height = 0;
+    return r && r.size ? r : null;
+  } catch { return null; }
+}
+/** Fotos que já subiram sem a versão da IA (as de antes de 07/12/2026) e ainda estão no aparelho: sobe a versão agora,
+ *  para a revisão da NOVA não precisar abrir a foto pesada. Até 150 por rodada, 3 por vez; falha não atrapalha o envio. */
+async function completarVersoesIa() {
+  try {
+    let feitas = 0;
+    for (const r of await banco.listar()) {
+      const faltam = r.fotos.filter((f) => f.enviada_em && !f.ia && f.midia !== 'video'); if (!faltam.length) continue;
+      const prontas: string[] = []; let i = 0;
+      const um = async () => { while (i < faltam.length && feitas < 150) { const f = faltam[i++]; feitas++;
+        try { const b = await banco.arquivo(f.id); if (!b || !b.size) { prontas.push(f.id); continue; }
+          const ia = await versaoIa(b); if (!ia) continue;
+          const up = await sb.storage.from('vistorias').upload(caminhoNoServidor(f, pasta(r)).replace(/\.jpg$/, '.ia.jpg'), ia, { contentType: 'image/jpeg', upsert: true });
+          if (!up.error || /exists/i.test(up.error.message)) prontas.push(f.id);
+        } catch { /* tenta na próxima rodada */ } } };
+      await Promise.all([um(), um(), um()]);
+      if (prontas.length) { const feito = new Set(prontas); await banco.mudar(r.vistoria.id, (x) => { for (const f of x.fotos) if (feito.has(f.id)) f.ia = true; }); anotar('versao_ia_completada', null, { fotos: prontas.length }); }
+      if (feitas >= 150) { clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 20000); break; }
+    }
+  } catch { /* */ }
+}
 /** Envia os dados da vistoria (sem as fotos), se mudaram desde o último envio. */
 async function enviarDados(vid: string) {
   const r = await banco.ler(vid); if (!r) return;
@@ -186,8 +216,11 @@ export async function enviarTudo() {
             else { await banco.mudar(vid, (r) => { r.fotos = r.fotos.filter((y) => y.id !== f.id); }); perdidas.push(`${f.ambiente} · ${f.item}`); continue; }
           }
           const caminho = caminhoNoServidor(f, pasta(r0));
+          // versão da IA (~1024 px, `{foto}.ia.jpg`), igual ao Android: a NOVA lê esta em vez de abrir a foto inteira no servidor
+          const ia = f.midia === 'video' ? null : await versaoIa(blob);
           const [up] = await Promise.all([
             sb.storage.from('vistorias').upload(caminho, blob, { contentType: f.midia === 'video' ? 'video/mp4' : 'image/jpeg', upsert: true }),
+            ia ? sb.storage.from('vistorias').upload(caminho.replace(/\.jpg$/, '.ia.jpg'), ia, { contentType: 'image/jpeg', upsert: true }).then((x) => x, () => null) : null,
             mini ? sb.storage.from('vistorias').upload(caminho.replace(/\.(jpg|mp4)$/, '.mini.jpg'), mini, { contentType: 'image/jpeg', upsert: true }) : null,
           ]);
           if (up.error && !/exists/i.test(up.error.message)) throw up.error;
@@ -197,7 +230,7 @@ export async function enviarTudo() {
           const g = await sb.from('app_fotos').upsert({ id: f.id, vistoria_id: vid, item_id: f.item_id, storage_path: caminho, sha256: f.sha256, bytes: blob.size,
             midia: f.midia, marcacao: f.marcacao, origem: f.origem, capturada_em: f.capturada_em, confirmada: true, confirmada_em: agora });
           if (g.error) throw g.error;
-          await banco.mudar(vid, (r) => { const x = r.fotos.find((y) => y.id === f.id); if (x) x.enviada_em = agora; });
+          await banco.mudar(vid, (r) => { const x = r.fotos.find((y) => y.id === f.id); if (x) { x.enviada_em = agora; if (ia) x.ia = true; } });
           avisar({ pendentes: Math.max(0, estado.pendentes - 1), bytesSeg: Math.round(bytes / Math.max(1, (Date.now() - t0) / 1000)) });
           } catch (e) { falhas++; falharam++; ultimoErro = (e as Error).message; anotar('foto_nao_subiu', null, { erro: ultimoErro.slice(0, 120) }); if (!navigator.onLine || falhas >= 6) throw e; }
         }
@@ -209,6 +242,7 @@ export async function enviarTudo() {
       if (reduzidas.length) avisos.push(`${reduzidas.length} foto(s) subiram em tamanho menor (o original se perdeu no aparelho): ${[...new Set(reduzidas)].join('; ')}.`);
       await enviarDados(vid);
     }
+    await completarVersoesIa();
     await conferirPedidosDoPainel();
     avisar({ ultima: new Date().toISOString() });
     if (avisos.length && !estado.erro) avisar({ erro: avisos.join(' ') });
