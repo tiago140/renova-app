@@ -38,6 +38,7 @@ import '../dominio/conferencia.dart';
 import '../dominio/cronometro.dart';
 import '../dominio/divisao.dart';
 import '../dominio/fechamento.dart';
+import '../dominio/trava_conclusao.dart';
 import '../dominio/geofence.dart';
 import '../dominio/modelos.dart';
 import '../dominio/modelos_painel.dart' show ModeloAmbiente;

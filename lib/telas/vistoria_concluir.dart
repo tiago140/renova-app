@@ -336,6 +336,13 @@ extension _VistoriaConcluir on _VistoriaPageState {
         if (escolha != true) return;
       }
     }
+    // Trava (07/12/2026): texto de preenchimento ("Sistema.") e, na entrada, item sem descrição ou sem foto.
+    // Não tem "concluir mesmo assim" (ver dominio/trava_conclusao.dart).
+    final travas = travasDaConclusao(_ambientesParaConferir, _itens, _marcacoes, saida: _saida);
+    if (travas.isNotEmpty) {
+      await _mostrarTravas(travas);
+      return;
+    }
     final lista = [
       ...(_saida
           ? pendenciasSaida(_ambientesParaConferir, _itens, _marcacoes)
@@ -507,6 +514,26 @@ extension _VistoriaConcluir on _VistoriaPageState {
         ),
       ) ??
       false;
+
+  /// Defeitos que impedem concluir (sem "concluir mesmo assim"): só dá para voltar e resolver.
+  Future<void> _mostrarTravas(List<String> travas) => showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: Icon(Icons.block_rounded, color: CoresRenova.pendente, size: 40),
+          title: Text(travas.length == 1 ? 'Falta resolver 1 item' : 'Falta resolver ${travas.length} itens'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('A vistoria fica salva, mas não conclui assim. Em cada item: escreva a descrição de verdade e tire ao '
+                  'menos 1 foto. Se o item não existe no imóvel, remova o item.'),
+              const SizedBox(height: 8),
+              for (final t in travas.take(15)) Padding(padding: const EdgeInsets.only(top: 4), child: Text('• $t')),
+              if (travas.length > 15)
+                Padding(padding: const EdgeInsets.only(top: 4), child: Text('… e mais ${travas.length - 15}')),
+            ]),
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Voltar e resolver'))],
+        ),
+      );
 
   /// Revistoria: itens aprovados sem foto. Devolve o item tocado (para abrir e
   /// fotografar), true para concluir mesmo assim, ou falso/nulo para voltar.

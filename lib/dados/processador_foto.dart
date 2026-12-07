@@ -42,9 +42,14 @@ class FotoProcessada {
   bool get preta => fotoPreta(media: brilho, p95: claro);
 
   /// Motivo para a foto não entrar na vistoria (o vistoriador tira de novo); nulo = foto aceita.
+  /// Imagem lisa, sem nada (medida só quando a miniatura existe).
+  bool get vazia => miniatura != null && nitidez < nitidezMaximaFotoVazia;
+
   RecusaFoto? get recusa => preta
       ? const RecusaFoto('Foto preta', mensagemFotoPreta)
-      : mao
+      : vazia
+          ? const RecusaFoto('Foto vazia', mensagemFotoVazia)
+          : mao
           ? const RecusaFoto('Mão na foto', mensagemMaoNaFoto)
           : null;
 }

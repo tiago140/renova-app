@@ -14,6 +14,11 @@ const claroMaximoFotoPreta = 30;
 bool fotoPreta({double? media, int? p95}) =>
     media != null && p95 != null && media < brilhoMaximoFotoPreta && p95 < claroMaximoFotoPreta;
 
+/// Foto vazia (07/12/2026, caso Rua dos Jatobás): imagem lisa, sem nada (20 fotos de ~19 KB passaram assim). Medida:
+/// nitidez da miniatura quase zero. Em 15 mil fotos de 12 dias, só 16 ficaram abaixo disto, 12 delas as do caso.
+const nitidezMaximaFotoVazia = 0.5;
+const mensagemFotoVazia = 'A foto saiu vazia, sem imagem. Tire de novo.';
+
 const mensagemFotoPreta = 'Foto saiu preta: a câmera estava tapada ou no escuro. Tire de novo.';
 
 /// Puro (testável): (brilho médio, percentil 95) da luminância de pixels RGB(A) já decodificados.
