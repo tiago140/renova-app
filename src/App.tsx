@@ -381,6 +381,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const [novoAmb, setNovoAmb] = useState(false);
   const [cam, setCam] = useState<{ itemId: string; titulo: string } | null>(null);
   const [faltas, setFaltas] = useState<string[] | null>(null);
+  const [frustrar, setFrustrar] = useState(false);
   useEffect(() => { if (r && !abaInicial && r.ambientes.length) setAba('ambientes'); }, [r?.vistoria.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!r) return <div className="carregando">Abrindo…</div>;
   const v = r.vistoria; const eq = r.equipe ?? null; const lider = !eq || ehLider(eq);
@@ -390,6 +391,12 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const faltaMed = (t: string) => { const m = r.medidores.find((x) => x.tipo === t)!; const f = fotosDe(`medidor:${id}:${t}`).length;
     return m.nao_possui ? (f ? '' : 'falta a foto do local') : !f ? 'falta a foto' : !m.numero && !m.leitura ? 'falta o nº ou a leitura' : ''; };
   const medPend = lider ? (['energia', 'agua', 'gas'] as const).filter((t) => faltaMed(t)) : [];
+  // Visita frustrada de dentro da vistoria (igual ao Android): só enquanto ela ainda não começou de verdade
+  // (nenhuma foto, nem de medidor, e nenhum item escrito). Em equipe e em ajuste não aparece.
+  const podeFrustrar = !!v.agenda_id && v.status === 'emAndamento' && !emAjuste && !eq && r.fotos.length === 0 && r.itens.every((i) => !(i.descricao ?? '').trim());
+  const cartaoFrustrada = podeFrustrar ? <div className="cartao etapa"><h3><Icone n="info" cor="var(--laranja)" />Não conseguiu entrar no imóvel?</h3>
+    <p>Ninguém apareceu, chave não abre, imóvel impedido ou cancelada na hora. Registre a visita frustrada antes dos medidores.</p>
+    <div className="chips"><button className="chip c-ruim" onClick={() => setFrustrar(true)}>Visita frustrada</button></div></div> : null;
   async function addAmbiente(tipo: string) {
     const nome = nomeNumerado(tipo, r!.ambientes.map((a) => a.nome));
     const am: Ambiente = { id: uuid(), vistoria_id: id, nome, ordem: r!.ambientes.length, observacao: '', complemento: '', faxina: null, faxina_texto: '' };
@@ -455,6 +462,8 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   return (
     <div className="pag com-baixo">
       <Barra r={r} voltar={() => ir({ t: 'inicio' })} />
+      {frustrar && v.agenda_id && <FolhaFrustrada agendaId={v.agenda_id} endereco={v.endereco} aoFechar={() => setFrustrar(false)}
+        aoRegistrar={async () => { setFrustrar(false); try { await banco.apagar(id); } catch { /* a vistoria vazia fica; a frustrada já foi registrada */ } ir({ t: 'inicio' }); }} />}
       <div className="acoes-vist">
         <button onClick={() => setBuscaItem('')}><Icone n="busca" t={18} />Buscar item</button>
         {pilha.length > 0 && aberta && <button onClick={async () => { const x = await desfazer(); if (x) setToast(`Desfeito: ${x}`); }}>↶ Desfazer ({pilha.length})</button>}
@@ -469,6 +478,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
       {aba === 'ambientes' && (<>
         {(() => { if (!r || v.tipo !== 'entrada' || !aberta) return null; const alvos = r.itens.filter((i) => !i.descricao.trim() && r.fotos.some((f) => f.item_id === i.id && !f.oculta && f.midia === 'foto') && (!eq || donoDe(eq, i.ambiente_id) === eq.eu)); if (!alvos.length) return null;
           return <button className="cartao lote" onClick={() => setLote({ fase: 'perguntar', total: alvos.length, feitos: 0, escritos: 0, falhas: [] })}><Icone n="brilho" cor="var(--laranja)" /><b>Descrever com a Nova · {alvos.length} {alvos.length === 1 ? 'item' : 'itens'}</b><span className="pq apagado">A Nova escreve pelas fotos os itens em branco.</span></button>; })()}
+        {cartaoFrustrada}
         {medPend.length > 0 && aberta && <div className="cartao etapa"><h3><Icone n="velocimetro" cor="var(--laranja)" />Primeira etapa: medidores</h3><p>Obrigatório em cada medidor: 2 fotos, o nº e a leitura (ou marque "Não possui"). Depois disso os ambientes abrem.</p><button className="lnk" onClick={() => setAba('geral')}>Ir aos medidores ›</button></div>}
         {!r.ambientes.length && v.tipo !== 'entrada' && v.entrada_id && aberta && <div className="cartao" style={{ background: 'var(--laranja-suave, #FFF4EC)' }}>
           <b>Indicada pelo painel</b><p className="pq">Esta vistoria tem uma {v.tipo === 'revistoria' ? 'saída' : 'entrada'} de origem que ainda não foi baixada. Com internet, toque para trazer os ambientes, os textos e as fotos.</p>
@@ -517,6 +527,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
           {v.codigo_rv && <div><Icone n="info" t={18} /><span>Código</span><b>{v.codigo_rv}</b></div>}
         </div>
         {eq && !lider && <div className="faixa aviso">Medidores, chaves e a conclusão da vistoria são do líder ({primeiroNome(eq.membros.find((m) => m.email === eq.lider) ?? { email: eq.lider, nome: eq.lider })}). Você conclui a sua parte.</div>}
+        {cartaoFrustrada}
         {medPend.length > 0 && aberta && <div className="cartao etapa"><h3><Icone n="velocimetro" cor="var(--laranja)" />Primeira etapa: medidores</h3>
           <p>Obrigatório em cada medidor: 2 fotos, o nº e a leitura (ou marque "Não possui"). Depois disso os ambientes abrem.</p>
           <div className="chips">{medPend.map((t) => <span key={t} className="chip-falta"><Icone n="camera" t={13} />{MED[t].nome} · {faltaMed(t)}</span>)}</div></div>}
