@@ -478,7 +478,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
             try { const c: Registro = { ...r, ambientes: [], itens: [] }; const n = await montarDaOrigem(c, v.entrada_id!);
               if (!n) setMsgOrigem('A origem veio sem ambientes. Monte os ambientes pelo botão lá embaixo.');
               else await salvar((x) => { if (!x.ambientes.length) { x.ambientes = c.ambientes; x.itens = [...x.itens, ...c.itens]; x.entrada_fotos = c.entrada_fotos; } });
-            } catch { setMsgOrigem('Não deu para baixar agora. Confira a internet e tente de novo.'); }
+            } catch (e) { setMsgOrigem(navigator.onLine ? `O servidor não liberou a vistoria de origem agora (${(e as { message?: string })?.message?.slice(0, 80) || 'sem detalhe'}). Avise o escritório.` : 'Sem internet agora. Conecte e tente de novo.'); }
             setPuxando(false);
           }}>{puxando ? 'Baixando…' : 'Usar esta'}</button></div>}
         {!r.ambientes.length && <div className="cartao vazio"><b>Nenhum ambiente ainda</b><p>Toque em <b>Ambiente</b> lá embaixo para começar pela Fachada.</p></div>}

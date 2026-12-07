@@ -47,7 +47,9 @@ p { margin: 0; } h1, h2, h3, h4 { margin: 0; }
 /* selos */
 .selo { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; letter-spacing: .03em; padding: 3px 9px; border-radius: 8px; white-space: nowrap; }
 .selos { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.t-entrada { background: var(--ok-suave); color: var(--ok); } .t-saida { background: var(--pendente-suave); color: var(--pendente); }
+/* Tipo da vistoria bem vivo, igual nos dois temas: verde na entrada, vermelho na saída. */
+.t-entrada { background: #12A150; color: #fff; } .t-saida { background: #E5322B; color: #fff; }
+.selo.t-entrada, .selo.t-saida { font-weight: 800; letter-spacing: .05em; color: #fff !important; }
 .t-revistoria { background: var(--laranja-suave); color: var(--laranja); } .t-constatacao { background: var(--azul-suave); color: var(--azul); }
 .selo.cinza { background: #ECEEF4; color: var(--apagado); } .selo.verde { background: var(--ok-suave); color: var(--ok); }
 .selo.vermelho-s { background: var(--pendente-suave); color: var(--pendente); }
