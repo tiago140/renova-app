@@ -95,19 +95,51 @@ export async function contarPendentes() {
   for (const r of l) { n += r.fotos.filter((f) => !f.enviada_em).length; if (await precisaDados(r)) n++; }
   return n;
 }
-async function precisaDados(r: Registro) { return r.enviado_hash !== (await hashTexto(JSON.stringify(snapshot(r)))); }
+// O resumo (hash) de cada vistoria só é refeito quando ela muda: refazer o de todas a cada foto deixava o aparelho lento.
+const hashes = new Map<string, { em: string; hash: string }>();
+async function hashDe(r: Registro): Promise<string> {
+  const id = r.vistoria.id; const g = hashes.get(id);
+  if (g && g.em === r.atualizado_em) return g.hash;
+  const hash = await hashTexto(JSON.stringify(snapshot(r)));
+  hashes.set(id, { em: r.atualizado_em, hash });
+  return hash;
+}
+async function precisaDados(r: Registro) { return r.enviado_hash !== (await hashDe(r)); }
+/** Câmera aberta: o envio fica com duas fotos por vez (em vez de cinco), para não disputar o aparelho com quem está fotografando. */
+let fotografando = false;
+export function avisarCamera(aberta: boolean) { fotografando = aberta; }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 /** Depois de cada mudança: atualiza o contador e envia em alguns segundos (junta várias fotos num envio). */
+let timerConta: ReturnType<typeof setTimeout> | undefined;
 export function agendarEnvio() {
-  contarPendentes().then((n) => avisar({ pendentes: n }));
+  clearTimeout(timerConta); timerConta = setTimeout(() => { contarPendentes().then((n) => avisar({ pendentes: n })).catch(() => {}); }, 800);
   clearTimeout(timer);
-  timer = setTimeout(() => { enviarTudo(); }, 4000);
+  timer = setTimeout(() => { enviarTudo(); }, fotografando ? 8000 : 4000);
 }
 /** O arquivo guardado, só se dá para ler (o iPhone às vezes devolve um arquivo vazio ou ilegível). */
 async function inteiro(b: Blob | undefined): Promise<Blob | null> {
   if (!b || !b.size) return null;
   try { return (await b.slice(0, 1).arrayBuffer()).byteLength === 1 ? b : null; } catch { return null; }
+}
+/** Envia os dados da vistoria (sem as fotos), se mudaram desde o último envio. */
+async function enviarDados(vid: string) {
+  const r = await banco.ler(vid); if (!r) return;
+  const hash = await hashDe(r);
+  if (r.enviado_hash === hash) return;
+  if (r.equipe) {
+    await sincronizarEquipe(vid);
+    const r2 = (await banco.ler(vid)) ?? r; const e = r2.equipe!;
+    const concluida = e.parte_concluida || (ehLider(e) && r2.vistoria.status !== 'emAndamento');
+    const g = await sb.rpc('rv_equipe_enviar_parte', { p_vistoria: vid, p_snapshot: prepararParte(snapshot(r2), e, concluida), p_hash: hash, p_concluida: concluida });
+    if (g.error) throw g.error;
+  } else {
+    const snap = snapshot(r);
+    const g = await sb.from('app_vistorias').upsert({ id: vid, tipo: r.vistoria.tipo, status: r.vistoria.status, endereco: r.vistoria.endereco, agenda_id: r.vistoria.agenda_id,
+      entrada_id: r.vistoria.entrada_id, snapshot: snap, snapshot_hash: hash, total_fotos: snap.fotos.length, atualizado_em: new Date().toISOString() });
+    if (g.error) throw g.error;
+  }
+  await banco.mudar(vid, (x) => { x.enviado_hash = hash; x.enviado_em = new Date().toISOString(); });
 }
 let rodando = false;
 let wake: { release: () => Promise<void> } | null = null;
@@ -123,11 +155,15 @@ export async function enviarTudo() {
     // a vistoria mexida por último sobe primeiro
     for (const r0 of (await banco.listar()).sort((a, b) => (b.atualizado_em ?? '').localeCompare(a.atualizado_em ?? ''))) {
       const vid = r0.vistoria.id;
+      // Os dados (textos, itens, lista de fotos) sobem antes das fotos quando faz mais de 1 min que não sobem:
+      // com muita foto na fila, o escritório não fica uma hora sem ver a vistoria andar, e nada escrito depende das fotos para chegar.
+      if (r0.vistoria.status === 'emAndamento' && (!r0.enviado_em || Date.now() - Date.parse(r0.enviado_em) > 60000)) { try { await enviarDados(vid); } catch { /* tenta de novo depois das fotos */ } }
       // fotos, 3 por vez
       const faltam = r0.fotos.filter((f) => !f.enviada_em).sort((a, b) => (a.oculta ?? 0) - (b.oculta ?? 0)); let falhas = 0; let ultimoErro = ''; const perdidas: string[] = []; const reduzidas: string[] = [];
       let i = 0;
-      const trabalhador = async () => {
+      const trabalhador = async (n: number) => {
         while (i < faltam.length) {
+          if (n > 1 && fotografando) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
           const f = faltam[i++];
           try {
           let blob = await inteiro(await banco.arquivo(f.id));
@@ -154,26 +190,11 @@ export async function enviarTudo() {
         }
       };
       // 5 envios ao mesmo tempo (vídeo pesa: com vídeo na fila, 3)
-      await Promise.all(Array.from({ length: faltam.some((f) => f.midia === 'video') ? 3 : 5 }, trabalhador));
+      await Promise.all(Array.from({ length: faltam.some((f) => f.midia === 'video') ? 3 : 5 }, (_, n) => trabalhador(n)));
       if (falhas) { avisar({ erro: `${falhas} foto(s) não subiram agora (${ultimoErro}). Tento de novo sozinho.` }); clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 30000); }
       if (perdidas.length) avisos.push(`${perdidas.length} foto(s) ficaram vazias no aparelho e saíram da vistoria: ${[...new Set(perdidas)].join('; ')}. Tire de novo se precisar.`);
       if (reduzidas.length) avisos.push(`${reduzidas.length} foto(s) subiram em tamanho menor (o original se perdeu no aparelho): ${[...new Set(reduzidas)].join('; ')}.`);
-      const r = await banco.ler(vid); if (!r) continue;
-      const snap = snapshot(r);
-      const hash = await hashTexto(JSON.stringify(snap));
-      if (r.enviado_hash !== hash && r.equipe) {
-        await sincronizarEquipe(vid);
-        const r2 = (await banco.ler(vid)) ?? r; const e = r2.equipe!;
-        const concluida = e.parte_concluida || (ehLider(e) && r2.vistoria.status !== 'emAndamento');
-        const g = await sb.rpc('rv_equipe_enviar_parte', { p_vistoria: vid, p_snapshot: prepararParte(snapshot(r2), e, concluida), p_hash: hash, p_concluida: concluida });
-        if (g.error) throw g.error;
-        await banco.mudar(vid, (x) => { x.enviado_hash = hash; x.enviado_em = new Date().toISOString(); });
-      } else if (r.enviado_hash !== hash) {
-        const g = await sb.from('app_vistorias').upsert({ id: vid, tipo: r.vistoria.tipo, status: r.vistoria.status, endereco: r.vistoria.endereco, agenda_id: r.vistoria.agenda_id,
-          entrada_id: r.vistoria.entrada_id, snapshot: snap, snapshot_hash: hash, total_fotos: snap.fotos.length, atualizado_em: new Date().toISOString() });
-        if (g.error) throw g.error;
-        await banco.mudar(vid, (x) => { x.enviado_hash = hash; x.enviado_em = new Date().toISOString(); });
-      }
+      await enviarDados(vid);
     }
     await conferirPedidosDoPainel();
     avisar({ ultima: new Date().toISOString() });

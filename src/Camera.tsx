@@ -4,6 +4,7 @@
 // "Câmera do iPhone" abre a câmera nativa (12 MP cheios, com a 0,5), um clique a mais por foto.
 import { useEffect, useRef, useState } from 'react';
 import { ditar, juntarDitado, temDitado } from './nova';
+import { avisarCamera } from './servidor';
 import { giroDaFoto } from './qualidade';
 import { decidirTremida, ligarSensores, medir, mensagemFotoPreta, mensagemFotoTremida } from './qualidade';
 
@@ -141,6 +142,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       setErro(`Não consegui abrir a câmera (${(e as Error).name}). Libere a câmera em Ajustes › Safari › Câmera, ou use a "Câmera do iPhone".`);
     }
   }
+  useEffect(() => { avisarCamera(true); return () => avisarCamera(false); }, []);
   useEffect(() => { abrir(lente); return () => { gravador.current?.stop(); clearTimeout(soltar); soltar = setTimeout(soltarCamera, 5 * 60000); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function trocar(l: Lente) { setLente(l.id); localStorage.setItem('campo-lente', l.id); localStorage.setItem('campo-lente-rotulo', l.rotulo); await abrir(l.id); }
@@ -213,7 +215,8 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   const paraBlob = (c: HTMLCanvasElement, q: number) => new Promise<Blob | null>((ok) => c.toBlob((b) => ok(b), 'image/jpeg', q));
   async function tirar() {
     const v = video.current; const t = stream.current?.getVideoTracks()[0];
-    if (!v || !t || ocupado || fila.current >= 2) return;
+    if (!v || !t || ocupado) return;
+    if (fila.current >= 2) { avisar('Gravando as fotos anteriores… Um instante.'); return; }
     setOcupado(true); setFlash(true); setTimeout(() => setFlash(false), 120);
     const disparo = Date.now();
     try {
@@ -244,7 +247,9 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
           if (dec === 'perguntar') { setDuvida(cap); return; }
           if (dec === 'avisar') avisar('A foto pode ter saído tremida. Confira e, se precisar, tire de novo.');
           recusas.current = 0;
-          await aoTirar(cap);
+          // gravar não pode segurar a câmera para sempre: passou de 25 s, libera a câmera e avisa
+          const fim = await Promise.race([aoTirar(cap).then(() => 'ok' as const), new Promise<'prazo'>((ok) => setTimeout(() => ok('prazo'), 25000))]);
+          if (fim === 'prazo') { setErro('O aparelho demorou para gravar a última foto. Confira se ela entrou; se não, tire de novo.'); return; }
           setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mn); });
         } catch (e) { setErro(`Não gravei a foto: ${(e as Error).message}`); } finally { fila.current--; setNaFila(fila.current); }
       })();

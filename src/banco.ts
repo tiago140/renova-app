@@ -35,7 +35,7 @@ const NOME = 'renova-campo';
 let _db: Promise<IDBDatabase> | null = null;
 function abrir(): Promise<IDBDatabase> {
   if (_db) return _db;
-  _db = new Promise((ok, erro) => {
+  const p = new Promise<IDBDatabase>((ok, erro) => {
     const r = indexedDB.open(NOME, 1);
     r.onupgradeneeded = () => {
       const db = r.result;
@@ -43,20 +43,52 @@ function abrir(): Promise<IDBDatabase> {
       db.createObjectStore('arquivos');   // fotoId → Blob (e fotoId.mini → Blob)
       db.createObjectStore('chaves');     // config: agenda em cache, sessão etc.
     };
-    r.onsuccess = () => ok(r.result);
-    r.onerror = () => erro(r.error);
+    r.onsuccess = () => {
+      const db = r.result;
+      db.onclose = () => { if (_db === p) _db = null; };
+      db.onversionchange = () => { try { db.close(); } catch { /* */ } if (_db === p) _db = null; };
+      ok(db);
+    };
+    r.onerror = () => { if (_db === p) _db = null; erro(r.error); };
   });
-  return _db;
+  _db = p;
+  return p;
 }
-function tx<T>(loja: string, modo: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T> {
-  return abrir().then((db) => new Promise<T>((ok, erro) => {
-    const t = db.transaction(loja, modo);
+/** Larga a ligação com o banco; a próxima gravação abre outra. */
+function religar() { const p = _db; _db = null; p?.then((db) => { try { db.close(); } catch { /* */ } }).catch(() => {}); }
+// O iPhone às vezes perde a ligação com o banco quando o app volta do segundo plano, e aí o pedido nunca responde
+// (a foto não grava e tudo o que vem depois fica esperando). Ao voltar para a tela, abre uma ligação nova.
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') religar(); });
+
+const PRAZO = 12000;
+class SemResposta extends Error {}
+/** Uma operação no banco com prazo: sem resposta (ou ligação perdida), cancela, abre outra ligação e tenta de novo uma vez. */
+async function operar<T>(fazer: (db: IDBDatabase, guardar: (t: IDBTransaction) => void) => Promise<T>, prazo = PRAZO): Promise<T> {
+  for (let vez = 0; ; vez++) {
+    let t: IDBTransaction | null = null; let timer: ReturnType<typeof setTimeout> | undefined;
+    const limite = new Promise<never>((_, e) => { timer = setTimeout(() => e(new SemResposta()), prazo); });
+    try {
+      const db = await Promise.race([abrir(), limite]);
+      return await Promise.race([fazer(db, (x) => { t = x; }), limite]);
+    } catch (e) {
+      const er = e as Error;
+      const perdeu = er instanceof SemResposta || /InvalidStateError|UnknownError|TransactionInactiveError/.test(er?.name ?? '') || /connection|database server/i.test(er?.message ?? '');
+      if (!perdeu) throw e;
+      try { (t as IDBTransaction | null)?.abort(); } catch { /* já acabou */ }
+      religar();
+      if (vez >= 1) throw new Error('o aparelho não respondeu ao gravar. Feche o app e abra de novo.');
+    } finally { clearTimeout(timer); }
+  }
+}
+function tx<T>(loja: string, modo: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void, prazo = PRAZO): Promise<T> {
+  return operar<T>((db, guardar) => new Promise<T>((ok, erro) => {
+    const t = db.transaction(loja, modo); guardar(t);
     const s = t.objectStore(loja);
     const req = fn(s);
     t.oncomplete = () => ok(req ? (req as IDBRequest<T>).result : (undefined as T));
     t.onerror = () => erro(t.error);
     t.onabort = () => erro(t.error ?? new Error('Gravação cancelada (memória do aparelho cheia?)'));
-  }));
+  }), prazo);
 }
 
 export const banco = {
@@ -64,15 +96,15 @@ export const banco = {
   ler: (id: string) => tx<Registro | undefined>('vistorias', 'readonly', (s) => s.get(id)),
   gravar: (r: Registro) => { r.atualizado_em = new Date().toISOString(); return tx('vistorias', 'readwrite', (s) => s.put(r)); },
   /** Lê, muda e grava na MESMA transação: nada que aconteça ao mesmo tempo (foto, ditado, envio) se perde. */
-  mudar: (id: string, f: (r: Registro) => void | false) => abrir().then((db) => new Promise<Registro | undefined>((ok, erro) => {
-    const t = db.transaction('vistorias', 'readwrite'); const st = t.objectStore('vistorias'); let fim: Registro | undefined;
+  mudar: (id: string, f: (r: Registro) => void | false) => operar((db, guardar) => new Promise<Registro | undefined>((ok, erro) => {
+    const t = db.transaction('vistorias', 'readwrite'); guardar(t); const st = t.objectStore('vistorias'); let fim: Registro | undefined;
     const g = st.get(id);
     g.onsuccess = () => { const r = g.result as Registro | undefined; if (!r) return; try { if (f(r) === false) { fim = r; return; } } catch (e) { t.abort(); erro(e); return; } r.atualizado_em = new Date().toISOString(); st.put(r); fim = r; };
     t.oncomplete = () => ok(fim); t.onerror = () => erro(t.error); t.onabort = () => erro(t.error ?? new Error('Gravação cancelada (memória do aparelho cheia?)'));
   })),
   apagar: (id: string) => tx('vistorias', 'readwrite', (s) => s.delete(id)),
   arquivo: (k: string) => tx<Blob | undefined>('arquivos', 'readonly', (s) => s.get(k)),
-  guardarArquivo: (k: string, b: Blob) => tx('arquivos', 'readwrite', (s) => s.put(b, k)),
+  guardarArquivo: (k: string, b: Blob) => tx('arquivos', 'readwrite', (s) => s.put(b, k), 45000),
   apagarArquivo: (k: string) => tx('arquivos', 'readwrite', (s) => s.delete(k)),
   chave: <T,>(k: string) => tx<T | undefined>('chaves', 'readonly', (s) => s.get(k)),
   guardarChave: (k: string, v: unknown) => tx('chaves', 'readwrite', (s) => s.put(v, k)),
