@@ -81,15 +81,36 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   const [duvida, setDuvida] = useState<Capturada | null>(null);
   const avisar = (t: string) => { setAviso(t); setTimeout(() => setAviso((a) => (a === t ? '' : a)), 3500); };
 
-  async function abrir(id: string, comAudio = modo === 'video') {
+  /** A câmera está mesmo mostrando imagem? (quadro chegando, câmera não muda e não todo preto) */
+  async function temImagem(): Promise<boolean> {
+    const fim = Date.now() + 1500;
+    while (Date.now() < fim) {
+      const v = video.current; const tr = stream.current?.getVideoTracks()[0];
+      if (!v) return true;
+      if (v.videoWidth && v.readyState >= 2 && tr && !tr.muted && tr.readyState === 'live') {
+        try {
+          const c = document.createElement('canvas'); c.width = 16; c.height = 12; const x = c.getContext('2d')!; x.drawImage(v, 0, 0, 16, 12);
+          const d = x.getImageData(0, 0, 16, 12).data; let soma = 0; for (let k = 0; k < d.length; k += 4) soma += d[k] + d[k + 1] + d[k + 2];
+          if (soma / (16 * 12 * 3) > 3) return true;
+        } catch { return true; }
+      }
+      await new Promise((ok) => setTimeout(ok, 150));
+    }
+    return false;
+  }
+  const trocas = useRef(0); const quedas = useRef(0);
+  /** `nova`: não reaproveita a câmera que ficou aberta do item anterior. */
+  async function abrir(id: string, comAudio = modo === 'video', nova = false): Promise<void> {
     clearTimeout(soltar);
     setErro('');
     try {
-      let s: MediaStream;
-      const viva = guardada && guardada.s.getVideoTracks()[0]?.readyState === 'live';
-      if (viva && (guardada!.id === id || !id) && (guardada!.audio || !comAudio)) s = guardada!.s;
+      let s: MediaStream; let reusada = false;
+      const tr0 = guardada?.s.getVideoTracks()[0];
+      const viva = !nova && !!tr0 && tr0.readyState === 'live' && !tr0.muted;
+      if (viva && (guardada!.id === id || !id) && (guardada!.audio || !comAudio)) { s = guardada!.s; reusada = true; }
       else {
-        soltarCamera();
+        const tinha = !!guardada; soltarCamera();
+        if (tinha) await new Promise((ok) => setTimeout(ok, 200)); // o iPhone precisa de um instante para liberar a câmera
         s = await navigator.mediaDevices.getUserMedia({
           audio: comAudio,
           video: { ...(id ? { deviceId: { exact: id } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 4032 }, height: { ideal: 3024 } },
@@ -98,18 +119,25 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       }
       stream.current = s;
       if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => {}); }
+      // troca de item: a câmera reaproveitada às vezes volta preta no iPhone. Sem imagem, abre de novo na hora.
+      if (reusada && !(await temImagem())) return abrir(id, comAudio, true);
       const st = s.getVideoTracks()[0]?.getSettings();
       setRes(st?.width ? `${st.width}×${st.height}` : '');
       const ls = await lentesTraseiras();
       setLentes(ls);
-      if (!id) {
-        const pref = ls.find((l) => l.rotulo === (localStorage.getItem('campo-lente-rotulo') ?? '0,5')) ?? ls.find((l) => l.rotulo === '1x');
-        if (pref && pref.id !== st?.deviceId) { setLente(pref.id); localStorage.setItem('campo-lente', pref.id); return abrir(pref.id); }
-        if (st?.deviceId) localStorage.setItem('campo-lente', st.deviceId);
-      }
+      // A lente é a que o vistoriador escolheu (0,5 enquanto ele não escolher outra). O app nunca fica em outra por conta própria,
+      // nem na câmera "automática" do iPhone, que troca de lente sozinha.
+      const quer = localStorage.getItem('campo-lente-rotulo') ?? '0,5';
+      const pref = ls.find((l) => l.rotulo === quer) ?? (ls.some((l) => l.id === st?.deviceId) ? undefined : ls.find((l) => l.rotulo === '1x'));
+      if (pref && pref.id !== st?.deviceId && trocas.current < 2) { trocas.current++; setLente(pref.id); localStorage.setItem('campo-lente', pref.id); return abrir(pref.id, comAudio); }
+      trocas.current = 0; quedas.current = 0;
+      if (st?.deviceId) { setLente(st.deviceId); localStorage.setItem('campo-lente', st.deviceId); }
     } catch (e) {
-      if (comAudio) return abrir(id, false);
-      if (id) { localStorage.removeItem('campo-lente'); return abrir(''); }
+      if (++quedas.current <= 4) {
+        if (comAudio) return abrir(id, false, true);
+        if (id) { localStorage.removeItem('campo-lente'); return abrir('', false, true); }
+      }
+      quedas.current = 0;
       setErro(`Não consegui abrir a câmera (${(e as Error).name}). Libere a câmera em Ajustes › Safari › Câmera, ou use a "Câmera do iPhone".`);
     }
   }
@@ -161,8 +189,8 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   }
 
   // Câmera travada (acontece no iPhone quando o microfone do ditado entra ou sai): retoma a imagem sozinha; se não voltar, reabre.
-  const reabrir = () => { soltarCamera(); abrir(lente); };
-  const parado = useRef({ t: -1, desde: 0 });
+  const reabrir = () => { abrir(localStorage.getItem('campo-lente') ?? '', modo === 'video', true); };
+  const parado = useRef({ t: -1, desde: 0 }); const mudo = useRef(0);
   useEffect(() => {
     const v = video.current; if (!v) return;
     const tocar = () => { v.play().catch(() => {}); };
@@ -171,6 +199,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       if (document.visibilityState !== 'visible' || !stream.current) return;
       const tr = stream.current.getVideoTracks()[0];
       if (!tr || tr.readyState === 'ended') { reabrir(); return; }
+      if (tr.muted) { if (++mudo.current >= 3) { mudo.current = 0; reabrir(); } return; } mudo.current = 0; // câmera muda = tela preta
       if (v.currentTime !== parado.current.t) { parado.current = { t: v.currentTime, desde: Date.now() }; return; }
       const seg = Date.now() - parado.current.desde;
       if (seg > 6000) { parado.current.desde = Date.now(); reabrir(); } else if (seg > 2000) tocar();
