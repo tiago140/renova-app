@@ -9,6 +9,35 @@ import { nomeCitado } from './dominio/conferencia';
 export type Tela = { t: 'inicio' } | { t: 'vistoria'; id: string; aba?: 'ambientes' | 'geral' } | { t: 'item'; id: string; item: string } | { t: 'reparos'; id: string };
 export const TIPO_ROT: Record<string, string> = { entrada: 'Entrada', saida: 'Saída', revistoria: 'Revistoria', constatacao: 'Constatação' };
 export const Tipo = ({ t }: { t: string }) => <span className={`selo t-${t}`}>{(TIPO_ROT[t] ?? t).toUpperCase()}</span>;
+// ===== Mapa: escolhe entre Waze, Google Maps e Mapas da Apple (e lembra, se o vistoriador quiser) =====
+type AppMapa = 'waze' | 'google' | 'apple';
+const APPS_MAPA: [AppMapa, string][] = [['waze', 'Waze'], ['google', 'Google Maps'], ['apple', 'Mapas (Apple)']];
+export const mapaPreferido = (): AppMapa | null => { try { const x = localStorage.getItem('rv-mapa'); return x === 'waze' || x === 'google' || x === 'apple' ? x : null; } catch { return null; } };
+export const nomeMapa = (a: AppMapa | null) => APPS_MAPA.find(([k]) => k === a)?.[1] ?? '';
+export const esquecerMapa = () => { try { localStorage.removeItem('rv-mapa'); } catch { /* sem armazenamento */ } };
+function linkMapa(app: AppMapa, lat?: number | null, lng?: number | null, endereco?: string) {
+  const ll = lat && lng ? `${lat},${lng}` : ''; const q = encodeURIComponent(endereco ?? '');
+  if (app === 'waze') return ll ? `https://waze.com/ul?ll=${ll}&navigate=yes` : `https://waze.com/ul?q=${q}&navigate=yes`;
+  if (app === 'google') return `https://www.google.com/maps/dir/?api=1&destination=${ll || q}`;
+  return `https://maps.apple.com/?daddr=${ll || q}`;
+}
+export function BotaoMapa({ className, lat, lng, endereco, rotulo = true }: { className: string; lat?: number | null; lng?: number | null; endereco: string; rotulo?: boolean }) {
+  const [aberto, setAberto] = useState(false); const [sempre, setSempre] = useState(false);
+  const pref = mapaPreferido();
+  const escolher = (app: AppMapa) => { if (sempre) { try { localStorage.setItem('rv-mapa', app); } catch { /* sem armazenamento */ } } setAberto(false); };
+  // Links de verdade (e não location.href): é o toque num link que faz o iPhone abrir o aplicativo instalado.
+  if (pref) return <a className={className} href={linkMapa(pref, lat, lng, endereco)} target="_blank" rel="noopener" aria-label="Mapa"><Icone n="mapa" />{rotulo && 'Mapa'}</a>;
+  return (<>
+    <button className={className} onClick={() => setAberto(true)} aria-label="Mapa"><Icone n="mapa" />{rotulo && 'Mapa'}</button>
+    {aberto && <div className="folha-fundo" onClick={() => setAberto(false)}><div className="folha" onClick={(e) => e.stopPropagation()} data-sem-arrasto>
+      <span className="puxador" /><h3>Abrir o endereço em</h3>
+      {APPS_MAPA.map(([k, n]) => <a key={k} className="bt-lar" style={{ justifyContent: 'center', textDecoration: 'none' }} href={linkMapa(k, lat, lng, endereco)} target="_blank" rel="noopener" onClick={() => escolher(k)}>{n}</a>)}
+      <label className="pq" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={sempre} onChange={(e) => setSempre(e.target.checked)} />Usar sempre o que eu escolher agora</label>
+      <p className="pq">Para trocar depois: Perfil › Aplicativo de mapa.</p>
+    </div></div>}
+  </>);
+}
+
 export function useTempo(inicio: string | null, fim: string | null) {
   const [, set] = useState(0);
   useEffect(() => { if (fim) return; const t = setInterval(() => set((x) => x + 1), 30000); return () => clearInterval(t); }, [fim]);
@@ -81,7 +110,7 @@ export function Barra({ r, voltar }: { r: Registro; voltar: () => void }) {
     <header className="barra">
       <button className="redondo" onClick={voltar} aria-label="Voltar"><Icone n="voltar" /></button>
       <div className="barra-t"><b>{v.endereco}</b><span><Tipo t={v.tipo} /> Tempo {tempo}</span></div>
-      <a className="redondo" href={v.latitude ? `https://maps.apple.com/?daddr=${v.latitude},${v.longitude}` : `https://maps.apple.com/?daddr=${encodeURIComponent(v.endereco)}`} aria-label="Mapa"><Icone n="mapa" /></a>
+      <BotaoMapa className="redondo" lat={v.latitude} lng={v.longitude} endereco={v.endereco} rotulo={false} />
     </header>
   );
 }

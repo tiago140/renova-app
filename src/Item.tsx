@@ -55,6 +55,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   const [pecas, setPecas] = useState<{ entrada: Componente[]; apontamentos: string[]; atuais: { presentes: number; queimadas: number; estado: string; marca: string }[] } | null>(null);
   const [nomeNovo, setNomeNovo] = useState(''); const [subNovo, setSubNovo] = useState(false);
   const [grande, setGrande] = useState(false);
+  const toque = useRef<{ x: number; y: number; h: number } | null>(null);
   useEffect(() => () => parar.current(), [itemId]);
   useEffect(() => { setTxt(null); setVm(null); setSugCl(null); }, [itemId]);
   const it = r?.itens.find((i) => i.id === itemId);
@@ -169,8 +170,21 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   }
   const principais = doAmb.filter((i) => !i.pai_id); const meusSubs = doAmb.filter((i) => i.pai_id === (it.pai_id ?? it.id));
   const outrosIguais = r.itens.filter((i) => i.id !== it.id && i.nome.replace(/\s+\d+$/, '') === it.nome.replace(/\s+\d+$/, '') && i.ficha && i.ficha !== '{}');
+  // Arrastar para o lado troca de item (e de ambiente, no fim da lista), como no Android.
+  const aoTocar = (e: React.TouchEvent) => {
+    const t = e.touches[0]; const el = e.target as HTMLElement;
+    const preso = e.touches.length > 1 || !!el.closest('textarea, input, select, canvas, video, .folha, .folha-fundo, .dialogo, .cam, .tira, .chips, .rolar-x, [data-sem-arrasto]');
+    let rola = false; for (let n: HTMLElement | null = el; n && n !== e.currentTarget; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) { rola = true; break; }
+    toque.current = preso || rola ? null : { x: t.clientX, y: t.clientY, h: Date.now() };
+  };
+  const aoSoltar = (e: React.TouchEvent) => {
+    const i = toque.current; toque.current = null; if (!i) return;
+    const t = e.changedTouches[0]; const dx = t.clientX - i.x; const dy = t.clientY - i.y;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - i.h > 700) return;
+    const alvo = dx < 0 ? todos[ti + 1] : todos[ti - 1]; if (alvo) irPara(alvo);
+  };
   return (
-    <div className="pag com-baixo">
+    <div className="pag com-baixo" onTouchStart={aoTocar} onTouchEnd={aoSoltar}>
       <header className="barra">
         <button className="redondo" onClick={async () => { await salvarTexto(); ir({ t: 'vistoria', id, aba: 'ambientes' }); }} aria-label="Voltar"><Icone n="voltar" /></button>
         <div className="barra-t"><b>{it.nome}</b><span className="c-azul">{num(it, ii)} · {am.nome} · {ii + 1} de {doAmb.length}</span></div>

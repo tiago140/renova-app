@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { banco, pedirArmazenamentoPersistente, sha256, uuid, type Ambiente, type Foto, type Item, type Registro, type Vistoria } from './banco';
 import { aceitar, agendarEnvio, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, enviarTudo, ouvirEnvio, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
 import { Camera } from './Camera';
-import { Entrada, Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
+import { BotaoMapa, esquecerMapa, mapaPreferido, nomeMapa, Entrada, Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
 import { TelaItem } from './Item';
 import { Icone } from './Icone';
 import { donoDe, ehLider, iniciaisDe, lerEstado, pedir, podeEditar, podePegar, primeiroNome, progressoDosMembros, sincronizarEquipe, juntarAgora } from './equipe';
@@ -187,6 +187,9 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
             {espaco && <p className="pq">Usando {(espaco.usado / 1048576).toFixed(0)} MB de {(espaco.total / 1073741824).toFixed(1)} GB liberados pelo iPhone para o app.</p>}
             <button className="linha-menu" onClick={async () => { setMsgLimpeza('Conferindo com o escritório…'); const x = await limparAparelho(true).catch(() => null); setMsgLimpeza(x ? (x.vistorias ? `Liberado: ${x.vistorias} vistoria(s) e ${x.fotos} foto(s) já liberadas no painel.` : 'Nada para limpar: só sai do aparelho o que o painel já liberou e confirmou.') : 'Sem internet agora.'); carregar(); }}><Icone n="celular" />Liberar espaço</button>
             {msgLimpeza && <p className="pq">{msgLimpeza}</p>}
+            <h4 className="rot">APLICATIVO DE MAPA</h4>
+            <p className="pq">{mapaPreferido() ? `Abrindo sempre no ${nomeMapa(mapaPreferido())}.` : 'O app pergunta a cada vez: Waze, Google Maps ou Mapas.'}</p>
+            {mapaPreferido() && <button className="linha-menu" onClick={() => { esquecerMapa(); setMsgLimpeza((x) => x + ''); setPerfil(false); }}><Icone n="mapa" />Voltar a perguntar</button>}
             <h4 className="rot">NOTIFICAÇÕES</h4>
             {notificacoes() === 'granted' ? <p className="pq">{localStorage.getItem('campo-push') ? 'Ativas neste iPhone: nova vistoria, recado do escritório, pedido de ajuste e pedido de envio chegam mesmo com o app fechado.' : `Permitidas, mas este aparelho ainda não foi inscrito${msgPush ? ` (${msgPush})` : ''}.`}{!localStorage.getItem('campo-push') && <button className="lnk" onClick={async () => { setMsgPush(await inscreverPush()); forcar((x) => x + 1); }}> Tentar de novo</button>}</p>
               : notificacoes() === 'sem' ? <p className="pq">Este iPhone só libera notificações com o app instalado pela Tela de Início (iOS 16.4 ou mais novo).</p>
@@ -236,7 +239,6 @@ function LinhaLocal({ r, abrir, sit }: { r: Registro; abrir: () => void; sit?: S
 function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, novo }: { a: AgendaItem; local?: Registro; iniciar: () => Promise<void>; aceitou: () => void; frustrada?: boolean; outras?: AgendaItem[]; novo?: boolean }) {
   const t = tipoDe(a.tipo);
   const [ocupado, setOcupado] = useState(false);
-  const mapa = a.lat && a.lng ? `https://maps.apple.com/?daddr=${a.lat},${a.lng}` : `https://maps.apple.com/?daddr=${encodeURIComponent([a.endereco, a.bairro, a.cidade].join(', '))}`;
   const grande = (a.m2 ?? 0) >= 200;
   const [folha, setFolha] = useState<null | 'frustrada' | 'recusar' | 'historico'>(null);
   const [motivo, setMotivo] = useState(''); const [hist, setHist] = useState<Record<string, unknown>[] | null>(null); const [erro, setErro] = useState('');
@@ -273,7 +275,7 @@ function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, novo }: {
         <button className="grande marinho" onClick={() => setFolha(null)}>Fechar</button>
       </div></div>}
       <div className="dois-bt">
-        <a className="bt-cl" href={mapa}><Icone n="mapa" />Mapa</a>
+        <BotaoMapa className="bt-cl" lat={a.lat} lng={a.lng} endereco={[a.endereco, a.bairro, a.cidade].filter(Boolean).join(', ')} />
         {a.aceite === 'pendente'
           ? <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); try { await aceitar(a.id); aceitou(); } finally { setOcupado(false); } }}><Icone n="ok" />Aceitar</button>
           : <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); try { await iniciar(); } finally { setOcupado(false); } }}><Icone n="play" />{local ? 'Continuar' : ocupado ? 'Preparando…' : 'Iniciar vistoria'}</button>}
