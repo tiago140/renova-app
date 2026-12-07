@@ -26,6 +26,20 @@ function comPrazo<T>(p: Promise<T>, ms: number): Promise<T | null> { return Prom
 function soltarCamera() { clearTimeout(soltar); guardada?.s.getTracks().forEach((t) => t.stop()); guardada = null; }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') soltarCamera(); });
 
+/** Foto gravada: lado menor (px) e qualidade JPEG — os mesmos do app Android (perfilFoto). */
+const LADO_MENOR = 1600; const QUALIDADE = 0.8;
+/** Foto da galeria no mesmo padrão das tiradas no app (as do iPhone vêm com 3 a 6 MB). */
+async function noPadrao(f: Blob): Promise<Blob> {
+  try {
+    const img = await createImageBitmap(f); const esc = Math.min(1, LADO_MENOR / Math.min(img.width, img.height));
+    if (esc === 1 && f.size < 900_000 && /jpe?g/i.test(f.type)) return f;
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
+    const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height); img.close?.();
+    const b = await new Promise<Blob | null>((ok) => c.toBlob((r) => ok(r), 'image/jpeg', QUALIDADE)); c.width = c.height = 0;
+    return b && b.size ? b : f;
+  } catch { return f; }
+}
+
 interface Lente { id: string; nome: string; rotulo: string }
 
 function rotular(label: string): string {
@@ -229,8 +243,11 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       if (!vw || !vh || t.readyState !== 'live') { avisar('A câmera não respondeu. Tente de novo.'); reabrir(); return; }
       // celular deitado com a tela travada em pé: gira pelo sensor para a foto ficar como foi tirada
       const pose = giroDaFoto(); const giro = pose && window.innerHeight >= window.innerWidth ? pose : 0; const lado = giro % 180 !== 0;
-      const c = document.createElement('canvas'); c.width = lado ? vh : vw; c.height = lado ? vw : vh;
-      const x = c.getContext('2d')!; x.translate(c.width / 2, c.height / 2); x.rotate((giro * Math.PI) / 180); x.drawImage(v, -vw / 2, -vh / 2);
+      // Mesmo padrão do app Android: lado menor de 1600 px, JPEG 80. Sobra para o PDF e para ampliar no link,
+      // e a foto fica ~10 vezes mais leve que os 12 MP crus (grava e sobe muito mais rápido).
+      const esc = Math.min(1, LADO_MENOR / Math.min(vw, vh)); const sw = Math.round(vw * esc), sh = Math.round(vh * esc);
+      const c = document.createElement('canvas'); c.width = lado ? sh : sw; c.height = lado ? sw : sh;
+      const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.translate(c.width / 2, c.height / 2); x.rotate((giro * Math.PI) / 180); x.drawImage(v, -sw / 2, -sh / 2, sw, sh);
       const k = Math.min(1, 360 / Math.max(c.width, c.height)); const m = document.createElement('canvas'); m.width = Math.round(c.width * k); m.height = Math.round(c.height * k);
       m.getContext('2d')!.drawImage(c, 0, 0, m.width, m.height);
       const rot = lentes.find((l) => l.id === t.getSettings().deviceId)?.rotulo ?? '1x';
@@ -239,7 +256,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       fila.current++; setNaFila(fila.current);
       (async () => {
         try {
-          const [blob, mini] = await Promise.all([comPrazo(paraBlob(c, 0.9), 10000), comPrazo(paraBlob(m, 0.7), 5000)]);
+          const [blob, mini] = await Promise.all([comPrazo(paraBlob(c, QUALIDADE), 10000), comPrazo(paraBlob(m, 0.7), 5000)]);
           const tJpeg = Date.now() - disparo;
           c.width = c.height = 0; m.width = m.height = 0; // devolve a memória já
           if (!blob || !blob.size) { anotar('foto_vazia', Date.now() - disparo); avisar('Não consegui gravar esta foto. Tire de novo.'); return; }
@@ -262,11 +279,12 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
     } catch (e) { setErro(`Não gravei a foto: ${(e as Error).message}`); } finally { setOcupado(false); }
   }
 
-  async function daNativa(fs: FileList | null) {
+  async function daNativa(fs: FileList | null, reduzir = false) {
     if (!fs?.length) return;
     setOcupado(true);
     try {
-      for (const f of Array.from(fs)) {
+      for (const f0 of Array.from(fs)) {
+        const f = reduzir ? await noPadrao(f0) : f0;
         const img = await createImageBitmap(f); const mini = await miniatura(f); const q = await medir(mini).catch(() => null);
         if (q?.preta) { avisar(mensagemFotoPreta); continue; }
         if (q && q.nitidez > 0 && q.nitidez < 25) avisar('A foto pode ter saído tremida. Confira e, se precisar, tire de novo.');
@@ -302,7 +320,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
         <div className="cam-modos">
           {(['foto', '12mp', 'video'] as Modo[]).map((m) => <button key={m} className={modo === m ? 'sel' : ''} disabled={!!gravando} onClick={() => mudarModo(m)}>{m === 'foto' ? 'FOTO' : m === '12mp' ? '12 MP' : 'VÍDEO'}</button>)}
           <input ref={nativa} type="file" accept="image/*" capture="environment" hidden onChange={(e) => daNativa(e.target.files)} />
-          <label className="cam-gal">GALERIA<input type="file" accept="image/*" multiple hidden onChange={(e) => { daNativa(e.target.files); e.target.value = ''; }} /></label>
+          <label className="cam-gal">GALERIA<input type="file" accept="image/*" multiple hidden onChange={(e) => { daNativa(e.target.files, true); e.target.value = ''; }} /></label>
           {proximo && !gravando && <button onClick={proximo}>Próximo item ›</button>}
         </div>
         {modo === '12mp' && <p className="cam-dica">Abre a câmera do iPhone: 12 MP e 0,5 de verdade. Um toque a mais por foto.</p>}
