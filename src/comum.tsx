@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { banco, sha256, uuid, type Foto, type Item, type Registro } from './banco';
 import { agendarEnvio } from './servidor';
+import { vistoriaEmUso } from './medidor';
 import { type Capturada } from './Camera';
 import { Icone } from './Icone';
 import { nomeCitado } from './dominio/conferencia';
@@ -65,6 +66,7 @@ export interface Desfazer { rotulo: string; registro: Registro }
 export function useRegistro(id: string) {
   const [r, setR] = useState<Registro | null>(null);
   const [pilha, setPilha] = useState<Desfazer[]>([]);
+  useEffect(() => { vistoriaEmUso(id); return () => vistoriaEmUso(null); }, [id]);
   useEffect(() => { banco.ler(id).then((x) => setR(x ?? null)); banco.chave<Desfazer[]>(`desfazer:${id}`).then((p) => setPilha(p ?? [])); }, [id]);
   const salvar = useCallback((f: (r: Registro) => void, desfazer?: string) => emFila(id, async () => {
     if (desfazer) {

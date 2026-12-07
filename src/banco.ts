@@ -31,6 +31,8 @@ export interface Registro {
   refazer?: { pedidos: Record<string, unknown>[]; liberados: Record<string, string>; em: string } | null;
 }
 
+import { anotar } from './medidor';
+
 const NOME = 'renova-campo';
 let _db: Promise<IDBDatabase> | null = null;
 function abrir(): Promise<IDBDatabase> {
@@ -64,17 +66,21 @@ const PRAZO = 12000;
 class SemResposta extends Error {}
 /** Uma operação no banco com prazo: sem resposta (ou ligação perdida), cancela, abre outra ligação e tenta de novo uma vez. */
 async function operar<T>(fazer: (db: IDBDatabase, guardar: (t: IDBTransaction) => void) => Promise<T>, prazo = PRAZO): Promise<T> {
+  const t0 = performance.now();
   for (let vez = 0; ; vez++) {
     let t: IDBTransaction | null = null; let timer: ReturnType<typeof setTimeout> | undefined;
     const limite = new Promise<never>((_, e) => { timer = setTimeout(() => e(new SemResposta()), prazo); });
     try {
       const db = await Promise.race([abrir(), limite]);
-      return await Promise.race([fazer(db, (x) => { t = x; }), limite]);
+      const r = await Promise.race([fazer(db, (x) => { t = x; }), limite]);
+      const ms = performance.now() - t0; if (ms > 800 || vez) anotar(vez ? 'banco_recuperou' : 'banco_lento', ms, { loja: (t as IDBTransaction | null)?.objectStoreNames?.[0] ?? '' });
+      return r;
     } catch (e) {
       const er = e as Error;
       const perdeu = er instanceof SemResposta || /InvalidStateError|UnknownError|TransactionInactiveError/.test(er?.name ?? '') || /connection|database server/i.test(er?.message ?? '');
       if (!perdeu) throw e;
       try { (t as IDBTransaction | null)?.abort(); } catch { /* já acabou */ }
+      anotar(vez >= 1 ? 'banco_falhou' : 'banco_sem_resposta', performance.now() - t0, { erro: er instanceof SemResposta ? 'prazo' : String(er?.name || er?.message).slice(0, 80) });
       religar();
       if (vez >= 1) throw new Error('o aparelho não respondeu ao gravar. Feche o app e abra de novo.');
     } finally { clearTimeout(timer); }

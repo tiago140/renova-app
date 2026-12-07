@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ditar, juntarDitado, temDitado } from './nova';
 import { avisarCamera } from './servidor';
+import { anotar } from './medidor';
 import { giroDaFoto } from './qualidade';
 import { decidirTremida, ligarSensores, medir, mensagemFotoPreta, mensagemFotoTremida } from './qualidade';
 
@@ -104,6 +105,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   async function abrir(id: string, comAudio = modo === 'video', nova = false): Promise<void> {
     clearTimeout(soltar);
     setErro('');
+    const t0 = performance.now();
     try {
       let s: MediaStream; let reusada = false;
       const tr0 = guardada?.s.getVideoTracks()[0];
@@ -121,7 +123,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       stream.current = s;
       if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => {}); }
       // troca de item: a câmera reaproveitada às vezes volta preta no iPhone. Sem imagem, abre de novo na hora.
-      if (reusada && !(await temImagem())) return abrir(id, comAudio, true);
+      if (reusada && !(await temImagem())) { anotar('camera_preta', performance.now() - t0); return abrir(id, comAudio, true); }
       const st = s.getVideoTracks()[0]?.getSettings();
       setRes(st?.width ? `${st.width}×${st.height}` : '');
       const ls = await lentesTraseiras();
@@ -131,9 +133,11 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       const quer = localStorage.getItem('campo-lente-rotulo') ?? '0,5';
       const pref = ls.find((l) => l.rotulo === quer) ?? (ls.some((l) => l.id === st?.deviceId) ? undefined : ls.find((l) => l.rotulo === '1x'));
       if (pref && pref.id !== st?.deviceId && trocas.current < 2) { trocas.current++; setLente(pref.id); localStorage.setItem('campo-lente', pref.id); return abrir(pref.id, comAudio); }
+      anotar('camera_abriu', performance.now() - t0, { reusada, nova, lente: ls.find((l) => l.id === st?.deviceId)?.rotulo ?? '?', res: st?.width ? `${st.width}x${st.height}` : '' });
       trocas.current = 0; quedas.current = 0;
       if (st?.deviceId) { setLente(st.deviceId); localStorage.setItem('campo-lente', st.deviceId); }
     } catch (e) {
+      anotar('camera_erro', performance.now() - t0, { erro: (e as Error).name, id: !!id });
       if (++quedas.current <= 4) {
         if (comAudio) return abrir(id, false, true);
         if (id) { localStorage.removeItem('campo-lente'); return abrir('', false, true); }
@@ -191,7 +195,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   }
 
   // Câmera travada (acontece no iPhone quando o microfone do ditado entra ou sai): retoma a imagem sozinha; se não voltar, reabre.
-  const reabrir = () => { abrir(localStorage.getItem('campo-lente') ?? '', modo === 'video', true); };
+  const reabrir = () => { anotar('camera_reabriu'); abrir(localStorage.getItem('campo-lente') ?? '', modo === 'video', true); };
   const parado = useRef({ t: -1, desde: 0 }); const mudo = useRef(0);
   useEffect(() => {
     const v = video.current; if (!v) return;
@@ -216,7 +220,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   async function tirar() {
     const v = video.current; const t = stream.current?.getVideoTracks()[0];
     if (!v || !t || ocupado) return;
-    if (fila.current >= 2) { avisar('Gravando as fotos anteriores… Um instante.'); return; }
+    if (fila.current >= 2) { anotar('camera_fila_cheia'); avisar('Gravando as fotos anteriores… Um instante.'); return; }
     setOcupado(true); setFlash(true); setTimeout(() => setFlash(false), 120);
     const disparo = Date.now();
     try {
@@ -236,8 +240,9 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       (async () => {
         try {
           const [blob, mini] = await Promise.all([comPrazo(paraBlob(c, 0.9), 10000), comPrazo(paraBlob(m, 0.7), 5000)]);
+          const tJpeg = Date.now() - disparo;
           c.width = c.height = 0; m.width = m.height = 0; // devolve a memória já
-          if (!blob || !blob.size) { avisar('Não consegui gravar esta foto. Tire de novo.'); return; }
+          if (!blob || !blob.size) { anotar('foto_vazia', Date.now() - disparo); avisar('Não consegui gravar esta foto. Tire de novo.'); return; }
           const mn = mini ?? blob;
           const q = mini ? await comPrazo(medir(mini), 3000) : null;
           const cap: Capturada = { blob, mini: mn, lente: rot, largura, altura, nitidez: q?.nitidez, hash: q?.hash };
@@ -249,6 +254,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
           recusas.current = 0;
           // gravar não pode segurar a câmera para sempre: passou de 25 s, libera a câmera e avisa
           const fim = await Promise.race([aoTirar(cap).then(() => 'ok' as const), new Promise<'prazo'>((ok) => setTimeout(() => ok('prazo'), 25000))]);
+          anotar(fim === 'prazo' ? 'foto_prazo' : 'foto_gravada', Date.now() - disparo, { jpeg_ms: tJpeg, kb: Math.round(blob.size / 1024), fila: fila.current, lente: rot });
           if (fim === 'prazo') { setErro('O aparelho demorou para gravar a última foto. Confira se ela entrou; se não, tire de novo.'); return; }
           setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mn); });
         } catch (e) { setErro(`Não gravei a foto: ${(e as Error).message}`); } finally { fila.current--; setNaFila(fila.current); }

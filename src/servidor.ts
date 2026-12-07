@@ -2,10 +2,21 @@
 import { createClient } from '@supabase/supabase-js';
 import { banco, caminhoNoServidor, hashTexto, pasta, snapshot, type Registro } from './banco';
 import { ehLider, lerEstado, prepararParte, sincronizarEquipe } from './equipe';
+import { ligarMedidor, anotar } from './medidor';
 
 export const URL = (import.meta.env.VITE_SUPABASE_URL as string) || 'https://xzpgufkdhtsyfiljvosi.supabase.co';
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 export const sb = createClient(URL, ANON, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'renova-campo-sessao' } });
+
+// Medidor de desempenho: manda as medidas ao servidor (só com alguém logado).
+ligarMedidor(async (lote, aparelho, versao) => {
+  if (!(await sb.auth.getSession()).data.session) return false;
+  const r = await sb.rpc('rv_app_desempenho_registrar', { p_aparelho: aparelho, p_versao: versao, p_medidas: lote });
+  return !r.error;
+}, async () => {
+  const l = await banco.listar();
+  return { vistorias: l.length, fotos_no_aparelho: l.reduce((n, r) => n + r.fotos.length, 0), fotos_para_enviar: l.reduce((n, r) => n + r.fotos.filter((f) => !f.enviada_em).length, 0) };
+});
 
 export async function entrar(usuario: string, senha: string) {
   let email = usuario.trim().toLowerCase();
@@ -150,6 +161,7 @@ export async function enviarTudo() {
   if (!(await sb.auth.getSession()).data.session) return;
   rodando = true; { const n = await contarPendentes(); avisar({ enviando: true, erro: null, pendentes: n, total: Math.max(n, 1) }); }
   let bytes = 0; const t0 = Date.now(); const avisos: string[] = [];
+  let subiram = 0; let falharam = 0;
   try { wake = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<typeof wake> } }).wakeLock?.request('screen') ?? null; } catch { wake = null; }
   try {
     // a vistoria mexida por último sobe primeiro
@@ -180,13 +192,14 @@ export async function enviarTudo() {
           ]);
           if (up.error && !/exists/i.test(up.error.message)) throw up.error;
           bytes += blob.size;
+          subiram++;
           const agora = new Date().toISOString();
           const g = await sb.from('app_fotos').upsert({ id: f.id, vistoria_id: vid, item_id: f.item_id, storage_path: caminho, sha256: f.sha256, bytes: blob.size,
             midia: f.midia, marcacao: f.marcacao, origem: f.origem, capturada_em: f.capturada_em, confirmada: true, confirmada_em: agora });
           if (g.error) throw g.error;
           await banco.mudar(vid, (r) => { const x = r.fotos.find((y) => y.id === f.id); if (x) x.enviada_em = agora; });
           avisar({ pendentes: Math.max(0, estado.pendentes - 1), bytesSeg: Math.round(bytes / Math.max(1, (Date.now() - t0) / 1000)) });
-          } catch (e) { falhas++; ultimoErro = (e as Error).message; if (!navigator.onLine || falhas >= 6) throw e; }
+          } catch (e) { falhas++; falharam++; ultimoErro = (e as Error).message; anotar('foto_nao_subiu', null, { erro: ultimoErro.slice(0, 120) }); if (!navigator.onLine || falhas >= 6) throw e; }
         }
       };
       // 5 envios ao mesmo tempo (vídeo pesa: com vídeo na fila, 3)
@@ -203,6 +216,7 @@ export async function enviarTudo() {
     avisar({ erro: `Não consegui enviar agora: ${(e as Error).message}. Tento de novo sozinho.` });
     clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 30000);
   } finally {
+    if (subiram || falharam) anotar('envio_rodada', Date.now() - t0, { fotos: subiram, falhas: falharam, mb: Math.round(bytes / 104857.6) / 10, kbps: Math.round(bytes / 1024 / Math.max(1, (Date.now() - t0) / 1000)), fotografando });
     rodando = false;
     try { await wake?.release(); } catch { /* */ }
     avisar({ enviando: false, pendentes: await contarPendentes() });
