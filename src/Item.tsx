@@ -17,6 +17,31 @@ import { sb } from './servidor';
 
 const ARTIGO: Record<string, string> = { dano: 'Lei 8.245/91, art. 23, III', desgaste: 'Lei 8.245/91, art. 23, III', alteracao: 'Lei 8.245/91, art. 23, VI; art. 36', manutencao: 'Lei 8.245/91, art. 22, I e IV', faxina: 'Lei 8.245/91, art. 23, III' };
 
+/** Miniaturas das fotos da entrada, à vista no próprio item (sem precisar abrir a comparação). */
+function TiraEntrada({ caminhos, abrir }: { caminhos: string[]; abrir: () => void }) {
+  const [urls, setUrls] = useState<string[]>([]); const [estado, setEstado] = useState<'carregando' | 'ok' | 'erro'>('carregando');
+  const chave = caminhos.join('|');
+  useEffect(() => {
+    let vivo = true; setUrls([]); setEstado('carregando');
+    if (!caminhos.length) return;
+    if (!navigator.onLine) { setEstado('erro'); return; }
+    sb.storage.from('vistorias').createSignedUrls(caminhos.slice(0, 12), 3600, { download: false })
+      .then((r) => { if (!vivo) return; const u = r.error ? [] : (r.data ?? []).map((x) => x.signedUrl).filter(Boolean) as string[]; setUrls(u); setEstado(u.length ? 'ok' : 'erro'); })
+      .catch(() => { if (vivo) setEstado('erro'); });
+    return () => { vivo = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave]);
+  if (!caminhos.length) return null;
+  if (estado === 'erro') return <button className="lnk" onClick={abrir}>Fotos da entrada: toque para tentar abrir (precisa de internet)</button>;
+  return (
+    <div className="tira tira-entrada" data-sem-arrasto>
+      {estado === 'carregando' ? caminhos.slice(0, 4).map((_, k) => <span key={k} className="mini-ent vazia" />)
+        : urls.map((u, k) => <button key={k} className="mini-ent" onClick={abrir} aria-label={`Foto ${k + 1} da entrada`}><img src={u} alt="" loading="lazy" decoding="async" /></button>)}
+      {caminhos.length > 12 && estado === 'ok' && <button className="mini-ent mais" onClick={abrir}>+{caminhos.length - 12}</button>}
+    </div>
+  );
+}
+
 function FotosEntrada({ caminhos, saida, aoFechar }: { caminhos: string[]; saida: Foto[]; aoFechar: () => void }) {
   const [urls, setUrls] = useState<string[]>([]); const [erro, setErro] = useState('');
   const [i, setI] = useState(0); const [j, setJ] = useState(0); const [su, setSu] = useState('');
@@ -194,7 +219,8 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
       <div className="pontos">{doAmb.map((x, k) => <span key={x.id} className={k === ii ? 'at' : r.fotos.some((f) => f.item_id === x.id && !f.oculta) || x.descricao ? 'ok' : ''} />)}</div>
       {reaberto && <div className="faixa aviso"><b>O escritório pediu para refazer:</b> {reaberto}</div>}
       {saida && <div className="cartao entrada"><div className="linha"><span className="linha-ic pq"><Icone n="relogio" t={16} /><b>{revist ? 'ORIGEM' : 'ENTRADA'}</b></span>
-        <button className="lnk" onClick={() => setFolha('entrada')}>fotos da {revist ? 'origem' : 'entrada'} · {fotosEntrada.length}</button></div><p>{it.entrada_texto || `Sem texto na ${revist ? 'origem' : 'entrada'}.`}</p></div>}
+        <button className="lnk" onClick={() => setFolha('entrada')}>fotos da {revist ? 'origem' : 'entrada'} · {fotosEntrada.length}</button></div><p>{it.entrada_texto || `Sem texto na ${revist ? 'origem' : 'entrada'}.`}</p>
+        <TiraEntrada caminhos={fotosEntrada} abrir={() => setFolha('entrada')} /></div>}
       <div className={`texto-item ${grande ? 'grande' : ''}`}>
         {saida && <div className="seg-saida">
           {revist ? <>

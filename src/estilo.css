@@ -331,3 +331,9 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 :root[data-tema="escuro"] .abas button.sel { color: #fff; border-bottom-color: var(--laranja); }
 :root[data-tema="escuro"] .nav2 button, :root[data-tema="escuro"] .nav2 .tres { color: var(--tinta); }
 .cartao.linha-rep { flex-direction: row; width: 100%; }
+
+/* Miniaturas das fotos da entrada no item */
+.tira-entrada { margin-top: 8px; }
+.mini-ent { flex: 0 0 auto; width: 74px; height: 74px; border-radius: 12px; overflow: hidden; border: 2px solid var(--linha); background: var(--fundo); padding: 0; display: grid; place-items: center; font-weight: 700; color: var(--tinta); }
+.mini-ent img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mini-ent.vazia { animation: pulsa 1.2s infinite; }
