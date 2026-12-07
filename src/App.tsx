@@ -391,11 +391,12 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const faltaMed = (t: string) => { const m = r.medidores.find((x) => x.tipo === t)!; const f = fotosDe(`medidor:${id}:${t}`).length;
     return m.nao_possui ? (f ? '' : 'falta a foto do local') : !f ? 'falta a foto' : !m.numero && !m.leitura ? 'falta o nº ou a leitura' : ''; };
   const medPend = lider ? (['energia', 'agua', 'gas'] as const).filter((t) => faltaMed(t)) : [];
-  // Visita frustrada de dentro da vistoria (igual ao Android): só enquanto ela ainda não começou de verdade
-  // (nenhuma foto, nem de medidor, e nenhum item escrito). Em equipe e em ajuste não aparece.
-  const podeFrustrar = !!v.agenda_id && v.status === 'emAndamento' && !emAjuste && !eq && r.fotos.every((f) => !!f.oculta) && r.itens.every((i) => !(i.descricao ?? '').trim());
+  // Visita frustrada de dentro da vistoria: só enquanto ela ainda não começou por dentro (nenhuma foto de ambiente
+  // e nenhum item escrito). Foto de medidor ou de chaves não impede (Tiago, 07/12/2026): o medidor fica do lado de fora
+  // e o vistoriador fotografa antes de descobrir que não entra. Em equipe e em ajuste não aparece.
+  const podeFrustrar = !!v.agenda_id && v.status === 'emAndamento' && !emAjuste && !eq && r.fotos.every((f) => !!f.oculta || /^(medidor|chaves):/.test(f.item_id)) && r.itens.every((i) => !(i.descricao ?? '').trim());
   const cartaoFrustrada = podeFrustrar ? <div className="cartao etapa"><h3><Icone n="info" cor="var(--laranja)" />Não conseguiu entrar no imóvel?</h3>
-    <p>Ninguém apareceu, chave não abre, imóvel impedido ou cancelada na hora. Registre a visita frustrada antes dos medidores.</p>
+    <p>Ninguém apareceu, chave não abre, imóvel impedido ou cancelada na hora. Registre a visita frustrada antes de começar os ambientes.</p>
     <div className="chips"><button className="chip c-ruim" onClick={() => setFrustrar(true)}>Visita frustrada</button></div></div> : null;
   async function addAmbiente(tipo: string) {
     const nome = nomeNumerado(tipo, r!.ambientes.map((a) => a.nome));

@@ -1,7 +1,7 @@
 // Medidor de desempenho do app de campo: anota quanto cada coisa demorou (gravar foto, banco do aparelho, câmera, envio)
 // e os tropeços (tela travada, câmera preta, banco sem resposta), e manda ao servidor de minuto em minuto.
 // Só números e nomes técnicos: nenhum texto de vistoria, endereço ou foto sai por aqui.
-export const VERSAO_APP = 'v25';
+export const VERSAO_APP = 'v26';
 
 interface Medida { em: string; tipo: string; ms: number | null; vistoria: string | null; extra: Record<string, unknown> | null }
 type Enviar = (lote: Medida[], aparelho: string, versao: string) => Promise<boolean>;
