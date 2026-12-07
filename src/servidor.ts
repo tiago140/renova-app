@@ -104,6 +104,11 @@ export function agendarEnvio() {
   clearTimeout(timer);
   timer = setTimeout(() => { enviarTudo(); }, 4000);
 }
+/** O arquivo guardado, só se dá para ler (o iPhone às vezes devolve um arquivo vazio ou ilegível). */
+async function inteiro(b: Blob | undefined): Promise<Blob | null> {
+  if (!b || !b.size) return null;
+  try { return (await b.slice(0, 1).arrayBuffer()).byteLength === 1 ? b : null; } catch { return null; }
+}
 let rodando = false;
 let wake: { release: () => Promise<void> } | null = null;
 /** Envia tudo o que falta (fotos primeiro, depois os dados de cada vistoria). Só com o app aberto (limite do iPhone). */
@@ -112,23 +117,27 @@ export async function enviarTudo() {
   if (!navigator.onLine) { avisar({ erro: 'Sem internet: as fotos ficam guardadas no aparelho.', pendentes: await contarPendentes() }); return; }
   if (!(await sb.auth.getSession()).data.session) return;
   rodando = true; { const n = await contarPendentes(); avisar({ enviando: true, erro: null, pendentes: n, total: Math.max(n, 1) }); }
-  let bytes = 0; const t0 = Date.now();
+  let bytes = 0; const t0 = Date.now(); const avisos: string[] = [];
   try { wake = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<typeof wake> } }).wakeLock?.request('screen') ?? null; } catch { wake = null; }
   try {
     // a vistoria mexida por último sobe primeiro
     for (const r0 of (await banco.listar()).sort((a, b) => (b.atualizado_em ?? '').localeCompare(a.atualizado_em ?? ''))) {
       const vid = r0.vistoria.id;
       // fotos, 3 por vez
-      const faltam = r0.fotos.filter((f) => !f.enviada_em).sort((a, b) => (a.oculta ?? 0) - (b.oculta ?? 0)); let falhas = 0; let ultimoErro = '';
+      const faltam = r0.fotos.filter((f) => !f.enviada_em).sort((a, b) => (a.oculta ?? 0) - (b.oculta ?? 0)); let falhas = 0; let ultimoErro = ''; const perdidas: string[] = []; const reduzidas: string[] = [];
       let i = 0;
       const trabalhador = async () => {
         while (i < faltam.length) {
           const f = faltam[i++];
           try {
-          const blob = await banco.arquivo(f.id);
-          if (!blob) continue;
+          let blob = await inteiro(await banco.arquivo(f.id));
+          const mini = await inteiro(await banco.arquivo(`${f.id}.mini`));
+          if (!blob) {
+            // o arquivo sumiu ou ficou vazio no aparelho: sobe a miniatura no lugar; sem ela, a foto sai da vistoria (senão o envio nunca termina)
+            if (f.midia !== 'video' && mini) { blob = mini; reduzidas.push(`${f.ambiente} · ${f.item}`); }
+            else { await banco.mudar(vid, (r) => { r.fotos = r.fotos.filter((y) => y.id !== f.id); }); perdidas.push(`${f.ambiente} · ${f.item}`); continue; }
+          }
           const caminho = caminhoNoServidor(f, pasta(r0));
-          const mini = await banco.arquivo(`${f.id}.mini`);
           const [up] = await Promise.all([
             sb.storage.from('vistorias').upload(caminho, blob, { contentType: f.midia === 'video' ? 'video/mp4' : 'image/jpeg', upsert: true }),
             mini ? sb.storage.from('vistorias').upload(caminho.replace(/\.(jpg|mp4)$/, '.mini.jpg'), mini, { contentType: 'image/jpeg', upsert: true }) : null,
@@ -147,6 +156,8 @@ export async function enviarTudo() {
       // 5 envios ao mesmo tempo (vídeo pesa: com vídeo na fila, 3)
       await Promise.all(Array.from({ length: faltam.some((f) => f.midia === 'video') ? 3 : 5 }, trabalhador));
       if (falhas) { avisar({ erro: `${falhas} foto(s) não subiram agora (${ultimoErro}). Tento de novo sozinho.` }); clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 30000); }
+      if (perdidas.length) avisos.push(`${perdidas.length} foto(s) ficaram vazias no aparelho e saíram da vistoria: ${[...new Set(perdidas)].join('; ')}. Tire de novo se precisar.`);
+      if (reduzidas.length) avisos.push(`${reduzidas.length} foto(s) subiram em tamanho menor (o original se perdeu no aparelho): ${[...new Set(reduzidas)].join('; ')}.`);
       const r = await banco.ler(vid); if (!r) continue;
       const snap = snapshot(r);
       const hash = await hashTexto(JSON.stringify(snap));
@@ -166,6 +177,7 @@ export async function enviarTudo() {
     }
     await conferirPedidosDoPainel();
     avisar({ ultima: new Date().toISOString() });
+    if (avisos.length && !estado.erro) avisar({ erro: avisos.join(' ') });
   } catch (e) {
     avisar({ erro: `Não consegui enviar agora: ${(e as Error).message}. Tento de novo sozinho.` });
     clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 30000);

@@ -88,10 +88,22 @@ export function useRegistro(id: string) {
   }, [id]);
   return { r, salvar, recarregar, desfazer, pilha };
 }
+/** Cópia do arquivo inteira na memória (vídeo grande fica como está). */
+async function firme(b: Blob, tipo: string): Promise<Blob> {
+  if (b.size > 40 * 1024 * 1024) return b;
+  return new Blob([await b.arrayBuffer()], { type: b.type || tipo });
+}
 export async function guardarFoto(vid: string, itemId: string, item: string, ambiente: string, c: Capturada): Promise<Foto> {
   const id = uuid();
+  // copia para a memória antes de guardar: o iPhone às vezes perde o conteúdo de um arquivo guardado só por referência
+  const blob = await firme(c.blob, c.midia === 'video' ? 'video/mp4' : 'image/jpeg');
+  if (!blob.size) throw new Error('a foto saiu vazia. Tire de novo.');
+  const mini = await firme(c.mini, 'image/jpeg').catch(() => c.mini);
+  c = { ...c, blob, mini: mini.size ? mini : blob };
   await banco.guardarArquivo(id, c.blob);
   await banco.guardarArquivo(`${id}.mini`, c.mini);
+  const conf = await banco.arquivo(id);
+  if (!conf || !conf.size) { await banco.apagarArquivo(id); await banco.apagarArquivo(`${id}.mini`); throw new Error('o aparelho não guardou a foto (memória cheia?). Tire de novo.'); }
   return { id, vistoria_id: vid, item_id: itemId, item, ambiente, midia: c.midia ?? 'foto', lente: c.lente, bytes: c.blob.size, sha256: await sha256(c.blob),
     capturada_em: new Date().toISOString(), oculta: 0, origem: 'app', marcacao: null, enviada_em: null, nitidez: c.nitidez ?? null, hash: c.hash ?? null };
 }
