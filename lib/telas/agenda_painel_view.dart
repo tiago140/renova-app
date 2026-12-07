@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../dados/aceite_agenda.dart';
 import '../dados/agenda_remota.dart';
 import '../dados/equipe_vistoria.dart';
+import '../dados/mapa.dart';
 import '../dados/novidades_agenda.dart';
 import '../dados/painel_remoto.dart';
 import '../dados/sessao.dart';
@@ -365,9 +365,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
   }
 
   Future<void> _mapa(AgendaItem a) async {
-    final destino = a.temCoordenadas ? '${a.lat},${a.lng}' : a.enderecoCompleto;
-    await launchUrl(Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(destino)}'),
-        mode: LaunchMode.externalApplication);
+    await abrirMapa(lat: a.temCoordenadas ? a.lat : null, lng: a.temCoordenadas ? a.lng : null, endereco: a.enderecoCompleto);
   }
 
   @override

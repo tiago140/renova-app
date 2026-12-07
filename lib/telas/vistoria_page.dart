@@ -22,6 +22,7 @@ import '../dados/laudo_para_saida.dart';
 import '../dados/laudo_renova.dart';
 import '../dados/leitor_laudo.dart';
 import '../dados/localizacao.dart';
+import '../dados/mapa.dart';
 import '../dados/painel_remoto.dart';
 import '../dados/rastreio.dart';
 import '../dados/registro_copiloto.dart';

@@ -601,9 +601,8 @@ extension _VistoriaConcluir on _VistoriaPageState {
   }
 
   Future<void> _abrirMapa(Vistoria v) async {
-    final destino = v.temLocal ? '${v.latitude},${v.longitude}' : v.endereco;
-    final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(destino)}');
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) _avisar('Não foi possível abrir o mapa.');
+    final ok = await abrirMapa(lat: v.temLocal ? v.latitude : null, lng: v.temLocal ? v.longitude : null, endereco: v.endereco);
+    if (!ok) _avisar('Não foi possível abrir o mapa.');
   }
 
   /// Revisão do copiloto: compara entrada × saída item a item (os que têm foto
