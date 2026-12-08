@@ -92,6 +92,10 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   const gravador = useRef<MediaRecorder | null>(null);
   const [gravando, setGravando] = useState(0); // segundos
   const relogio = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  // Pausa e "zerar" do vídeo (Tiago, 08/12/2026): o tempo só corre fora da pausa; descartar para sem guardar.
+  const [pausado, setPausado] = useState(false);
+  const acumulado = useRef(0); const retomado = useRef(0); const descartar = useRef(false);
+  const aoFim = useRef<(() => void) | null>(null);
   const recusas = useRef(0);
   const [aviso, setAviso] = useState('');
   const [duvida, setDuvida] = useState<Capturada | null>(null);
@@ -187,7 +191,8 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
     const g = new MediaRecorder(s, { ...(tipo ? { mimeType: tipo } : {}), videoBitsPerSecond: 2_500_000 });
     g.ondataavailable = (e) => { if (e.data.size) partes.push(e.data); };
     g.onstop = async () => {
-      clearInterval(relogio.current); setGravando(0); gravador.current = null;
+      clearInterval(relogio.current); setGravando(0); setPausado(false); gravador.current = null;
+      if (descartar.current) { descartar.current = false; avisar('Vídeo descartado.'); aoFim.current?.(); aoFim.current = null; return; }
       const blob = new Blob(partes, { type: g.mimeType || 'video/mp4' });
       setOcupado(true);
       try {
@@ -195,11 +200,25 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
         const rot = lentes.find((x) => x.id === s.getVideoTracks()[0]?.getSettings().deviceId)?.rotulo ?? '1x';
         await aoTirar({ blob, mini, lente: rot, largura: video.current?.videoWidth ?? 0, altura: video.current?.videoHeight ?? 0, midia: 'video' });
         setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mini); });
-      } catch (e) { setErro(`Não gravei o vídeo: ${(e as Error).message}`); } finally { setOcupado(false); }
+      } catch (e) { setErro(`Não gravei o vídeo: ${(e as Error).message}`); } finally { setOcupado(false); aoFim.current?.(); aoFim.current = null; }
     };
     g.start(1000); gravador.current = g; setGravando(1);
-    const t0 = Date.now();
-    relogio.current = setInterval(() => { const seg = Math.round((Date.now() - t0) / 1000); setGravando(Math.max(1, seg)); if (seg >= 120) g.stop(); }, 500);
+    acumulado.current = 0; retomado.current = Date.now(); descartar.current = false; setPausado(false);
+    relogio.current = setInterval(() => { const seg = Math.round((acumulado.current + (retomado.current ? Date.now() - retomado.current : 0)) / 1000); setGravando(Math.max(1, seg)); if (seg >= 120) g.stop(); }, 500);
+  }
+
+  function pausarVideo() {
+    const g = gravador.current; if (!g) return;
+    try {
+      if (g.state === 'paused') { g.resume(); retomado.current = Date.now(); setPausado(false); }
+      else if (g.state === 'recording') { g.pause(); acumulado.current += Date.now() - retomado.current; retomado.current = 0; setPausado(true); }
+    } catch (e) { avisar(`Não deu para pausar: ${(e as Error).message}`); }
+  }
+  function descartarVideo() { const g = gravador.current; if (!g) return; descartar.current = true; g.stop(); }
+  /** Próximo item ou Pronto no meio da gravação: termina, guarda e só então segue. */
+  function terminarDepois(seguir: () => void) {
+    const g = gravador.current; if (!g) { seguir(); return; }
+    aoFim.current = seguir; g.stop();
   }
 
   async function disparar() {
@@ -319,17 +338,19 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
           {lentes.map((l) => <button key={l.id} className={l.id === atual ? 'sel' : ''} onClick={() => trocar(l)}>{l.id === atual && l.rotulo === '1x' ? '1×' : l.rotulo}</button>)}
         </div>}
         <div className="cam-modos">
-          {(['foto', '12mp', 'video'] as Modo[]).map((m) => <button key={m} className={modo === m ? 'sel' : ''} disabled={!!gravando} onClick={() => mudarModo(m)}>{m === 'foto' ? 'FOTO' : m === '12mp' ? '12 MP' : 'VÍDEO'}</button>)}
+          {(['foto', '12mp', 'video'] as Modo[]).map((m) => <button key={m} className={modo === m ? 'sel' : ''} disabled={!!gravando && m === modo} onClick={() => { if (gravando) terminarDepois(() => mudarModo(m)); else mudarModo(m); }}>{m === 'foto' ? 'FOTO' : m === '12mp' ? '12 MP' : 'VÍDEO'}</button>)}
           <input ref={nativa} type="file" accept="image/*" capture="environment" hidden onChange={(e) => daNativa(e.target.files)} />
           <label className="cam-gal">GALERIA<input type="file" accept="image/*" multiple hidden onChange={(e) => { daNativa(e.target.files, true); e.target.value = ''; }} /></label>
-          {proximo && !gravando && <button onClick={proximo}>Próximo item ›</button>}
+          {proximo && <button onClick={() => terminarDepois(proximo)}>Próximo item ›</button>}
         </div>
         {modo === '12mp' && <p className="cam-dica">Abre a câmera do iPhone: 12 MP e 0,5 de verdade. Um toque a mais por foto.</p>}
-        {gravando > 0 && <p className="cam-rec">● REC {String(Math.floor(gravando / 60)).padStart(2, '0')}:{String(gravando % 60).padStart(2, '0')} · até 2 min</p>}
+        {gravando > 0 && <p className="cam-rec">{pausado ? '❚❚ PAUSADO' : '● REC'} {String(Math.floor(gravando / 60)).padStart(2, '0')}:{String(gravando % 60).padStart(2, '0')} · até 2 min
+          <button className="cam-mini" onClick={pausarVideo}>{pausado ? 'Continuar' : 'Pausar'}</button>
+          <button className="cam-mini" onClick={descartarVideo}>Descartar</button></p>}
         <div className="cam-acoes">
           <span className="cam-ult">{ultima && <img src={ultima} alt="" />}</span>
           <button className={`cam-disparo ${modo === 'video' ? 'video' : ''} ${gravando ? 'rec' : ''}`} disabled={ocupado} onClick={disparar} aria-label={modo === 'video' ? (gravando ? 'Parar vídeo' : 'Gravar vídeo') : 'Tirar foto'} />
-          <button className="cam-pronto" disabled={!!gravando || naFila > 0} onClick={aoFechar}>{naFila > 0 ? 'Salvando…' : `Pronto (${contagem})`}</button>
+          <button className="cam-pronto" disabled={naFila > 0} onClick={() => terminarDepois(aoFechar)}>{naFila > 0 ? 'Salvando…' : `Pronto (${contagem})`}</button>
         </div>
       </div>
     </div>
