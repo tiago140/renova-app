@@ -51,6 +51,9 @@ class TelaCamera extends StatelessWidget {
   final bool modoVideo;
   final bool gravandoVideo;
   final Duration? tempoVideo;
+  final bool pausado;
+  final VoidCallback? aoPausar;
+  final VoidCallback? aoDescartar;
   final Duration duracaoMaxima;
   final bool temProximo;
 
@@ -117,6 +120,9 @@ class TelaCamera extends StatelessWidget {
     this.modoVideo = false,
     this.gravandoVideo = false,
     this.tempoVideo,
+    this.pausado = false,
+    this.aoPausar,
+    this.aoDescartar,
     this.duracaoMaxima = const Duration(seconds: 15),
     this.temProximo = false,
     this.armado = false,
@@ -288,7 +294,7 @@ class TelaCamera extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.fromLTRB(8, topo + 6, 8, 14),
           child: Row(children: [
-            _redondo(Icons.close_rounded, 'Fechar', gravandoVideo ? null : aoFechar),
+            _redondo(Icons.close_rounded, 'Fechar', aoFechar),
             const SizedBox(width: 8),
             Expanded(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -346,7 +352,21 @@ class TelaCamera extends StatelessWidget {
         ),
         if (ditando == true && !modoVideo)
           Positioned(left: 12, right: 76, bottom: 8, child: IgnorePointer(child: _faixaDitado())),
-        if (gravandoVideo) Positioned(top: 8, left: 0, right: 0, child: Center(child: _contadorVideo())),
+        if (gravandoVideo)
+          Positioned(
+              top: 8,
+              left: 0,
+              right: 0,
+              child: Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                _contadorVideo(),
+                const SizedBox(height: 8),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  _pilulaVideo(pausado ? Icons.play_arrow_rounded : Icons.pause_rounded, pausado ? 'Continuar' : 'Pausar', aoPausar),
+                  const SizedBox(width: 10),
+                  _pilulaVideo(Icons.delete_outline_rounded, 'Descartar', aoDescartar),
+                ]),
+              ]))),
         if (armado && !modoVideo)
           Positioned(top: 8, left: 0, right: 0, child: IgnorePointer(child: Center(child: _gira(_pilulaFirme())))),
         if (zoomAoVivo case final z?)
@@ -400,7 +420,7 @@ class TelaCamera extends StatelessWidget {
             selected: modoVideo == video,
             label: video ? 'Modo vídeo' : 'Modo foto',
             child: InkResponse(
-              onTap: gravandoVideo ? null : () => aoTrocarModo(video),
+              onTap: () => aoTrocarModo(video),
               radius: 36,
               child: Container(
                 constraints: const BoxConstraints(minWidth: 72, minHeight: 48),
@@ -420,7 +440,7 @@ class TelaCamera extends StatelessWidget {
             alignment: Alignment.centerRight,
             child: temProximo && aoProximo != null
                 ? TextButton(
-                    onPressed: gravandoVideo ? null : aoProximo,
+                    onPressed: aoProximo,
                     style: TextButton.styleFrom(
                         foregroundColor: Colors.white,
                         minimumSize: const Size(56, 48),
@@ -473,11 +493,11 @@ class TelaCamera extends StatelessWidget {
         button: true,
         label: 'Pronto, $fotos fotos',
         child: Material(
-          color: gravandoVideo ? const Color(0x55FFFFFF) : Colors.white,
+          color: Colors.white,
           shape: const StadiumBorder(),
           child: InkWell(
             customBorder: const StadiumBorder(),
-            onTap: gravandoVideo ? null : aoPronto,
+            onTap: aoPronto,
             child: Container(
               constraints: const BoxConstraints(minWidth: 88, minHeight: 56),
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -573,6 +593,28 @@ class TelaCamera extends StatelessWidget {
         ]),
       );
 
+  Widget _pilulaVideo(IconData icone, String rotulo, VoidCallback? aoTocar) => Semantics(
+        button: true,
+        label: rotulo,
+        child: Material(
+          color: _vidro,
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: aoTocar,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icone, color: Colors.white, size: 22),
+                const SizedBox(width: 6),
+                Text(rotulo, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+              ]),
+            ),
+          ),
+        ),
+      );
+
   Widget _contadorVideo() {
     final passou = tempoVideo ?? Duration.zero;
     final resta = math.max(0, duracaoMaxima.inSeconds - passou.inSeconds);
@@ -582,7 +624,7 @@ class TelaCamera extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         const Icon(Icons.fiber_manual_record, color: Colors.white, size: 14),
         const SizedBox(width: 6),
-        Text('0:${passou.inSeconds.toString().padLeft(2, '0')} · faltam ${resta}s',
+        Text(pausado ? 'PAUSADO 0:${passou.inSeconds.toString().padLeft(2, '0')} · faltam ${resta}s' : '0:${passou.inSeconds.toString().padLeft(2, '0')} · faltam ${resta}s',
             style: const TextStyle(
                 color: Colors.white, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
       ]),

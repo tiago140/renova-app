@@ -182,6 +182,14 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   bool _ditadoAposVideo = false;
   DateTime? _inicioVideo;
   Timer? _limiteVideo;
+  // Pausa (Tiago, 08/12/2026): o tempo do vídeo só corre fora da pausa.
+  bool _pausadoVideo = false;
+  Duration _acumuladoVideo = Duration.zero;
+  DateTime? _retomadoEm;
+  // Impede parar/descartar duas vezes (toque duplo no disparador travava a câmera).
+  bool _paradaEmCurso = false;
+  Duration get _decorridoVideo =>
+      _acumuladoVideo + (_retomadoEm == null ? Duration.zero : DateTime.now().difference(_retomadoEm!));
 
   // Estabilizador e orientação (acelerômetro).
   /// Ligado por padrão; em celular antigo e fraco fica sempre ligado.
@@ -448,7 +456,8 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   }
 
   Future<void> _trocarModo(bool video) async {
-    if (video == _modoVideo || _gravandoVideo) return;
+    if (video == _modoVideo) return;
+    if (_gravandoVideo) await _pararVideo();
     // Modo vídeo usa o microfone: o ditado para (o vistoriador liga de novo ao voltar para foto).
     if (video && _ditando) await _pararDitado();
     if (!mounted) return;
@@ -843,11 +852,14 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       HapticFeedback.mediumImpact();
       setState(() {
         _gravandoVideo = true;
+        _pausadoVideo = false;
         _inicioVideo = DateTime.now();
+        _acumuladoVideo = Duration.zero;
+        _retomadoEm = _inicioVideo;
       });
       _limiteVideo = Timer.periodic(const Duration(milliseconds: 250), (t) {
         if (!mounted) return;
-        if (DateTime.now().difference(_inicioVideo!) >= duracaoMaxVideo) {
+        if (_decorridoVideo >= duracaoMaxVideo) {
           t.cancel();
           _pararVideo();
         } else {
@@ -859,18 +871,91 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     }
   }
 
+  /// Pausa ou continua a gravação sem perder o que já foi gravado.
+  Future<void> _pausarOuContinuar() async {
+    final c = _controle;
+    if (c == null || !c.value.isRecordingVideo || _paradaEmCurso) return;
+    try {
+      if (_pausadoVideo) {
+        await c.resumeVideoRecording();
+        _retomadoEm = DateTime.now();
+        if (mounted) setState(() => _pausadoVideo = false);
+      } else {
+        await c.pauseVideoRecording();
+        _acumuladoVideo = _decorridoVideo;
+        _retomadoEm = null;
+        if (mounted) setState(() => _pausadoVideo = true);
+      }
+      HapticFeedback.selectionClick();
+    } on CameraException catch (e) {
+      _avisar('Não foi possível ${_pausadoVideo ? 'continuar' : 'pausar'} o vídeo: ${e.description ?? e.code}');
+    }
+  }
+
+  /// "Zerar": para a gravação e joga fora, sem guardar. O vistoriador grava de novo na hora.
+  Future<void> _descartarVideo() async {
+    final c = _controle;
+    if (c == null || _paradaEmCurso) return;
+    _paradaEmCurso = true;
+    _limiteVideo?.cancel();
+    try {
+      if (c.value.isRecordingVideo) {
+        final arquivo = await c.stopVideoRecording().timeout(const Duration(seconds: 12));
+        unawaited(File(arquivo.path).delete().catchError((_) => File(arquivo.path)));
+      }
+      HapticFeedback.mediumImpact();
+      _avisar('Vídeo descartado.');
+    } on TimeoutException {
+      _avisar('A câmera demorou a responder. Reiniciando…');
+      await _reiniciarCamera();
+    } catch (_) {
+      // Já não estava gravando: segue como descartado.
+    } finally {
+      _paradaEmCurso = false;
+      _zerarEstadoVideo();
+    }
+  }
+
+  void _zerarEstadoVideo() {
+    _pausadoVideo = false;
+    _acumuladoVideo = Duration.zero;
+    _retomadoEm = null;
+    if (mounted) setState(() => _gravandoVideo = false);
+  }
+
+  /// Câmera que parou de responder: solta e abre de novo (a gravação em curso se perde).
+  Future<void> _reiniciarCamera() async {
+    final antigo = _controle;
+    _controle = null;
+    if (mounted) setState(() {});
+    unawaited(antigo?.dispose().catchError((_) {}));
+    if (_principal != null && mounted) {
+      final ultra = _lente?.modo == ModoLente.cameraUltraWide ? _ultraWide : null;
+      await _abrir(ultra ?? _principal!, _lente);
+    }
+  }
+
+  /// Próximo item, Pronto, Fechar ou Foto durante a gravação: termina e guarda o vídeo na hora e segue.
+  Future<void> _terminarEDepois(VoidCallback seguir) async {
+    if (_gravandoVideo) await _pararVideo();
+    if (mounted) seguir();
+  }
+
   Future<void> _pararVideo([CameraController? controle]) async {
     final c = controle ?? _controle;
+    if (_paradaEmCurso && controle == null) return;
     _limiteVideo?.cancel();
     if (c == null || !c.value.isRecordingVideo) {
-      if (mounted) setState(() => _gravandoVideo = false);
+      _zerarEstadoVideo();
       return;
     }
-    final duracao = DateTime.now().difference(_inicioVideo ?? DateTime.now());
+    _paradaEmCurso = true;
+    final duracao = _decorridoVideo;
     try {
-      final arquivo = await c.stopVideoRecording();
+      final arquivo = await c.stopVideoRecording().timeout(const Duration(seconds: 12));
       HapticFeedback.mediumImpact();
-      if (mounted) setState(() => _gravandoVideo = false);
+      _zerarEstadoVideo();
+      _paradaEmCurso = false;
       if (_ditadoAposVideo && mounted && !_modoVideo) {
         _ditadoAposVideo = false;
         unawaited(_ligarDitado());
@@ -895,12 +980,19 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         } catch (_) {}
       }
       if (mounted) await _carregarFotos();
+    } on TimeoutException {
+      _paradaEmCurso = false;
+      _zerarEstadoVideo();
+      _avisar('A câmera travou ao parar o vídeo. Reiniciando; grave de novo.');
+      if (controle == null) await _reiniciarCamera();
     } on CameraException catch (e) {
-      if (mounted) setState(() => _gravandoVideo = false);
+      _paradaEmCurso = false;
+      _zerarEstadoVideo();
       _avisar('Falha ao gravar vídeo: ${e.description ?? e.code}');
     } catch (e, pilha) {
       // Falha ao guardar no celular (disco cheio etc.): avisa e registra, nunca em silêncio.
-      if (mounted) setState(() => _gravandoVideo = false);
+      _paradaEmCurso = false;
+      _zerarEstadoVideo();
       RelatorioErros.instancia.registrar(e, pilha, origem: 'camera');
       _avisar('O vídeo não foi guardado: $e');
     }
@@ -1016,7 +1108,10 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         faltas: conf.faltamFotos.map((f) => 'falta: $f').join(' · '),
         modoVideo: _modoVideo,
         gravandoVideo: _gravandoVideo,
-        tempoVideo: _inicioVideo == null ? null : DateTime.now().difference(_inicioVideo!),
+        tempoVideo: _inicioVideo == null ? null : _decorridoVideo,
+        pausado: _pausadoVideo,
+        aoPausar: _pausarOuContinuar,
+        aoDescartar: _descartarVideo,
         duracaoMaxima: duracaoMaxVideo,
         temProximo: widget.temProximo,
         armado: _armadoEm != null,
@@ -1038,9 +1133,9 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         pontoFoco: _pontoFoco,
         clarao: _clarao,
         graus: _graus,
-        aoFechar: () => Navigator.pop(context),
-        aoPronto: () => Navigator.pop(context),
-        aoProximo: () => Navigator.pop(context, 'proximo'),
+        aoFechar: () => _terminarEDepois(() => Navigator.pop(context)),
+        aoPronto: () => _terminarEDepois(() => Navigator.pop(context)),
+        aoProximo: () => _terminarEDepois(() => Navigator.pop(context, 'proximo')),
         aoDisparar: _tocarDisparador,
         aoFlash: _alternarFlash,
         aoGrade: _alternarGrade,
