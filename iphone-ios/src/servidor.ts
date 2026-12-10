@@ -1,0 +1,280 @@
+// Conversa com o servidor (o mesmo Supabase do app Android e do painel).
+import { createClient } from '@supabase/supabase-js';
+import { banco, caminhoNoServidor, hashTexto, pasta, snapshot, type Registro } from './banco';
+import { ehLider, lerEstado, prepararParte, sincronizarEquipe } from './equipe';
+import { ligarMedidor, anotar } from './medidor';
+
+export const URL = (import.meta.env.VITE_SUPABASE_URL as string) || 'https://xzpgufkdhtsyfiljvosi.supabase.co';
+const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+export const sb = createClient(URL, ANON, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'renova-campo-sessao' } });
+
+// Medidor de desempenho: manda as medidas ao servidor (só com alguém logado).
+ligarMedidor(async (lote, aparelho, versao) => {
+  if (!(await sb.auth.getSession()).data.session) return false;
+  const r = await sb.rpc('rv_app_desempenho_registrar', { p_aparelho: aparelho, p_versao: versao, p_medidas: lote });
+  return !r.error;
+}, async () => {
+  const l = await banco.listar();
+  return { vistorias: l.length, fotos_no_aparelho: l.reduce((n, r) => n + r.fotos.length, 0), fotos_para_enviar: l.reduce((n, r) => n + r.fotos.filter((f) => !f.enviada_em).length, 0) };
+});
+
+export async function entrar(usuario: string, senha: string) {
+  let email = usuario.trim().toLowerCase();
+  if (!email.includes('@')) {
+    const r = await sb.rpc('app_email_do_usuario', { p_usuario: email });
+    if (typeof r.data === 'string' && r.data) email = r.data;
+  }
+  const r = await sb.auth.signInWithPassword({ email, password: senha.trim() });
+  if (r.error) throw new Error(/invalid/i.test(r.error.message) ? 'Usuário ou senha incorretos. Confira com o escritório.' : r.error.message);
+  return r.data.user?.email ?? email;
+}
+export { lerEstado };
+export async function emailAtual() { return (await sb.auth.getSession()).data.session?.user.email ?? null; }
+export const sair = () => sb.auth.signOut({ scope: 'local' });
+
+export interface AgendaItem {
+  id: string; dia: string; inicio: string; tipo: string; imobiliaria: string; endereco: string; bairro: string; cidade: string; obs: string;
+  m2: number | null; tipo_imovel: string; mobiliado: boolean; vistoriador: string; lat: number | null; lng: number | null; codigo: string;
+  origem: { id: string; tipo: string; data?: string; endereco?: string } | null; aceite: string; garantia: string; minha: boolean;
+  equipe: { vistoria_id: string; lider: string; membros: unknown[] } | null;
+}
+
+/** Agenda do vistoriador (Edge Function agenda-app). Sem internet: a última cópia salva no aparelho. */
+export async function buscarAgenda(): Promise<{ itens: AgendaItem[]; doCache: boolean; em: string | null }> {
+  const cache = async (motivo?: string) => {
+    const c = await banco.chave<{ itens: AgendaItem[]; em: string }>('agenda');
+    if (!c) throw new Error(motivo ?? 'Sem internet e sem agenda salva.');
+    return { itens: c.itens, doCache: true, em: c.em };
+  };
+  const s = (await sb.auth.getSession()).data.session;
+  if (!s) throw new Error('Entre de novo.');
+  if (!navigator.onLine) return cache();
+  try {
+    const r = await fetch(`${URL}/functions/v1/agenda-app`, { headers: { Authorization: `Bearer ${s.access_token}`, apikey: ANON } });
+    if (!r.ok) return cache(`Servidor da agenda respondeu ${r.status}.`);
+    const j = await r.json();
+    const lista = (Array.isArray(j) ? j : j.itens ?? j.agenda ?? []) as Record<string, unknown>[];
+    const itens: AgendaItem[] = lista.map((x) => ({
+      id: String(x.id ?? ''), dia: String(x.dia ?? '').slice(0, 10), inicio: String(x.inicio ?? ''), tipo: String(x.tipo ?? 'ENTRADA').toUpperCase(),
+      imobiliaria: String(x.imobiliaria ?? x.empresa ?? ''), endereco: String(x.endereco ?? x.imovel ?? ''), bairro: String(x.bairro ?? ''),
+      cidade: String(x.cidade ?? ''), obs: String(x.obs ?? ''), m2: x.m2 == null || x.m2 === '' ? null : Number(x.m2), tipo_imovel: String(x.tipo_imovel ?? ''),
+      mobiliado: x.mobiliado === true || x.mobiliado === 'true', vistoriador: String(x.vistoriador ?? x.vist_nome ?? ''),
+      lat: x.lat ?? x.geo_lat ? Number(x.lat ?? x.geo_lat) : null, lng: x.lng ?? x.geo_lng ? Number(x.lng ?? x.geo_lng) : null,
+      codigo: String(x.codigo ?? x.codigo_rv ?? ''), origem: (x.origem as AgendaItem['origem']) ?? null,
+      aceite: String(x.aceite ?? '').toLowerCase() === 'pendente' ? 'pendente' : 'aceita', garantia: String(x.garantia ?? '').toLowerCase(), minha: x.minha !== false,
+      equipe: x.equipe && typeof x.equipe === 'object' && (x.equipe as { vistoria_id?: string }).vistoria_id ? (x.equipe as AgendaItem['equipe']) : null,
+    })).filter((x) => x.id && x.dia);
+    const em = new Date().toISOString();
+    await banco.guardarChave('agenda', { itens, em });
+    return { itens, doCache: false, em };
+  } catch { return cache(); }
+}
+
+export async function aceitar(agendaId: string) { const r = await sb.rpc('rv_app_aceitar', { agenda_id: agendaId }); if (r.error) throw r.error; }
+
+export async function checkin(agendaId: string, tipo: 'inicio' | 'fim') {
+  const pos = await posicao();
+  try {
+    await sb.rpc('rv_app_checkin_v2', { p_agenda_id: agendaId, p_tipo: tipo, p_lat: pos?.lat ?? null, p_lng: pos?.lng ?? null, p_acc: pos?.acc ?? null, p_bateria: null, p_em: new Date().toISOString() });
+  } catch { /* sem internet: segue */ }
+  return pos;
+}
+export function posicao(): Promise<{ lat: number; lng: number; acc: number } | null> {
+  return new Promise((ok) => {
+    if (!navigator.geolocation) return ok(null);
+    navigator.geolocation.getCurrentPosition((p) => ok({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }), () => ok(null), { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+  });
+}
+
+/** Saída/revistoria: baixa a vistoria de origem (entrada) para comparar item a item. */
+export async function baixarOrigem(id: string): Promise<Record<string, unknown> | null> {
+  const r = await sb.rpc('app_baixar_vistoria', { p_id: id });
+  if (r.error) throw r.error;
+  return (r.data as Record<string, unknown>) ?? null;
+}
+
+// ===================== Envio =====================
+export interface EstadoEnvio { pendentes: number; enviando: boolean; erro: string | null; ultima: string | null; total: number; bytesSeg: number }
+let estado: EstadoEnvio = { pendentes: 0, enviando: false, erro: null, ultima: null, total: 0, bytesSeg: 0 };
+const ouvintes = new Set<(e: EstadoEnvio) => void>();
+export const ouvirEnvio = (f: (e: EstadoEnvio) => void) => { ouvintes.add(f); f(estado); return () => { ouvintes.delete(f); }; };
+const avisar = (p: Partial<EstadoEnvio>) => { estado = { ...estado, ...p }; ouvintes.forEach((f) => f(estado)); };
+
+export async function contarPendentes() {
+  const l = await banco.listar();
+  let n = 0;
+  for (const r of l) { n += r.fotos.filter((f) => !f.enviada_em).length; if (await precisaDados(r)) n++; }
+  return n;
+}
+// O resumo (hash) de cada vistoria só é refeito quando ela muda: refazer o de todas a cada foto deixava o aparelho lento.
+const hashes = new Map<string, { em: string; hash: string }>();
+async function hashDe(r: Registro): Promise<string> {
+  const id = r.vistoria.id; const g = hashes.get(id);
+  if (g && g.em === r.atualizado_em) return g.hash;
+  const hash = await hashTexto(JSON.stringify(snapshot(r)));
+  hashes.set(id, { em: r.atualizado_em, hash });
+  return hash;
+}
+async function precisaDados(r: Registro) { return r.enviado_hash !== (await hashDe(r)); }
+/** Câmera aberta: o envio fica com duas fotos por vez (em vez de cinco), para não disputar o aparelho com quem está fotografando. */
+let fotografando = false;
+export function avisarCamera(aberta: boolean) { fotografando = aberta; }
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+/** Depois de cada mudança: atualiza o contador e envia em alguns segundos (junta várias fotos num envio). */
+let timerConta: ReturnType<typeof setTimeout> | undefined;
+export function agendarEnvio() {
+  clearTimeout(timerConta); timerConta = setTimeout(() => { contarPendentes().then((n) => avisar({ pendentes: n })).catch(() => {}); }, 800);
+  clearTimeout(timer);
+  timer = setTimeout(() => { enviarTudo(); }, fotografando ? 8000 : 4000);
+}
+/** O arquivo guardado, só se dá para ler (o iPhone às vezes devolve um arquivo vazio ou ilegível). */
+async function inteiro(b: Blob | undefined): Promise<Blob | null> {
+  if (!b || !b.size) return null;
+  try { return (await b.slice(0, 1).arrayBuffer()).byteLength === 1 ? b : null; } catch { return null; }
+}
+/** Cópia da foto com 1024 px no lado maior, JPEG 80 (mesmos números do Android). Falhou: segue sem ela. */
+async function versaoIa(b: Blob): Promise<Blob | null> {
+  try {
+    const img = await createImageBitmap(b); const k = Math.min(1, 1024 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height); img.close?.();
+    const r = await new Promise<Blob | null>((ok) => c.toBlob((y) => ok(y), 'image/jpeg', 0.8)); c.width = c.height = 0;
+    return r && r.size ? r : null;
+  } catch { return null; }
+}
+/** Fotos que já subiram sem a versão da IA (as de antes de 07/12/2026) e ainda estão no aparelho: sobe a versão agora,
+ *  para a revisão da NOVA não precisar abrir a foto pesada. Até 150 por rodada, 3 por vez; falha não atrapalha o envio. */
+async function completarVersoesIa() {
+  try {
+    let feitas = 0;
+    for (const r of await banco.listar()) {
+      const faltam = r.fotos.filter((f) => f.enviada_em && !f.ia && f.midia !== 'video'); if (!faltam.length) continue;
+      const prontas: string[] = []; let i = 0;
+      const um = async () => { while (i < faltam.length && feitas < 150) { const f = faltam[i++]; feitas++;
+        try { const b = await banco.arquivo(f.id); if (!b || !b.size) { prontas.push(f.id); continue; }
+          const ia = await versaoIa(b); if (!ia) continue;
+          const up = await sb.storage.from('vistorias').upload(caminhoNoServidor(f, pasta(r)).replace(/\.jpg$/, '.ia.jpg'), ia, { contentType: 'image/jpeg', upsert: true });
+          if (!up.error || /exists/i.test(up.error.message)) prontas.push(f.id);
+        } catch { /* tenta na próxima rodada */ } } };
+      await Promise.all([um(), um(), um()]);
+      if (prontas.length) { const feito = new Set(prontas); await banco.mudar(r.vistoria.id, (x) => { for (const f of x.fotos) if (feito.has(f.id)) f.ia = true; }); anotar('versao_ia_completada', null, { fotos: prontas.length }); }
+      if (feitas >= 150) { clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 20000); break; }
+    }
+  } catch { /* */ }
+}
+/** Envia os dados da vistoria (sem as fotos), se mudaram desde o último envio. */
+async function enviarDados(vid: string) {
+  const r = await banco.ler(vid); if (!r) return;
+  const hash = await hashDe(r);
+  if (r.enviado_hash === hash) return;
+  if (r.equipe) {
+    await sincronizarEquipe(vid);
+    const r2 = (await banco.ler(vid)) ?? r; const e = r2.equipe!;
+    const concluida = e.parte_concluida || (ehLider(e) && r2.vistoria.status !== 'emAndamento');
+    const g = await sb.rpc('rv_equipe_enviar_parte', { p_vistoria: vid, p_snapshot: prepararParte(snapshot(r2), e, concluida), p_hash: hash, p_concluida: concluida });
+    if (g.error) throw g.error;
+  } else {
+    const snap = snapshot(r);
+    const g = await sb.from('app_vistorias').upsert({ id: vid, tipo: r.vistoria.tipo, status: r.vistoria.status, endereco: r.vistoria.endereco, agenda_id: r.vistoria.agenda_id,
+      entrada_id: r.vistoria.entrada_id, snapshot: snap, snapshot_hash: hash, total_fotos: snap.fotos.length, atualizado_em: new Date().toISOString() });
+    if (g.error) throw g.error;
+  }
+  await banco.mudar(vid, (x) => { x.enviado_hash = hash; x.enviado_em = new Date().toISOString(); });
+}
+let rodando = false;
+let wake: { release: () => Promise<void> } | null = null;
+/** Envia tudo o que falta (fotos primeiro, depois os dados de cada vistoria). Só com o app aberto (limite do iPhone). */
+export async function enviarTudo() {
+  if (rodando) { clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 5000); return; }
+  if (!navigator.onLine) { avisar({ erro: 'Sem internet: as fotos ficam guardadas no aparelho.', pendentes: await contarPendentes() }); return; }
+  if (!(await sb.auth.getSession()).data.session) return;
+  rodando = true; { const n = await contarPendentes(); avisar({ enviando: true, erro: null, pendentes: n, total: Math.max(n, 1) }); }
+  let bytes = 0; const t0 = Date.now(); const avisos: string[] = [];
+  let subiram = 0; let falharam = 0;
+  try { wake = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<typeof wake> } }).wakeLock?.request('screen') ?? null; } catch { wake = null; }
+  try {
+    // a vistoria mexida por último sobe primeiro
+    for (const r0 of (await banco.listar()).sort((a, b) => (b.atualizado_em ?? '').localeCompare(a.atualizado_em ?? ''))) {
+      const vid = r0.vistoria.id;
+      // Os dados (textos, itens, lista de fotos) sobem antes das fotos quando faz mais de 1 min que não sobem:
+      // com muita foto na fila, o escritório não fica uma hora sem ver a vistoria andar, e nada escrito depende das fotos para chegar.
+      if (r0.vistoria.status === 'emAndamento' && (!r0.enviado_em || Date.now() - Date.parse(r0.enviado_em) > 60000)) { try { await enviarDados(vid); } catch { /* tenta de novo depois das fotos */ } }
+      // fotos, 3 por vez
+      const faltam = r0.fotos.filter((f) => !f.enviada_em).sort((a, b) => (a.oculta ?? 0) - (b.oculta ?? 0)); let falhas = 0; let ultimoErro = ''; const perdidas: string[] = []; const reduzidas: string[] = [];
+      let i = 0;
+      const trabalhador = async (n: number) => {
+        while (i < faltam.length) {
+          if (n > 1 && fotografando) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
+          const f = faltam[i++];
+          try {
+          let blob = await inteiro(await banco.arquivo(f.id));
+          const mini = await inteiro(await banco.arquivo(`${f.id}.mini`));
+          if (!blob) {
+            // o arquivo sumiu ou ficou vazio no aparelho: sobe a miniatura no lugar; sem ela, a foto sai da vistoria (senão o envio nunca termina)
+            if (f.midia !== 'video' && mini) { blob = mini; reduzidas.push(`${f.ambiente} · ${f.item}`); }
+            else { await banco.mudar(vid, (r) => { r.fotos = r.fotos.filter((y) => y.id !== f.id); }); perdidas.push(`${f.ambiente} · ${f.item}`); continue; }
+          }
+          const caminho = caminhoNoServidor(f, pasta(r0));
+          // versão da IA (~1024 px, `{foto}.ia.jpg`), igual ao Android: a NOVA lê esta em vez de abrir a foto inteira no servidor
+          const ia = f.midia === 'video' ? null : await versaoIa(blob);
+          const [up] = await Promise.all([
+            sb.storage.from('vistorias').upload(caminho, blob, { contentType: f.midia === 'video' ? 'video/mp4' : 'image/jpeg', upsert: true }),
+            ia ? sb.storage.from('vistorias').upload(caminho.replace(/\.jpg$/, '.ia.jpg'), ia, { contentType: 'image/jpeg', upsert: true }).then((x) => x, () => null) : null,
+            mini ? sb.storage.from('vistorias').upload(caminho.replace(/\.(jpg|mp4)$/, '.mini.jpg'), mini, { contentType: 'image/jpeg', upsert: true }) : null,
+          ]);
+          if (up.error && !/exists/i.test(up.error.message)) throw up.error;
+          bytes += blob.size;
+          subiram++;
+          const agora = new Date().toISOString();
+          const g = await sb.from('app_fotos').upsert({ id: f.id, vistoria_id: vid, item_id: f.item_id, storage_path: caminho, sha256: f.sha256, bytes: blob.size,
+            midia: f.midia, marcacao: f.marcacao, origem: f.origem, capturada_em: f.capturada_em, confirmada: true, confirmada_em: agora });
+          if (g.error) throw g.error;
+          await banco.mudar(vid, (r) => { const x = r.fotos.find((y) => y.id === f.id); if (x) { x.enviada_em = agora; if (ia) x.ia = true; } });
+          avisar({ pendentes: Math.max(0, estado.pendentes - 1), bytesSeg: Math.round(bytes / Math.max(1, (Date.now() - t0) / 1000)) });
+          } catch (e) { falhas++; falharam++; ultimoErro = (e as Error).message; anotar('foto_nao_subiu', null, { erro: ultimoErro.slice(0, 120) }); if (!navigator.onLine || falhas >= 6) throw e; }
+        }
+      };
+      // 5 envios ao mesmo tempo (vídeo pesa: com vídeo na fila, 3)
+      await Promise.all(Array.from({ length: faltam.some((f) => f.midia === 'video') ? 3 : 5 }, (_, n) => trabalhador(n)));
+      if (falhas) { avisar({ erro: `${falhas} foto(s) não subiram agora (${ultimoErro}). Tento de novo sozinho.` }); clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 30000); }
+      if (perdidas.length) avisos.push(`${perdidas.length} foto(s) ficaram vazias no aparelho e saíram da vistoria: ${[...new Set(perdidas)].join('; ')}. Tire de novo se precisar.`);
+      if (reduzidas.length) avisos.push(`${reduzidas.length} foto(s) subiram em tamanho menor (o original se perdeu no aparelho): ${[...new Set(reduzidas)].join('; ')}.`);
+      await enviarDados(vid);
+    }
+    await completarVersoesIa();
+    await conferirPedidosDoPainel();
+    avisar({ ultima: new Date().toISOString() });
+    if (avisos.length && !estado.erro) avisar({ erro: avisos.join(' ') });
+  } catch (e) {
+    avisar({ erro: `Não consegui enviar agora: ${(e as Error).message}. Tento de novo sozinho.` });
+    clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 30000);
+  } finally {
+    if (subiram || falharam) anotar('envio_rodada', Date.now() - t0, { fotos: subiram, falhas: falharam, mb: Math.round(bytes / 104857.6) / 10, kbps: Math.round(bytes / 1024 / Math.max(1, (Date.now() - t0) / 1000)), fotografando });
+    rodando = false;
+    try { await wake?.release(); } catch { /* */ }
+    avisar({ enviando: false, pendentes: await contarPendentes() });
+  }
+}
+
+/** Controle do escritório: "forçar envio" e "tirar do celular" (rv_app_reenvios). */
+export async function conferirPedidosDoPainel() {
+  const r = await sb.rpc('rv_app_reenvios');
+  if (r.error || !Array.isArray(r.data)) return;
+  for (const p of r.data as { id: string; vistoria_id: string; forcar?: boolean; remover?: boolean; fotos?: string[] }[]) {
+    const reg = await banco.ler(p.vistoria_id);
+    if (!reg) continue;
+    const noServidor = new Set((p.fotos ?? []).map(String));
+    let reabriu = false;
+    for (const f of reg.fotos) if (f.enviada_em && !noServidor.has(f.id) && p.fotos) { f.enviada_em = null; reabriu = true; }
+    if (reabriu) { await banco.mudar(p.vistoria_id, (x) => { x.enviado_hash = null; }); continue; }  // o próximo ciclo reenvia
+    if (reg.fotos.every((f) => f.enviada_em) && reg.enviado_hash) {
+      await sb.rpc('rv_app_reenvio_feito', { p_pedido: p.id, p_resultado: { fotos: reg.fotos.length, origem: 'webapp' } });
+      if (p.remover) {
+        for (const f of reg.fotos) { await banco.apagarArquivo(f.id); await banco.apagarArquivo(`${f.id}.mini`); }
+        await banco.apagar(reg.vistoria.id);
+        await sb.rpc('rv_app_reenvio_removido', { p_pedido: p.id });
+      }
+    }
+  }
+}

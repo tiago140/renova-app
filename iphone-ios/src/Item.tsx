@@ -1,0 +1,416 @@
+// Tela do item (uma por item, como no Android): texto, detalhes (ficha e componentes), fotos, subitens,
+// ditado, Nova, frases favoritas e, na saída/revistoria, comparação com a entrada, reparo e classificação.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { banco, type Foto, type Item } from './banco';
+import { Camera } from './Camera';
+import { BotaoBaixo, Mini, guardarFoto, novoItem, useRegistro, type Tela } from './comum';
+import { DetalhesSheet } from './Detalhes';
+import { dominio, type Componente, type FichaVM } from './dominio';
+import { conferir as conferirFotos, nomeCitado, proximaMarcacao } from './dominio/conferencia';
+import { donoDe, ehLider, podeEditar } from './equipe';
+import { Visualizador } from './Fotos';
+import { Icone } from './Icone';
+import { CLASSIFICACOES, REPAROS, nomeNumerado } from './modelos';
+import { comFatos, compararNova, ditar, juntarDitado, pedirNova, temDitado, type Alteracao, type RespostaComparacao, type RespostaNova } from './nova';
+import { gruposRepetidas, representante, palavraDePreenchimento } from './qualidade';
+import { sb } from './servidor';
+
+const ARTIGO: Record<string, string> = { dano: 'Lei 8.245/91, art. 23, III', desgaste: 'Lei 8.245/91, art. 23, III', alteracao: 'Lei 8.245/91, art. 23, VI; art. 36', manutencao: 'Lei 8.245/91, art. 22, I e IV', faxina: 'Lei 8.245/91, art. 23, III' };
+
+/** Miniaturas das fotos da entrada, à vista no próprio item (sem precisar abrir a comparação). */
+function TiraEntrada({ caminhos, abrir }: { caminhos: string[]; abrir: () => void }) {
+  const [urls, setUrls] = useState<string[]>([]); const [estado, setEstado] = useState<'carregando' | 'ok' | 'erro'>('carregando');
+  const chave = caminhos.join('|');
+  useEffect(() => {
+    let vivo = true; setUrls([]); setEstado('carregando');
+    if (!caminhos.length) return;
+    if (!navigator.onLine) { setEstado('erro'); return; }
+    sb.storage.from('vistorias').createSignedUrls(caminhos.slice(0, 12), 3600, { download: false })
+      .then((r) => { if (!vivo) return; const u = r.error ? [] : (r.data ?? []).map((x) => x.signedUrl).filter(Boolean) as string[]; setUrls(u); setEstado(u.length ? 'ok' : 'erro'); })
+      .catch(() => { if (vivo) setEstado('erro'); });
+    return () => { vivo = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave]);
+  if (!caminhos.length) return null;
+  if (estado === 'erro') return <button className="lnk" onClick={abrir}>Fotos da entrada: toque para tentar abrir (precisa de internet)</button>;
+  return (
+    <div className="tira tira-entrada" data-sem-arrasto>
+      {estado === 'carregando' ? caminhos.slice(0, 4).map((_, k) => <span key={k} className="mini-ent vazia" />)
+        : urls.map((u, k) => <button key={k} className="mini-ent" onClick={abrir} aria-label={`Foto ${k + 1} da entrada`}><img src={u} alt="" loading="lazy" decoding="async" /></button>)}
+      {caminhos.length > 12 && estado === 'ok' && <button className="mini-ent mais" onClick={abrir}>+{caminhos.length - 12}</button>}
+    </div>
+  );
+}
+
+function FotosEntrada({ caminhos, saida, aoFechar }: { caminhos: string[]; saida: Foto[]; aoFechar: () => void }) {
+  const [urls, setUrls] = useState<string[]>([]); const [erro, setErro] = useState('');
+  const [i, setI] = useState(0); const [j, setJ] = useState(0); const [su, setSu] = useState('');
+  useEffect(() => {
+    if (!caminhos.length) return;
+    sb.storage.from('vistorias').createSignedUrls(caminhos, 3600).then((r) => { if (r.error) setErro('Sem internet ou sem acesso às fotos da entrada agora.'); else setUrls((r.data ?? []).map((x) => x.signedUrl).filter(Boolean) as string[]); });
+  }, [caminhos]);
+  useEffect(() => { let u = ''; const f = saida[j]; if (f) banco.arquivo(f.id).then((b) => { if (b) { u = URL.createObjectURL(b); setSu(u); } }); else setSu(''); return () => { if (u) URL.revokeObjectURL(u); }; }, [j, saida]);
+  return (
+    <div className="visu">
+      <div className="visu-topo"><button className="cam-circ" onClick={aoFechar} aria-label="Fechar">✕</button><div className="cam-tit"><b>Entrada × saída</b><span>Tire a foto da saída no mesmo ângulo</span></div><span className="cam-esp" /></div>
+      <div className="comparar">
+        <div><span className="selo t-entrada">ENTRADA {urls.length ? `${i + 1}/${urls.length}` : ''}</span>{urls[i] ? <img src={urls[i]} alt="" onClick={() => setI((i + 1) % urls.length)} /> : <p>{erro || (caminhos.length ? 'Carregando…' : 'A entrada não tem foto deste item.')}</p>}</div>
+        <div><span className="selo t-saida">SAÍDA {saida.length ? `${j + 1}/${saida.length}` : ''}</span>{su ? <img src={su} alt="" onClick={() => setJ((j + 1) % saida.length)} /> : <p>Sem foto da saída ainda.</p>}</div>
+      </div>
+      <p className="cam-dica" style={{ padding: 12 }}>Toque na foto para ver a próxima.</p>
+    </div>
+  );
+}
+
+export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (t: Tela) => void }) {
+  const { r, salvar } = useRegistro(id);
+  const [cam, setCam] = useState(false);
+  const [subs, setSubs] = useState<string[]>([]);
+  const [detalhes, setDetalhes] = useState<null | 'campos' | 'componentes' | 'dicas'>(null);
+  const [txt, setTxt] = useState<string | null>(null);
+  const [ver, setVer] = useState<string | null>(null);
+  const [vm, setVm] = useState<FichaVM | null>(null);
+  const [numeros, setNumeros] = useState<Record<string, string>>({});
+  const [menu, setMenu] = useState(false);
+  const [folha, setFolha] = useState<null | 'favoritas' | 'renomear' | 'reordenar-sub' | 'reordenar' | 'excluir' | 'entrada' | 'pecas' | 'repetidas' | 'copiar'>(null);
+  const [favs, setFavs] = useState<string[]>([]);
+  const [ouvindo, setOuvindo] = useState(false); const [parcial, setParcial] = useState(''); const parar = useRef<() => void>(() => {});
+  const [nova, setNova] = useState<{ carregando?: string; erro?: string; res?: RespostaNova; cmp?: RespostaComparacao; modo?: 'descrever' | 'corrigir'; aceitas?: Alteracao[]; marc?: number[] } | null>(null);
+  const [sugCl, setSugCl] = useState<{ classificacao: string | null; estrutura: boolean; reparoLocador: string | null; reparo: string } | null>(null);
+  const [pecas, setPecas] = useState<{ entrada: Componente[]; apontamentos: string[]; atuais: { presentes: number; queimadas: number; estado: string; marca: string }[] } | null>(null);
+  const [nomeNovo, setNomeNovo] = useState(''); const [subNovo, setSubNovo] = useState(false);
+  const [grande, setGrande] = useState(false);
+  const toque = useRef<{ x: number; y: number; h: number } | null>(null);
+  useEffect(() => () => parar.current(), [itemId]);
+  useEffect(() => { setTxt(null); setVm(null); setSugCl(null); }, [itemId]);
+  const it = r?.itens.find((i) => i.id === itemId);
+  const am = r?.ambientes.find((a) => a.id === it?.ambiente_id);
+  const saida = !!r && r.vistoria.tipo !== 'entrada';
+  const estrutura = useMemo(() => (r ? JSON.stringify([r.ambientes.map((a) => [a.id, a.ordem]), r.itens.map((i) => [i.id, i.ordem, i.pai_id])]) : ''), [r]);
+  // ficha do item pelas regras do Android
+  useEffect(() => {
+    if (!it || !am || !r) return;
+    dominio<FichaVM>('ficha', { item: it.nome, ambiente: am.nome, ficha: it.ficha, saida, garantia: r.vistoria.garantia, carregar: true, subitem: !!it.pai_id, itemJson: it }).then(setVm).catch(() => setVm(null));
+    dominio<{ subitens: string[] }>('ambiente', { nome: am.nome, principal: it.pai_id ? null : it.nome }).then((x) => setSubs(x.subitens)).catch(() => setSubs([]));
+  }, [it?.id, it?.nome, am?.nome]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (r) dominio<Record<string, string>>('numeracao', { ambientes: r.ambientes, itens: r.itens }).then(setNumeros).catch(() => {}); }, [estrutura]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (vm) banco.chave<string[]>(`favoritas.${vm.fichaId}`).then((f) => setFavs(f ?? [])); }, [vm?.fichaId]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!r || !it || !am) return <div className="carregando">Abrindo…</div>;
+  const texto = txt ?? it.descricao;
+  const v = r.vistoria; const eq = r.equipe ?? null; const meuAmb = podeEditar(eq, am.id); const revist = v.tipo === 'revistoria';
+  const reaberto = r.refazer?.liberados?.[it.id];
+  const aberta = (v.status === 'emAndamento' || !!reaberto) && meuAmb && !(eq && !ehLider(eq) && eq.parte_concluida);
+  const ambs = [...r.ambientes].sort((a, b) => a.ordem - b.ordem); const ai = ambs.findIndex((a) => a.id === am.id);
+  const doAmb = r.itens.filter((i) => i.ambiente_id === am.id).sort((a, b) => a.ordem - b.ordem); const ii = doAmb.findIndex((i) => i.id === it.id);
+  const todos = ambs.flatMap((a) => r.itens.filter((i) => i.ambiente_id === a.id).sort((x, y) => x.ordem - y.ordem)); const ti = todos.findIndex((i) => i.id === it.id);
+  const fotos = r.fotos.filter((f) => f.item_id === it.id && !f.oculta);
+  const conf = conferirFotos(texto, fotos.map((f) => f.marcacao), !!it.cantos && !saida);
+  const repetidas = gruposRepetidas(fotos.filter((f) => f.midia === 'foto'));
+  const fotosEntrada = (it.entrada_item_id && r.entrada_fotos?.[it.entrada_item_id]) || [];
+  const auto = !saida && !!vm && (it.descricao.trim() === '' || it.descricao === vm.frase);
+  const cop = (() => { try { return JSON.parse(it.copiloto || '{}') as Record<string, unknown>; } catch { return {}; } })();
+  const escritoNova = !!cop.escrito_nova && cop.escrito_nova === it.descricao;
+  const muda = (p: Partial<Item>) => salvar((x) => { Object.assign(x.itens.find((i) => i.id === itemId)!, p); });
+  const salvarTexto = async () => { if (txt != null && txt !== it.descricao) await muda({ descricao: txt }); };
+  const irPara = async (alvo?: Item) => { await salvarTexto(); if (alvo) ir({ t: 'item', id, item: alvo.id }); };
+  const num = (x: Item, k: number) => numeros[x.id] ?? `${ai + 1}.${k + 1}`;
+
+  async function aplicarFicha(novo: FichaVM, eraAuto: boolean) {
+    setVm(novo);
+    const p: Partial<Item> = { ficha: novo.ficha };
+    if (eraAuto && !saida) { p.descricao = novo.frase; setTxt(novo.frase); }
+    await muda(p);
+  }
+  async function definir(campo: string, valor: unknown) {
+    const eraAuto = auto || (txt ?? it!.descricao).trim() === '';
+    const novo = await dominio<FichaVM>('ficha', { item: it!.nome, ambiente: am!.nome, ficha: vm?.ficha ?? it!.ficha, saida, garantia: v.garantia, subitem: !!it!.pai_id, itemJson: it, definir: { id: campo, valor } });
+    await aplicarFicha(novo, eraAuto);
+  }
+  async function mudarComponentes(lista: Componente[]) {
+    const eraAuto = auto || texto.trim() === '';
+    const c = await dominio<{ ficha: string; texto: string | null }>('componentes', { ficha: vm?.ficha ?? it!.ficha, lista, texto });
+    const novo = await dominio<FichaVM>('ficha', { item: it!.nome, ambiente: am!.nome, ficha: c.ficha, saida, garantia: v.garantia, subitem: !!it!.pai_id, itemJson: it });
+    setVm(novo);
+    const t = eraAuto ? novo.frase : c.texto ?? texto;
+    if (!saida) setTxt(t);
+    await muda({ ficha: novo.ficha, ...(saida ? {} : { descricao: t }) });
+  }
+  async function addSub(nome: string) {
+    const novo = novoItem(am!.id, nomeNumerado(nome, doAmb.map((i) => i.nome)), it!.ordem + 0.5, { subitem: 1, pai_id: it!.pai_id ?? it!.id });
+    await salvarTexto();
+    await salvar((x) => { x.itens.push(novo); x.itens.filter((i) => i.ambiente_id === am!.id).sort((a, b) => a.ordem - b.ordem).forEach((i, k) => { i.ordem = k; }); });
+    ir({ t: 'item', id, item: novo.id });
+  }
+  function alternarDitado() {
+    if (ouvindo) { parar.current(); return; }
+    let base = texto; setOuvindo(true);
+    parar.current = ditar((f) => { base = juntarDitado(base, f); setTxt(base); setParcial(''); }, setParcial,
+      (erro) => { setOuvindo(false); setParcial(''); if (erro) setNova({ erro }); muda({ descricao: base }); });
+  }
+  async function chamarNova(modo: 'descrever' | 'corrigir') {
+    await salvarTexto(); setNova({ carregando: modo === 'descrever' ? 'A Nova está olhando as fotos…' : 'A Nova está revisando o texto…', modo });
+    try {
+      const res = await pedirNova({ modo, tipoVistoria: v.tipo, ambiente: am!.nome, item: it!.nome, quantidade: it!.quantidade, pintura: it!.pintura, estado: it!.estado, textoAtual: texto, fotos, agendaId: v.agenda_id, garantia: v.garantia,
+        fichaId: vm?.fichaId, camposEsperados: vm?.campos.map((c) => c.rotulo), ficha: vm?.respostas });
+      setNova({ res, modo, aceitas: [] });
+    } catch (e) {
+      // sem internet: o corretor do próprio app (mesmas regras do Android)
+      if (modo === 'corrigir') { try { const l = await dominio<{ texto: string; alteracoes: string[]; avisos: string[] }>('corrigir', { texto }); setNova({ res: { texto: l.texto, alteracoes: l.alteracoes.map((a) => ({ de: a, para: '', motivo: 'correção do app (sem internet)', tipo: 'escrita' })), avisos: [...l.avisos, `${(e as Error).message} Usei o corretor do app.`] }, modo, aceitas: [] }); return; } catch { /* segue */ } }
+      setNova({ erro: (e as Error).message });
+    }
+  }
+  async function comparar() {
+    await salvarTexto(); setNova({ carregando: 'A Nova está comparando a entrada com a saída…' });
+    try {
+      const cmp = await compararNova({ ambiente: am!.nome, item: it!.nome, textoEntrada: it!.entrada_texto, textoSaida: texto, situacao: it!.situacao, fotosSaida: fotos });
+      setNova({ cmp, marc: cmp.pendencias.map((_, k) => k) });
+    } catch (e) { setNova({ erro: (e as Error).message }); }
+  }
+  async function sugerirClassificacao(t: string) {
+    if (!saida || !t.trim()) { setSugCl(null); return; }
+    try { setSugCl(await dominio('classificar', { texto: t, item: it!.nome })); } catch { /* */ }
+  }
+  async function abrirPecas() {
+    const ent = todosEntrada();
+    const x = await dominio<{ entrada: Componente[]; apontamentos: string[] }>('pecasSaida', { fichaEntrada: ent, pecas: [], item: it!.nome });
+    setPecas({ ...x, atuais: x.entrada.map((c) => ({ presentes: c.quantidade, queimadas: c.queimadas ?? 0, estado: c.estado ?? '', marca: c.marca ?? '' })) }); setFolha('pecas');
+  }
+  const todosEntrada = () => { try { return (JSON.parse(it!.copiloto || '{}') as { ficha_entrada?: string }).ficha_entrada ?? '{}'; } catch { return '{}'; } };
+  async function mudarPeca(k: number, p: Partial<{ presentes: number; queimadas: number; estado: string; marca: string }>) {
+    if (!pecas) return; const atuais = pecas.atuais.map((a, i) => (i === k ? { ...a, ...p } : a));
+    const x = await dominio<{ entrada: Componente[]; apontamentos: string[] }>('pecasSaida', { fichaEntrada: todosEntrada(), pecas: atuais, item: it!.nome });
+    setPecas({ ...x, atuais });
+  }
+  async function guardarFav(lista: string[]) { setFavs(lista); if (vm) await banco.guardarChave(`favoritas.${vm.fichaId}`, lista); }
+  async function mover(lista: Item[], k: number, d: number) {
+    const n = [...lista]; const [x] = n.splice(k, 1); n.splice(k + d, 0, x); const ordem = new Map(n.map((y, i) => [y.id, i]));
+    await salvar((reg) => {
+      const doA = reg.itens.filter((i) => i.ambiente_id === am!.id).sort((a, b) => a.ordem - b.ordem);
+      const pos = (i: Item) => (ordem.has(i.id) ? ordem.get(i.id)! : -1);
+      // principais na nova ordem, cada um seguido dos seus subitens
+      const princ = doA.filter((i) => !i.pai_id); const subsDe = (pid: string) => doA.filter((i) => i.pai_id === pid);
+      const principais = lista[0]?.pai_id ? princ : [...princ].sort((a, b) => pos(a) - pos(b));
+      let o = 0; for (const pr of principais) { pr.ordem = o++; const ss = subsDe(pr.id); const ord = lista[0]?.pai_id === pr.id ? [...ss].sort((a, b) => pos(a) - pos(b)) : ss; for (const sx of ord) sx.ordem = o++; }
+    });
+  }
+  const principais = doAmb.filter((i) => !i.pai_id); const meusSubs = doAmb.filter((i) => i.pai_id === (it.pai_id ?? it.id));
+  const outrosIguais = r.itens.filter((i) => i.id !== it.id && i.nome.replace(/\s+\d+$/, '') === it.nome.replace(/\s+\d+$/, '') && i.ficha && i.ficha !== '{}');
+  // Arrastar para o lado troca de item (e de ambiente, no fim da lista), como no Android.
+  const aoTocar = (e: React.TouchEvent) => {
+    const t = e.touches[0]; const el = e.target as HTMLElement;
+    const preso = e.touches.length > 1 || !!el.closest('textarea, input, select, canvas, video, .folha, .folha-fundo, .dialogo, .cam, .tira, .chips, .rolar-x, [data-sem-arrasto]');
+    let rola = false; for (let n: HTMLElement | null = el; n && n !== e.currentTarget; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 4 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) { rola = true; break; }
+    toque.current = preso || rola ? null : { x: t.clientX, y: t.clientY, h: Date.now() };
+  };
+  const aoSoltar = (e: React.TouchEvent) => {
+    const i = toque.current; toque.current = null; if (!i) return;
+    const t = e.changedTouches[0]; const dx = t.clientX - i.x; const dy = t.clientY - i.y;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - i.h > 700) return;
+    const alvo = dx < 0 ? todos[ti + 1] : todos[ti - 1]; if (alvo) irPara(alvo);
+  };
+  return (
+    <div className="pag com-baixo" onTouchStart={aoTocar} onTouchEnd={aoSoltar}>
+      <header className="barra">
+        <button className="redondo" onClick={async () => { await salvarTexto(); ir({ t: 'vistoria', id, aba: 'ambientes' }); }} aria-label="Voltar"><Icone n="voltar" /></button>
+        <div className="barra-t"><b>{it.nome}</b><span className="c-azul">{num(it, ii)} · {am.nome} · {ii + 1} de {doAmb.length}</span></div>
+        <span className="nav2"><button disabled={ti <= 0} onClick={() => irPara(todos[ti - 1])} aria-label="Item anterior"><Icone n="esq" /></button><button disabled={ti >= todos.length - 1} onClick={() => irPara(todos[ti + 1])} aria-label="Próximo item"><Icone n="dir" /></button>
+          {aberta && <button className="tres" onClick={() => setMenu(true)} aria-label="Mais opções">⋮</button>}</span>
+      </header>
+      <div className="pontos">{doAmb.map((x, k) => <span key={x.id} className={k === ii ? 'at' : r.fotos.some((f) => f.item_id === x.id && !f.oculta) || x.descricao ? 'ok' : ''} />)}</div>
+      {reaberto && <div className="faixa aviso"><b>O escritório pediu para refazer:</b> {reaberto}</div>}
+      {saida && <div className="cartao entrada"><div className="linha"><span className="linha-ic pq"><Icone n="relogio" t={16} /><b>{revist ? 'ORIGEM' : 'ENTRADA'}</b></span>
+        <button className="lnk" onClick={() => setFolha('entrada')}>fotos da {revist ? 'origem' : 'entrada'} · {fotosEntrada.length}</button></div><p>{it.entrada_texto || `Sem texto na ${revist ? 'origem' : 'entrada'}.`}</p>
+        <TiraEntrada caminhos={fotosEntrada} abrir={() => setFolha('entrada')} /></div>}
+      <div className={`texto-item ${grande ? 'grande' : ''}`}>
+        {saida && <div className="seg-saida">
+          {revist ? <>
+            <button disabled={!aberta} className={it.situacao === 'aprovado' ? 'sel igual' : ''} onClick={() => muda({ situacao: 'aprovado', reparo: '', classificacao: '' })}><Icone n="ok" t={18} />Aprovado</button>
+            <button disabled={!aberta} className={it.situacao === 'reprovado' ? 'sel alterado' : ''} onClick={() => muda({ situacao: 'reprovado' })}><Icone n="alerta" t={18} />Reprovado</button>
+          </> : <>
+            <button disabled={!aberta} className={it.situacao === 'igual' ? 'sel igual' : ''} onClick={() => muda({ situacao: 'igual', reparo: '', classificacao: '' })}><Icone n="ok" t={18} />Sem alteração</button>
+            <button disabled={!aberta} className={it.situacao === 'alterado' ? 'sel alterado' : ''} onClick={() => muda({ situacao: 'alterado' })}><Icone n="alerta" t={18} />Com alteração</button>
+          </>}
+        </div>}
+        {(!saida || it.situacao === 'alterado' || it.situacao === 'reprovado' || it.situacao === 'novo') && <div className="txt-caixa">
+          <button className="expandir" onClick={() => setGrande(!grande)} aria-label="Aumentar o texto">⤢</button>
+          {!saida && <b className="txt-rot">{it.nome}:</b>}
+          <textarea rows={grande ? 12 : saida ? 3 : 5} disabled={!aberta} value={texto} onChange={(e) => setTxt(e.target.value)} onBlur={async () => { await salvarTexto(); sugerirClassificacao(texto); }}
+            placeholder={revist ? 'O que ainda falta? Ex.: pintura com manchas, refazer a pintura' : saida ? 'O que mudou? Ex.: com manchas de sujeira, fazer pintura' : 'Material, cor, estado e o que tem neste item'} />
+          {palavraDePreenchimento(texto) && <p className="faixa ruim" style={{ margin: '6px 0 0' }}>"{texto.trim()}" não descreve o item. Escreva material, cor e estado: com esse texto a vistoria não conclui.</p>}
+          {parcial && <p className="parcial">{parcial}…</p>}
+          {aberta && <div className="txt-ferr">
+            <button className={ouvindo ? 'ouvindo' : ''} onClick={alternarDitado}><Icone n="mic" t={16} cor={ouvindo ? '#fff' : undefined} />{ouvindo ? 'Parar' : temDitado() ? 'Ditar' : 'Ditar (teclado)'}</button>
+            {!saida && <button onClick={async () => { await salvarTexto(); setDetalhes('campos'); }}><Icone n="ajustes" t={16} />Detalhes</button>}
+            <button className="nova" onClick={() => (texto.trim() ? chamarNova('corrigir') : setNova({ erro: 'Escreva ou dite o texto primeiro. A Nova corrige a escrita e confere com as fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Nova: corrigir</button>
+            {!saida && <button className="nova" onClick={() => (fotos.some((f) => f.midia === 'foto') ? chamarNova('descrever') : setNova({ erro: 'Tire ao menos uma foto do item: a Nova descreve pelo que aparece nas fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Nova: descrever pela foto</button>}
+            {saida && <button className="nova" onClick={comparar}><Icone n="brilho" t={16} cor="#fff" />Nova: comparar com a entrada</button>}
+            {saida && todosEntrada() !== '{}' && <button onClick={abrirPecas}>Conferir peças</button>}
+            {favs.length > 0 && <button onClick={() => setFolha('favoritas')} aria-label="Frases favoritas">★</button>}
+          </div>}
+          {!saida && !auto && vm?.frase && texto.trim() !== vm.frase && aberta && <button className="lnk claro" onClick={async () => { setTxt(vm.frase); await muda({ descricao: vm.frase }); }}>Voltar ao texto dos campos</button>}
+        </div>}
+        {escritoNova && aberta && <div className="faixa-nova"><span><Icone n="brilho" t={16} cor="var(--laranja)" /> Escrito pela Nova. Confira o texto.</span>
+          <span><button onClick={() => muda({ copiloto: JSON.stringify({ ...cop, escrito_nova: '' }) })}>Conferi</button><button onClick={async () => { setTxt(''); await muda({ descricao: '', copiloto: JSON.stringify({ ...cop, escrito_nova: '' }) }); }}>Apagar</button></span></div>}
+        {saida && (it.situacao === 'igual' || it.situacao === 'aprovado') && <p className="pq claro">{it.situacao === 'igual' ? 'Devolvido conforme a entrada.' : 'Reparo feito: APROVADO.'} Fotografe para comprovar.</p>}
+        {saida && !it.situacao && <p className="pq claro">Compare com a {revist ? 'origem' : 'entrada'} e escolha.</p>}
+        {saida && it.classificacao && <p className="mono claro pq">{ARTIGO[it.classificacao]}</p>}
+        {eq && !meuAmb && <div className="faixa aviso">Este ambiente {donoDe(eq, am.id) ? 'está com outro colega' : 'está livre: pegue-o na lista de ambientes'}. Aqui é só para ver.</div>}
+      </div>
+      <div className="cartao fotos-item">
+        {fotos.length ? <div className="tira">{fotos.map((f) => <Mini key={f.id} id={f.id} f={f} abrir={() => setVer(f.id)} />)}</div>
+          : <span className="linha-ic"><span className="ic-cam"><Icone n="camera" t={18} cor="var(--laranja)" /></span><b>{saida ? 'Fotos da saída · 0' : 'Fotos · nenhuma ainda'}</b></span>}
+        {aberta && <button className="cam-redonda" onClick={async () => { await salvarTexto(); setCam(true); }} aria-label="Fotografar"><Icone n="camera" cor="#fff" /></button>}
+      </div>
+      {fotos.length > 0 && aberta && <p className="pq apagado" style={{ margin: '-4px 16px 0' }}>Toque numa foto para ver, marcar, desenhar ou apagar.</p>}
+      {(conf.faltamFotos.length > 0 || conf.faltaNoTexto.length > 0 || (conf.exigeCantos && conf.cantosFeitos < 4 && fotos.length > 0) || repetidas.length > 0 || (vm?.coerencia.length ?? 0) > 0) && <div className="faixa-conf">
+        {conf.exigeCantos && fotos.length > 0 && conf.cantosFeitos < 4 && <div><Icone n="info" t={16} />Fotos em X: {conf.cantosFeitos} de 4 cantos</div>}
+        {conf.faltamFotos.length > 0 && <div><Icone n="info" t={16} />O texto cita e falta a foto: <b>{conf.faltamFotos.map(nomeCitado).join(', ')}</b></div>}
+        {conf.faltaNoTexto.length > 0 && <div><Icone n="info" t={16} />Foto marcada e sem citar no texto: <b>{conf.faltaNoTexto.map(nomeCitado).join(', ')}</b></div>}
+        {repetidas.length > 0 && <button onClick={() => setFolha('repetidas')}><Icone n="info" t={16} />{repetidas.reduce((a, g) => a + g.length - 1, 0)} foto(s) repetida(s): ver ›</button>}
+        {(vm?.coerencia ?? []).map((a) => <div key={a}><Icone n="alerta" t={16} />{a}</div>)}
+      </div>}
+      {saida && (it.situacao === 'alterado' || it.situacao === 'reprovado') && <div className="cartao">
+        <h4 className="rot">{it.classificacao === 'manutencao' ? 'REPARO · A CARGO DO LOCADOR' : 'REPARO'}</h4>
+        {sugCl?.reparo && !it.reparo && aberta && <button className="chip azul" onClick={() => muda({ reparo: sugCl.reparoLocador ?? sugCl.reparo })}>Sugestão: {sugCl.reparoLocador ?? sugCl.reparo}</button>}
+        <div className="chips">{[...new Set([...REPAROS, ...(it.reparo ? [it.reparo] : [])])].map((e) => <button key={e} disabled={!aberta} className={`chip ${it.reparo === e ? 'sel' : ''}`} onClick={() => muda({ reparo: it.reparo === e ? '' : e })}>{e}</button>)}</div>
+        <h4 className="rot">CLASSIFICAÇÃO</h4>
+        <div className="chips">{CLASSIFICACOES.map(([k, e]) => <button key={k} disabled={!aberta} className={`chip ${it.classificacao === k ? (k === 'dano' ? 'sel ruim' : 'sel') : ''}`} onClick={() => muda({ classificacao: it.classificacao === k ? '' : k })}>{e}</button>)}</div>
+        {sugCl?.classificacao && !it.classificacao && aberta && <button className="aviso-l" style={{ border: 0, textAlign: 'left', width: '100%' }} onClick={() => muda({ classificacao: sugCl.classificacao! })}>
+          {sugCl.classificacao === 'manutencao' ? 'Sugerido pelo texto: sinal de estrutura, reparo a cargo do locador.' : sugCl.classificacao === 'desgaste' ? 'Sugerido pelo texto: desgaste do uso normal, não cobrável do locatário.' : `Sugerido pelo texto: ${sugCl.classificacao}.`} Toque para usar.</button>}
+      </div>}
+      {aberta && <div className="subitens"><span className="seta">↳</span>{subs.filter((n) => !doAmb.some((i) => i.nome === n)).slice(0, 12).map((n) => <button key={n} className="chip" onClick={() => addSub(n)}>○ {n}</button>)}
+        <button className="chip azul" onClick={() => { setNomeNovo(''); setSubNovo(true); setFolha('renomear'); }}>+ Subitem</button></div>}
+      <div className="lista-amb">
+        <h4>Ambiente: {am.nome}</h4>
+        {doAmb.map((x, k) => {
+          const nf = r.fotos.filter((f) => f.item_id === x.id && !f.oculta).length;
+          return (
+            <button key={x.id} className={`linha-item ${x.id === it.id ? 'at' : ''} ${x.pai_id ? 'sub' : ''}`} onClick={() => irPara(x)}>
+              <span className="mono">{num(x, k)}</span><b>{x.nome}</b>
+              {saida && x.situacao ? <span className={x.situacao === 'alterado' || x.situacao === 'reprovado' ? 'c-ruim' : 'c-ok'}>{{ alterado: 'com alteração', igual: 'sem alteração', aprovado: 'aprovado', reprovado: 'reprovado', novo: 'item novo' }[x.situacao] ?? x.situacao}</span>
+                : x.descricao ? <span className="txt">{x.descricao}</span> : <i className="falta">{saida ? 'a verificar' : 'sem texto'}</i>}
+              {nf > 0 && <span className="nf"><Icone n="camera" t={13} />{nf}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {aberta && <BotaoBaixo onClick={async () => { await salvarTexto(); setCam(true); }}><Icone n="camera" />Fotografar{fotos.length ? ` (${fotos.length})` : ''}</BotaoBaixo>}
+
+      {menu && <div className="folha-fundo" onClick={() => setMenu(false)}><div className="menu-pop" onClick={(e) => e.stopPropagation()}>
+        <button onClick={() => { setMenu(false); setFolha('favoritas'); }}>Frases favoritas</button>
+        <button onClick={() => { setMenu(false); setNomeNovo(it.nome); setSubNovo(false); setFolha('renomear'); }}>Renomear item</button>
+        {outrosIguais.length > 0 && !saida && <button onClick={() => { setMenu(false); setFolha('copiar'); }}>Copiar de outro ambiente</button>}
+        {meusSubs.length > 1 && <button onClick={() => { setMenu(false); setFolha('reordenar-sub'); }}>Reordenar subitens</button>}
+        <button onClick={() => { setMenu(false); setFolha('reordenar'); }}>Reordenar itens do ambiente</button>
+        <button className="c-ruim" onClick={() => { setMenu(false); setFolha('excluir'); }}>Excluir item</button>
+      </div></div>}
+
+      {folha === 'favoritas' && <div className="folha-fundo" onClick={() => setFolha(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
+        <span className="puxador" /><h3>Frases favoritas · {it.nome}</h3><p className="pq apagado">Toque para usar. Use o ✕ para apagar.</p>
+        {favs.map((f) => <div key={f} className="fav"><button onClick={async () => { setTxt(f); await muda({ descricao: f }); setFolha(null); }}>{f}</button><button className="lnk" onClick={() => guardarFav(favs.filter((x) => x !== f))} aria-label="Apagar frase">✕</button></div>)}
+        <button className="grande claro" disabled={!texto.trim() || favs.includes(texto.trim())} onClick={() => guardarFav([texto.trim(), ...favs].slice(0, 20))}>☆ Guardar texto atual</button>
+      </div></div>}
+      {folha === 'renomear' && <div className="folha-fundo centro" onClick={() => setFolha(null)}><div className="dialogo" onClick={(e) => e.stopPropagation()}>
+        {(() => { const sub = subNovo; return (<>
+          <h2>{sub ? 'Nome do subitem' : 'Renomear item'}</h2>
+          <input autoFocus value={nomeNovo} onChange={(e) => setNomeNovo(e.target.value)} />
+          <div className="linha"><button className="bt-lar" onClick={() => setFolha(null)}>Cancelar</button><button className="bt-lar" disabled={!nomeNovo.trim()} onClick={async () => {
+            const n = await dominio<string>('nome', { nome: nomeNovo.trim() }).catch(() => nomeNovo.trim()); setFolha(null);
+            if (sub) await addSub(n); else await salvar((x) => { x.itens.find((i) => i.id === itemId)!.nome = n; x.fotos.forEach((f) => { if (f.item_id === itemId) f.item = n; }); }, `Renomear ${it.nome}`);
+          }}>{sub ? 'Adicionar' : 'Renomear'}</button></div></>); })()}
+      </div></div>}
+      {(folha === 'reordenar' || folha === 'reordenar-sub') && (() => { const lista = folha === 'reordenar' ? principais : meusSubs; return (
+        <div className="folha-fundo" onClick={() => setFolha(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
+          <span className="puxador" /><h3>{folha === 'reordenar' ? `Itens de ${am.nome}` : 'Subitens'}</h3>
+          {lista.map((x, k) => <div key={x.id} className="linha ordem"><b>{x.nome}</b><span><button disabled={k === 0} onClick={() => mover(lista, k, -1)} aria-label="Subir">↑</button><button disabled={k === lista.length - 1} onClick={() => mover(lista, k, 1)} aria-label="Descer">↓</button></span></div>)}
+          <button className="grande marinho" onClick={() => setFolha(null)}>Pronto</button>
+        </div></div>); })()}
+      {folha === 'excluir' && <div className="folha-fundo centro" onClick={() => setFolha(null)}><div className="dialogo" onClick={(e) => e.stopPropagation()}>
+        <h2>Excluir {it.nome}?</h2><p>O texto{fotos.length ? ` e ${fotos.length} foto(s)` : ''} deste item{meusSubs.length && !it.pai_id ? ' e os subitens dele' : ''} saem da vistoria. Dá para desfazer na tela dos ambientes.</p>
+        <div className="linha"><button className="bt-lar" onClick={() => setFolha(null)}>Cancelar</button><button className="bt-lar c-ruim" onClick={async () => {
+          const ids = new Set([it.id, ...(it.pai_id ? [] : r.itens.filter((i) => i.pai_id === it.id).map((i) => i.id))]);
+          await salvar((x) => { x.itens = x.itens.filter((i) => !ids.has(i.id)); x.fotos.forEach((f) => { if (ids.has(f.item_id)) f.oculta = 1; }); }, `Excluir ${it.nome}`);
+          ir({ t: 'vistoria', id, aba: 'ambientes' });
+        }}>Excluir</button></div>
+      </div></div>}
+      {folha === 'copiar' && <div className="folha-fundo" onClick={() => setFolha(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
+        <span className="puxador" /><h3>Copiar de outro ambiente</h3><p className="pq apagado">Copia material, pintura, cor e acabamento. Defeitos e componentes ficam de fora.</p>
+        {outrosIguais.map((o) => <button key={o.id} className="comp-l" onClick={async () => {
+          const f = await dominio<string>('copiar', { ficha: vm?.ficha ?? it.ficha, origem: o.ficha });
+          const novo = await dominio<FichaVM>('ficha', { item: it.nome, ambiente: am.nome, ficha: f, saida, garantia: v.garantia, subitem: !!it.pai_id, itemJson: it });
+          await aplicarFicha(novo, true); setFolha(null);
+        }}><b>{r.ambientes.find((a) => a.id === o.ambiente_id)?.nome} › {o.nome}</b><span className="txt">{o.descricao}</span></button>)}
+      </div></div>}
+      {folha === 'entrada' && <FotosEntrada caminhos={fotosEntrada} saida={fotos.filter((f) => f.midia === 'foto')} aoFechar={() => setFolha(null)} />}
+      {folha === 'repetidas' && <div className="folha-fundo" onClick={() => setFolha(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
+        <span className="puxador" /><h3>Fotos iguais</h3><p className="pq apagado">Mesmo ângulo, quase a mesma imagem. Fica a mais nítida de cada grupo.</p>
+        {repetidas.map((g, k) => { const melhor = representante(g); return <div key={k} className="tira">{g.map((f) => <span key={f.id} className={f.id === melhor.id ? 'melhor' : 'pior'}><Mini id={f.id} f={f} abrir={() => { setFolha(null); setVer(f.id); }} /></span>)}</div>; })}
+        {aberta && <button className="grande laranja" onClick={async () => { const fora = new Set(repetidas.flatMap((g) => { const m = representante(g); return g.filter((f) => f.id !== m.id).map((f) => f.id); })); await salvar((x) => { x.fotos.forEach((f) => { if (fora.has(f.id)) f.oculta = 1; }); }, 'Tirar fotos repetidas'); setFolha(null); }}>Ficar só com a melhor de cada</button>}
+        <button className="grande claro" onClick={() => setFolha(null)}>Manter todas</button>
+      </div></div>}
+      {folha === 'pecas' && pecas && <div className="folha-fundo" onClick={() => setFolha(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
+        <span className="puxador" /><h3>Conferir peças · {it.nome}</h3><p className="pq apagado">O que a entrada registrou. Ajuste o que está diferente na saída.</p>
+        {!pecas.entrada.length && <p className="pq">A entrada não registrou peças neste item.</p>}
+        {pecas.entrada.map((c, k) => <div key={k} className="cartao pq">
+          <b>{c.quantidade} {c.nome}{c.estado ? ` · ${c.estado}` : ''}{c.marca ? ` · ${c.marca}` : ''}</b>
+          <div className="linha cont-l"><span>Presentes</span><span className="qtd pq"><button disabled={pecas.atuais[k].presentes <= 0} onClick={() => mudarPeca(k, { presentes: pecas.atuais[k].presentes - 1 })}>−</button><b>{pecas.atuais[k].presentes}</b><button disabled={pecas.atuais[k].presentes >= c.quantidade} onClick={() => mudarPeca(k, { presentes: pecas.atuais[k].presentes + 1 })}>+</button></span></div>
+          {(c.lampadas ?? 0) > 0 && <div className="linha cont-l"><span>Lâmpadas queimadas</span><span className="qtd pq"><button disabled={pecas.atuais[k].queimadas <= 0} onClick={() => mudarPeca(k, { queimadas: pecas.atuais[k].queimadas - 1 })}>−</button><b>{pecas.atuais[k].queimadas}</b><button onClick={() => mudarPeca(k, { queimadas: pecas.atuais[k].queimadas + 1 })}>+</button></span></div>}
+          <div className="chips">{['novo', 'em bom estado', 'com desgastes', 'danificado'].map((e) => <button key={e} className={`chip ${pecas.atuais[k].estado === e ? (e === 'danificado' ? 'sel ruim' : 'sel') : ''}`} onClick={() => mudarPeca(k, { estado: e })}>{e}</button>)}</div>
+        </div>)}
+        {pecas.apontamentos.length > 0 && <><h4 className="rot">APONTAMENTOS</h4>{pecas.apontamentos.map((a) => <div key={a} className="aviso-l">{a}</div>)}
+          {aberta && <button className="grande laranja" onClick={async () => { const t = juntarDitado(texto, pecas.apontamentos.join('; ')); setTxt(t); await muda({ descricao: t, situacao: revist ? 'reprovado' : 'alterado' }); setFolha(null); sugerirClassificacao(t); }}>Levar para o texto</button>}</>}
+        <button className="grande claro" onClick={() => setFolha(null)}>Fechar</button>
+      </div></div>}
+
+      {detalhes && vm && <DetalhesSheet vm={vm} nomeItem={it.nome} quantidade={it.quantidade} abaInicial={detalhes} mudarQtd={(n) => muda({ quantidade: n })} definir={definir} mudarComponentes={mudarComponentes} aoFechar={() => setDetalhes(null)} />}
+      {ver && <Visualizador fotos={fotos} inicial={ver} texto={texto} exigeCantos={!!it.cantos && !saida} editavel={aberta} aoFechar={() => setVer(null)}
+        aoMarcar={(f, m) => salvar((x) => { const y = x.fotos.find((z) => z.id === f.id); if (y) y.marcacao = m; x.enviado_hash = null; })}
+        aoApagar={(f) => salvar((x) => { const y = x.fotos.find((z) => z.id === f.id); if (y) y.oculta = 1; }, `Apagar foto de ${it.nome}`)}
+        aoEditar={async (f, jpeg, mini) => {
+          const nf = await guardarFoto(id, it.id, it.nome, am.nome, { blob: jpeg, mini, lente: f.lente, largura: 0, altura: 0 });
+          nf.origem = 'edicao'; nf.origem_id = f.id; nf.marcacao = f.marcacao; nf.capturada_em = f.capturada_em; nf.nitidez = f.nitidez; nf.hash = f.hash;
+          await salvar((x) => { x.fotos.push(nf); const y = x.fotos.find((z) => z.id === f.id); if (y) y.oculta = 1; }); setVer(nf.id);
+        }} />}
+      {nova && (
+        <div className="folha-fundo" onClick={() => !nova.carregando && setNova(null)}>
+          <div className="folha alta" onClick={(e) => e.stopPropagation()}>
+            <span className="puxador" /><h3><Icone n="brilho" cor="var(--laranja)" /> Nova{nova.cmp ? ' · entrada × saída' : ''}</h3>
+            {nova.carregando && <p className="carregando">{nova.carregando}</p>}
+            {nova.erro && <><div className="faixa ruim">{nova.erro}</div><button className="grande marinho" onClick={() => setNova(null)}>Fechar</button></>}
+            {nova.cmp && (() => { const c = nova.cmp!; const marc = nova.marc ?? []; return (<>
+              {!c.pendencias.length && <p className="c-ok">Nenhuma diferença encontrada em relação à entrada.</p>}
+              {c.pendencias.map((p, k) => { const sel = marc.includes(k); return (
+                <button key={k} className="nova-alt" style={{ width: '100%', textAlign: 'left', background: sel ? 'var(--ok-suave)' : '#fff' }} onClick={() => setNova({ ...nova, marc: sel ? marc.filter((x) => x !== k) : [...marc, k] })}>
+                  {sel ? '☑' : '☐'} <b>{p.descricao}</b>{p.reparo && <> · {p.reparo}</>}<br /><span className="apagado">{CLASSIFICACOES.find(([x]) => x === p.classificacao)?.[1] ?? p.classificacao} · certeza {p.certeza}{p.artigo ? ` · ${p.artigo}` : ''}</span></button>); })}
+              {c.avisos.map((a) => <div key={a} className="aviso-l">{a}</div>)}
+              {aberta && c.pendencias.length > 0 && <button className="grande laranja" disabled={!marc.length} onClick={async () => {
+                const ps = c.pendencias.filter((_, k) => marc.includes(k)); const t = ps.map((p) => p.descricao).join('; ');
+                const novoT = juntarDitado(texto, t); setTxt(novoT);
+                await muda({ descricao: novoT, situacao: revist ? 'reprovado' : 'alterado', reparo: it.reparo || ps.find((p) => p.reparo)?.reparo || '', classificacao: it.classificacao || ps[0].classificacao,
+                  copiloto: JSON.stringify({ ...JSON.parse(it.copiloto || '{}'), nova: { em: new Date().toISOString(), pendencias: c.pendencias, aplicadas: marc } }) });
+                setNova(null);
+              }}>Aplicar {marc.length}</button>}
+              {aberta && !c.pendencias.length && !it.situacao && <button className="grande laranja" onClick={async () => { await muda({ situacao: revist ? 'aprovado' : 'igual' }); setNova(null); }}>Marcar {revist ? 'aprovado' : 'sem alteração'}</button>}
+              <button className="grande claro" onClick={() => setNova(null)}>{c.pendencias.length ? 'Ignorar' : 'Fechar'}</button>
+            </>); })()}
+            {nova.res && (() => { const res = nova.res!; const fatos = res.alteracoes.filter((a) => a.tipo === 'fato'); const escrita = res.alteracoes.filter((a) => a.tipo !== 'fato'); const final = comFatos(res.texto, nova.aceitas ?? []); return (<>
+              <h4 className="rot">{nova.modo === 'descrever' ? 'TEXTO SUGERIDO PELAS FOTOS' : 'TEXTO REVISADO'}</h4>
+              <div className="nova-res">{final || 'A Nova não devolveu texto.'}</div>
+              {escrita.length > 0 && <><h4 className="rot">O QUE MUDOU</h4>{escrita.slice(0, 8).map((a, k) => <div key={k} className="nova-alt">{a.para ? <><s>{a.de}</s> → <ins>{a.para}</ins></> : a.de}{a.motivo && <span className="apagado"> · {a.motivo}</span>}</div>)}</>}
+              {fatos.length > 0 && <><h4 className="rot">CONFIRA: MUDA O FATO</h4>{fatos.map((a, k) => { const sel = (nova.aceitas ?? []).includes(a); return (
+                <button key={k} className="nova-alt" style={{ width: '100%', textAlign: 'left', background: sel ? 'var(--ok-suave)' : '#fff' }} onClick={() => setNova({ ...nova, aceitas: sel ? nova.aceitas!.filter((x) => x !== a) : [...(nova.aceitas ?? []), a] })}>
+                  {sel ? '☑' : '☐'} Trocar <s>{a.de}</s> por <ins>{a.para}</ins>{a.motivo && <span className="apagado"> · {a.motivo}</span>}</button>); })}</>}
+              {res.avisos.map((a) => <div key={a} className="aviso-l">{a}</div>)}
+              {aberta && final && <button className="grande laranja" onClick={async () => { setTxt(final); await muda({ descricao: final }); setNova(null); sugerirClassificacao(final); }}>Usar este texto</button>}
+              <button className="grande claro" onClick={() => setNova(null)}>Manter o meu</button>
+            </>); })()}
+          </div>
+        </div>
+      )}
+      {cam && <Camera titulo={it.nome} contagem={fotos.length} aoFechar={() => setCam(false)}
+        aoTirar={async (c) => { const f = await guardarFoto(id, it.id, it.nome, am.nome, c); if (!c.midia || c.midia === 'foto') f.marcacao = proximaMarcacao(conf, fotos.map((y) => y.marcacao)); await salvar((x) => { x.fotos.push(f); }); }}
+        proximo={ti < todos.length - 1 ? () => { setCam(false); irPara(todos[ti + 1]); } : undefined}
+        ditado={!saida || it.situacao === 'alterado' || it.situacao === 'reprovado' ? { texto, aoMudar: (t) => { setTxt(t); muda({ descricao: t }); } } : undefined} />}
+    </div>
+  );
+}
