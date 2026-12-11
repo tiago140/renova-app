@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../dados/cofre_fotos.dart';
 import '../dados/sincronizacao.dart';
 import '../tema.dart';
+import 'desempenho_envio.dart';
 
 /// Peças de tela do envio para a nuvem: selo da vistoria, painel com o resumo
 /// da fila e a foto que aparece mesmo quando ainda está só no servidor.
@@ -205,6 +206,8 @@ class _PainelNuvemState extends State<PainelNuvem> {
                 : const Icon(Icons.refresh),
             label: Text(e.logado ? 'Tentar agora' : 'Entre para enviar'),
           ),
+          const SizedBox(height: 12),
+          const PainelDesempenho(),
           const SizedBox(height: 12),
           // Material (e não Container com cor) para o SwitchListTile pintar o toque.
           Material(

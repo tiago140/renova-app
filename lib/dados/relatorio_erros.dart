@@ -29,6 +29,13 @@ class RelatorioErros {
   /// Última tela/ação, para ajudar a entender o erro.
   String contexto = '';
 
+  /// Erros registrados desde que o app abriu e os mais recentes (para o contador de desempenho).
+  int errosNaSessao = 0;
+  final recentes = <({DateTime quando, String origem, String texto})>[];
+
+  /// Quantos erros ainda não subiram para o servidor (sem internet).
+  int get aguardandoEnvio => _pendentes.length;
+
   /// Liga a captura. Chamar logo no começo do main.
   Future<void> iniciar() async {
     final anterior = FlutterError.onError;
@@ -63,6 +70,11 @@ class RelatorioErros {
       contexto: contexto,
       quando: DateTime.now(),
     );
+    errosNaSessao++;
+    recentes.insert(0, (quando: DateTime.now(), origem: origem, texto: textoCurtoDoErro(erro)));
+    while (recentes.length > 10) {
+      recentes.removeLast();
+    }
     // Não repete o mesmo erro em sequência (ex.: erro de desenho a cada quadro).
     if (_pendentes.isNotEmpty && _pendentes.last['erro'] == registro['erro']) return;
     _pendentes.add(registro);
@@ -112,7 +124,13 @@ class RelatorioErros {
   }
 }
 
-/// Puro (testável): linha da tabela app_erros, com textos cortados nos limites do servidor.
+/// Puro (testável): o erro em uma linha curta para mostrar na tela.
+String textoCurtoDoErro(Object erro, {int max = 140}) {
+  final t = '$erro'.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return t.length <= max ? t : '${t.substring(0, max - 1)}…';
+}
+
+/// Puro (testável): a linha da tabela app_erros, com textos cortados nos limites do servidor.
 Map<String, Object?> montarRegistro({
   required Object erro,
   required StackTrace? pilha,
