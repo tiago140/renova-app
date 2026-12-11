@@ -240,17 +240,17 @@ ThemeData temaRenova([Brightness brilho = Brightness.light]) {
         foregroundColor: Colors.white,
         disabledBackgroundColor: p.linha,
         disabledForegroundColor: p.apagado,
-        minimumSize: const Size(48, 52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        minimumSize: const Size(48, 48),
+        shape: const StadiumBorder(),
         textStyle: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w600, fontSize: 15),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: p.tinta,
-        minimumSize: const Size(48, 52),
+        minimumSize: const Size(48, 48),
         side: BorderSide(color: p.linha),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: const StadiumBorder(),
         textStyle: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w600, fontSize: 14),
       ),
     ),
@@ -280,6 +280,8 @@ ThemeData temaRenova([Brightness brilho = Brightness.light]) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
+      // Aviso flutuante: margem inferior para ficar acima da barra de ações do rodapé (botão laranja).
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       backgroundColor: escuro ? const Color(0xFF2A3255) : CoresRenova.marinho,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       contentTextStyle: const TextStyle(fontFamily: 'Poppins', color: Colors.white),

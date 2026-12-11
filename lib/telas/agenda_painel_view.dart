@@ -405,7 +405,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
       onRefresh: _carregar,
       color: CoresRenova.laranja,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 140 + MediaQuery.viewPaddingOf(context).bottom),
         children: [
           if (_carregando) const LinearProgressIndicator(color: CoresRenova.laranja),
           if (_aviso != null)
@@ -501,7 +501,8 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     final cor = a.tipo.cor;
     return Cartao(
       cor: Color.alphaBlend(cor.withValues(alpha: 0.06), CoresRenova.painel),
-      padding: const EdgeInsets.all(14),
+      raio: 28,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Selo(a.tipo.rotulo.toUpperCase(), cor: cor),
@@ -556,7 +557,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
             child: Text(a.obs, style: const TextStyle(fontSize: 13)),
           ),
         ],
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Row(children: [
           OutlinedButton.icon(
             onPressed: () => _mapa(a),
@@ -572,22 +573,30 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
             ),
           ),
         ]),
-        Wrap(spacing: 4, children: [
-          TextButton.icon(
-            onPressed: () => _frustrada(a),
-            icon: const Icon(Icons.report_gmailerrorred_rounded, size: 18),
-            label: const Text('Visita frustrada'),
-          ),
-          TextButton.icon(
-            onPressed: () => _cancelar(a),
-            style: TextButton.styleFrom(foregroundColor: CoresRenova.pendente),
-            icon: const Icon(Icons.event_busy_rounded, size: 18),
-            label: const Text('Cancelar vistoria'),
-          ),
+        const SizedBox(height: 6),
+        // Duas pílulas pequenas lado a lado (o rótulo encolhe um pouco em vez de cortar ou quebrar a linha).
+        Row(children: [
+          Expanded(child: _pilulaAcao(Icons.report_gmailerrorred_rounded, 'Visita frustrada', CoresRenova.tinta, () => _frustrada(a))),
+          const SizedBox(width: 8),
+          Expanded(child: _pilulaAcao(Icons.event_busy_rounded, 'Cancelar vistoria', CoresRenova.pendente, () => _cancelar(a))),
         ]),
       ]),
     );
   }
+
+  /// Pílula pequena (altura 44) das ações secundárias do cartão da agenda.
+  Widget _pilulaAcao(IconData icone, String rotulo, Color cor, VoidCallback aoTocar) => OutlinedButton.icon(
+        onPressed: aoTocar,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: cor,
+          minimumSize: const Size(44, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          side: BorderSide(color: cor.withValues(alpha: 0.35)),
+          textStyle: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w600, fontSize: 13),
+        ),
+        icon: Icon(icone, size: 17),
+        label: FittedBox(fit: BoxFit.scaleDown, child: Text(rotulo, maxLines: 1, softWrap: false)),
+      );
 
   /// Aviso das visitas frustradas (no lugar dos cartões): some da lista, mas segura o "desfazer" por 2 horas
   /// ("o morador chegou"). Depois das 2 horas o aviso some sozinho e só a Renova corrige. Tiago, 30/11/2026.

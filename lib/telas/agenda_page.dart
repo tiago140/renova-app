@@ -686,7 +686,7 @@ class _AgendaPageState extends State<AgendaPage> {
                       onRefresh: () => _carregar(remoto: true),
                       color: CoresRenova.laranja,
                       child: ListView(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+                        padding: EdgeInsets.fromLTRB(16, 4, 16, 140 + MediaQuery.viewPaddingOf(context).bottom),
                         children: [
                           if (_vistorias.isEmpty) ...[
                             const Rotulo('Vistorias'),
