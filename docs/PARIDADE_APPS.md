@@ -1,0 +1,52 @@
+# Paridade entre o app Android (apk) e o Renova App do iPhone
+
+Regra definida pelo Tiago em 06/12/2026: **a partir de agora, tudo o que for feito em um app precisa ser feito no outro.**
+
+- App Android: `app/` (Flutter), distribuído por apk.
+- Renova App do iPhone: `campo/` (webapp), publicado em portal.renovavistoria.com.br/iphone/.
+
+## Como aplicar
+
+1. Toda mudança de função, regra, texto ou visual em um dos apps entra no outro na mesma entrega.
+2. Regras de negócio ficam no domínio do Android (`app/lib/dominio`) e chegam ao iPhone pela ponte (`app/tool/dominio_web.dart`); não se reescreve regra no iPhone.
+3. Se a mudança não cabe em uma das plataformas (limite do sistema), registrar na tabela "Só existe em um" com o motivo, em vez de deixar passar em branco.
+4. Ao entregar, dizer ao Tiago o que entrou em cada app e o que falta publicar em cada um (publicação do portal para o iPhone, apk novo para o Android).
+5. Esta tabela é atualizada na mesma entrega.
+
+## Situação em 06/12/2026
+
+Levantamento feito pelo código; "a conferir" quer dizer que ainda não foi comparado tela a tela.
+
+### Falta no iPhone (existe no Android)
+
+| Função | Observação |
+| --- | --- |
+| Montar a saída a partir do PDF ou ZIP da entrada anexado no agendamento | No iPhone a saída só nasce de uma vistoria feita no app |
+| Revisão padrão da Nova na conclusão | |
+| Envio das fotos com o app fechado | Limite do iPhone: o webapp só envia com o app aberto |
+| Registro do trajeto com o app em segundo plano | Limite do iPhone: só registra com o app aberto |
+
+### Falta no Android (existe no iPhone)
+
+| Função | Observação |
+| --- | --- |
+| Selo de ENTRADA e SAÍDA em cor cheia (verde e vermelho vivos, letra branca) | Feito no iPhone em 06/12; no Android o selo ainda usa a cor suave |
+| Lembrar o aplicativo de mapa dentro do app | No Android a escolha e o "sempre" são do próprio sistema (apk 223) |
+| Miniaturas das fotos da entrada à vista no item da saída | Feito no iPhone em 06/12; a conferir como o Android mostra |
+| Mensagem que diferencia falta de internet de recusa do servidor ao baixar a entrada | A conferir no Android |
+
+### Equivalentes, com diferença de forma
+
+| Função | Android | iPhone |
+| --- | --- | --- |
+| Escolha do mapa (Waze, Google Maps) | Seletor do Android | Folha com Waze, Google Maps e Mapas |
+| Puxar a entrada indicada pelo painel | Cartão "Usar esta" | Baixa ao iniciar; cartão "Usar esta" se abrir vazia |
+| Arrastar para o lado para trocar de item | Sim | Sim (06/12) |
+| Ditar enquanto fotografa | Sim | Sim |
+| Descrever tudo com a Nova | Sim | Sim |
+| Avisos de vistoria nova | Notificação local | Notificação do servidor (push) |
+| Vídeo: pausar, continuar e descartar durante a gravação; Próximo/Pronto/Foto terminam e guardam na hora (08/12) | Sim (trava de parada dupla e prazo de 12 s: reinicia a câmera) | Sim |
+
+### A conferir tela a tela
+
+Câmera em tela cheia, tema escuro, tamanho de letra e alto contraste, tela de envio com "Enviar agora", edição de foto (marcar, desenhar, girar, apagar).

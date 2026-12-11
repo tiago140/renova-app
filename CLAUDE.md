@@ -1,0 +1,19 @@
+# Renova App: regras do repositório
+
+Veja o mapa geral em `renova-backend/MAPA.md`. Aqui ficam o app **Android** (raiz) e o app do **iPhone** (`iphone-ios/`).
+
+## Paridade Android e iPhone (regra do Tiago)
+Tudo o que for feito em um app precisa ser feito no outro.
+- Antes de entregar uma mudança em um deles, faça a mesma no outro ou registre em `docs/PARIDADE_APPS.md` por que não cabe naquela plataforma.
+- Regra de negócio fica em `lib/dominio` e vai para o iPhone pela ponte (`tool/dominio_web.dart`).
+- Atualize `docs/PARIDADE_APPS.md` na mesma entrega e diga ao Tiago o que entrou em cada app e o que falta publicar.
+- Publicação separada e com aprovação dele: portal para o iPhone, APK novo para o Android.
+
+## Outras regras
+- Não remova nem altere chaves, secrets ou variáveis de ambiente.
+- Não reintroduza etapa de aprovação na câmera.
+- Nunca perca uma foto.
+- Dados de clientes não entram no git.
+- Um commit por tarefa, com mensagem clara.
+- O formato do snapshot (`lib/dados/snapshot_vistoria.dart`) é lido pelo painel em `renova-web/src/dados/snapshot.ts`: mude os dois juntos.
+- Subagente: `.claude/agents/app.md`.

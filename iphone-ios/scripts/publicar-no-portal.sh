@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
-# Gera o app de campo (webapp para iPhone) e copia para plataforma-escolar/gestao/iphone/
+# Gera o app de campo (webapp para iPhone) e copia para Painel-Renova_2027/gestao/iphone/
 # (servido em https://portal.renovavistoria.com.br/iphone/). Mesma URL e chave pública do painel.
 set -euo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PORTAL_DIR="${1:-/home/user/plataforma-escolar}"
+PORTAL_DIR="${1:-${PORTAL_DIR:-}}"
+if [ -z "$PORTAL_DIR" ]; then
+  for d in /home/user/painel-renova_2027 /home/user/Painel-Renova_2027 /home/user/plataforma-escolar; do
+    [ -d "$d/gestao" ] && PORTAL_DIR="$d" && break
+  done
+fi
 export VITE_SUPABASE_URL="https://xzpgufkdhtsyfiljvosi.supabase.co"
 export VITE_SUPABASE_ANON_KEY="$(grep -o 'eyJ[^}"]*' "$DIR/../painel/scripts/publicar-no-portal.sh" | head -1)"
 cd "$DIR"; [ -d node_modules ] || npm ci
