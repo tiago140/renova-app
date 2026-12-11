@@ -2,7 +2,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { banco, caminhoNoServidor, hashTexto, pasta, snapshot, type Registro } from './banco';
 import { ehLider, lerEstado, prepararParte, sincronizarEquipe } from './equipe';
-import { ligarMedidor, anotar } from './medidor';
+import { ligarMedidor, anotar, VERSAO_APP, descricaoAparelho } from './medidor';
 
 export const URL = (import.meta.env.VITE_SUPABASE_URL as string) || 'https://xzpgufkdhtsyfiljvosi.supabase.co';
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -100,6 +100,12 @@ const ouvintes = new Set<(e: EstadoEnvio) => void>();
 export const ouvirEnvio = (f: (e: EstadoEnvio) => void) => { ouvintes.add(f); f(estado); return () => { ouvintes.delete(f); }; };
 const avisar = (p: Partial<EstadoEnvio>) => { estado = { ...estado, ...p }; ouvintes.forEach((f) => f(estado)); };
 
+/** Fotos e dados de vistoria ainda por enviar (separados, para o resumo de gerência). */
+async function contagens() {
+  let fotos = 0; let dados = 0;
+  for (const r of await banco.listar()) { fotos += r.fotos.filter((f) => !f.enviada_em).length; if (await precisaDados(r)) dados++; }
+  return { fotos, dados };
+}
 export async function contarPendentes() {
   const l = await banco.listar();
   let n = 0;
@@ -121,12 +127,38 @@ let fotografando = false;
 export function avisarCamera(aberta: boolean) { fotografando = aberta; }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
-/** Depois de cada mudança: atualiza o contador e envia em alguns segundos (junta várias fotos num envio). */
+let ultimoDisparo = 0;
+let falhasSeguidas = 0;
+/** Tentativa seguinte depois de uma falha: espera curta e crescente (5, 10, 20 e 30 s), enquanto houver internet. */
+const ESPERA_FALHA = [5000, 10000, 20000, 30000];
+function tentarDeNovo() {
+  const espera = ESPERA_FALHA[Math.min(falhasSeguidas, ESPERA_FALHA.length - 1)]; falhasSeguidas++;
+  clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, espera);
+}
+/** Depois de cada mudança: atualiza o contador e envia. O 1º envio sai na hora; as mudanças seguintes se juntam numa janela de ~1 s. */
 let timerConta: ReturnType<typeof setTimeout> | undefined;
 export function agendarEnvio() {
   clearTimeout(timerConta); timerConta = setTimeout(() => { contarPendentes().then((n) => avisar({ pendentes: n })).catch(() => {}); }, 800);
+  const agora = Date.now();
+  if (!rodando && falhasSeguidas === 0 && agora - ultimoDisparo > 1000) { clearTimeout(timer); ultimoDisparo = agora; enviarTudo(); return; }
   clearTimeout(timer);
-  timer = setTimeout(() => { enviarTudo(); }, fotografando ? 8000 : 4000);
+  timer = setTimeout(() => { ultimoDisparo = Date.now(); enviarTudo(); }, 1000);
+}
+/** Grava as confirmações das fotos (app_fotos) em lote por vistoria; se o lote falhar, tenta foto a foto e cada uma recebe o seu próprio erro. */
+type LinhaFoto = Record<string, unknown>;
+function criarLote() {
+  let fila: { linha: LinhaFoto; ok: () => void; erro: (e: unknown) => void }[] = []; let t: ReturnType<typeof setTimeout> | undefined;
+  const descarregar = async () => {
+    clearTimeout(t); const grupo = fila; fila = []; if (!grupo.length) return;
+    let falhou = false;
+    try { const g = await sb.from('app_fotos').upsert(grupo.map((x) => x.linha)); if (g.error) falhou = true; } catch { falhou = true; }
+    if (!falhou) { grupo.forEach((x) => x.ok()); return; }
+    for (const x of grupo) { try { const g = await sb.from('app_fotos').upsert(x.linha); if (g.error) x.erro(g.error); else x.ok(); } catch (e) { x.erro(e); } }
+  };
+  return { confirmar: (linha: LinhaFoto) => new Promise<void>((ok, erro) => {
+    fila.push({ linha, ok, erro });
+    if (fila.length >= 10) void descarregar(); else { clearTimeout(t); t = setTimeout(() => { void descarregar(); }, 300); }
+  }) };
 }
 /** O arquivo guardado, só se dá para ler (o iPhone às vezes devolve um arquivo vazio ou ilegível). */
 async function inteiro(b: Blob | undefined): Promise<Blob | null> {
@@ -185,11 +217,15 @@ async function enviarDados(vid: string) {
 let rodando = false;
 let wake: { release: () => Promise<void> } | null = null;
 /** Envia tudo o que falta (fotos primeiro, depois os dados de cada vistoria). Só com o app aberto (limite do iPhone). */
-export async function enviarTudo() {
-  if (rodando) { clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 5000); return; }
+let forcarDados = false;
+let ultimoKbps = 0;
+export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
+  if (opcoes?.dadosAgora) forcarDados = true;
+  if (rodando) { clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 1500); return; }
   if (!navigator.onLine) { avisar({ erro: 'Sem internet: as fotos ficam guardadas no aparelho.', pendentes: await contarPendentes() }); return; }
   if (!(await sb.auth.getSession()).data.session) return;
-  rodando = true; { const n = await contarPendentes(); avisar({ enviando: true, erro: null, pendentes: n, total: Math.max(n, 1) }); }
+  rodando = true; const dadosAgora = forcarDados; forcarDados = false; let rodadaFalhou = false;
+  ultimoDisparo = Date.now(); { const n = await contarPendentes(); avisar({ enviando: true, erro: null, pendentes: n, total: Math.max(n, 1) }); }
   let bytes = 0; const t0 = Date.now(); const avisos: string[] = [];
   let subiram = 0; let falharam = 0;
   try { wake = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<typeof wake> } }).wakeLock?.request('screen') ?? null; } catch { wake = null; }
@@ -197,15 +233,15 @@ export async function enviarTudo() {
     // a vistoria mexida por último sobe primeiro
     for (const r0 of (await banco.listar()).sort((a, b) => (b.atualizado_em ?? '').localeCompare(a.atualizado_em ?? ''))) {
       const vid = r0.vistoria.id;
-      // Os dados (textos, itens, lista de fotos) sobem antes das fotos quando faz mais de 1 min que não sobem:
-      // com muita foto na fila, o escritório não fica uma hora sem ver a vistoria andar, e nada escrito depende das fotos para chegar.
-      if (r0.vistoria.status === 'emAndamento' && (!r0.enviado_em || Date.now() - Date.parse(r0.enviado_em) > 60000)) { try { await enviarDados(vid); } catch { /* tenta de novo depois das fotos */ } }
+      // Os dados (textos, itens, lista de fotos) sobem antes das fotos quando faz mais de 15 s que não sobem, na hora ao
+      // finalizar/concluir a vistoria e ao tocar em Sincronizar: com muita foto na fila, o escritório não fica sem ver a vistoria andar.
+      if (dadosAgora || r0.vistoria.status !== 'emAndamento' || !r0.enviado_em || Date.now() - Date.parse(r0.enviado_em) > 15000) { try { await enviarDados(vid); } catch { /* tenta de novo depois das fotos */ } }
       // fotos, 3 por vez
-      const faltam = r0.fotos.filter((f) => !f.enviada_em).sort((a, b) => (a.oculta ?? 0) - (b.oculta ?? 0)); let falhas = 0; let ultimoErro = ''; const perdidas: string[] = []; const reduzidas: string[] = [];
+      const faltam = r0.fotos.filter((f) => !f.enviada_em).sort((a, b) => (a.oculta ?? 0) - (b.oculta ?? 0)); let falhas = 0; let ultimoErro = ''; const lote = criarLote(); const perdidas: string[] = []; const reduzidas: string[] = [];
       let i = 0;
       const trabalhador = async (n: number) => {
         while (i < faltam.length) {
-          if (n > 1 && fotografando) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
+          if (n > 2 && fotografando) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
           const f = faltam[i++];
           try {
           let blob = await inteiro(await banco.arquivo(f.id));
@@ -227,9 +263,9 @@ export async function enviarTudo() {
           bytes += blob.size;
           subiram++;
           const agora = new Date().toISOString();
-          const g = await sb.from('app_fotos').upsert({ id: f.id, vistoria_id: vid, item_id: f.item_id, storage_path: caminho, sha256: f.sha256, bytes: blob.size,
+          // só vira "enviada" depois que o servidor confirmou a gravação (em lote; se o lote falhar, foto a foto)
+          await lote.confirmar({ id: f.id, vistoria_id: vid, item_id: f.item_id, storage_path: caminho, sha256: f.sha256, bytes: blob.size,
             midia: f.midia, marcacao: f.marcacao, origem: f.origem, capturada_em: f.capturada_em, confirmada: true, confirmada_em: agora });
-          if (g.error) throw g.error;
           await banco.mudar(vid, (r) => { const x = r.fotos.find((y) => y.id === f.id); if (x) { x.enviada_em = agora; if (ia) x.ia = true; } });
           avisar({ pendentes: Math.max(0, estado.pendentes - 1), bytesSeg: Math.round(bytes / Math.max(1, (Date.now() - t0) / 1000)) });
           } catch (e) { falhas++; falharam++; ultimoErro = (e as Error).message; anotar('foto_nao_subiu', null, { erro: ultimoErro.slice(0, 120) }); if (!navigator.onLine || falhas >= 6) throw e; }
@@ -237,7 +273,7 @@ export async function enviarTudo() {
       };
       // 5 envios ao mesmo tempo (vídeo pesa: com vídeo na fila, 3)
       await Promise.all(Array.from({ length: faltam.some((f) => f.midia === 'video') ? 3 : 5 }, (_, n) => trabalhador(n)));
-      if (falhas) { avisar({ erro: `${falhas} foto(s) não subiram agora (${ultimoErro}). Tento de novo sozinho.` }); clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 30000); }
+      if (falhas) { rodadaFalhou = true; avisar({ erro: `${falhas} foto(s) não subiram agora (${ultimoErro}). Tento de novo sozinho.` }); tentarDeNovo(); }
       if (perdidas.length) avisos.push(`${perdidas.length} foto(s) ficaram vazias no aparelho e saíram da vistoria: ${[...new Set(perdidas)].join('; ')}. Tire de novo se precisar.`);
       if (reduzidas.length) avisos.push(`${reduzidas.length} foto(s) subiram em tamanho menor (o original se perdeu no aparelho): ${[...new Set(reduzidas)].join('; ')}.`);
       await enviarDados(vid);
@@ -247,14 +283,39 @@ export async function enviarTudo() {
     avisar({ ultima: new Date().toISOString() });
     if (avisos.length && !estado.erro) avisar({ erro: avisos.join(' ') });
   } catch (e) {
+    rodadaFalhou = true;
     avisar({ erro: `Não consegui enviar agora: ${(e as Error).message}. Tento de novo sozinho.` });
-    clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 30000);
+    tentarDeNovo();
   } finally {
-    if (subiram || falharam) anotar('envio_rodada', Date.now() - t0, { fotos: subiram, falhas: falharam, mb: Math.round(bytes / 104857.6) / 10, kbps: Math.round(bytes / 1024 / Math.max(1, (Date.now() - t0) / 1000)), fotografando });
+    const kbps = Math.round(bytes / 1024 / Math.max(1, (Date.now() - t0) / 1000));
+    if (subiram || falharam) anotar('envio_rodada', Date.now() - t0, { fotos: subiram, falhas: falharam, mb: Math.round(bytes / 104857.6) / 10, kbps, fotografando });
+    if (bytes > 0) ultimoKbps = kbps;
+    if (!rodadaFalhou) falhasSeguidas = 0;
     rodando = false;
     try { await wake?.release(); } catch { /* */ }
     avisar({ enviando: false, pendentes: await contarPendentes() });
+    void gravarResumo();
   }
+}
+
+/** Resumo de gerência (tabela app_sync_estado): no máximo 1 vez por minuto, só tentativa. Qualquer erro (inclusive a tabela
+ *  ainda não existir) é ignorado: não aparece para o vistoriador e não mexe no envio. */
+let resumoEm = 0;
+function idDoAparelho(): string {
+  try { let v = localStorage.getItem('renova-aparelho-id'); if (!v) { v = (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`); localStorage.setItem('renova-aparelho-id', v); } return v; }
+  catch { return 'sem-armazenamento'; }
+}
+async function gravarResumo() {
+  try {
+    if (Date.now() - resumoEm < 60000) return; resumoEm = Date.now();
+    const usuario = await emailAtual(); if (!usuario) return;
+    const c = await contagens();
+    const con = (navigator as unknown as { connection?: { effectiveType?: string; type?: string; downlink?: number } }).connection;
+    const rede = con ? [con.type, con.effectiveType, con.downlink != null ? `${con.downlink} Mbps` : ''].filter(Boolean).join(' ') || null : null;
+    const aparelho = descricaoAparelho();
+    await sb.from('app_sync_estado').upsert({ id: `${usuario}|${idDoAparelho()}`, usuario, aparelho, plataforma: 'iphone', versao_app: VERSAO_APP,
+      fotos_pendentes: c.fotos, dados_pendentes: c.dados, ultima_sync: estado.ultima, kbps: ultimoKbps || null, rede, ultimo_erro: estado.erro, atualizado_em: new Date().toISOString() });
+  } catch { /* best-effort */ }
 }
 
 /** Controle do escritório: "forçar envio" e "tirar do celular" (rv_app_reenvios). */

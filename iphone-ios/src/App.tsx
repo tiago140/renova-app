@@ -173,7 +173,7 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
           </div>
         ))}
       </>)}
-      <BotaoBaixo cor="marinho" onClick={() => { carregar(); enviarTudo(); }}><Icone n="sync" />{envio?.enviando ? `Enviando · faltam ${envio.pendentes}` : envio?.pendentes ? `Sincronizar · ${envio.pendentes} para enviar` : 'Sincronizar'}</BotaoBaixo>
+      <BotaoBaixo cor="marinho" onClick={() => { carregar(); enviarTudo({ dadosAgora: true }); }}><Icone n="sync" />{envio?.enviando ? `Enviando · faltam ${envio.pendentes}` : envio?.pendentes ? `Sincronizar · ${envio.pendentes} para enviar` : 'Sincronizar'}</BotaoBaixo>
       {perfil && (
         <div className="folha-fundo" onClick={() => setPerfil(false)}>
           <div className="folha" onClick={(e) => e.stopPropagation()}>
@@ -444,7 +444,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   async function concluir(): Promise<boolean> {
     const pula = pulos.current;
     { const t = travas(); if (t.length) { setFaltas(t); return false; } }
-    if (!lider) { const e = conferir(); if (e.length) { setFaltas(e); return false; } await salvar((x) => { if (x.equipe) x.equipe.parte_concluida = true; x.enviado_hash = null; }); enviarTudo(); return true; }
+    if (!lider) { const e = conferir(); if (e.length) { setFaltas(e); return false; } await salvar((x) => { if (x.equipe) x.equipe.parte_concluida = true; x.enviado_hash = null; }); enviarTudo({ dadosAgora: true }); return true; }
     if (medPend.length) { setFaltas(medPend.map((t) => `Medidor de ${MED[t].nome.toLowerCase()}: ${faltaMed(t)}`)); return false; }
     if (!r!.ambientes.length) { setFaltas(['Nenhum ambiente']); return false; }
     if (!v.tipo_imovel) { setEtapa({ t: 'tipo' }); return false; }
@@ -471,7 +471,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
     await salvar((x) => { x.vistoria.status = 'finalizadaAguardandoEnvio'; x.vistoria.fim = new Date().toISOString(); });
     const jaFezCheckin = pula.has('checkin'); pulos.current = new Set(); setEtapa(null); setVerEnvio(true);
     // localização e assinatura seguem por trás: a tela de envio abre na hora
-    (async () => { if (!jaFezCheckin) await checkin(v.agenda_id ?? '', 'fim'); const fim = await banco.ler(id); if (fim) await registrarAssinatura(fim, 'toque'); await enviarTudo(); enviarAssinaturas(); })();
+    (async () => { if (!jaFezCheckin) await checkin(v.agenda_id ?? '', 'fim'); const fim = await banco.ler(id); if (fim) await registrarAssinatura(fim, 'toque'); await enviarTudo({ dadosAgora: true }); enviarAssinaturas(); })();
     return true;
   }
   const seguir = (k: string) => { pulos.current.add(k); setEtapa(null); concluir(); };
@@ -697,7 +697,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
 }
 function EnvioLinha() {
   const e = useEnvio();
-  return <div className="envio-linha"><Icone n="nuvem" cor="var(--azul)" /><span className="selo cinza">{e?.enviando ? `Enviando · ${e.pendentes}` : e?.pendentes ? `${e.pendentes} para enviar` : 'Tudo enviado'}</span><button className="lnk" onClick={() => enviarTudo()}><Icone n="nuvem" t={18} />Enviar agora</button></div>;
+  return <div className="envio-linha"><Icone n="nuvem" cor="var(--azul)" /><span className="selo cinza">{e?.enviando ? `Enviando · ${e.pendentes}` : e?.pendentes ? `${e.pendentes} para enviar` : 'Tudo enviado'}</span><button className="lnk" onClick={() => enviarTudo({ dadosAgora: true })}><Icone n="nuvem" t={18} />Enviar agora</button></div>;
 }
 function Deslizar({ texto, aoConcluir }: { texto: string; aoConcluir: () => Promise<boolean> }) {
   const trilho = useRef<HTMLDivElement>(null); const [x, setX] = useState(0); const ini = useRef<number | null>(null);

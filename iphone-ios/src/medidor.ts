@@ -11,7 +11,7 @@ let enviar: Enviar | null = null;
 let vistoriaAtual: string | null = null;
 let estadoExtra: () => Promise<Record<string, unknown>> = async () => ({});
 
-function aparelho(): string {
+export function descricaoAparelho(): string {
   const ua = navigator.userAgent; const ios = ua.match(/OS (\d+[_\d]*) like Mac/)?.[1]?.replace(/_/g, '.') ?? '';
   const tela = `${screen.width}x${screen.height}@${window.devicePixelRatio || 1}`;
   return `${/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : 'outro'} iOS ${ios} ${tela}`.trim();
@@ -37,7 +37,7 @@ async function despachar() {
   if (mandando || !enviar || !fila.length || !navigator.onLine) return;
   mandando = true;
   const lote = fila.splice(0, 100);
-  try { if (!(await enviar(lote, aparelho(), VERSAO_APP))) fila.unshift(...lote); } catch { fila.unshift(...lote); } finally { mandando = false; }
+  try { if (!(await enviar(lote, descricaoAparelho(), VERSAO_APP))) fila.unshift(...lote); } catch { fila.unshift(...lote); } finally { mandando = false; }
 }
 
 /** Liga o medidor: como enviar e o que anotar no retrato periódico do aparelho. */
