@@ -15,5 +15,5 @@ Tudo o que for feito em um app precisa ser feito no outro.
 - Nunca perca uma foto.
 - Dados de clientes não entram no git.
 - Um commit por tarefa, com mensagem clara.
-- O formato do snapshot (`lib/dados/snapshot_vistoria.dart`) é lido pelo painel em `renova-web/src/dados/snapshot.ts`: mude os dois juntos.
+- O formato do snapshot (`lib/dados/snapshot_vistoria.dart`) é lido pelo painel em `Painel-Renova_2027/painel-src/src/dados/snapshot.ts`: mude os dois juntos.
 - Subagente: `.claude/agents/app.md`.
