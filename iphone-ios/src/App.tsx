@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { banco, pedirArmazenamentoPersistente, sha256, uuid, type Ambiente, type Foto, type Item, type Registro, type Vistoria } from './banco';
 import { aceitar, agendarEnvio, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, enviarTudo, ouvirEnvio, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
 import { Camera } from './Camera';
-import { BotaoMapa, esquecerMapa, mapaPreferido, nomeMapa, Entrada, Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
+import { TextoCurto, BotaoMapa, esquecerMapa, mapaPreferido, nomeMapa, Entrada, Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
 import { TelaItem } from './Item';
 import { Icone } from './Icone';
 import { donoDe, ehLider, iniciaisDe, lerEstado, pedir, podeEditar, podePegar, primeiroNome, progressoDosMembros, sincronizarEquipe, juntarAgora } from './equipe';
@@ -173,6 +173,7 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
           </div>
         ))}
       </>)}
+      <div className="fim-lista" aria-hidden="true" />
       <BotaoBaixo cor="marinho" onClick={() => { carregar(); enviarTudo({ dadosAgora: true }); }}><Icone n="sync" />{envio?.enviando ? `Enviando · faltam ${envio.pendentes}` : envio?.pendentes ? `Sincronizar · ${envio.pendentes} para enviar` : 'Sincronizar'}</BotaoBaixo>
       {perfil && (
         <div className="folha-fundo" onClick={() => setPerfil(false)}>
@@ -196,7 +197,7 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
               : notificacoes() === 'sem' ? <p className="pq">Este iPhone só libera notificações com o app instalado pela Tela de Início (iOS 16.4 ou mais novo).</p>
               : <button className="linha-menu" onClick={async () => { const r = await pedirNotificacoes(); if (r !== 'granted' && r !== 'denied' && r !== 'default') setMsgPush(r); forcar((x) => x + 1); }}><Icone n="info" />{notificacoes() === 'denied' ? 'Notificações bloqueadas: libere em Ajustes › Notificações › Renova App' : 'Ativar notificações'}</button>}
             <h4 className="rot">LOCALIZAÇÃO DO EXPEDIENTE</h4>
-            <p className="pq">Durante a vistoria, o app registra por onde você passou (só com o app aberto). Fora da vistoria nada é registrado.</p>
+            <TextoCurto>Durante a vistoria, o app registra por onde você passou (só com o app aberto). Fora da vistoria nada é registrado. O registro serve para o escritório saber onde a equipe está e para conferir a distância até o endereço ao concluir.</TextoCurto>
             <div className="chips"><button className={`chip ${rastreioLigado() ? 'sel' : ''}`} onClick={() => { localStorage.setItem('campo-rastreio', '1'); rastrear(); forcar((x) => x + 1); }}>Ativa</button><button className={`chip ${!rastreioLigado() ? 'sel ruim' : ''}`} onClick={() => { localStorage.setItem('campo-rastreio', '0'); pararRastreio(); forcar((x) => x + 1); }}>Desligada</button></div>
             <h4 className="rot">CONTA</h4>
             <button className="linha-menu" onClick={() => setAssinar(true)}><Icone n="lapis" />Refazer minha assinatura</button>
@@ -246,9 +247,8 @@ function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, novo }: {
   const conflito = (outras ?? []).find((o) => o.id !== a.id && hhmm(o.inicio) === hhmm(a.inicio));
   return (
     <div className={`cartao agenda f-${t}`}>
-      <div className="linha"><span className="selos"><Tipo t={t} /><b className={`hora-t c-${t}`}>{hhmm(a.inicio)}</b></span></div>
-      {a.imobiliaria && <div className="imob"><Icone n="predio" t={18} /><span>{a.imobiliaria}</span></div>}
-      {a.codigo && <span className="codigo">{a.codigo}</span>}
+      <div className="linha"><span className="selos"><Tipo t={t} /><b className={`hora-t c-${t}`}>{hhmm(a.inicio)}</b></span>{a.codigo && <span className="codigo">{a.codigo}</span>}</div>
+      {a.imobiliaria && <span className="imob">{a.imobiliaria}</span>}
       <b className="end">{a.endereco}</b>
       <span className="apagado">{[a.bairro, a.cidade].filter(Boolean).join(' · ')}</span>
       {grande ? <span className="faixa laranja-s">Imóvel grande: {a.m2} m²{a.mobiliado ? ' · mobiliado' : ''} — reserve mais tempo</span>
@@ -259,10 +259,10 @@ function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, novo }: {
       {conflito && <span className="faixa aviso">Mesmo horário de outra vistoria ({conflito.endereco}). Avise o escritório.</span>}
       {frustrada && <span className="faixa ruim">Visita frustrada registrada. Sobe quando houver internet.</span>}
       {erro && <span className="faixa ruim">{erro}</span>}
-      <div className="chips">
-        <button className="chip" onClick={async () => { setFolha('historico'); setHist(null); try { setHist(await historicoImovel(a.endereco)); } catch { setHist([]); } }}>Histórico do imóvel</button>
-        {!local && a.aceite !== 'pendente' && <button className="chip" onClick={() => setFolha('frustrada')}>Visita frustrada</button>}
-        {a.aceite === 'pendente' && <button className="chip c-ruim" onClick={() => setFolha('recusar')}>Recusar</button>}
+      <div className="duas-pq">
+        {!local && a.aceite !== 'pendente' && <button className="pilula-pq" onClick={() => setFolha('frustrada')}>Visita frustrada</button>}
+        {a.aceite === 'pendente' && <button className="pilula-pq ruim" onClick={() => setFolha('recusar')}>Recusar</button>}
+        <button className="pilula-pq" onClick={async () => { setFolha('historico'); setHist(null); try { setHist(await historicoImovel(a.endereco)); } catch { setHist([]); } }}>Histórico do imóvel</button>
       </div>
       {folha === 'frustrada' && <FolhaFrustrada agendaId={a.id} endereco={a.endereco} aoFechar={() => setFolha(null)} aoRegistrar={() => { setFolha(null); aceitou(); }} />}
       {folha === 'recusar' && <div className="folha-fundo centro" onClick={() => setFolha(null)}><div className="dialogo" onClick={(e) => e.stopPropagation()}>
@@ -545,7 +545,6 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         {eq && !lider && <div className="faixa aviso">Medidores, chaves e a conclusão da vistoria são do líder ({primeiroNome(eq.membros.find((m) => m.email === eq.lider) ?? { email: eq.lider, nome: eq.lider })}). Você conclui a sua parte.</div>}
         {cartaoFrustrada}
         {medPend.length > 0 && aberta && <div className="cartao etapa"><h3><Icone n="velocimetro" cor="var(--laranja)" />Primeira etapa: medidores</h3>
-          <p>Obrigatório em cada medidor: 2 fotos, o nº e a leitura (ou marque "Não possui"). Depois disso os ambientes abrem.</p>
           <div className="chips">{medPend.map((t) => <span key={t} className="chip-falta"><Icone n="camera" t={13} />{MED[t].nome} · {faltaMed(t)}</span>)}</div></div>}
         {(['energia', 'agua', 'gas'] as const).map((t) => {
           const m = r.medidores.find((x) => x.tipo === t)!; const fid = `medidor:${id}:${t}`; const fs = fotosDe(fid); const falta = faltaMed(t);
@@ -595,7 +594,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
             <p>Quando terminar os seus ambientes, conclua a sua parte. O líder conclui a vistoria inteira.</p>
             <Deslizar texto="Deslize para concluir minha parte" aoConcluir={concluir} /></>)
           : aberta ? <>
-            <p>{medPend.length ? 'Faltam dados dos medidores (fotos, nº ou leitura): sem eles a vistoria não pode ser enviada.' : 'Confira os itens e conclua. Ela sobe sozinha com internet e o app aberto.'}</p>
+            <p>{medPend.length ? 'Complete os medidores acima para poder concluir.' : 'Confira os itens e conclua. Ela sobe sozinha com internet e o app aberto.'}</p>
             <Deslizar texto="Deslize para concluir" aoConcluir={concluir} />
           </> : <p className="c-ok">Vistoria concluída em {v.fim ? new Date(v.fim).toLocaleString('pt-BR') : ''}.</p>}
           <EnvioLinha />

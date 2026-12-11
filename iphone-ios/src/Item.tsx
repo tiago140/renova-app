@@ -232,18 +232,18 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
           </>}
         </div>}
         {(!saida || it.situacao === 'alterado' || it.situacao === 'reprovado' || it.situacao === 'novo') && <div className="txt-caixa">
-          <button className="expandir" onClick={() => setGrande(!grande)} aria-label="Aumentar o texto">⤢</button>
           {!saida && <b className="txt-rot">{it.nome}:</b>}
-          <textarea rows={grande ? 12 : saida ? 3 : 5} disabled={!aberta} value={texto} onChange={(e) => setTxt(e.target.value)} onBlur={async () => { await salvarTexto(); sugerirClassificacao(texto); }}
+          <textarea rows={grande ? 12 : 3} disabled={!aberta} value={texto} onChange={(e) => setTxt(e.target.value)} onBlur={async () => { await salvarTexto(); sugerirClassificacao(texto); }}
             placeholder={revist ? 'O que ainda falta? Ex.: pintura com manchas, refazer a pintura' : saida ? 'O que mudou? Ex.: com manchas de sujeira, fazer pintura' : 'Material, cor, estado e o que tem neste item'} />
           {palavraDePreenchimento(texto) && <p className="faixa ruim" style={{ margin: '6px 0 0' }}>"{texto.trim()}" não descreve o item. Escreva material, cor e estado: com esse texto a vistoria não conclui.</p>}
+          {(grande || texto.length > 90 || texto.includes('\n')) && <button className="ver-mais" onClick={() => setGrande(!grande)}>{grande ? 'Ver menos' : 'Ver mais'}</button>}
           {parcial && <p className="parcial">{parcial}…</p>}
           {aberta && <div className="txt-ferr">
-            <button className={ouvindo ? 'ouvindo' : ''} onClick={alternarDitado}><Icone n="mic" t={16} cor={ouvindo ? '#fff' : undefined} />{ouvindo ? 'Parar' : temDitado() ? 'Ditar' : 'Ditar (teclado)'}</button>
+            <button className={ouvindo ? 'ouvindo' : ''} onClick={alternarDitado}><Icone n="mic" t={16} cor={ouvindo ? '#fff' : undefined} />{ouvindo ? 'Parar' : 'Ditar'}</button>
             {!saida && <button onClick={async () => { await salvarTexto(); setDetalhes('campos'); }}><Icone n="ajustes" t={16} />Detalhes</button>}
-            <button className="nova" onClick={() => (texto.trim() ? chamarNova('corrigir') : setNova({ erro: 'Escreva ou dite o texto primeiro. A Nova corrige a escrita e confere com as fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Nova: corrigir</button>
-            {!saida && <button className="nova" onClick={() => (fotos.some((f) => f.midia === 'foto') ? chamarNova('descrever') : setNova({ erro: 'Tire ao menos uma foto do item: a Nova descreve pelo que aparece nas fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Nova: descrever pela foto</button>}
-            {saida && <button className="nova" onClick={comparar}><Icone n="brilho" t={16} cor="#fff" />Nova: comparar com a entrada</button>}
+            <button className="nova" title="Nova: corrigir o texto" onClick={() => (texto.trim() ? chamarNova('corrigir') : setNova({ erro: 'Escreva ou dite o texto primeiro. A Nova corrige a escrita e confere com as fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Corrigir</button>
+            {!saida && <button className="nova" title="Nova: descrever pela foto" onClick={() => (fotos.some((f) => f.midia === 'foto') ? chamarNova('descrever') : setNova({ erro: 'Tire ao menos uma foto do item: a Nova descreve pelo que aparece nas fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Descrever</button>}
+            {saida && <button className="nova" title="Nova: comparar com a entrada" onClick={comparar}><Icone n="brilho" t={16} cor="#fff" />Comparar</button>}
             {saida && todosEntrada() !== '{}' && <button onClick={abrirPecas}>Conferir peças</button>}
             {favs.length > 0 && <button onClick={() => setFolha('favoritas')} aria-label="Frases favoritas">★</button>}
           </div>}
