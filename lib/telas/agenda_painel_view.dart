@@ -511,13 +511,19 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
           ],
           const SizedBox(width: 8),
           Text(a.horario, style: TextStyle(fontWeight: FontWeight.w800, color: cor, fontSize: 16)),
-          const Spacer(),
-          if (a.imobiliaria.isNotEmpty)
-            Flexible(
-              child: Text(a.imobiliaria,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-            ),
         ]),
+        // Imobiliária em linha própria, com o nome inteiro (no canto era cortado).
+        if (a.imobiliaria.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.apartment_rounded, size: 18, color: CoresRenova.apagado),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(a.imobiliaria,
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+            ),
+          ]),
+        ],
         const SizedBox(height: 8),
         if (a.codigo.isNotEmpty) ...[
           SeloCodigo(a.codigo),

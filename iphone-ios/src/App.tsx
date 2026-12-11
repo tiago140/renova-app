@@ -246,7 +246,8 @@ function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, novo }: {
   const conflito = (outras ?? []).find((o) => o.id !== a.id && hhmm(o.inicio) === hhmm(a.inicio));
   return (
     <div className={`cartao agenda f-${t}`}>
-      <div className="linha"><span className="selos"><Tipo t={t} /><b className={`hora-t c-${t}`}>{hhmm(a.inicio)}</b></span><span className="imob">{a.imobiliaria}</span></div>
+      <div className="linha"><span className="selos"><Tipo t={t} /><b className={`hora-t c-${t}`}>{hhmm(a.inicio)}</b></span></div>
+      {a.imobiliaria && <div className="imob"><Icone n="predio" t={18} /><span>{a.imobiliaria}</span></div>}
       {a.codigo && <span className="codigo">{a.codigo}</span>}
       <b className="end">{a.endereco}</b>
       <span className="apagado">{[a.bairro, a.cidade].filter(Boolean).join(' · ')}</span>

@@ -44,6 +44,7 @@ Levantamento feito pelo código; "a conferir" quer dizer que ainda não foi comp
 | Arrastar para o lado para trocar de item | Sim | Sim (06/12) |
 | Ditar enquanto fotografa | Sim | Sim |
 | Descrever tudo com a Nova | Sim | Sim |
+| Imobiliária no cartão da agenda (11/12): linha própria abaixo do cabeçalho, com ícone e nome inteiro, que quebra em vez de cortar | Sim | Sim |
 | Avisos de vistoria nova | Notificação local | Notificação do servidor (push) |
 | Vídeo: pausar, continuar e descartar durante a gravação; Próximo/Pronto/Foto terminam e guardam na hora (08/12) | Sim (trava de parada dupla e prazo de 12 s: reinicia a câmera) | Sim |
 
