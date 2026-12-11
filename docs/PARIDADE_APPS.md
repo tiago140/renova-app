@@ -59,7 +59,7 @@ Entrou nos dois apps (11/12/2026). Falta publicar: portal para o iPhone e APK no
 | Envio: miniatura e versão da IA junto com a foto | Já era assim | Feito; falta APK |
 | Resumo de sincronização por aparelho (`app_sync_estado`, ver `docs/SYNC_ESTADO.md` quando o Android entrar; depende da tabela no servidor) | Feito | Feito; falta APK |
 | Telas: botões do item sem corte, avisos acima da barra, barra inferior em pílula, cartão azul com "Ver mais", Geral sem texto repetido, chips com degradê, agenda mais baixa, Saiba mais na localização | Feito | Feito; falta APK |
-| Contador de desempenho e de erros (tela "Envio para a nuvem": velocidade, tempo por foto, fotos, falhas, últimos erros, copiar resumo) | A fazer (o iPhone já mede em `anotar('envio_rodada')`, sem tela) | Feito; falta APK |
+| Contador de desempenho e de erros (tela "Envio para a nuvem": velocidade, tempo por foto, fotos, falhas, últimos erros, copiar resumo) | Feito (Perfil > Desempenho do envio) | Feito; falta APK |
 | "Cancelar vistoria" no cartão da agenda | Não existe no webapp do iPhone | Existe |
 
 ### A conferir tela a tela
