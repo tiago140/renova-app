@@ -19,6 +19,8 @@ import 'banco.dart';
 import 'cofre_fotos.dart';
 import 'equipe_vistoria.dart';
 import 'fila_envio.dart';
+import 'lote_gravacao.dart';
+import 'medida_envio.dart';
 import 'novidades_agenda.dart';
 import 'preferencias.dart';
 import 'preparo_video.dart';
@@ -317,7 +319,39 @@ class MotorEnvio {
   /// Versão (tabela vistoria_versao) de cada vistoria já conferida e em dia no servidor.
   final _versaoConferida = <String, int>{};
 
-  MotorEnvio({required this.banco, required this.fila, required this.servidor, this.aoMudar});
+  /// Medição do envio (bytes, kbps, falhas). Em memória; quem usa decide quando guardar.
+  final MedidaEnvio medida;
+
+  /// Junta as mudanças seguidas dos dados de uma vistoria num envio só (espera
+  /// [esperaJuntarDados]; finalizada/"Sincronizar" sobe já). Falso (padrão):
+  /// sobe na hora, como a tarefa de segundo plano e os testes esperam.
+  final bool juntarDados;
+
+  /// Grava as linhas de `app_fotos` em lote (várias fotos, um pedido só).
+  late final ColetorGravacao _coletor;
+
+  MotorEnvio(
+      {required this.banco,
+      required this.fila,
+      required this.servidor,
+      this.aoMudar,
+      MedidaEnvio? medida,
+      this.juntarDados = false,
+      Duration janelaLote = const Duration(milliseconds: 80)})
+      : medida = medida ?? MedidaEnvio.instancia {
+    _coletor = ColetorGravacao(
+      gravarLote: (linhas) => servidor.gravar('app_fotos', linhas),
+      gravarUma: (linha) => servidor.gravar('app_fotos', [linha]),
+      janela: janelaLote,
+    );
+  }
+
+  /// Quedas de rede seguidas (zera no primeiro envio que dá certo): o laço usa para baixar o paralelismo.
+  int get falhasSeguidasRede => _falhasRede;
+
+  /// Quantos lotes de gravação de fotos já saíram (para os testes).
+  @visibleForTesting
+  int get debugLotesGravados => _coletor.lotes;
 
   /// Pedido de reenvio do painel: confere a vistoria de novo na próxima varredura.
   void esquecerConferencia(String vistoriaId) => _versaoConferida.remove(vistoriaId);
@@ -331,30 +365,13 @@ class MotorEnvio {
 
   /// Põe na fila toda foto/vídeo ainda sem confirmação e o snapshot de cada
   /// vistoria que mudou desde o último envio. Pode chamar sempre (idempotente).
-  Future<void> enfileirarTudo() async {
+  /// [imediato]: os dados que mudaram sobem já, sem a espera de juntar mudanças.
+  Future<void> enfileirarTudo({bool? imediato}) async {
     final db = banco.db;
     final agora = DateTime.now();
     // Vistoria em equipe: fotos na subpasta do membro (caminhoNoServidor).
     await EquipeVistoria.carregarPastas(db);
-    final vistorias = await db.rawQuery('SELECT v.id, COALESCE(x.versao, 0) AS versao FROM vistoria v '
-        'LEFT JOIN vistoria_versao x ON x.vistoria_id = v.id WHERE v.inicio IS NOT NULL '
-        'AND v.id NOT IN (SELECT vistoria_id FROM vistoria_remota)');
-    for (final v in vistorias) {
-      final id = v['id'] as String;
-      final versao = v['versao'] as int;
-      // Nada mudou desde a última conferência: não exporta nem calcula o hash de novo.
-      if (_versaoConferida[id] == versao) continue;
-      final hash = hashSnapshot(await exportarVistoria(banco, id));
-      final atual = await fila.item(idFila(TipoFila.dados, id));
-      if (atual == null) {
-        await fila.garantir(TipoFila.dados, id, id, agora: agora);
-      } else if (atual.estado == EstadoFila.confirmado && atual.hash != hash) {
-        await fila.reabrir(atual.id, agora: agora);
-      } else if (atual.estado == EstadoFila.confirmado) {
-        // Enviada e igual ao que está no servidor: só volta a conferir quando mudar.
-        _versaoConferida[id] = versao;
-      }
-    }
+    await enfileirarDados(imediato: imediato);
     final fotos = await db.rawQuery('''
       SELECT f.id, f.vistoria_id, f.midia, q.estado AS estado_fila FROM foto f
       LEFT JOIN fila_envio q ON q.id = 'foto:' || f.id
@@ -373,6 +390,50 @@ class MotorEnvio {
     }
   }
 
+  /// Só os dados (retrato) das vistorias: põe na fila o que mudou. Barato (só
+  /// exporta e confere o que teve a versão alterada), por isso roda a cada
+  /// rodada. Dados que mudaram esperam [esperaJuntarDados] (juntar mudanças
+  /// seguidas) quando [juntarDados]; vistoria finalizada/concluída e
+  /// [imediato] sobem já.
+  Future<void> enfileirarDados({bool? imediato}) async {
+    final db = banco.db;
+    final agora = DateTime.now();
+    final seco = imediato ?? !juntarDados;
+    final vistorias = await db.rawQuery('SELECT v.id, v.status, COALESCE(x.versao, 0) AS versao FROM vistoria v '
+        'LEFT JOIN vistoria_versao x ON x.vistoria_id = v.id WHERE v.inicio IS NOT NULL '
+        'AND v.id NOT IN (SELECT vistoria_id FROM vistoria_remota)');
+    for (final v in vistorias) {
+      final id = v['id'] as String;
+      final versao = v['versao'] as int;
+      // Nada mudou desde a última conferência: não exporta nem calcula o hash de novo.
+      if (_versaoConferida[id] == versao) {
+        // "Sincronizar": o que está só esperando para juntar mudanças sobe já.
+        if (imediato == true) await fila.adiantar(idFila(TipoFila.dados, id));
+        continue;
+      }
+      final status = v['status'];
+      final finalizada =
+          status == StatusVistoria.finalizadaAguardandoEnvio.name || status == StatusVistoria.enviada.name;
+      final hash = hashSnapshot(await exportarVistoria(banco, id));
+      final atual = await fila.item(idFila(TipoFila.dados, id));
+      if (atual == null) {
+        await fila.garantir(TipoFila.dados, id, id, agora: agora);
+        _versaoConferida[id] = versao;
+      } else if (atual.estado == EstadoFila.confirmado && atual.hash != hash) {
+        await fila.reabrir(atual.id, agora: agora, espera: esperaDosDados(finalizada: finalizada, imediato: seco));
+        _versaoConferida[id] = versao;
+      } else if (atual.estado == EstadoFila.confirmado) {
+        // Enviada e igual ao que está no servidor: só volta a conferir quando mudar.
+        _versaoConferida[id] = versao;
+      } else if (atual.estado != EstadoFila.enviando) {
+        // Já está esperando para subir (o envio lê a versão atual na hora). Finalizada: sobe já.
+        _versaoConferida[id] = versao;
+        if (finalizada || seco) await fila.adiantar(atual.id);
+      }
+      // "enviando": o retrato em voo pode ser da versão anterior; confere de novo na próxima.
+    }
+  }
+
   /// Processa a fila por até [limite]. [incluirArquivos] falso = só os dados
   /// (modo "só Wi-Fi" sem Wi-Fi garantido). Devolve falso se parou por falta de login.
   ///
@@ -388,13 +449,22 @@ class MotorEnvio {
     final fim = DateTime.now().add(limite);
     _semLogin = false;
     bool podeSeguir() => !_semLogin && !emPausaDeRede && DateTime.now().isBefore(fim);
-    while (podeSeguir()) {
-      final fezDados = await _lote(const {TipoFila.dados}, 1, podeSeguir);
-      // A cada leva de arquivos volta aos dados (vistoria alterada sobe logo).
-      final fezArquivos = incluirArquivos && podeSeguir()
-          ? await _lote(const {TipoFila.foto, TipoFila.miniatura}, max(1, paralelos), podeSeguir)
-          : false;
-      if (!fezDados && !fezArquivos) break;
+    medida.abrirRodada();
+    try {
+      while (podeSeguir()) {
+        // Vistoria alterada enquanto as fotos subiam entra na fila (e sobe depois da espera de juntar).
+        try {
+          await enfileirarDados();
+        } catch (_) {}
+        final fezDados = await _lote(const {TipoFila.dados}, 1, podeSeguir);
+        // A cada leva de arquivos volta aos dados (vistoria alterada sobe logo).
+        final fezArquivos = incluirArquivos && podeSeguir()
+            ? await _lote(const {TipoFila.foto, TipoFila.miniatura}, max(1, paralelos), podeSeguir)
+            : false;
+        if (!fezDados && !fezArquivos) break;
+      }
+    } finally {
+      medida.fecharRodada();
     }
     return !_semLogin;
   }
@@ -468,7 +538,11 @@ class MotorEnvio {
       }
     } on ErroEnvio catch (e) {
       await fila.falhar(it.id, DateTime.now(), e.mensagem, permanente: e.permanente, contar: !e.semLogin);
-      if (e.semLogin) _semLogin = true;
+      if (e.semLogin) {
+        _semLogin = true;
+      } else {
+        medida.registrarFalha(e.mensagem);
+      }
     } catch (e, pilha) {
       if (erroDeRede(e)) {
         final desde = _pausaRedeDesde;
@@ -478,7 +552,9 @@ class MotorEnvio {
           _pausaRedeAte = _pausaRedeDesde!.add(esperaBackoff(_falhasRede));
         }
         await fila.falhar(it.id, DateTime.now(), 'Sem internet agora; tenta de novo sozinho.', contar: false);
+        medida.registrarFalha('Sem internet agora');
       } else {
+        medida.registrarFalha('Erro inesperado ao enviar');
         RelatorioErros.instancia.registrar(e, pilha, origem: 'nuvem');
         await fila.falhar(it.id, DateTime.now(), 'Erro inesperado ao enviar; tentando de novo.');
       }
@@ -541,6 +617,20 @@ class MotorEnvio {
     if (f == null) return fila.remover(it.id); // apagada no celular
     final agora = DateTime.now();
     if (f['enviada_em'] != null) return fila.confirmar(it.id, agora);
+    // Miniatura (ou o quadro do vídeo) e versão da IA sobem AO MESMO TEMPO que a foto: são pequenas e só
+    // "conforto". Falha delas nunca impede confirmar a foto (o item 'miniatura' da fila repete depois).
+    final conforto = await File(f['caminho'] as String).exists() ? _enviarConforto(f, it.refId) : Future.value(0);
+    var principal = 0, extra = 0;
+    try {
+      principal = await _enviarFotoPrincipal(it, f);
+    } finally {
+      extra = await conforto;
+    }
+    medida.registrarEnvio(principal + extra);
+  }
+
+  /// Sobe a foto/vídeo, grava a linha dela no servidor (em lote) e confirma. Devolve os bytes enviados.
+  Future<int> _enviarFotoPrincipal(ItemFila it, Map<String, Object?> f) async {
     final vid = f['vistoria_id'] as String;
     final video = f['midia'] == 'video';
     final destino = caminhoNoServidor(vid, it.refId, video: video);
@@ -626,7 +716,8 @@ class MotorEnvio {
         'md5': md5Arquivo,
     };
     try {
-      await servidor.gravar('app_fotos', [linha]);
+      // Várias fotos juntas num pedido só (janela de ~80 ms); só segue quando o servidor confirmou ESTA linha.
+      await _coletor.gravar(linha);
     } catch (e) {
       // O servidor conferiu o arquivo e ele não bate com o do celular (ou não
       // chegou): envia de novo do zero, em vez de confirmar uma foto errada.
@@ -639,6 +730,70 @@ class MotorEnvio {
     await banco.db.update('foto', {'enviada_em': confirmadaEm}, where: 'id = ?', whereArgs: [it.refId]);
     if (leve) await PreparoVideo.limpar(original.path);
     await fila.confirmar(it.id, DateTime.now());
+    return tamanho;
+  }
+
+  /// Miniatura + versão da IA em paralelo com a foto principal. Nunca lança. Devolve os bytes que subiram.
+  /// O item 'miniatura' da fila (que continua existindo) é reservado e confirmado aqui; se algo falhar, volta
+  /// para a fila e o caminho antigo ([_enviarMiniatura]) tenta de novo depois.
+  Future<int> _enviarConforto(Map<String, Object?> f, String refId) async {
+    final miniId = idFila(TipoFila.miniatura, refId);
+    var reservado = false;
+    try {
+      final existente = await fila.item(miniId);
+      if (existente != null) {
+        if (!await fila.reservar(miniId, DateTime.now())) return 0; // outro envio já cuida dela
+        reservado = true;
+      }
+      final caminho = f['caminho'] as String;
+      final vid = f['vistoria_id'] as String;
+      final video = f['midia'] == 'video';
+      final mini = File(nomeMiniatura(caminho));
+      if (!await mini.exists()) {
+        // Vídeo: o quadro de 0,5 s vira a "cara" do vídeo no PDF e na web.
+        if (video) {
+          await CofreFotos.gerarQuadroDoVideo(caminho);
+        } else {
+          await CofreFotos.gerarMiniatura(caminho);
+        }
+      }
+      final destino = caminhoNoServidor(vid, refId);
+      var bytes = 0;
+      var falhou = false;
+      await Future.wait([
+        () async {
+          // Sem miniatura (não deu para gerar): segue, ela é refeita da foto quando der.
+          if (!await mini.exists()) return;
+          final dados = await mini.readAsBytes();
+          await servidor.enviarSimples(miniaturaNoServidor(destino), dados, 'image/jpeg');
+          bytes += dados.length;
+        }(),
+        () async {
+          if (video) return;
+          final dados = await gerarVersaoIa(caminho);
+          if (dados == null) return;
+          await servidor.enviarSimples(versaoIaNoServidor(destino), dados, 'image/jpeg');
+          bytes += dados.length;
+        }(),
+      ].map((e) => e.catchError((_) {
+            falhou = true;
+          })));
+      if (reservado) {
+        if (falhou) {
+          await fila.reabrir(miniId);
+        } else {
+          await fila.confirmar(miniId, DateTime.now());
+        }
+      }
+      return bytes;
+    } catch (_) {
+      if (reservado) {
+        try {
+          await fila.reabrir(miniId);
+        } catch (_) {}
+      }
+      return 0;
+    }
   }
 
   Future<void> _enviarMiniatura(ItemFila it) async {
@@ -737,11 +892,13 @@ class Sincronizacao with WidgetsBindingObserver {
       await FilaEnvio.preparar(_banco!.db);
       await prepararTabelasRemotas(_banco!.db);
       await Preferencias.instancia.carregar();
-      _motor = MotorEnvio(banco: _banco!, fila: FilaEnvio(_banco!.db), servidor: _servidor, aoMudar: _pedirEstado);
+      await MedidaEnvio.instancia.carregar();
+      _motor = MotorEnvio(
+          banco: _banco!, fila: FilaEnvio(_banco!.db), servidor: _servidor, aoMudar: _pedirEstado, juntarDados: true);
       CofreFotos.aoGuardar = fotoNova;
       WidgetsBinding.instance.addObserver(this);
       _login = Sessao.mudancas.listen((_) => unawaited(_rodada(forcarFila: true)), onError: (_) {});
-      _laco = Timer.periodic(const Duration(seconds: 15), (_) => unawaited(_rodada()));
+      _agendarLaco();
       unawaited(_registrarSegundoPlano());
       unawaited(_rodada(forcarFila: true));
     } catch (e, pilha) {
@@ -751,6 +908,21 @@ class Sincronizacao with WidgetsBindingObserver {
 
   /// Procura fotos e vistorias novas/alteradas e começa a enviar já.
   Future<void> enfileirarTudo() => _rodada(forcarFila: true);
+
+  /// Olha a fila de tempos em tempos: 5 s com pendência, 10 s sem (ver [intervaloVarredura]). O próximo
+  /// disparo é marcado ANTES da rodada, então uma rodada longa (vídeo grande) não atrasa a conferência.
+  void _agendarLaco() {
+    _laco?.cancel();
+    if (!_iniciada) return;
+    final pendencia = _estado.value.pendentes > 0;
+    _laco = Timer(intervaloVarredura(pendencia: pendencia), () {
+      _agendarLaco();
+      unawaited(_rodada());
+    });
+  }
+
+  /// "Sincronizar" apertado: a próxima rodada sobe os dados na hora, sem esperar para juntar mudanças.
+  bool _pedidoImediato = false;
 
   /// Foto/vídeo acabou de ser guardado no celular: entra na fila na hora (sem
   /// esperar a varredura de 1 min) e o envio começa já. Barato: só a foto.
@@ -775,6 +947,7 @@ class Sincronizacao with WidgetsBindingObserver {
     await FilaEnvio.preparar(b.db);
     await FilaEnvio(b.db).tentarTodosAgora();
     if (soWifi) unawaited(_agendarAgora());
+    _pedidoImediato = true;
     await _rodada(forcarFila: true);
   }
 
@@ -788,20 +961,30 @@ class Sincronizacao with WidgetsBindingObserver {
     }
     _rodando = true;
     _deNovo = false;
+    final imediato = _pedidoImediato;
+    _pedidoImediato = false;
+    var houveTrabalho = false;
+    bool? wifi;
     try {
       final agora = DateTime.now();
-      if (forcarFila || agora.difference(_ultimoEnfileirar) > const Duration(minutes: 1)) {
-        await motor.enfileirarTudo();
+      final pendencia = _estado.value.pendentes > 0;
+      if (forcarFila || agora.difference(_ultimoEnfileirar) > intervaloEnfileirar(pendencia: pendencia)) {
+        await motor.enfileirarTudo(imediato: imediato ? true : null);
         _ultimoEnfileirar = agora;
         if (soWifi) unawaited(_agendarAgora());
+      } else {
+        // Os dados mudam o tempo todo (o vistoriador anota enquanto fotografa): confere a cada rodada, é barato.
+        await motor.enfileirarDados(imediato: imediato ? true : null);
       }
       await _atualizarEstado();
       if (Sessao.logado && !motor.emPausaDeRede) {
-        final wifi = await redeSemLimite();
+        wifi = await redeSemLimite();
         // "Só Wi-Fi": com o Wi-Fi confirmado agora, as fotos sobem já (sem esperar o segundo plano).
         // Envio forçado pelo escritório (ReenvioPainel.forcando): as fotos sobem já, mesmo pelos dados móveis.
         await motor.processar(
-            incluirArquivos: !soWifi || wifi == true || ReenvioPainel.forcando, paralelos: enviosSimultaneos(wifi: wifi));
+            incluirArquivos: !soWifi || wifi == true || ReenvioPainel.forcando,
+            paralelos: enviosSimultaneos(wifi: wifi, falhasRede: motor.falhasSeguidasRede));
+        houveTrabalho = motor.medida.ultimaRodada?.houveTrabalho ?? false;
         // "Reenviar agora" do painel: pergunta no máximo a cada minuto; o que entrou na fila sobe na próxima rodada.
         if (await ReenvioPainel.conferir(motor, forcar: forcarFila)) _deNovo = true;
         await ReenvioPainel.concluir(motor);
@@ -811,12 +994,49 @@ class Sincronizacao with WidgetsBindingObserver {
     } finally {
       _rodando = false;
       await _atualizarEstado();
+      unawaited(_aoFimDaRodada(motor, wifi, houveTrabalho));
       if (_deNovo && !(motor.emPausaDeRede)) {
         _deNovo = false;
         unawaited(_rodada());
       }
     }
   }
+
+  /// Fim de uma rodada: guarda a medição e (no máximo 1x por minuto) manda o resumo do celular para a gerência.
+  /// Tudo "melhor esforço": qualquer erro é ignorado e nunca entra na pausa de rede nem na fila.
+  Future<void> _aoFimDaRodada(MotorEnvio motor, bool? wifi, bool houveTrabalho) async {
+    try {
+      if (houveTrabalho) await motor.medida.salvar();
+      if (!Sessao.logado) return;
+      final agora = DateTime.now();
+      final m = motor.medida;
+      if (_resumoSuspensoAte != null && agora.isBefore(_resumoSuspensoAte!)) return;
+      if (!deveEnviarResumo(agora, m.ultimoResumoEm, houveTrabalho: houveTrabalho)) return;
+      m.ultimoResumoEm = agora; // marca antes: duas rodadas seguidas não mandam duas vezes
+      final usuarioId = Supabase.instance.client.auth.currentUser?.id;
+      if (usuarioId == null || m.aparelhoId.isEmpty) return;
+      final linha = linhaSyncEstado(
+        usuarioId: usuarioId,
+        email: Sessao.email ?? '',
+        aparelhoId: m.aparelhoId,
+        versaoApp: RelatorioErros.versao,
+        fotosPendentes: await motor.fila.arquivosPendentes(),
+        dadosPendentes: await motor.fila.dadosPendentes(),
+        wifi: wifi,
+        medida: m,
+        agora: agora,
+      );
+      try {
+        await _servidor.gravar('app_sync_estado', [linha]);
+        await m.salvar();
+      } catch (_) {
+        // A tabela pode ainda não existir no servidor (docs/SYNC_ESTADO.md): tenta de novo só daqui a 30 min.
+        _resumoSuspensoAte = agora.add(const Duration(minutes: 30));
+      }
+    } catch (_) {}
+  }
+
+  DateTime? _resumoSuspensoAte;
 
   /// Atualiza o progresso no máximo 3 vezes por segundo.
   void _pedirEstado() {
@@ -1245,6 +1465,7 @@ Future<void> processarEmSegundoPlano({bool soWifiAoAgendar = false, bool urgente
       fila: fila,
       servidor: ServidorNuvem(cliente: cliente, url: Sessao.url, chaveAnon: Sessao.chaveAnon, token: tokenSalvoNoAparelho),
     );
+    await MedidaEnvio.instancia.carregar();
     await motor.enfileirarTudo();
     await ReenvioPainel.conferir(motor, forcar: true); // "Reenviar agora" pedido no painel
     final soWifi = Preferencias.instancia.lerBool(chaveSoWifi);
@@ -1253,7 +1474,8 @@ Future<void> processarEmSegundoPlano({bool soWifiAoAgendar = false, bool urgente
     final comLogin = await motor.processar(
         limite: urgente ? _limiteUrgente : const Duration(minutes: 8),
         incluirArquivos: arquivos,
-        paralelos: enviosSimultaneos());
+        paralelos: enviosSimultaneos(falhasRede: motor.falhasSeguidasRede));
+    if (motor.medida.ultimaRodada?.houveTrabalho ?? false) await motor.medida.salvar();
     if (!comLogin) return; // espera o app ser aberto (login renovado)
     await ReenvioPainel.concluir(motor);
     final falta = await fila.proximaEspera(DateTime.now(), tipos: arquivos ? null : {TipoFila.dados});

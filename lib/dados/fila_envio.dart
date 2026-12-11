@@ -49,9 +49,40 @@ Duration esperaBackoff(int falhas) {
 }
 
 /// Puro (testável): quantas fotos/vídeos sobem ao mesmo tempo. Wi-Fi (rede
-/// sem limite) 4; dados móveis ou rede desconhecida 3. Os dados da vistoria
+/// sem limite) 6; dados móveis ou rede desconhecida 4. Os dados da vistoria
 /// sobem sempre um por vez, em ordem.
-int enviosSimultaneos({bool? wifi}) => wifi == true ? 4 : 3;
+///
+/// Adaptação: [falhasRede] = quedas de rede seguidas (zera no primeiro envio
+/// que dá certo). 2 ou 3 quedas: metade (mínimo 2); 4 ou mais: um por vez.
+/// Volta ao normal sozinho quando os envios voltam a dar certo.
+int enviosSimultaneos({bool? wifi, int falhasRede = 0}) {
+  final base = wifi == true ? 6 : 4;
+  if (falhasRede >= 4) return 1;
+  if (falhasRede >= 2) return max(2, base ~/ 2);
+  return base;
+}
+
+/// Os dados da vistoria (retrato) que mudaram esperam este tempo antes de
+/// subir, para juntar várias mudanças seguidas (o vistoriador está
+/// fotografando) num envio só. Nunca passa disso: depois da espera sobe.
+const esperaJuntarDados = Duration(seconds: 4);
+
+/// Puro (testável): espera antes de subir os dados de uma vistoria que mudou.
+/// Sobe já quando a vistoria foi finalizada/concluída ou quando o vistoriador
+/// pediu "Sincronizar" ([imediato]).
+Duration esperaDosDados({required bool finalizada, bool imediato = false}) =>
+    (finalizada || imediato) ? Duration.zero : esperaJuntarDados;
+
+/// Puro (testável): de quanto em quanto tempo o app olha a fila. Com pendência
+/// 5 s; sem pendência 10 s (uma mudança nos dados é vista em até 10 s e sobe
+/// [esperaJuntarDados] depois: nunca fica mais de ~15 s parada com internet).
+Duration intervaloVarredura({required bool pendencia}) =>
+    pendencia ? const Duration(seconds: 5) : const Duration(seconds: 10);
+
+/// Puro (testável): de quanto em quanto tempo a varredura COMPLETA (fotos
+/// novas, vistorias) roda: 30 s com pendência, 1 min sem.
+Duration intervaloEnfileirar({required bool pendencia}) =>
+    pendencia ? const Duration(seconds: 30) : const Duration(minutes: 1);
 
 /// Puro (testável): depois de enviar, perguntar o tamanho ao Storage antes de
 /// confirmar? Não no envio simples de primeira: o servidor confere sozinho ao
@@ -152,10 +183,28 @@ class FilaEnvio {
   }
 
   /// Volta o item para a fila (ex.: a vistoria mudou depois do último envio).
-  Future<void> reabrir(String id, {DateTime? agora}) => db.rawUpdate(
-        'UPDATE fila_envio SET estado = ?, tentativas = 0, proximo_em = NULL, erro = NULL, atualizado_em = ? WHERE id = ?',
-        [EstadoFila.aguardando, _iso(agora ?? DateTime.now()), id],
+  /// [espera] > 0: só fica pronto depois desse tempo (juntar mudanças seguidas).
+  Future<void> reabrir(String id, {DateTime? agora, Duration espera = Duration.zero}) {
+    final t = agora ?? DateTime.now();
+    return db.rawUpdate(
+      'UPDATE fila_envio SET estado = ?, tentativas = 0, proximo_em = ?, erro = NULL, atualizado_em = ? WHERE id = ?',
+      [EstadoFila.aguardando, espera > Duration.zero ? _iso(t.add(espera)) : null, _iso(t), id],
+    );
+  }
+
+  /// Tira a espera de juntar mudanças de um item que está aguardando (sem
+  /// falha anterior): sobe já. Não mexe em quem está em espera por falha.
+  Future<void> adiantar(String id) => db.rawUpdate(
+        'UPDATE fila_envio SET proximo_em = NULL WHERE id = ? AND estado = ? AND tentativas = 0 AND erro IS NULL',
+        [id, EstadoFila.aguardando],
       );
+
+  /// Dados de vistoria ainda não confirmados (para o resumo da gerência).
+  Future<int> dadosPendentes() async {
+    final l = await db.rawQuery(
+        'SELECT COUNT(*) AS n FROM fila_envio WHERE tipo = ? AND estado != ?', [TipoFila.dados, EstadoFila.confirmado]);
+    return (l.first['n'] as int?) ?? 0;
+  }
 
   /// Itens que já podem ser tentados: aguardando/erro com a hora vencida, ou
   /// "enviando" largado por um processo que morreu (reserva vencida).
