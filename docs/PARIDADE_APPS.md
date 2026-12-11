@@ -48,6 +48,19 @@ Levantamento feito pelo código; "a conferir" quer dizer que ainda não foi comp
 | Avisos de vistoria nova | Notificação local | Notificação do servidor (push) |
 | Vídeo: pausar, continuar e descartar durante a gravação; Próximo/Pronto/Foto terminam e guardam na hora (08/12) | Sim (trava de parada dupla e prazo de 12 s: reinicia a câmera) | Sim |
 
+### Em andamento (11/12/2026): pacote de velocidade e telas
+
+Entrou no iPhone (aprovado pelo Tiago, falta publicar o portal); o Android recebe o mesmo, ainda sem aprovação dos prints:
+
+| Mudança | iPhone | Android |
+| --- | --- | --- |
+| Envio: 1ª foto sai na hora, dados a cada 15 s, backoff curto, 3 envios com câmera aberta | Feito | Feito em branch de trabalho, falta aprovar e juntar |
+| Envio: gravação das fotos em lote (cai para individual se falhar) | Feito | Feito em branch de trabalho |
+| Envio: miniatura e versão da IA junto com a foto | Já era assim | Feito em branch de trabalho |
+| Resumo de sincronização por aparelho (`app_sync_estado`, ver `docs/SYNC_ESTADO.md` quando o Android entrar; depende da tabela no servidor) | Feito | Feito em branch de trabalho |
+| Telas: botões do item sem corte, avisos acima da barra, barra inferior em pílula, cartão azul com "Ver mais", Geral sem texto repetido, chips com degradê, agenda mais baixa, Saiba mais na localização | Feito | Em andamento |
+| "Cancelar vistoria" no cartão da agenda | Não existe no webapp do iPhone | Existe |
+
 ### A conferir tela a tela
 
 Câmera em tela cheia, tema escuro, tamanho de letra e alto contraste, tela de envio com "Enviar agora", edição de foto (marcar, desenhar, girar, apagar).
