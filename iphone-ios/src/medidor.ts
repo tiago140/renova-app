@@ -17,8 +17,34 @@ export function descricaoAparelho(): string {
   return `${/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : 'outro'} iOS ${ios} ${tela}`.trim();
 }
 
+// ---------- contador local (para a tela "Desempenho do envio"; não sai do aparelho) ----------
+export interface ResumoLocal { fotos: number; falhas: number; mb: number; kbps: number; travadas: number; errosJs: number; ultimaRodadaMs: number; ultimaRodadaFotos: number; ultimoSucesso: string | null; recentes: { em: string; tipo: string; texto: string }[] }
+const CHAVE_LOCAL = 'campo-desempenho';
+const vazio = (): ResumoLocal => ({ fotos: 0, falhas: 0, mb: 0, kbps: 0, travadas: 0, errosJs: 0, ultimaRodadaMs: 0, ultimaRodadaFotos: 0, ultimoSucesso: null, recentes: [] });
+let local: ResumoLocal = (() => { try { return { ...vazio(), ...(JSON.parse(localStorage.getItem(CHAVE_LOCAL) ?? '{}') as Partial<ResumoLocal>) }; } catch { return vazio(); } })();
+const guardarLocal = () => { try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify(local)); } catch { /* sem espaço: segue só na memória */ } };
+export const resumoLocal = (): ResumoLocal => local;
+/** Média móvel da velocidade (a primeira medida vira a média). */
+export const mediaMovel = (atual: number, nova: number, peso = 0.3) => (nova <= 0 ? atual : atual <= 0 ? nova : atual * (1 - peso) + nova * peso);
+function contar(tipo: string, ms: number | null, extra: Record<string, unknown> | null) {
+  try {
+    const ex = extra ?? {}; const agora = new Date().toISOString();
+    if (tipo === 'envio_rodada') {
+      const fotos = Number(ex.fotos) || 0; const falhas = Number(ex.falhas) || 0;
+      local.fotos += fotos; local.falhas += falhas; local.mb += Number(ex.mb) || 0;
+      local.kbps = mediaMovel(local.kbps, Number(ex.kbps) || 0); local.ultimaRodadaMs = ms ?? 0; local.ultimaRodadaFotos = fotos;
+      if (fotos > 0 && falhas === 0) local.ultimoSucesso = agora;
+    } else if (tipo === 'tela_travou') local.travadas++;
+    else if (tipo === 'erro_js') local.errosJs++;
+    const falha = tipo === 'erro_js' || tipo === 'foto_nao_subiu' || tipo.endsWith('_erro') || tipo === 'tela_travou';
+    if (falha) { local.recentes = [{ em: agora, tipo, texto: String(ex.erro ?? (tipo === 'tela_travou' ? `app sem responder por ${Math.round((ms ?? 0) / 1000)} s` : tipo)).slice(0, 140) }, ...local.recentes].slice(0, 10); }
+    if (tipo === 'envio_rodada' || falha) guardarLocal();
+  } catch { /* contar nunca pode atrapalhar o app */ }
+}
+
 /** Anota uma medida. `ms` = quanto demorou (ou null para um acontecimento). */
 export function anotar(tipo: string, ms: number | null = null, extra: Record<string, unknown> | null = null) {
+  contar(tipo, ms, extra);
   try {
     fila.push({ em: new Date().toISOString(), tipo, ms: ms == null ? null : Math.round(ms), vistoria: vistoriaAtual, extra });
     if (fila.length > 400) fila.splice(0, fila.length - 400); // sem internet: guarda só as 400 mais novas

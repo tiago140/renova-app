@@ -8,6 +8,7 @@ import { Camera } from './Camera';
 import { TextoCurto, BotaoMapa, esquecerMapa, mapaPreferido, nomeMapa, Entrada, Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
 import { TelaItem } from './Item';
 import { Icone } from './Icone';
+import { PainelDesempenho } from './Desempenho';
 import { donoDe, ehLider, iniciaisDe, lerEstado, pedir, podeEditar, podePegar, primeiroNome, progressoDosMembros, sincronizarEquipe, juntarAgora } from './equipe';
 import { comFatos, ditar, juntarDitado, pedirNova, temDitado, type Alteracao, type RespostaNova } from './nova';
 import { Visualizador } from './Fotos';
@@ -310,7 +311,7 @@ export function TelaEnvio({ aoFechar }: { aoFechar: () => void }) {
 }
 function EnvioCard() {
   const e = useEnvio(); const [ver, setVer] = useState(false);
-  return (
+  return (<>
     <div className="cartao envio-card">
       <div className="linha-ic"><Icone n="nuvem" t={24} />{e?.enviando ? `Enviando… faltam ${e.pendentes}` : e?.pendentes ? `${e.pendentes} para enviar` : 'Nada para enviar'}</div>
       {e?.erro && <div className="faixa ruim">{e.erro}</div>}
@@ -318,7 +319,8 @@ function EnvioCard() {
       {ver && <TelaEnvio aoFechar={() => setVer(false)} />}
       <p className="apagado pq">No iPhone o envio só anda com o app aberto na tela. Ao abrir o app, recomeça de onde parou.</p>
     </div>
-  );
+    <PainelDesempenho pendentes={e?.pendentes ?? 0} />
+  </>);
 }
 
 // ---------- criar vistoria a partir da agenda ----------

@@ -380,3 +380,13 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .pilula-pq.ruim { color: var(--pendente); border-color: var(--pendente); }
 :root[data-tema="escuro"] .pilula-pq { background: var(--cartao); }
 :root[data-tema="escuro"] .baixo { background: linear-gradient(to top, var(--fundo) 62%, transparent); }
+
+/* Contador de desempenho do envio */
+.c-aviso { color: var(--aviso); }
+.desemp { gap: 8px; } .desemp .chip { padding: 6px 12px; font-size: 12.5px; }
+.desemp-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.desemp-num { background: var(--fundo); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.desemp-num b { font-size: 18px; font-weight: 800; color: var(--tinta); } .desemp-num b.c-aviso { color: var(--aviso); } .desemp-num b.c-ruim { color: var(--pendente); }
+.desemp-num span { font-size: 11.5px; color: var(--apagado); }
+.desemp-tit { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--apagado); margin: 4px 0 0; }
+.desemp-erro { font-size: 12px; margin: 0; overflow-wrap: anywhere; }
