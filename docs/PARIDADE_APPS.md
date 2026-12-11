@@ -50,15 +50,16 @@ Levantamento feito pelo código; "a conferir" quer dizer que ainda não foi comp
 
 ### Em andamento (11/12/2026): pacote de velocidade e telas
 
-Entrou no iPhone (aprovado pelo Tiago, falta publicar o portal); o Android recebe o mesmo, ainda sem aprovação dos prints:
+Entrou nos dois apps (11/12/2026). Falta publicar: portal para o iPhone e APK novo para o Android, ambos com aprovação do Tiago:
 
 | Mudança | iPhone | Android |
 | --- | --- | --- |
-| Envio: 1ª foto sai na hora, dados a cada 15 s, backoff curto, 3 envios com câmera aberta | Feito | Feito em branch de trabalho, falta aprovar e juntar |
-| Envio: gravação das fotos em lote (cai para individual se falhar) | Feito | Feito em branch de trabalho |
-| Envio: miniatura e versão da IA junto com a foto | Já era assim | Feito em branch de trabalho |
-| Resumo de sincronização por aparelho (`app_sync_estado`, ver `docs/SYNC_ESTADO.md` quando o Android entrar; depende da tabela no servidor) | Feito | Feito em branch de trabalho |
-| Telas: botões do item sem corte, avisos acima da barra, barra inferior em pílula, cartão azul com "Ver mais", Geral sem texto repetido, chips com degradê, agenda mais baixa, Saiba mais na localização | Feito | Em andamento |
+| Envio: 1ª foto sai na hora, dados a cada 15 s, backoff curto, 3 envios com câmera aberta | Feito | Feito (branch `claude/imobiliaria-cartao-agenda`); falta APK |
+| Envio: gravação das fotos em lote (cai para individual se falhar) | Feito | Feito; falta APK |
+| Envio: miniatura e versão da IA junto com a foto | Já era assim | Feito; falta APK |
+| Resumo de sincronização por aparelho (`app_sync_estado`, ver `docs/SYNC_ESTADO.md` quando o Android entrar; depende da tabela no servidor) | Feito | Feito; falta APK |
+| Telas: botões do item sem corte, avisos acima da barra, barra inferior em pílula, cartão azul com "Ver mais", Geral sem texto repetido, chips com degradê, agenda mais baixa, Saiba mais na localização | Feito | Feito; falta APK |
+| Contador de desempenho e de erros (tela "Envio para a nuvem": velocidade, tempo por foto, fotos, falhas, últimos erros, copiar resumo) | A fazer (o iPhone já mede em `anotar('envio_rodada')`, sem tela) | Feito; falta APK |
 | "Cancelar vistoria" no cartão da agenda | Não existe no webapp do iPhone | Existe |
 
 ### A conferir tela a tela
