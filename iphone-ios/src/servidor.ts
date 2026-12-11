@@ -2,7 +2,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { banco, caminhoNoServidor, hashTexto, pasta, snapshot, type Registro } from './banco';
 import { ehLider, lerEstado, prepararParte, sincronizarEquipe } from './equipe';
-import { ligarMedidor, anotar, VERSAO_APP, descricaoAparelho } from './medidor';
+import { ligarMedidor, anotar, VERSAO_APP, descricaoAparelho, resumoLocal } from './medidor';
 
 export const URL = (import.meta.env.VITE_SUPABASE_URL as string) || 'https://xzpgufkdhtsyfiljvosi.supabase.co';
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -308,13 +308,15 @@ function idDoAparelho(): string {
 async function gravarResumo() {
   try {
     if (Date.now() - resumoEm < 60000) return; resumoEm = Date.now();
-    const usuario = await emailAtual(); if (!usuario) return;
-    const c = await contagens();
-    const con = (navigator as unknown as { connection?: { effectiveType?: string; type?: string; downlink?: number } }).connection;
-    const rede = con ? [con.type, con.effectiveType, con.downlink != null ? `${con.downlink} Mbps` : ''].filter(Boolean).join(' ') || null : null;
-    const aparelho = descricaoAparelho();
-    await sb.from('app_sync_estado').upsert({ id: `${usuario}|${idDoAparelho()}`, usuario, aparelho, plataforma: 'iphone', versao_app: VERSAO_APP,
-      fotos_pendentes: c.fotos, dados_pendentes: c.dados, ultima_sync: estado.ultima, kbps: ultimoKbps || null, rede, ultimo_erro: estado.erro, atualizado_em: new Date().toISOString() });
+    const sessao = (await sb.auth.getSession()).data.session; const usuario = sessao?.user.email ?? await emailAtual(); const uid = sessao?.user.id; if (!usuario || !uid) return;
+    const c = await contagens(); const l = resumoLocal();
+    const con = (navigator as unknown as { connection?: { type?: string } }).connection;
+    const rede = con?.type === 'wifi' ? 'wifi' : con?.type === 'cellular' ? 'movel' : 'desconhecida'; // o Safari não informa o tipo de rede: fica 'desconhecida'
+    // Mesmas colunas do Android (docs/SYNC_ESTADO.md), mais `plataforma`.
+    await sb.from('app_sync_estado').upsert({ id: `${uid}:${idDoAparelho()}`, user_id: uid, email: usuario, aparelho_id: idDoAparelho(), plataforma: 'iphone', versao_app: `iphone-${VERSAO_APP}`,
+      fotos_pendentes: c.fotos, dados_pendentes: c.dados, ultima_sync_em: l.ultimoSucesso, kbps_medio: Math.round(l.kbps), kbps_ultima: ultimoKbps || 0, rede,
+      fotos_enviadas_total: l.fotos, bytes_enviados_total: Math.round(l.mb * 1048576), falhas_total: l.falhas,
+      erro_recente: estado.erro ?? l.recentes[0]?.texto ?? null, erro_em: l.recentes[0]?.em ?? null, atualizado_em: new Date().toISOString() });
   } catch { /* best-effort */ }
 }
 

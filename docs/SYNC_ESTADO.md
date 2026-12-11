@@ -1,6 +1,6 @@
 # app_sync_estado: resumo do celular para a gerência
 
-O app Android grava, a cada rodada de envio e no máximo 1x por minuto, uma linha por usuário e aparelho
+Os apps Android e iPhone gravam, a cada rodada de envio e no máximo 1x por minuto, uma linha por usuário e aparelho
 (`servidor.gravar('app_sync_estado', [...])`, upsert por `id`). É "melhor esforço": se a tabela não existir
 ou der qualquer erro, o app ignora, não registra erro, não pausa o envio e só tenta de novo 30 min depois.
 Sem trabalho nenhum, manda só um "sinal de vida" a cada 5 min. A gravação acontece com o app aberto
@@ -26,6 +26,7 @@ Sem trabalho nenhum, manda só um "sinal de vida" a cada 5 min. A gravação aco
 | `falhas_total` | int | falhas de envio desde a instalação |
 | `erro_recente` | text | texto da falha mais recente |
 | `erro_em` | timestamptz | quando ocorreu |
+| `plataforma` | text | `android` ou `iphone` (padrão `android`) |
 | `atualizado_em` | timestamptz | quando o app gravou esta linha |
 
 ## SQL de migração sugerido
@@ -48,6 +49,7 @@ create table if not exists public.app_sync_estado (
   falhas_total integer not null default 0,
   erro_recente text,
   erro_em timestamptz,
+  plataforma text not null default 'android' check (plataforma in ('android', 'iphone')),
   atualizado_em timestamptz not null default now()
 );
 
