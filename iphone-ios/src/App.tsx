@@ -130,10 +130,14 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
     }
     return [...m.entries()];
   }, [ag]);
+  // Nunca duas vistorias para a mesma agenda: guarda o que está sendo criado (toque repetido) e o que já foi criado.
+  const criando = useRef(new Map<string, Promise<string>>());
   async function iniciar(a: AgendaItem) {
     const existe = locais.find((r) => r.vistoria.agenda_id === a.id);
     if (existe) return ir({ t: 'vistoria', id: existe.vistoria.id });
-    const id = await criarVistoria(a, email);
+    let p = criando.current.get(a.id);
+    if (!p) { p = criarVistoria(a, email); criando.current.set(a.id, p); }
+    const id = await p;
     ir({ t: 'vistoria', id });
   }
   return (

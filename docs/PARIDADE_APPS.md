@@ -77,6 +77,10 @@ O celular do vistoriador mandou 154 fotos, mas o resumo da vistoria (itens, text
 - `iphone-ios/src/Item.tsx`: aviso "A avaliar: fissura em alvenaria" quando a classificação ainda não foi escolhida, igual ao Android.
 - Falta publicar: apk 229 no Android (aprovação do Tiago); iPhone vai para o portal nesta entrega.
 
+### 12/12/2026: nunca duas vistorias para a mesma agenda
+- Android (`banco.criarVistoria` com trava por agenda + `_iniciar` ignora toque repetido) e iPhone (`App.tsx`, `iniciar` guarda a criação em andamento). Motivo: Eduardo gerou 16 vistorias da mesma agenda em 7 minutos.
+- Falta: trava no servidor (SQL, aguarda "pode aplicar"); apk novo e portal do iPhone nesta entrega.
+
 ### A conferir tela a tela
 
 Câmera em tela cheia, tema escuro, tamanho de letra e alto contraste, tela de envio com "Enviar agora", edição de foto (marcar, desenhar, girar, apagar).
