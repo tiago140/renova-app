@@ -62,6 +62,16 @@ Entrou nos dois apps (11/12/2026). Falta publicar: portal para o iPhone e APK no
 | Contador de desempenho e de erros (tela "Envio para a nuvem": velocidade, tempo por foto, fotos, falhas, últimos erros, copiar resumo) | Feito (Perfil > Desempenho do envio) | Feito; falta APK |
 | "Cancelar vistoria" no cartão da agenda | Não existe no webapp do iPhone | Existe |
 
+### 11/12/2026: pedido do escritório reenvia o resumo da vistoria (caso Rio das Pedras)
+
+O celular do vistoriador mandou 154 fotos, mas o resumo da vistoria (itens, textos, lista de fotos) parou de subir; o servidor ficou com as fotos soltas e a revisão mostrou "Sem fotos". No Android o envio do resumo tinha prazo de 30 s (as fotos, 3 min); o iPhone não tinha esse prazo.
+
+| Onde | O que mudou | Para publicar |
+| --- | --- | --- |
+| iPhone (`iphone-ios/src/servidor.ts`) | No pedido do painel ("Forçar envio" e "Puxar vistoria completa"), o resumo sobe de novo uma vez por pedido, mesmo igual ao que o aparelho acha que já enviou, antes de dar o pedido por feito | Portal (prévia no Painel-Renova_2027) |
+| Android | Prazo do resumo de 2 min e reenvio imediato do que falhou quando as fotos sobem: feito no `renova-vistoria` (`app/lib/dados/fila_envio.dart`, `sincronizacao.dart`), de onde sai o apk | apk 229 |
+| Servidor | Trava que põe cada foto confirmada na lista da vistoria e funções do botão "Puxar vistoria completa" | já aplicado |
+
 ### A conferir tela a tela
 
 Câmera em tela cheia, tema escuro, tamanho de letra e alto contraste, tela de envio com "Enviar agora", edição de foto (marcar, desenhar, girar, apagar).

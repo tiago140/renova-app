@@ -320,6 +320,8 @@ async function gravarResumo() {
   } catch { /* best-effort */ }
 }
 
+/** Pedidos do escritório cujo resumo já foi reenviado nesta sessão (o reenvio acontece uma vez por pedido). */
+const resumoReenviado = new Set<string>();
 /** Controle do escritório: "forçar envio" e "tirar do celular" (rv_app_reenvios). */
 export async function conferirPedidosDoPainel() {
   const r = await sb.rpc('rv_app_reenvios');
@@ -331,6 +333,14 @@ export async function conferirPedidosDoPainel() {
     let reabriu = false;
     for (const f of reg.fotos) if (f.enviada_em && !noServidor.has(f.id) && p.fotos) { f.enviada_em = null; reabriu = true; }
     if (reabriu) { await banco.mudar(p.vistoria_id, (x) => { x.enviado_hash = null; }); continue; }  // o próximo ciclo reenvia
+    // O resumo (itens, textos, lista de fotos) sobe de novo uma vez por pedido, mesmo igual ao que o aparelho acha que já enviou:
+    // o servidor pode ter ficado só com as fotos (caso Rio das Pedras, 11/12/2026). Igual ao Android, que reabre os dados em todo pedido.
+    if (!resumoReenviado.has(p.id)) {
+      resumoReenviado.add(p.id);
+      await banco.mudar(p.vistoria_id, (x) => { x.enviado_hash = null; });
+      clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 1500);
+      continue;
+    }
     if (reg.fotos.every((f) => f.enviada_em) && reg.enviado_hash) {
       await sb.rpc('rv_app_reenvio_feito', { p_pedido: p.id, p_resultado: { fotos: reg.fotos.length, origem: 'webapp' } });
       if (p.remover) {
