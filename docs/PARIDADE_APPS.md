@@ -72,6 +72,11 @@ O celular do vistoriador mandou 154 fotos, mas o resumo da vistoria (itens, text
 | Android | Prazo do resumo de 2 min e reenvio imediato do que falhou quando as fotos sobem: feito no `renova-vistoria` (`app/lib/dados/fila_envio.dart`, `sincronizacao.dart`), de onde sai o apk | apk 229 |
 | Servidor | Trava que põe cada foto confirmada na lista da vistoria e funções do botão "Puxar vistoria completa" | já aplicado |
 
+### 12/12/2026: iPhone com as regras de estrutura e o aviso "a avaliar"
+- `iphone-ios/public/dominio.js` recompilado a partir do Dart do apk 229 (release `dominio-web-8` do renova-vistoria): traz as regras de dano estrutural (PRs 16 e 17) e `avaliarFissura` (PR 18).
+- `iphone-ios/src/Item.tsx`: aviso "A avaliar: fissura em alvenaria" quando a classificação ainda não foi escolhida, igual ao Android.
+- Falta publicar: apk 229 no Android (aprovação do Tiago); iPhone vai para o portal nesta entrega.
+
 ### A conferir tela a tela
 
 Câmera em tela cheia, tema escuro, tamanho de letra e alto contraste, tela de envio com "Enviar agora", edição de foto (marcar, desenhar, girar, apagar).

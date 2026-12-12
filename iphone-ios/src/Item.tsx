@@ -76,7 +76,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   const [favs, setFavs] = useState<string[]>([]);
   const [ouvindo, setOuvindo] = useState(false); const [parcial, setParcial] = useState(''); const parar = useRef<() => void>(() => {});
   const [nova, setNova] = useState<{ carregando?: string; erro?: string; res?: RespostaNova; cmp?: RespostaComparacao; modo?: 'descrever' | 'corrigir'; aceitas?: Alteracao[]; marc?: number[] } | null>(null);
-  const [sugCl, setSugCl] = useState<{ classificacao: string | null; estrutura: boolean; reparoLocador: string | null; reparo: string } | null>(null);
+  const [sugCl, setSugCl] = useState<{ classificacao: string | null; estrutura: boolean; avaliarFissura?: boolean; reparoLocador: string | null; reparo: string } | null>(null);
   const [pecas, setPecas] = useState<{ entrada: Componente[]; apontamentos: string[]; atuais: { presentes: number; queimadas: number; estado: string; marca: string }[] } | null>(null);
   const [nomeNovo, setNomeNovo] = useState(''); const [subNovo, setSubNovo] = useState(false);
   const [grande, setGrande] = useState(false);
@@ -275,6 +275,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
         <div className="chips">{[...new Set([...REPAROS, ...(it.reparo ? [it.reparo] : [])])].map((e) => <button key={e} disabled={!aberta} className={`chip ${it.reparo === e ? 'sel' : ''}`} onClick={() => muda({ reparo: it.reparo === e ? '' : e })}>{e}</button>)}</div>
         <h4 className="rot">CLASSIFICAÇÃO</h4>
         <div className="chips">{CLASSIFICACOES.map(([k, e]) => <button key={k} disabled={!aberta} className={`chip ${it.classificacao === k ? (k === 'dano' ? 'sel ruim' : 'sel') : ''}`} onClick={() => muda({ classificacao: it.classificacao === k ? '' : k })}>{e}</button>)}</div>
+        {sugCl?.avaliarFissura && !it.classificacao && aberta && <div className="aviso-l"><Icone n="alerta" t={16} /> A avaliar: fissura em alvenaria. Veja a entrada e as fotos: se for movimentação da construção, escolha "Estrutura · locador"; se foi causada no uso, escolha "Dano · cobrar".</div>}
         {sugCl?.classificacao && !it.classificacao && aberta && <button className="aviso-l" style={{ border: 0, textAlign: 'left', width: '100%' }} onClick={() => muda({ classificacao: sugCl.classificacao! })}>
           {sugCl.classificacao === 'manutencao' ? 'Sugerido pelo texto: sinal de estrutura, reparo a cargo do locador.' : sugCl.classificacao === 'desgaste' ? 'Sugerido pelo texto: desgaste do uso normal, não cobrável do locatário.' : `Sugerido pelo texto: ${sugCl.classificacao}.`} Toque para usar.</button>}
       </div>}
