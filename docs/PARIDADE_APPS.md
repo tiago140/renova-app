@@ -44,8 +44,44 @@ Levantamento feito pelo código; "a conferir" quer dizer que ainda não foi comp
 | Arrastar para o lado para trocar de item | Sim | Sim (06/12) |
 | Ditar enquanto fotografa | Sim | Sim |
 | Descrever tudo com a Nova | Sim | Sim |
+| Entrada nunca leva reparo no texto do item (14/12): o defeito fica, a ordem de reparo sai; a sugestão de reparos continua anexa à vistoria | Sim, no app Android do repositório renova-vistoria (apk) | Sim (porte em `iphone-ios/src/dominio/semReparoEntrada.ts`, mesma regra do Android) |
+| Subida de fotos mais rápida (14/12): iPhone com 7 envios ao mesmo tempo (4 com vídeo); Android 6 no Wi-Fi e 4 nos dados | Sim (renova-vistoria) | Sim |
+| Imobiliária no cartão da agenda (11/12): linha própria abaixo do cabeçalho, com o nome inteiro (ícone só no Android), que quebra em vez de cortar | Sim | Sim |
 | Avisos de vistoria nova | Notificação local | Notificação do servidor (push) |
 | Vídeo: pausar, continuar e descartar durante a gravação; Próximo/Pronto/Foto terminam e guardam na hora (08/12) | Sim (trava de parada dupla e prazo de 12 s: reinicia a câmera) | Sim |
+
+### Em andamento (11/12/2026): pacote de velocidade e telas
+
+Entrou nos dois apps (11/12/2026). Falta publicar: portal para o iPhone e APK novo para o Android, ambos com aprovação do Tiago:
+
+| Mudança | iPhone | Android |
+| --- | --- | --- |
+| Envio: 1ª foto sai na hora, dados a cada 15 s, backoff curto, 3 envios com câmera aberta | Feito | Feito (branch `claude/imobiliaria-cartao-agenda`); falta APK |
+| Envio: gravação das fotos em lote (cai para individual se falhar) | Feito | Feito; falta APK |
+| Envio: miniatura e versão da IA junto com a foto | Já era assim | Feito; falta APK |
+| Resumo de sincronização por aparelho (`app_sync_estado`, ver `docs/SYNC_ESTADO.md` quando o Android entrar; depende da tabela no servidor) | Feito | Feito; falta APK |
+| Telas: botões do item sem corte, avisos acima da barra, barra inferior em pílula, cartão azul com "Ver mais", Geral sem texto repetido, chips com degradê, agenda mais baixa, Saiba mais na localização | Feito | Feito; falta APK |
+| Contador de desempenho e de erros (tela "Envio para a nuvem": velocidade, tempo por foto, fotos, falhas, últimos erros, copiar resumo) | Feito (Perfil > Desempenho do envio) | Feito; falta APK |
+| "Cancelar vistoria" no cartão da agenda | Não existe no webapp do iPhone | Existe |
+
+### 11/12/2026: pedido do escritório reenvia o resumo da vistoria (caso Rio das Pedras)
+
+O celular do vistoriador mandou 154 fotos, mas o resumo da vistoria (itens, textos, lista de fotos) parou de subir; o servidor ficou com as fotos soltas e a revisão mostrou "Sem fotos". No Android o envio do resumo tinha prazo de 30 s (as fotos, 3 min); o iPhone não tinha esse prazo.
+
+| Onde | O que mudou | Para publicar |
+| --- | --- | --- |
+| iPhone (`iphone-ios/src/servidor.ts`) | No pedido do painel ("Forçar envio" e "Puxar vistoria completa"), o resumo sobe de novo uma vez por pedido, mesmo igual ao que o aparelho acha que já enviou, antes de dar o pedido por feito | Portal (prévia no Painel-Renova_2027) |
+| Android | Prazo do resumo de 2 min e reenvio imediato do que falhou quando as fotos sobem: feito no `renova-vistoria` (`app/lib/dados/fila_envio.dart`, `sincronizacao.dart`), de onde sai o apk | apk 229 |
+| Servidor | Trava que põe cada foto confirmada na lista da vistoria e funções do botão "Puxar vistoria completa" | já aplicado |
+
+### 12/12/2026: iPhone com as regras de estrutura e o aviso "a avaliar"
+- `iphone-ios/public/dominio.js` recompilado a partir do Dart do apk 229 (release `dominio-web-8` do renova-vistoria): traz as regras de dano estrutural (PRs 16 e 17) e `avaliarFissura` (PR 18).
+- `iphone-ios/src/Item.tsx`: aviso "A avaliar: fissura em alvenaria" quando a classificação ainda não foi escolhida, igual ao Android.
+- Falta publicar: apk 229 no Android (aprovação do Tiago); iPhone vai para o portal nesta entrega.
+
+### 12/12/2026: nunca duas vistorias para a mesma agenda
+- Android (`banco.criarVistoria` com trava por agenda + `_iniciar` ignora toque repetido) e iPhone (`App.tsx`, `iniciar` guarda a criação em andamento). Motivo: Eduardo gerou 16 vistorias da mesma agenda em 7 minutos.
+- Falta: trava no servidor (SQL, aguarda "pode aplicar"); apk novo e portal do iPhone nesta entrega.
 
 ### A conferir tela a tela
 

@@ -405,9 +405,9 @@ void main() {
 
   group('envio no talo', () {
     test('quantos ao mesmo tempo, conferência extra e aviso', () {
-      expect(enviosSimultaneos(wifi: true), 4);
-      expect(enviosSimultaneos(wifi: false), 3);
-      expect(enviosSimultaneos(), 3); // sem saber a rede
+      expect(enviosSimultaneos(wifi: true), 6);
+      expect(enviosSimultaneos(wifi: false), 4);
+      expect(enviosSimultaneos(), 4); // sem saber a rede
       // Simples de primeira: quem confere é o servidor (gatilho do app_fotos).
       expect(precisaConferirTamanho(simples: true, tentativas: 0), isFalse);
       expect(precisaConferirTamanho(simples: true, tentativas: 1), isTrue);
@@ -481,10 +481,12 @@ void main() {
           final nome = p.split('/').last;
           envios[nome] = (envios[nome] ?? 0) + 1;
           ordem.add('arquivo');
-          agora++;
+          // A miniatura sobe junto com a foto (conforto, em paralelo): o limite vale para as fotos.
+          final principal = !nome.endsWith('.mini.jpg') && !nome.endsWith('.ia.jpg');
+          if (principal) agora++;
           pico = agora > pico ? agora : pico;
           await Future<void>.delayed(const Duration(milliseconds: 30));
-          agora--;
+          if (principal) agora--;
           objetos[nome] = r.bodyBytes;
           return http.Response('{"Key":"ok"}', 200);
         }
@@ -517,7 +519,7 @@ void main() {
       var pedidos = 0;
       final cliente = MockClient((r) async {
         if (r.url.path.startsWith('/rest/v1/')) return http.Response('', 201);
-        pedidos++;
+        if (!r.url.path.endsWith('.mini.jpg')) pedidos++; // a miniatura sobe junto e também cai (conforto)
         await Future<void>.delayed(const Duration(milliseconds: 10));
         throw const SocketException('sem rede');
       });

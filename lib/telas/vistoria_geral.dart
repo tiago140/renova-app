@@ -37,8 +37,7 @@ class _DescritivoState extends State<_Descritivo> {
     final v = widget.vistoria;
     return Cartao(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        RolagemHorizontal(
           child: Row(children: [
             for (final t in _tipos)
               Padding(
@@ -196,16 +195,16 @@ class _MedidorCardState extends State<_MedidorCard> {
     final obrigatorio = !m.semAcesso;
     final erroNumero = obrigatorio && (_tocouNumero || widget.mostrarErros) ? erroNumeroMedidor(_numero.text) : null;
     final erroLeitura = obrigatorio && (_tocouLeitura || widget.mostrarErros) ? erroLeituraMedidor(_leitura.text) : null;
-    final faltaDado = obrigatorio && (erroNumeroMedidor(m.numero) != null || erroLeituraMedidor(m.leitura) != null);
     final faltaMotivo = m.semAcesso && _motivo.text.trim().isEmpty;
     final numeroEntrada = widget.entrada?.numero ?? '';
     return Cartao(
       cor: pronto ? CoresRenova.painel : Color.alphaBlend(CoresRenova.laranja.withValues(alpha: 0.07), CoresRenova.painel),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(icone, color: CoresRenova.laranja),
+          Icon(icone, color: CoresRenova.laranja, size: 22),
           const SizedBox(width: 8),
-          Expanded(child: Text(rotuloMedidor(m.tipo), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+          Expanded(child: Text(rotuloMedidor(m.tipo), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
           Selo(
             m.naoPossui
                 ? (fotosOk ? 'NÃO POSSUI' : 'FALTA A FOTO')
@@ -217,10 +216,11 @@ class _MedidorCardState extends State<_MedidorCard> {
           ),
         ]),
         if (widget.entrada case final e?) _comparacaoEntrada(e, m),
-        const SizedBox(height: 10),
-        Wrap(spacing: 6, runSpacing: 6, children: [
+        const SizedBox(height: 6),
+        Wrap(spacing: 6, runSpacing: 0, children: [
           for (final (valor, rotulo) in [(true, 'Ligado'), (false, 'Desligado')])
             ChoiceChip(
+              visualDensity: VisualDensity.compact,
               label: Text(rotulo),
               selected: !m.naoPossui && m.ligado == valor,
               showCheckmark: false,
@@ -229,6 +229,7 @@ class _MedidorCardState extends State<_MedidorCard> {
                   : (_) => widget.aoMudar(m.ligado == valor ? _com(limparLigado: true) : _com(ligado: valor)),
             ),
           ChoiceChip(
+            visualDensity: VisualDensity.compact,
             label: const Text('Não possui'),
             selected: m.naoPossui,
             showCheckmark: false,
@@ -238,10 +239,10 @@ class _MedidorCardState extends State<_MedidorCard> {
         ]),
         // "Não possui" pede a prova: 1 foto do local onde o medidor deveria estar (Tiago, 30/11/2026).
         if (m.naoPossui) ...[
-          const SizedBox(height: 8),
-          Text('Fotografe o local comprovando que não há medidor (quadro, cavalete ou área do gás).',
-              style: TextStyle(color: CoresRenova.apagado, fontSize: 12.5)),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
+          Text('Foto do local onde não há medidor (quadro, cavalete ou área do gás).',
+              style: TextStyle(color: CoresRenova.apagado, fontSize: 12)),
+          const SizedBox(height: 6),
           SizedBox(
             width: double.infinity,
             child: fotosOk
@@ -258,7 +259,7 @@ class _MedidorCardState extends State<_MedidorCard> {
           ),
         ],
         if (!m.naoPossui) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(
               child: TextField(
@@ -292,14 +293,9 @@ class _MedidorCardState extends State<_MedidorCard> {
               ),
             ),
           ]),
-          if (faltaDado)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text('Nº e leitura são obrigatórios. Não dá para ler? Marque "Sem acesso" e diga o motivo.',
-                  style: TextStyle(color: CoresRenova.apagado, fontSize: 12.5)),
-            ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           FilterChip(
+            visualDensity: VisualDensity.compact,
             avatar: Icon(Icons.lock_outline_rounded, size: 18, color: m.semAcesso ? Colors.white : CoresRenova.tinta),
             label: const Text('Sem acesso ao medidor'),
             selected: m.semAcesso,
@@ -336,7 +332,7 @@ class _MedidorCardState extends State<_MedidorCard> {
               onTapOutside: (_) => _salvarCampo(motivo: true),
             ),
           ],
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           SizedBox(
             width: double.infinity,
             child: fotosOk
@@ -396,7 +392,7 @@ extension _VistoriaGeral on _VistoriaPageState {
         );
     return ListView(
       controller: _rolagemGeral,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, 120 + MediaQuery.viewPaddingOf(context).bottom),
       children: [
         // Antes dos medidores: se não tem vistoria, não tem medidor (Tiago, 03/11/2026).
         if (_podeFrustrar(v)) ...[
@@ -606,11 +602,11 @@ extension _VistoriaGeral on _VistoriaPageState {
         Text(
           pronto
               ? 'Medidores prontos.'
-              : 'Obrigatório em cada medidor: 2 fotos, o nº e a leitura (ou marque "Não possui"). '
+              : 'Em cada medidor: 2 fotos, o nº e a leitura (ou marque "Não possui"; sem como ler, "Sem acesso" e o motivo). '
                   '${etapa ? 'Depois disso os ambientes abrem.' : 'Sem isso a vistoria não é enviada.'}',
           style: TextStyle(color: CoresRenova.apagado, fontSize: 12.5),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final m in _medidores)
             () {

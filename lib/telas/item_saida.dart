@@ -315,11 +315,9 @@ extension _ItemSaida on _AmbienteItemPageState {
                   escuro: true),
             ),
             const SizedBox(height: 4),
-            Row(children: [
+            Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               _botaoDitar(),
-              const SizedBox(width: 6),
               _botaoIa(aoTocar: _copiloto),
-              const Spacer(),
               if (_temConferencia(item)) _botaoConferir(item),
             ]),
           ] else

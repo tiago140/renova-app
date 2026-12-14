@@ -16,26 +16,30 @@ class Cartao extends StatelessWidget {
   /// Fundo do cartão (nulo = cartão do tema: branco no claro, azul-escuro no escuro).
   final Color? cor;
 
+  /// Raio dos cantos (padrão 20).
+  final double raio;
+
   const Cartao({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(16),
     this.aoTocar,
     this.cor,
+    this.raio = 20,
   });
 
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
       color: cor ?? CoresRenova.painel,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(raio),
       boxShadow: sombraSuave,
     ),
     child: Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(raio),
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(raio),
         onTap: aoTocar,
         child: Padding(padding: padding, child: child),
       ),
@@ -241,7 +245,8 @@ class Cabecalho extends StatelessWidget {
   );
 }
 
-/// Barra flutuante em pílula no rodapé (substitui menus e FAB).
+/// Barra de ações no rodapé: sem moldura. Cada ação é uma pílula solta (a principal em laranja,
+/// as outras num tom suave do cartão), com folga embaixo para o aviso (SnackBar) não cobri-las.
 class BarraFlutuante extends StatelessWidget {
   final List<Widget> children;
 
@@ -251,28 +256,20 @@ class BarraFlutuante extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
     top: false,
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          // No escuro, um pouco mais claro que o fundo para a barra não sumir.
-          color: CoresRenova.escuroAtivo ? const Color(0xFF1F2B66) : CoresRenova.marinho,
-          borderRadius: BorderRadius.circular(26),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x400B1650),
-              blurRadius: 24,
-              offset: Offset(0, 10),
-            ),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      child: Row(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            children[i],
           ],
-        ),
-        child: Row(children: children),
+        ],
       ),
     ),
   );
 }
 
-/// Ação dentro da barra flutuante. [destaque] = botão laranja principal.
+/// Ação da barra do rodapé, em pílula. [destaque] = botão laranja principal.
 class AcaoBarra extends StatelessWidget {
   final IconData icone;
   final String rotulo;
@@ -290,53 +287,52 @@ class AcaoBarra extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    flex: flex,
-    child: Tooltip(
-      message: rotulo.isEmpty
-          ? (icone == Icons.chevron_left_rounded
-                ? 'Item anterior'
-                : 'Próximo item')
-          : rotulo,
-      child: Material(
-        color: destaque ? CoresRenova.laranja : Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: aoTocar,
-          child: Container(
-            height: 52,
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icone,
-                  color: aoTocar == null ? Colors.white38 : Colors.white,
-                  size: rotulo.isEmpty ? 28 : 20,
-                ),
-                if (rotulo.isNotEmpty) const SizedBox(width: 6),
-                if (rotulo.isNotEmpty)
-                  Flexible(
-                    child: Text(
-                      rotulo,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: aoTocar == null ? Colors.white38 : Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
+  Widget build(BuildContext context) {
+    final ativo = aoTocar != null;
+    final corConteudo = destaque
+        ? (ativo ? Colors.white : Colors.white60)
+        : (ativo ? CoresRenova.tinta : CoresRenova.apagado);
+    return Expanded(
+      flex: flex,
+      child: Tooltip(
+        message: rotulo.isEmpty
+            ? (icone == Icons.chevron_left_rounded ? 'Item anterior' : 'Próximo item')
+            : rotulo,
+        child: Material(
+          color: destaque ? CoresRenova.laranja : CoresRenova.painel,
+          shape: StadiumBorder(
+            side: destaque ? BorderSide.none : BorderSide(color: CoresRenova.linha),
+          ),
+          elevation: 0,
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: aoTocar,
+            child: Container(
+              height: 52,
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icone, color: corConteudo, size: rotulo.isEmpty ? 28 : 20),
+                  if (rotulo.isNotEmpty) const SizedBox(width: 6),
+                  if (rotulo.isNotEmpty)
+                    Flexible(
+                      child: Text(
+                        rotulo,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: corConteudo, fontWeight: FontWeight.w700, fontSize: 14),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Título de seção dentro de um cartão (rótulo pequeno em caixa alta).
@@ -569,4 +565,79 @@ class _DeslizarParaConfirmarState extends State<DeslizarParaConfirmar> {
           ]),
         );
       });
+}
+
+/// Linha que rola na horizontal e avisa que tem mais: o degradê nas pontas aparece só
+/// do lado em que ainda há conteúdo escondido (chips não ficam cortados sem indicação).
+class RolagemHorizontal extends StatefulWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+
+  /// Largura do degradê nas pontas.
+  final double borda;
+
+  const RolagemHorizontal({super.key, required this.child, this.padding = EdgeInsets.zero, this.borda = 28});
+
+  @override
+  State<RolagemHorizontal> createState() => _RolagemHorizontalState();
+}
+
+class _RolagemHorizontalState extends State<RolagemHorizontal> {
+  final _controle = ScrollController();
+  bool _maisEsquerda = false, _maisDireita = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controle.addListener(_medir);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _medir());
+  }
+
+  @override
+  void dispose() {
+    _controle.dispose();
+    super.dispose();
+  }
+
+  void _medir() {
+    if (!mounted || !_controle.hasClients) return;
+    final p = _controle.position;
+    final esq = p.pixels > 2;
+    final dir = p.pixels < p.maxScrollExtent - 2;
+    if (esq != _maisEsquerda || dir != _maisDireita) {
+      setState(() {
+        _maisEsquerda = esq;
+        _maisDireita = dir;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // O conteúdo pode mudar de largura (chips novos): remede depois de cada quadro.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _medir());
+    return LayoutBuilder(
+      builder: (ctx, c) {
+        final f = (widget.borda / (c.maxWidth.isFinite && c.maxWidth > 0 ? c.maxWidth : 300)).clamp(0.02, 0.4);
+        return ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (r) => LinearGradient(
+            colors: [
+              _maisEsquerda ? Colors.transparent : Colors.black,
+              Colors.black,
+              Colors.black,
+              _maisDireita ? Colors.transparent : Colors.black,
+            ],
+            stops: [0, f, 1 - f, 1],
+          ).createShader(r),
+          child: SingleChildScrollView(
+            controller: _controle,
+            scrollDirection: Axis.horizontal,
+            padding: widget.padding,
+            child: widget.child,
+          ),
+        );
+      },
+    );
+  }
 }

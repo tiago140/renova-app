@@ -47,6 +47,13 @@ export function useTempo(inicio: string | null, fim: string | null) {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 }
 
+/** Parágrafo longo: 2 linhas e "Saiba mais" (toque abre o texto inteiro). */
+export function TextoCurto({ children, linhas = 2 }: { children: React.ReactNode; linhas?: number }) {
+  const [aberto, setAberto] = useState(false);
+  return <div className="texto-curto"><p className={`pq ${aberto ? '' : 'clamp'}`} style={aberto ? undefined : { WebkitLineClamp: linhas }}>{children}</p>
+    <button className="lnk pq" onClick={() => setAberto(!aberto)}>{aberto ? 'Mostrar menos' : 'Saiba mais'}</button></div>;
+}
+
 export function BotaoBaixo({ children, onClick, cor = 'laranja', disabled }: { children: React.ReactNode; onClick: () => void; cor?: 'laranja' | 'marinho'; disabled?: boolean }) {
   return <div className="baixo"><button className={`grande ${cor}`} disabled={disabled} onClick={onClick}>{children}</button></div>;
 }

@@ -861,6 +861,60 @@ void main() {
     binding.platformDispatcher.clearAllTestValues();
   });
 
+  // Melhorias de tela (dez/2026): aviso acima da barra, "Saiba mais", fim da agenda, letra grande.
+  testWidgets('prints novos', (tester) async {
+    await printar(tester, '97_aviso_sobre_barra',
+        AmbienteItemPage(servicos: servicos, vistoria: vistoria, ambiente: sala, itemIdInicial: paredes.id),
+        depois: () async {
+      ScaffoldMessenger.of(tester.element(find.byType(AmbienteItemPage)))
+          .showSnackBar(const SnackBar(content: Text('Entre para enviar as fotos à nuvem.')));
+    });
+    await printar(tester, '98_agenda_fim_da_lista', AgendaPage(servicos: servicos), depois: () async {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -4000));
+    });
+    final hoje = DateTime.now();
+    final r = Rastreio.instancia;
+    r
+      ..estado = EstadoLocalizacao.ativa
+      ..compartilhando = true
+      ..ultimoEnvio = DateTime(hoje.year, hoje.month, hoje.day, 10, 42);
+    await printar(tester, '99_perfil_localizacao_saiba_mais', AgendaPage(servicos: servicos), aparencia: true,
+        depois: () async {
+      Aparencia.instancia.letras = 1;
+      Aparencia.instancia.altoContraste = false;
+      await tester.tap(find.byIcon(Icons.person_outline_rounded));
+      for (var i = 0; i < 6; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      if (find.text('Saiba mais').evaluate().isNotEmpty) {
+        await tester.ensureVisible(find.text('Saiba mais'));
+        await tester.tap(find.text('Saiba mais'));
+      }
+    });
+    r
+      ..estado = EstadoLocalizacao.desligada
+      ..compartilhando = false
+      ..ultimoEnvio = null;
+    await printar(tester, '100_item_letras_grandes_detalhes',
+        AmbienteItemPage(servicos: servicos, vistoria: vistoria, ambiente: sala, itemIdInicial: paredes.id),
+        aparencia: true, depois: () async {
+      Aparencia.instancia.letras = 2;
+      Aparencia.instancia.altoContraste = true;
+      await tester.tap(find.byIcon(Icons.tune_rounded));
+    });
+    await printar(tester, '101_escuro_aviso_sobre_barra',
+        AmbienteItemPage(servicos: servicos, vistoria: vistoria, ambiente: sala, itemIdInicial: paredes.id),
+        escuro: true, depois: () async {
+      ScaffoldMessenger.of(tester.element(find.byType(AmbienteItemPage)))
+          .showSnackBar(const SnackBar(content: Text('Entre para enviar as fotos à nuvem.')));
+    });
+    Aparencia.instancia.letras = 1;
+    Aparencia.instancia.altoContraste = false;
+    CoresRenova.usar(Brightness.light);
+    binding.platformDispatcher.clearAllTestValues();
+  });
+
   // Tema escuro (celular no modo escuro): as telas principais.
   testWidgets('prints escuro', (tester) async {
     Future<void> e(String nome, Widget tela, {Future<void> Function()? depois, bool aparencia = false}) =>

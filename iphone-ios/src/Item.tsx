@@ -6,6 +6,7 @@ import { Camera } from './Camera';
 import { BotaoBaixo, Mini, guardarFoto, novoItem, useRegistro, type Tela } from './comum';
 import { DetalhesSheet } from './Detalhes';
 import { dominio, type Componente, type FichaVM } from './dominio';
+import { tipoSemReparoNoTexto, tirarReparoDaEntrada } from './dominio/semReparoEntrada';
 import { conferir as conferirFotos, nomeCitado, proximaMarcacao } from './dominio/conferencia';
 import { donoDe, ehLider, podeEditar } from './equipe';
 import { Visualizador } from './Fotos';
@@ -76,7 +77,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   const [favs, setFavs] = useState<string[]>([]);
   const [ouvindo, setOuvindo] = useState(false); const [parcial, setParcial] = useState(''); const parar = useRef<() => void>(() => {});
   const [nova, setNova] = useState<{ carregando?: string; erro?: string; res?: RespostaNova; cmp?: RespostaComparacao; modo?: 'descrever' | 'corrigir'; aceitas?: Alteracao[]; marc?: number[] } | null>(null);
-  const [sugCl, setSugCl] = useState<{ classificacao: string | null; estrutura: boolean; reparoLocador: string | null; reparo: string } | null>(null);
+  const [sugCl, setSugCl] = useState<{ classificacao: string | null; estrutura: boolean; avaliarFissura?: boolean; reparoLocador: string | null; reparo: string } | null>(null);
   const [pecas, setPecas] = useState<{ entrada: Componente[]; apontamentos: string[]; atuais: { presentes: number; queimadas: number; estado: string; marca: string }[] } | null>(null);
   const [nomeNovo, setNomeNovo] = useState(''); const [subNovo, setSubNovo] = useState(false);
   const [grande, setGrande] = useState(false);
@@ -110,7 +111,14 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   const auto = !saida && !!vm && (it.descricao.trim() === '' || it.descricao === vm.frase);
   const cop = (() => { try { return JSON.parse(it.copiloto || '{}') as Record<string, unknown>; } catch { return {}; } })();
   const escritoNova = !!cop.escrito_nova && cop.escrito_nova === it.descricao;
-  const muda = (p: Partial<Item>) => salvar((x) => { Object.assign(x.itens.find((i) => i.id === itemId)!, p); });
+  // ENTRADA nunca leva reparo no texto do item (Tiago, 14/12/2026): o defeito fica, a ordem de reparo sai.
+  const muda = (p: Partial<Item>) => {
+    if (typeof p.descricao === 'string' && tipoSemReparoNoTexto(v.tipo)) {
+      const sem = tirarReparoDaEntrada(p.descricao);
+      if (sem.removidos.length) { p = { ...p, descricao: sem.texto }; setTxt(sem.texto); }
+    }
+    return salvar((x) => { Object.assign(x.itens.find((i) => i.id === itemId)!, p); });
+  };
   const salvarTexto = async () => { if (txt != null && txt !== it.descricao) await muda({ descricao: txt }); };
   const irPara = async (alvo?: Item) => { await salvarTexto(); if (alvo) ir({ t: 'item', id, item: alvo.id }); };
   const num = (x: Item, k: number) => numeros[x.id] ?? `${ai + 1}.${k + 1}`;
@@ -232,18 +240,18 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
           </>}
         </div>}
         {(!saida || it.situacao === 'alterado' || it.situacao === 'reprovado' || it.situacao === 'novo') && <div className="txt-caixa">
-          <button className="expandir" onClick={() => setGrande(!grande)} aria-label="Aumentar o texto">⤢</button>
           {!saida && <b className="txt-rot">{it.nome}:</b>}
-          <textarea rows={grande ? 12 : saida ? 3 : 5} disabled={!aberta} value={texto} onChange={(e) => setTxt(e.target.value)} onBlur={async () => { await salvarTexto(); sugerirClassificacao(texto); }}
+          <textarea rows={grande ? 12 : 3} disabled={!aberta} value={texto} onChange={(e) => setTxt(e.target.value)} onBlur={async () => { await salvarTexto(); sugerirClassificacao(texto); }}
             placeholder={revist ? 'O que ainda falta? Ex.: pintura com manchas, refazer a pintura' : saida ? 'O que mudou? Ex.: com manchas de sujeira, fazer pintura' : 'Material, cor, estado e o que tem neste item'} />
           {palavraDePreenchimento(texto) && <p className="faixa ruim" style={{ margin: '6px 0 0' }}>"{texto.trim()}" não descreve o item. Escreva material, cor e estado: com esse texto a vistoria não conclui.</p>}
+          {(grande || texto.length > 90 || texto.includes('\n')) && <button className="ver-mais" onClick={() => setGrande(!grande)}>{grande ? 'Ver menos' : 'Ver mais'}</button>}
           {parcial && <p className="parcial">{parcial}…</p>}
           {aberta && <div className="txt-ferr">
-            <button className={ouvindo ? 'ouvindo' : ''} onClick={alternarDitado}><Icone n="mic" t={16} cor={ouvindo ? '#fff' : undefined} />{ouvindo ? 'Parar' : temDitado() ? 'Ditar' : 'Ditar (teclado)'}</button>
+            <button className={ouvindo ? 'ouvindo' : ''} onClick={alternarDitado}><Icone n="mic" t={16} cor={ouvindo ? '#fff' : undefined} />{ouvindo ? 'Parar' : 'Ditar'}</button>
             {!saida && <button onClick={async () => { await salvarTexto(); setDetalhes('campos'); }}><Icone n="ajustes" t={16} />Detalhes</button>}
-            <button className="nova" onClick={() => (texto.trim() ? chamarNova('corrigir') : setNova({ erro: 'Escreva ou dite o texto primeiro. A Nova corrige a escrita e confere com as fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Nova: corrigir</button>
-            {!saida && <button className="nova" onClick={() => (fotos.some((f) => f.midia === 'foto') ? chamarNova('descrever') : setNova({ erro: 'Tire ao menos uma foto do item: a Nova descreve pelo que aparece nas fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Nova: descrever pela foto</button>}
-            {saida && <button className="nova" onClick={comparar}><Icone n="brilho" t={16} cor="#fff" />Nova: comparar com a entrada</button>}
+            <button className="nova" title="Nova: corrigir o texto" onClick={() => (texto.trim() ? chamarNova('corrigir') : setNova({ erro: 'Escreva ou dite o texto primeiro. A Nova corrige a escrita e confere com as fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Corrigir</button>
+            {!saida && <button className="nova" title="Nova: descrever pela foto" onClick={() => (fotos.some((f) => f.midia === 'foto') ? chamarNova('descrever') : setNova({ erro: 'Tire ao menos uma foto do item: a Nova descreve pelo que aparece nas fotos.' }))}><Icone n="brilho" t={16} cor="#fff" />Descrever</button>}
+            {saida && <button className="nova" title="Nova: comparar com a entrada" onClick={comparar}><Icone n="brilho" t={16} cor="#fff" />Comparar</button>}
             {saida && todosEntrada() !== '{}' && <button onClick={abrirPecas}>Conferir peças</button>}
             {favs.length > 0 && <button onClick={() => setFolha('favoritas')} aria-label="Frases favoritas">★</button>}
           </div>}
@@ -275,6 +283,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
         <div className="chips">{[...new Set([...REPAROS, ...(it.reparo ? [it.reparo] : [])])].map((e) => <button key={e} disabled={!aberta} className={`chip ${it.reparo === e ? 'sel' : ''}`} onClick={() => muda({ reparo: it.reparo === e ? '' : e })}>{e}</button>)}</div>
         <h4 className="rot">CLASSIFICAÇÃO</h4>
         <div className="chips">{CLASSIFICACOES.map(([k, e]) => <button key={k} disabled={!aberta} className={`chip ${it.classificacao === k ? (k === 'dano' ? 'sel ruim' : 'sel') : ''}`} onClick={() => muda({ classificacao: it.classificacao === k ? '' : k })}>{e}</button>)}</div>
+        {sugCl?.avaliarFissura && !it.classificacao && aberta && <div className="aviso-l"><Icone n="alerta" t={16} /> A avaliar: fissura em alvenaria. Veja a entrada e as fotos: se for movimentação da construção, escolha "Estrutura · locador"; se foi causada no uso, escolha "Dano · cobrar".</div>}
         {sugCl?.classificacao && !it.classificacao && aberta && <button className="aviso-l" style={{ border: 0, textAlign: 'left', width: '100%' }} onClick={() => muda({ classificacao: sugCl.classificacao! })}>
           {sugCl.classificacao === 'manutencao' ? 'Sugerido pelo texto: sinal de estrutura, reparo a cargo do locador.' : sugCl.classificacao === 'desgaste' ? 'Sugerido pelo texto: desgaste do uso normal, não cobrável do locatário.' : `Sugerido pelo texto: ${sugCl.classificacao}.`} Toque para usar.</button>}
       </div>}

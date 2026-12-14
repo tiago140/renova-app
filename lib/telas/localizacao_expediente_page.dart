@@ -220,11 +220,22 @@ class _TelaDoSistema extends StatelessWidget {
 
 /// Perfil: "Localização no expediente: Ativa / Ativa (com o app aberto ou minimizado) / Desligada",
 /// o que está acontecendo agora, o aviso da LGPD e o botão Corrigir.
-class CartaoLocalizacaoExpediente extends StatelessWidget {
+class CartaoLocalizacaoExpediente extends StatefulWidget {
   final Rastreio rastreio;
   final VoidCallback aoCorrigir;
 
   const CartaoLocalizacaoExpediente({super.key, required this.rastreio, required this.aoCorrigir});
+
+  @override
+  State<CartaoLocalizacaoExpediente> createState() => _CartaoLocalizacaoExpedienteState();
+}
+
+class _CartaoLocalizacaoExpedienteState extends State<CartaoLocalizacaoExpediente> {
+  /// O aviso da LGPD é longo: fechado mostra 2 linhas e "Saiba mais" abre o texto todo.
+  bool _aberto = false;
+
+  Rastreio get rastreio => widget.rastreio;
+  VoidCallback get aoCorrigir => widget.aoCorrigir;
 
   @override
   Widget build(BuildContext context) {
@@ -263,8 +274,26 @@ class CartaoLocalizacaoExpediente extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 8),
-            Text(avisoLocalizacaoExpediente,
-                style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado, height: 1.35)),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 180),
+              alignment: Alignment.topCenter,
+              child: Text(avisoLocalizacaoExpediente,
+                  maxLines: _aberto ? null : 2,
+                  overflow: _aberto ? TextOverflow.visible : TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado, height: 1.35)),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () => setState(() => _aberto = !_aberto),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(44, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  alignment: Alignment.centerLeft,
+                ),
+                child: Text(_aberto ? 'Mostrar menos' : 'Saiba mais'),
+              ),
+            ),
           ]),
         ),
       ]),

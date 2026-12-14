@@ -368,48 +368,80 @@ extension _ItemWidgets on _AmbienteItemPageState {
   /// disso, rola dentro e aparece o botão de tela cheia.
   Widget _caixaTexto(Item item, {required String dica, required bool escuro}) {
     final alturaMax = _alturaUtil * (_saida ? 0.3 : 0.55);
+    final corTexto = escuro ? Colors.white : CoresRenova.tinta;
+    final estilo = TextStyle(color: corTexto, fontSize: 14, height: 1.4, fontWeight: FontWeight.w500);
+    const estiloPrefixo = TextStyle(color: Color(0xFFFFB27F), fontWeight: FontWeight.w700, fontSize: 14, height: 1.4);
     // Tela cheia sempre à mão (Tiago, 02/11/2026), não só com texto longo.
+    final campo = ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: alturaMax),
+      child: TextField(
+        controller: _descricao,
+        focusNode: _focoDescricao,
+        minLines: 2,
+        maxLines: null,
+        textCapitalization: TextCapitalization.sentences,
+        style: estilo,
+        cursorColor: CoresRenova.laranja,
+        decoration: InputDecoration(
+          filled: false,
+          isDense: true,
+          contentPadding: const EdgeInsets.fromLTRB(0, 4, 32, 4),
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          hintText: dica,
+          hintStyle: TextStyle(color: escuro ? const Color(0x99FFFFFF) : CoresRenova.apagado),
+          prefixText: _descricao.text.isEmpty || _saida ? null : '${item.nome}: ',
+          prefixStyle: estiloPrefixo,
+        ),
+      ),
+    );
     return Stack(
       children: [
-        ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: alturaMax),
-          child: TextField(
-            controller: _descricao,
-            focusNode: _focoDescricao,
-            minLines: 2,
-            maxLines: null,
-            textCapitalization: TextCapitalization.sentences,
-            style: TextStyle(
-              color: escuro ? Colors.white : CoresRenova.tinta,
-              fontSize: 14,
-              height: 1.4,
-              fontWeight: FontWeight.w500,
-            ),
-            cursorColor: CoresRenova.laranja,
-            decoration: InputDecoration(
-              filled: false,
-              isDense: true,
-              contentPadding: const EdgeInsets.fromLTRB(0, 4, 32, 4),
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              hintText: dica,
-              hintStyle: TextStyle(color: escuro ? const Color(0x99FFFFFF) : CoresRenova.apagado),
-              prefixText: _descricao.text.isEmpty || _saida ? null : '${item.nome}: ',
-              prefixStyle: const TextStyle(color: Color(0xFFFFB27F), fontWeight: FontWeight.w700, fontSize: 14),
-            ),
+        // Fora de edição, texto longo mostra só 3 linhas com reticências (o cartão não toma a tela);
+        // tocar edita e o ícone de expandir abre tudo.
+        ListenableBuilder(
+          listenable: Listenable.merge([_focoDescricao, _descricao]),
+          builder: (ctx, _) => LayoutBuilder(
+            builder: (ctx, c) {
+              final texto = _descricao.text;
+              if (texto.isEmpty || _focoDescricao.hasFocus || _ouvindo) return campo;
+              final prefixo = _saida ? '' : '${item.nome}: ';
+              final span = TextSpan(children: [
+                TextSpan(text: prefixo, style: estiloPrefixo),
+                TextSpan(text: texto, style: estilo),
+              ]);
+              final largura = (c.maxWidth - 32).clamp(40.0, double.infinity);
+              final medida = TextPainter(
+                text: span,
+                textDirection: TextDirection.ltr,
+                textScaler: MediaQuery.textScalerOf(ctx),
+                maxLines: 3,
+              )..layout(maxWidth: largura);
+              final cortado = medida.didExceedMaxLines;
+              medida.dispose();
+              if (!cortado) return campo;
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _focoDescricao.requestFocus,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 4, 32, 4),
+                  child: Text.rich(span, maxLines: 3, overflow: TextOverflow.ellipsis),
+                ),
+              );
+            },
           ),
         ),
         Positioned(
-            top: 0,
-            right: 0,
-            child: IconButton(
-              tooltip: 'Tela cheia',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => _telaCheia(item),
-              icon: Icon(Icons.open_in_full_rounded, size: 18, color: escuro ? Colors.white70 : CoresRenova.apagado),
-            ),
+          top: 0,
+          right: 0,
+          child: IconButton(
+            tooltip: 'Tela cheia',
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _telaCheia(item),
+            icon: Icon(Icons.open_in_full_rounded, size: 18, color: escuro ? Colors.white70 : CoresRenova.apagado),
           ),
+        ),
       ],
     );
   }
@@ -447,11 +479,9 @@ extension _ItemWidgets on _AmbienteItemPageState {
   );
 
   /// Microfone: toque liga, toque desliga. Ouvindo = vermelho pulsando e o aviso claro.
-  /// Filho direto de uma Row. Ouvindo, o aviso é maior: encolhe em vez de vazar em tela pequena.
-  Widget _botaoDitar({bool escuro = true}) {
-    final botao = _BotaoDitar(ouvindo: _ouvindo, escuro: escuro, aoTocar: _alternarDitado);
-    return Flexible(flex: _ouvindo ? 3 : 1, child: botao);
-  }
+  /// Filho de um Wrap (a linha de ações quebra em vez de cortar o rótulo).
+  Widget _botaoDitar({bool escuro = true}) =>
+      _BotaoDitar(ouvindo: _ouvindo, escuro: escuro, aoTocar: _alternarDitado);
 
   BoxDecoration get _fundoEscuro => BoxDecoration(
     gradient: const LinearGradient(
@@ -465,10 +495,11 @@ extension _ItemWidgets on _AmbienteItemPageState {
   );
 
   /// Botão pequeno (ícone + rótulo) da linha de ações do cartão escuro.
-  /// Filho direto de uma Row: encolhe (rótulo com reticências) em vez de vazar.
+  /// Filho de um Wrap: o rótulo nunca é cortado (sem reticências); se faltar espaço a pílula desce de linha.
   Widget _pilula(IconData icone, String rotulo, VoidCallback? aoTocar,
           {Color? corIcone, String? dica, VoidCallback? aoSegurar}) =>
-      Flexible(
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 36),
         child: Tooltip(
           message: dica ?? rotulo,
           child: Material(
@@ -479,16 +510,14 @@ extension _ItemWidgets on _AmbienteItemPageState {
               onTap: aoTocar,
               onLongPress: aoSegurar,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(icone, color: corIcone ?? Colors.white, size: 16),
                   const SizedBox(width: 5),
-                  Flexible(
-                    child: Text(rotulo,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5)),
-                  ),
+                  Text(rotulo,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5)),
                 ]),
               ),
             ),
@@ -507,25 +536,24 @@ extension _ItemWidgets on _AmbienteItemPageState {
       children: [
         _caixaTexto(item, dica: 'Dite, escreva ou toque em Detalhes', escuro: true),
         const SizedBox(height: 4),
-        Row(
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             _botaoDitar(),
-            const SizedBox(width: 6),
             // Contagem da Nova esperando: o ícone fica laranja e ganha o ponto.
             _pilula(Icons.tune_rounded, _contagemIa.isNotEmpty ? 'Detalhes •' : 'Detalhes', _abrirDetalhes,
                 corIcone: _contagemIa.isNotEmpty ? const Color(0xFFFFB27F) : null,
                 dica: 'Detalhes: campos, componentes e dicas'),
-            const SizedBox(width: 6),
             _botaoIa(aoTocar: _corrigirUmToque, aoSegurar: _menuIa),
             // Texto mexido à mão: volta a frase montada pelos campos.
-            if (!_auto) ...[
-              const SizedBox(width: 6),
+            if (!_auto)
               _pilula(Icons.refresh_rounded, 'Refazer', () => _atualizar(() {
                     _auto = true;
                     _trocarTexto(_fraseDosCampos(_doFormulario().copyWith(descricao: '')));
                   }),
                   dica: 'Refazer pelos detalhes'),
-            ],
             // A estrela só aparece depois da primeira frase guardada (menu ⋮ › Frases favoritas).
             if (Preferencias.instancia.lerLista('favoritas.${_ficha.id}').isNotEmpty)
               IconButton(
@@ -700,8 +728,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
         if (_itens[i].paiId == item.id) i,
     ];
     bool pronto(Item i) => _saida ? i.verificado : i.temTexto;
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return RolagemHorizontal(
       child: Row(
         children: [
           Icon(Icons.subdirectory_arrow_right_rounded, size: 18, color: CoresRenova.apagado),
@@ -948,7 +975,7 @@ class _BotaoDitarState extends State<_BotaoDitar> with SingleTickerProviderState
           customBorder: const StadiumBorder(),
           onTap: widget.aoTocar,
           child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 10, vertical: ouvindo ? 2 : 6),
+            padding: EdgeInsets.symmetric(horizontal: 12, vertical: ouvindo ? 2 : 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1000,13 +1027,11 @@ class _BotaoDitarState extends State<_BotaoDitar> with SingleTickerProviderState
                     ),
                   )
                 else
-                  Flexible(
-                    child: Text(
-                      'Ditar',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: corTexto, fontWeight: FontWeight.w600, fontSize: 12.5),
-                    ),
+                  Text(
+                    'Ditar',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(color: corTexto, fontWeight: FontWeight.w600, fontSize: 12.5),
                   ),
               ],
             ),

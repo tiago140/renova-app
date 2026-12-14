@@ -348,10 +348,11 @@ extension _ItemDetalhes on _AmbienteItemPageState {
                     _quantidadePilula(),
                   ]),
                 ),
-                TabBar(tabs: [
-                  const Tab(text: 'Campos'),
-                  Tab(text: comps.isEmpty ? 'Componentes' : 'Componentes · ${comps.length}'),
-                  if (temDicas) const Tab(text: 'Dicas'),
+                // Rótulo encolhe para caber (letra grande não corta "Componentes").
+                TabBar(labelPadding: const EdgeInsets.symmetric(horizontal: 6), tabs: [
+                  _abaCabe('Campos'),
+                  _abaCabe(comps.isEmpty ? 'Componentes' : 'Componentes · ${comps.length}'),
+                  if (temDicas) _abaCabe('Dicas'),
                 ]),
                 Expanded(
                   child: TabBarView(children: [
@@ -543,10 +544,13 @@ extension _ItemDetalhes on _AmbienteItemPageState {
         ]),
       );
 
+  Widget _abaCabe(String texto) => Tab(
+        child: FittedBox(fit: BoxFit.scaleDown, child: Text(texto, maxLines: 1, softWrap: false)),
+      );
+
   /// Chips de toque único; tocar de novo no escolhido desmarca.
   Widget _chipsRolagem(List<String> opcoes, String valor, ValueChanged<String> aoMudar, {bool outro = false}) =>
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
+      RolagemHorizontal(
         child: Row(children: [
           for (final o in opcoes)
             Padding(

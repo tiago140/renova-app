@@ -254,8 +254,7 @@ class _Rolagem extends StatelessWidget {
   const _Rolagem({required this.children});
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
+  Widget build(BuildContext context) => RolagemHorizontal(
     child: Row(
       children: [for (final w in children) Padding(padding: const EdgeInsets.only(right: 8), child: w)],
     ),

@@ -10,7 +10,10 @@ if [ -z "$PORTAL_DIR" ]; then
   done
 fi
 export VITE_SUPABASE_URL="https://xzpgufkdhtsyfiljvosi.supabase.co"
-export VITE_SUPABASE_ANON_KEY="$(grep -o 'eyJ[^}"]*' "$DIR/../painel/scripts/publicar-no-portal.sh" | head -1)"
+# A chave pública (anon) vem do script do painel, que fica no portal (painel-src/) ou na pasta ../painel antiga.
+for f in "$PORTAL_DIR/painel-src/scripts/publicar-no-portal.sh" "$DIR/../painel/scripts/publicar-no-portal.sh"; do
+  [ -f "$f" ] && export VITE_SUPABASE_ANON_KEY="$(grep -o 'eyJ[^}"]*' "$f" | head -1)" && break
+done
 cd "$DIR"; [ -d node_modules ] || npm ci
 npx tsc -b && npx vite build
 rm -rf "$PORTAL_DIR/gestao/iphone"; mkdir -p "$PORTAL_DIR/gestao/iphone"; cp -R dist/. "$PORTAL_DIR/gestao/iphone/"
