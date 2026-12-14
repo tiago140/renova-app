@@ -6,6 +6,7 @@ import { Camera } from './Camera';
 import { BotaoBaixo, Mini, guardarFoto, novoItem, useRegistro, type Tela } from './comum';
 import { DetalhesSheet } from './Detalhes';
 import { dominio, type Componente, type FichaVM } from './dominio';
+import { tipoSemReparoNoTexto, tirarReparoDaEntrada } from './dominio/semReparoEntrada';
 import { conferir as conferirFotos, nomeCitado, proximaMarcacao } from './dominio/conferencia';
 import { donoDe, ehLider, podeEditar } from './equipe';
 import { Visualizador } from './Fotos';
@@ -110,7 +111,14 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   const auto = !saida && !!vm && (it.descricao.trim() === '' || it.descricao === vm.frase);
   const cop = (() => { try { return JSON.parse(it.copiloto || '{}') as Record<string, unknown>; } catch { return {}; } })();
   const escritoNova = !!cop.escrito_nova && cop.escrito_nova === it.descricao;
-  const muda = (p: Partial<Item>) => salvar((x) => { Object.assign(x.itens.find((i) => i.id === itemId)!, p); });
+  // ENTRADA nunca leva reparo no texto do item (Tiago, 14/12/2026): o defeito fica, a ordem de reparo sai.
+  const muda = (p: Partial<Item>) => {
+    if (typeof p.descricao === 'string' && tipoSemReparoNoTexto(v.tipo)) {
+      const sem = tirarReparoDaEntrada(p.descricao);
+      if (sem.removidos.length) { p = { ...p, descricao: sem.texto }; setTxt(sem.texto); }
+    }
+    return salvar((x) => { Object.assign(x.itens.find((i) => i.id === itemId)!, p); });
+  };
   const salvarTexto = async () => { if (txt != null && txt !== it.descricao) await muda({ descricao: txt }); };
   const irPara = async (alvo?: Item) => { await salvarTexto(); if (alvo) ir({ t: 'item', id, item: alvo.id }); };
   const num = (x: Item, k: number) => numeros[x.id] ?? `${ai + 1}.${k + 1}`;

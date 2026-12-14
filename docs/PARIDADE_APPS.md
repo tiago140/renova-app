@@ -44,6 +44,8 @@ Levantamento feito pelo código; "a conferir" quer dizer que ainda não foi comp
 | Arrastar para o lado para trocar de item | Sim | Sim (06/12) |
 | Ditar enquanto fotografa | Sim | Sim |
 | Descrever tudo com a Nova | Sim | Sim |
+| Entrada nunca leva reparo no texto do item (14/12): o defeito fica, a ordem de reparo sai; a sugestão de reparos continua anexa à vistoria | Sim, no app Android do repositório renova-vistoria (apk) | Sim (porte em `iphone-ios/src/dominio/semReparoEntrada.ts`, mesma regra do Android) |
+| Subida de fotos mais rápida (14/12): iPhone com 7 envios ao mesmo tempo (4 com vídeo); Android 6 no Wi-Fi e 4 nos dados | Sim (renova-vistoria) | Sim |
 | Imobiliária no cartão da agenda (11/12): linha própria abaixo do cabeçalho, com o nome inteiro (ícone só no Android), que quebra em vez de cortar | Sim | Sim |
 | Avisos de vistoria nova | Notificação local | Notificação do servidor (push) |
 | Vídeo: pausar, continuar e descartar durante a gravação; Próximo/Pronto/Foto terminam e guardam na hora (08/12) | Sim (trava de parada dupla e prazo de 12 s: reinicia a câmera) | Sim |

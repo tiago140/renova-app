@@ -271,8 +271,8 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
           } catch (e) { falhas++; falharam++; ultimoErro = (e as Error).message; anotar('foto_nao_subiu', null, { erro: ultimoErro.slice(0, 120) }); if (!navigator.onLine || falhas >= 6) throw e; }
         }
       };
-      // 5 envios ao mesmo tempo (vídeo pesa: com vídeo na fila, 3)
-      await Promise.all(Array.from({ length: faltam.some((f) => f.midia === 'video') ? 3 : 5 }, (_, n) => trabalhador(n)));
+      // 7 envios ao mesmo tempo (vídeo pesa: com vídeo na fila, 4); 14/12/2026: eram 5 e 3
+      await Promise.all(Array.from({ length: faltam.some((f) => f.midia === 'video') ? 4 : 7 }, (_, n) => trabalhador(n)));
       if (falhas) { rodadaFalhou = true; avisar({ erro: `${falhas} foto(s) não subiram agora (${ultimoErro}). Tento de novo sozinho.` }); tentarDeNovo(); }
       if (perdidas.length) avisos.push(`${perdidas.length} foto(s) ficaram vazias no aparelho e saíram da vistoria: ${[...new Set(perdidas)].join('; ')}. Tire de novo se precisar.`);
       if (reduzidas.length) avisos.push(`${reduzidas.length} foto(s) subiram em tamanho menor (o original se perdeu no aparelho): ${[...new Set(reduzidas)].join('; ')}.`);
