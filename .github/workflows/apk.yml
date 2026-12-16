@@ -22,6 +22,20 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Chave de assinatura (segredos ANDROID_KEYSTORE_*)
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KS_KEYPASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > android/app/renova-vistoria.jks
+            printf 'storeFile=renova-vistoria.jks\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$KS_PASS" "$KS_ALIAS" "$KS_KEYPASS" > android/key.properties
+            echo "Assinando com a chave fixa."
+          else
+            echo "::warning::Sem segredos de assinatura: o APK sai com a chave de teste e não atualiza o app instalado."
+          fi
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
