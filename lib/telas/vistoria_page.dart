@@ -13,6 +13,7 @@ import '../dados/cofre_fotos.dart' show FotoSalva;
 import '../dados/copiloto_regras.dart';
 import '../dados/desfazer.dart';
 import '../dados/entrada_zip.dart';
+import '../dados/estrutura_entrada.dart';
 import '../dados/entrada_saida.dart';
 import '../dados/equipe_vistoria.dart';
 import '../dados/fila_envio.dart';

@@ -13,6 +13,9 @@ extension _ItemWidgets on _AmbienteItemPageState {
     return i;
   }
 
+  /// Item que veio da entrada, com a estrutura travada.
+  bool _itemDaEntrada(Item i) => _estruturaTravada && i.entradaItemId != null;
+
   /// Novo subitem: mesmo estando num subitem, ele vai sempre para o item principal
   /// (no Box, "+ Subitem" cria "Paredes › Chuveiro").
   Future<void> _novoSubitem() async {
@@ -282,13 +285,14 @@ extension _ItemWidgets on _AmbienteItemPageState {
                 },
                 itemBuilder: (_) => [
                   const PopupMenuItem(value: 'favoritas', child: Text('Frases favoritas')),
-                  const PopupMenuItem(value: 'renomear', child: Text('Renomear item')),
-                  if (widget.ajustes == null && _irmaosDe(_item).length > 1)
+                  // Item que vem da entrada não se renomeia nem se apaga (Tiago, 16/12/2026).
+                  if (!_itemDaEntrada(_item!)) const PopupMenuItem(value: 'renomear', child: Text('Renomear item')),
+                  if (widget.ajustes == null && !_estruturaTravada && _irmaosDe(_item).length > 1)
                     const PopupMenuItem(value: 'reordenar', child: Text('Reordenar subitens')),
-                  if (widget.ajustes == null && _principais.length > 1)
+                  if (widget.ajustes == null && !_estruturaTravada && _principais.length > 1)
                     const PopupMenuItem(value: 'reordenar_itens', child: Text('Reordenar itens do ambiente')),
                   // Em ajuste pedido pelo escritório a lista de itens é fixa: não exclui.
-                  if (widget.ajustes == null)
+                  if (widget.ajustes == null && !_itemDaEntrada(_item!))
                     PopupMenuItem(value: 'excluir', child: Text('Excluir item', style: TextStyle(color: CoresRenova.pendente))),
                 ],
               ),
@@ -746,6 +750,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
                 onPressed: () => _irPara(i),
               ),
             ),
+          if (!_estruturaTravada)
           ActionChip(
             avatar: Icon(Icons.add_rounded, size: 18, color: cor),
             label: Text(

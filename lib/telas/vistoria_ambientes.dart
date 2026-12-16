@@ -161,6 +161,9 @@ extension _VistoriaAmbientes on _VistoriaPageState {
 
   Future<void> _adicionarItem(Ambiente a) async {
     if (_travadoNoAjuste() || _bloqueioEquipe(a)) return;
+    if (await widget.servicos.banco.ambienteDaEntrada(a.id)) {
+      return _avisar('Este ambiente vem da entrada: não se cria item nele. Registre a alteração no item que já existe, ou crie um ambiente novo.');
+    }
     final nome = await _pedirNome('Novo item em ${a.titulo}', ambiente: a.titulo);
     if (nome == null || nome.isEmpty) return;
     await widget.servicos.banco.adicionarItem(a.id, nome);
@@ -225,18 +228,24 @@ extension _VistoriaAmbientes on _VistoriaPageState {
   Future<void> _opcoesItem(Ambiente a, Item i) async {
     if (_travadoNoAjuste() || _bloqueioEquipe(a)) return;
     final principal = i.paiId == null ? i : (_itens[a.id] ?? const <Item>[]).where((x) => x.id == i.paiId).firstOrNull ?? i;
+    // Estrutura da entrada travada (16/12/2026): item da entrada não ganha subitem nem sai.
+    final travadoEntrada = await widget.servicos.banco.itemDaEntrada(i.id);
+    final ambienteTravado = await widget.servicos.banco.ambienteDaEntrada(a.id);
+    if (!mounted) return;
     final acao = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(title: Text(i.nome, style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text(a.titulo)),
-          ListTile(leading: const Icon(Icons.subdirectory_arrow_right_rounded), title: Text('Subitem de ${principal.nome}'),
-              onTap: () => Navigator.pop(ctx, 'subitem')),
+          if (!ambienteTravado)
+            ListTile(leading: const Icon(Icons.subdirectory_arrow_right_rounded), title: Text('Subitem de ${principal.nome}'),
+                onTap: () => Navigator.pop(ctx, 'subitem')),
           ListTile(leading: const Icon(Icons.photo_camera_rounded), title: const Text('Fotos'),
               onTap: () => Navigator.pop(ctx, 'foto')),
-          ListTile(leading: Icon(Icons.delete_outline_rounded, color: CoresRenova.pendente),
-              title: Text('Excluir', style: TextStyle(color: CoresRenova.pendente)),
-              onTap: () => Navigator.pop(ctx, 'excluir')),
+          if (!travadoEntrada)
+            ListTile(leading: Icon(Icons.delete_outline_rounded, color: CoresRenova.pendente),
+                title: Text('Excluir', style: TextStyle(color: CoresRenova.pendente)),
+                onTap: () => Navigator.pop(ctx, 'excluir')),
         ]),
       ),
     );
@@ -287,6 +296,10 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     obs.dispose();
     if (ok != true || !mounted) return;
     if (n.isEmpty) return _avisar('O nome do ambiente não pode ficar vazio.');
+    if (n != a.nome && await widget.servicos.banco.ambienteDaEntrada(a.id)) {
+      return _avisar('Este ambiente vem da entrada: o nome não muda. Use o complemento e a observação.');
+    }
+    if (!mounted) return;
     if (ehAmbienteChaves(n) && !ehAmbienteChaves(a.nome)) return _avisarAmbienteChaves();
     if (n == a.nome && c == a.complemento && o == a.observacao) return;
     await Desfazer.editarAmbiente(widget.servicos.banco, a, nome: n, complemento: c, observacao: o);
@@ -347,7 +360,19 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     final v = _vistoria;
     if (v == null || v.tipo != TipoVistoria.saida || v.agendaId == null || _ligandoZip) return;
     _ligandoZip = true;
-    EntradaZip.ligar(banco: widget.servicos.banco, cofre: widget.servicos.cofre, saida: v).then((n) {
+    // 16/12/2026: primeiro a estrutura (a saída nasce igual à entrada enviada em arquivo, ou é ligada a ela sem apagar
+    // nada); depois as fotos da entrada.
+    () async {
+      final est = await EstruturaEntrada.aplicar(widget.servicos.banco, v);
+      if (est != null && mounted) {
+        await _carregar();
+        if (est.ligados > 0 || est.semPar > 0) {
+          _avisar('Ligamos ${est.ligados} item(ns) à entrada.${est.semPar > 0 ? ' ${est.semPar} ficaram sem correspondência: o revisor decide.' : ''}');
+        }
+      }
+      return EntradaZip.ligar(banco: widget.servicos.banco, cofre: widget.servicos.cofre, saida: v);
+    }()
+        .then((n) {
       _ligandoZip = false;
       if (n > 0 && mounted) _carregar();
     }, onError: (Object _) {
@@ -395,6 +420,9 @@ extension _VistoriaAmbientes on _VistoriaPageState {
 
   Future<void> _opcoesAmbiente(Ambiente a) async {
     if (_travadoNoAjuste() || _bloqueioEquipe(a)) return;
+    // Estrutura da entrada travada (16/12/2026): ambiente da entrada não ganha item, não duplica, não sai.
+    final travado = await widget.servicos.banco.ambienteDaEntrada(a.id);
+    if (!mounted) return;
     final acao = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -403,22 +431,25 @@ extension _VistoriaAmbientes on _VistoriaPageState {
           ListTile(leading: const Icon(Icons.edit_rounded), title: const Text('Editar ambiente'),
               subtitle: const Text('Nome, complemento e observação'),
               onTap: () => Navigator.pop(ctx, 'editar')),
-          ListTile(leading: const Icon(Icons.add_rounded), title: const Text('Adicionar item'),
-              onTap: () => Navigator.pop(ctx, 'item')),
+          if (!travado)
+            ListTile(leading: const Icon(Icons.add_rounded), title: const Text('Adicionar item'),
+                onTap: () => Navigator.pop(ctx, 'item')),
           if (_vistoria != null && loteDescreverVale(_vistoria!.tipo) && IaRemota.configurada)
             ListTile(leading: Icon(Icons.auto_awesome_rounded, color: CoresRenova.azul),
                 title: const Text('Nova descreve os itens em branco'),
                 subtitle: const Text('Itens com foto e sem texto. Você confere cada um.'),
                 onTap: () => Navigator.pop(ctx, 'descrever')),
-          ListTile(leading: const Icon(Icons.copy_all_rounded), title: const Text('Duplicar ambiente'),
-              subtitle: const Text('Para outro parecido (Dormitório 2…)'),
-              onTap: () => Navigator.pop(ctx, 'duplicar')),
+          if (!travado)
+            ListTile(leading: const Icon(Icons.copy_all_rounded), title: const Text('Duplicar ambiente'),
+                subtitle: const Text('Para outro parecido (Dormitório 2…)'),
+                onTap: () => Navigator.pop(ctx, 'duplicar')),
           if (_ambientes.length > 1)
             ListTile(leading: const Icon(Icons.swap_vert_rounded), title: const Text('Reordenar ambientes'),
                 onTap: () => Navigator.pop(ctx, 'reordenar')),
-          ListTile(leading: Icon(Icons.delete_outline_rounded, color: CoresRenova.pendente),
-              title: Text('Excluir ambiente', style: TextStyle(color: CoresRenova.pendente)),
-              onTap: () => Navigator.pop(ctx, 'excluir')),
+          if (!travado)
+            ListTile(leading: Icon(Icons.delete_outline_rounded, color: CoresRenova.pendente),
+                title: Text('Excluir ambiente', style: TextStyle(color: CoresRenova.pendente)),
+                onTap: () => Navigator.pop(ctx, 'excluir')),
         ]),
       ),
     );

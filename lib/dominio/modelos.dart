@@ -234,6 +234,9 @@ class Ambiente {
   final bool? faxina;
   final String faxinaTexto;
 
+  /// Saída com a estrutura da entrada travada: ambiente criado só para descrever uma alteração (sem reparo).
+  final bool extra;
+
   const Ambiente({
     required this.id,
     required this.vistoriaId,
@@ -243,6 +246,7 @@ class Ambiente {
     required this.ordem,
     this.faxina,
     this.faxinaTexto = '',
+    this.extra = false,
   });
 
   String get titulo => complemento.isEmpty ? nome : '$nome – $complemento';
