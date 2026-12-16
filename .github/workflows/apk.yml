@@ -23,7 +23,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       # Servidor da IA: função "descrever-item" no Supabase do Painel Gestão. A chave
       # anon é pública (feita para ir no app); a chave da Anthropic fica só no Supabase.

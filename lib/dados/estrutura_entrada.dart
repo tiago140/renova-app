@@ -152,7 +152,9 @@ class EstruturaEntrada {
   static Future<ResultadoEstrutura?> aplicar(Banco banco, Vistoria saida) async {
     final agendaId = saida.agendaId;
     if (saida.tipo != TipoVistoria.saida || agendaId == null || agendaId.isEmpty) return null;
-    if (saida.entradaId != null && saida.entradaId!.isNotEmpty) return null; // a entrada do sistema manda
+    final col = await banco.db.query('vistoria', columns: ['entrada_id'], where: 'id = ?', whereArgs: [saida.id]);
+    final entradaId = col.isEmpty ? null : col.first['entrada_id'] as String?;
+    if (entradaId != null && entradaId.isNotEmpty) return null; // a entrada do sistema manda
     final j = await AgendaRemota.entradaFotos(agendaId);
     if (j == null) return null;
     final zamb = [for (final a in (j['ambientes'] as List? ?? const [])) if (a is Map) a];
