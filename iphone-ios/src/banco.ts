@@ -9,7 +9,7 @@ export interface Vistoria {
   com_chaves: number | null; qtd_chaves: number; desc_chaves: string; motivo_sem_chaves: string; local_chaves: string;
   faxinado: number | null; entrada_id: string | null; origem_remota: string | null; entrada_resumo: string; distancia_conclusao: number | null;
 }
-export interface Ambiente { id: string; vistoria_id: string; nome: string; ordem: number; observacao: string; complemento: string; faxina: number | null; faxina_texto: string }
+export interface Ambiente { id: string; vistoria_id: string; nome: string; ordem: number; observacao: string; complemento: string; faxina: number | null; faxina_texto: string; extra?: number }
 export interface Item {
   id: string; ambiente_id: string; nome: string; ordem: number; descricao: string; estado: string; material: string; cor: string; pintura: string;
   situacao: string; reparo: string; classificacao: string; quantidade: number; cantos: number; subitem: number; pai_id: string | null;
@@ -27,6 +27,8 @@ export interface Registro {
   equipe?: import('./equipe').Equipe | null;
   /** Saída/revistoria: fotos da vistoria de origem por item (caminho no servidor), para comparar. */
   entrada_fotos?: Record<string, string[]>;
+  /** A estrutura veio do arquivo da entrada (ZIP + JSON + PDF) e está travada. */
+  entrada_zip?: boolean;
   /** Pedidos de "refazer" do escritório e itens reabertos (vistoria em ajuste). */
   refazer?: { pedidos: Record<string, unknown>[]; liberados: Record<string, string>; em: string } | null;
 }

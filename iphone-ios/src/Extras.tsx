@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { type Ambiente, type Registro } from './banco';
 import { BotaoBaixo, useRegistro, type Tela } from './comum';
 import { dominio, type ReparoL } from './dominio';
+import { ambienteDaEntrada } from './estruturaEntrada';
 import { cadastrarAssinatura, enviarAjustes, motivosFrustrada, registrarFrustrada, termoAssinatura } from './extras';
 import { Icone } from './Icone';
 import { REPAROS } from './modelos';
@@ -126,22 +127,24 @@ export function MenuAmbiente({ r, am, aoFechar, salvar }: { r: Registro; am: Amb
   const [nome, setNome] = useState(am.nome); const [comp, setComp] = useState(am.complemento ?? ''); const [obs, setObs] = useState(am.observacao ?? ''); const [excluir, setExcluir] = useState(false);
   const ord = [...r.ambientes].sort((a, b) => a.ordem - b.ordem); const k = ord.findIndex((a) => a.id === am.id);
   const mover = (d: number) => salvar((x) => { const l = [...x.ambientes].sort((a, b) => a.ordem - b.ordem); const i = l.findIndex((a) => a.id === am.id); const [y] = l.splice(i, 1); l.splice(i + d, 0, y); l.forEach((a, n) => { a.ordem = n; }); });
+  const travado = ambienteDaEntrada(r, am);
   const nItens = r.itens.filter((i) => i.ambiente_id === am.id).length; const nFotos = r.fotos.filter((f) => !f.oculta && r.itens.some((i) => i.id === f.item_id && i.ambiente_id === am.id)).length;
   return (
     <div className="folha-fundo" onClick={aoFechar}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
       <span className="puxador" /><h3>Ambiente · {am.nome}</h3>
-      <h4 className="rot">NOME</h4><input value={nome} onChange={(e) => setNome(e.target.value)} />
+      {travado && <p className="pq apagado">Este ambiente vem da entrada: o nome, a ordem e os itens não mudam. Só o complemento e a observação.</p>}
+      <h4 className="rot">NOME</h4><input value={nome} disabled={travado} onChange={(e) => setNome(e.target.value)} />
       <h4 className="rot">COMPLEMENTO (OPCIONAL)</h4><input value={comp} placeholder="Ex.: suíte do casal, fundos" onChange={(e) => setComp(e.target.value)} />
       <h4 className="rot">OBSERVAÇÃO DO AMBIENTE (OPCIONAL)</h4><input value={obs} onChange={(e) => setObs(e.target.value)} />
-      <button className="grande marinho" disabled={!nome.trim()} onClick={async () => { const n = await dominio<string>('nome', { nome: nome.trim() }).catch(() => nome.trim()); await salvar((x) => { const a = x.ambientes.find((y) => y.id === am.id)!; a.nome = n; a.complemento = comp.trim(); a.observacao = obs.trim(); x.fotos.forEach((f) => { if (x.itens.some((i) => i.id === f.item_id && i.ambiente_id === am.id)) f.ambiente = n; }); }, `Editar ${am.nome}`); aoFechar(); }}>Salvar</button>
-      <div className="linha"><button className="chip" disabled={k <= 0} onClick={() => mover(-1)}>↑ Subir</button><button className="chip" disabled={k >= ord.length - 1} onClick={() => mover(1)}>↓ Descer</button>
+      <button className="grande marinho" disabled={!nome.trim()} onClick={async () => { const n = await dominio<string>('nome', { nome: nome.trim() }).catch(() => nome.trim()); await salvar((x) => { const a = x.ambientes.find((y) => y.id === am.id)!; if (!travado) a.nome = n; a.complemento = comp.trim(); a.observacao = obs.trim(); if (!travado) x.fotos.forEach((f) => { if (x.itens.some((i) => i.id === f.item_id && i.ambiente_id === am.id)) f.ambiente = n; }); }, `Editar ${am.nome}`); aoFechar(); }}>Salvar</button>
+      {!travado && <div className="linha"><button className="chip" disabled={k <= 0} onClick={() => mover(-1)}>↑ Subir</button><button className="chip" disabled={k >= ord.length - 1} onClick={() => mover(1)}>↓ Descer</button>
         <button className="chip" onClick={async () => {
           await salvar((x) => { const nid = crypto.randomUUID(); let n = 2; const base = am.nome.replace(/\s+\d+$/, ''); while (x.ambientes.some((a) => a.nome === `${base} ${n}`)) n++;
             x.ambientes.push({ ...am, id: nid, nome: `${base} ${n}`, ordem: x.ambientes.length }); const mapa = new Map<string, string>();
             const its = x.itens.filter((i) => i.ambiente_id === am.id); its.forEach((i) => mapa.set(i.id, crypto.randomUUID()));
             its.forEach((i) => x.itens.push({ ...i, id: mapa.get(i.id)!, ambiente_id: nid, pai_id: i.pai_id ? mapa.get(i.pai_id) ?? null : null, situacao: '', reparo: '', classificacao: '', entrada_item_id: null, entrada_texto: '' }));
             if (x.equipe) x.equipe.pendentes.push({ chave: nid, acao: 'pegar', em: new Date().toISOString() }); }, `Duplicar ${am.nome}`); aoFechar(); }}>Duplicar</button>
-        <button className="chip c-ruim" onClick={() => setExcluir(true)}>Excluir</button></div>
+        <button className="chip c-ruim" onClick={() => setExcluir(true)}>Excluir</button></div>}
       {excluir && <div className="folha-fundo centro" onClick={() => setExcluir(false)}><div className="dialogo" onClick={(e) => e.stopPropagation()}>
         <h2>Excluir {am.nome}?</h2><p>Saem da vistoria {nItens} itens e {nFotos} fotos. Dá para desfazer.</p>
         <div className="linha"><button className="bt-lar" onClick={() => setExcluir(false)}>Cancelar</button><button className="bt-lar c-ruim" onClick={async () => { await salvar((x) => { const ids = new Set(x.itens.filter((i) => i.ambiente_id === am.id).map((i) => i.id)); x.ambientes = x.ambientes.filter((a) => a.id !== am.id); x.itens = x.itens.filter((i) => !ids.has(i.id)); x.fotos.forEach((f) => { if (ids.has(f.item_id)) f.oculta = 1; }); x.ambientes.sort((a, b) => a.ordem - b.ordem).forEach((a, n) => { a.ordem = n; }); }, `Excluir ${am.nome}`); aoFechar(); }}>Excluir</button></div>

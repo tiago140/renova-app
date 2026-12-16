@@ -15,8 +15,23 @@ import { CLASSIFICACOES, REPAROS, nomeNumerado } from './modelos';
 import { comFatos, compararNova, ditar, juntarDitado, pedirNova, temDitado, type Alteracao, type RespostaComparacao, type RespostaNova } from './nova';
 import { gruposRepetidas, representante, palavraDePreenchimento } from './qualidade';
 import { sb } from './servidor';
+import { ambienteNovoSemReparo, itemDaEntrada } from './estruturaEntrada';
 
 const ARTIGO: Record<string, string> = { dano: 'Lei 8.245/91, art. 23, III', desgaste: 'Lei 8.245/91, art. 23, III', alteracao: 'Lei 8.245/91, art. 23, VI; art. 36', manutencao: 'Lei 8.245/91, art. 22, I e IV', faxina: 'Lei 8.245/91, art. 23, III' };
+
+/** Link de cada foto da entrada: o que já é link (entrada por arquivo) fica; o caminho vira link assinado. */
+async function assinar(caminhos: string[]): Promise<string[]> {
+  const diretos = caminhos.map((c) => (/^https?:/.test(c) ? c : ''));
+  const falta = caminhos.filter((_, i) => !diretos[i]);
+  let assinados: string[] = [];
+  if (falta.length) {
+    const r = await sb.storage.from('vistorias').createSignedUrls(falta, 3600, { download: false });
+    if (r.error) throw r.error;
+    assinados = (r.data ?? []).map((x) => x.signedUrl).filter(Boolean) as string[];
+  }
+  let k = 0;
+  return caminhos.map((_, i) => diretos[i] || assinados[k++]).filter(Boolean);
+}
 
 /** Miniaturas das fotos da entrada, à vista no próprio item (sem precisar abrir a comparação). */
 function TiraEntrada({ caminhos, abrir }: { caminhos: string[]; abrir: () => void }) {
@@ -26,8 +41,8 @@ function TiraEntrada({ caminhos, abrir }: { caminhos: string[]; abrir: () => voi
     let vivo = true; setUrls([]); setEstado('carregando');
     if (!caminhos.length) return;
     if (!navigator.onLine) { setEstado('erro'); return; }
-    sb.storage.from('vistorias').createSignedUrls(caminhos.slice(0, 12), 3600, { download: false })
-      .then((r) => { if (!vivo) return; const u = r.error ? [] : (r.data ?? []).map((x) => x.signedUrl).filter(Boolean) as string[]; setUrls(u); setEstado(u.length ? 'ok' : 'erro'); })
+    assinar(caminhos.slice(0, 12))
+      .then((u) => { if (!vivo) return; setUrls(u); setEstado(u.length ? 'ok' : 'erro'); })
       .catch(() => { if (vivo) setEstado('erro'); });
     return () => { vivo = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -48,7 +63,7 @@ function FotosEntrada({ caminhos, saida, aoFechar }: { caminhos: string[]; saida
   const [i, setI] = useState(0); const [j, setJ] = useState(0); const [su, setSu] = useState('');
   useEffect(() => {
     if (!caminhos.length) return;
-    sb.storage.from('vistorias').createSignedUrls(caminhos, 3600).then((r) => { if (r.error) setErro('Sem internet ou sem acesso às fotos da entrada agora.'); else setUrls((r.data ?? []).map((x) => x.signedUrl).filter(Boolean) as string[]); });
+    assinar(caminhos).then((u) => setUrls(u)).catch(() => setErro('Sem internet ou sem acesso às fotos da entrada agora.'));
   }, [caminhos]);
   useEffect(() => { let u = ''; const f = saida[j]; if (f) banco.arquivo(f.id).then((b) => { if (b) { u = URL.createObjectURL(b); setSu(u); } }); else setSu(''); return () => { if (u) URL.revokeObjectURL(u); }; }, [j, saida]);
   return (
@@ -113,6 +128,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   const escritoNova = !!cop.escrito_nova && cop.escrito_nova === it.descricao;
   // ENTRADA nunca leva reparo no texto do item (Tiago, 14/12/2026): o defeito fica, a ordem de reparo sai.
   const muda = (p: Partial<Item>) => {
+    if (semReparo && ('reparo' in p || 'classificacao' in p)) { const { reparo: _r, classificacao: _c, ...resto } = p; p = resto; } // ambiente novo: sem reparo
     if (typeof p.descricao === 'string' && tipoSemReparoNoTexto(v.tipo)) {
       const sem = tirarReparoDaEntrada(p.descricao);
       if (sem.removidos.length) { p = { ...p, descricao: sem.texto }; setTxt(sem.texto); }
@@ -201,6 +217,8 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
       let o = 0; for (const pr of principais) { pr.ordem = o++; const ss = subsDe(pr.id); const ord = lista[0]?.pai_id === pr.id ? [...ss].sort((a, b) => pos(a) - pos(b)) : ss; for (const sx of ord) sx.ordem = o++; }
     });
   }
+  const travado = itemDaEntrada(r, it);
+  const semReparo = !!am && ambienteNovoSemReparo(r, am);
   const principais = doAmb.filter((i) => !i.pai_id); const meusSubs = doAmb.filter((i) => i.pai_id === (it.pai_id ?? it.id));
   const outrosIguais = r.itens.filter((i) => i.id !== it.id && i.nome.replace(/\s+\d+$/, '') === it.nome.replace(/\s+\d+$/, '') && i.ficha && i.ficha !== '{}');
   // Arrastar para o lado troca de item (e de ambiente, no fim da lista), como no Android.
@@ -260,6 +278,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
         {escritoNova && aberta && <div className="faixa-nova"><span><Icone n="brilho" t={16} cor="var(--laranja)" /> Escrito pela Nova. Confira o texto.</span>
           <span><button onClick={() => muda({ copiloto: JSON.stringify({ ...cop, escrito_nova: '' }) })}>Conferi</button><button onClick={async () => { setTxt(''); await muda({ descricao: '', copiloto: JSON.stringify({ ...cop, escrito_nova: '' }) }); }}>Apagar</button></span></div>}
         {saida && (it.situacao === 'igual' || it.situacao === 'aprovado') && <p className="pq claro">{it.situacao === 'igual' ? 'Devolvido conforme a entrada.' : 'Reparo feito: APROVADO.'} Fotografe para comprovar.</p>}
+        {semReparo && <p className="pq claro">Ambiente novo, criado só para descrever a alteração. Não leva reparo.</p>}
         {saida && !it.situacao && <p className="pq claro">Compare com a {revist ? 'origem' : 'entrada'} e escolha.</p>}
         {saida && it.classificacao && <p className="mono claro pq">{ARTIGO[it.classificacao]}</p>}
         {eq && !meuAmb && <div className="faixa aviso">Este ambiente {donoDe(eq, am.id) ? 'está com outro colega' : 'está livre: pegue-o na lista de ambientes'}. Aqui é só para ver.</div>}
@@ -277,7 +296,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
         {repetidas.length > 0 && <button onClick={() => setFolha('repetidas')}><Icone n="info" t={16} />{repetidas.reduce((a, g) => a + g.length - 1, 0)} foto(s) repetida(s): ver ›</button>}
         {(vm?.coerencia ?? []).map((a) => <div key={a}><Icone n="alerta" t={16} />{a}</div>)}
       </div>}
-      {saida && (it.situacao === 'alterado' || it.situacao === 'reprovado') && <div className="cartao">
+      {saida && !semReparo && (it.situacao === 'alterado' || it.situacao === 'reprovado') && <div className="cartao">
         <h4 className="rot">{it.classificacao === 'manutencao' ? 'REPARO · A CARGO DO LOCADOR' : 'REPARO'}</h4>
         {sugCl?.reparo && !it.reparo && aberta && <button className="chip azul" onClick={() => muda({ reparo: sugCl.reparoLocador ?? sugCl.reparo })}>Sugestão: {sugCl.reparoLocador ?? sugCl.reparo}</button>}
         <div className="chips">{[...new Set([...REPAROS, ...(it.reparo ? [it.reparo] : [])])].map((e) => <button key={e} disabled={!aberta} className={`chip ${it.reparo === e ? 'sel' : ''}`} onClick={() => muda({ reparo: it.reparo === e ? '' : e })}>{e}</button>)}</div>
@@ -287,7 +306,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
         {sugCl?.classificacao && !it.classificacao && aberta && <button className="aviso-l" style={{ border: 0, textAlign: 'left', width: '100%' }} onClick={() => muda({ classificacao: sugCl.classificacao! })}>
           {sugCl.classificacao === 'manutencao' ? 'Sugerido pelo texto: sinal de estrutura, reparo a cargo do locador.' : sugCl.classificacao === 'desgaste' ? 'Sugerido pelo texto: desgaste do uso normal, não cobrável do locatário.' : `Sugerido pelo texto: ${sugCl.classificacao}.`} Toque para usar.</button>}
       </div>}
-      {aberta && <div className="subitens"><span className="seta">↳</span>{subs.filter((n) => !doAmb.some((i) => i.nome === n)).slice(0, 12).map((n) => <button key={n} className="chip" onClick={() => addSub(n)}>○ {n}</button>)}
+      {aberta && !travado && <div className="subitens"><span className="seta">↳</span>{subs.filter((n) => !doAmb.some((i) => i.nome === n)).slice(0, 12).map((n) => <button key={n} className="chip" onClick={() => addSub(n)}>○ {n}</button>)}
         <button className="chip azul" onClick={() => { setNomeNovo(''); setSubNovo(true); setFolha('renomear'); }}>+ Subitem</button></div>}
       <div className="lista-amb">
         <h4>Ambiente: {am.nome}</h4>
@@ -307,11 +326,12 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
 
       {menu && <div className="folha-fundo" onClick={() => setMenu(false)}><div className="menu-pop" onClick={(e) => e.stopPropagation()}>
         <button onClick={() => { setMenu(false); setFolha('favoritas'); }}>Frases favoritas</button>
-        <button onClick={() => { setMenu(false); setNomeNovo(it.nome); setSubNovo(false); setFolha('renomear'); }}>Renomear item</button>
+        {!travado && <button onClick={() => { setMenu(false); setNomeNovo(it.nome); setSubNovo(false); setFolha('renomear'); }}>Renomear item</button>}
         {outrosIguais.length > 0 && !saida && <button onClick={() => { setMenu(false); setFolha('copiar'); }}>Copiar de outro ambiente</button>}
         {meusSubs.length > 1 && <button onClick={() => { setMenu(false); setFolha('reordenar-sub'); }}>Reordenar subitens</button>}
-        <button onClick={() => { setMenu(false); setFolha('reordenar'); }}>Reordenar itens do ambiente</button>
-        <button className="c-ruim" onClick={() => { setMenu(false); setFolha('excluir'); }}>Excluir item</button>
+        {!travado && <button onClick={() => { setMenu(false); setFolha('reordenar'); }}>Reordenar itens do ambiente</button>}
+        {!travado && <button className="c-ruim" onClick={() => { setMenu(false); setFolha('excluir'); }}>Excluir item</button>}
+        {travado && <p className="pq apagado" style={{ padding: '8px 12px' }}>Este item vem da entrada e não pode ser renomeado, reordenado nem apagado. Registre a alteração nele.</p>}
       </div></div>}
 
       {folha === 'favoritas' && <div className="folha-fundo" onClick={() => setFolha(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>

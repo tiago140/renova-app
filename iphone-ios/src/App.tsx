@@ -3,7 +3,7 @@
 // Mesmo servidor e mesmo formato de dados do app Android.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { banco, pedirArmazenamentoPersistente, sha256, uuid, type Ambiente, type Foto, type Item, type Registro, type Vistoria } from './banco';
-import { aceitar, agendarEnvio, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, enviarTudo, ouvirEnvio, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
+import { aceitar, agendarEnvio, baixarIndiceEntrada, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, enviarTudo, ouvirEnvio, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
 import { Camera } from './Camera';
 import { TextoCurto, BotaoMapa, esquecerMapa, mapaPreferido, nomeMapa, Entrada, Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
 import { TelaItem } from './Item';
@@ -19,6 +19,7 @@ import { inscreverPush, sairPush } from './extras';
 import { avisosRenova, notificacoes, novasNaAgenda, pedirNotificacoes, tirarSeloNovo, type AvisoRenova } from './extras';
 import { alertaFornecimento, pararRastreio, rastrear, rastreioLigado } from './extras';
 import { baixarTrocas, buscarRefazer, enviarAssinaturas, enviarFrustradas, frustradasPendentes, historicoImovel, limparAparelho, recusarAgenda, registrarAssinatura, situacoes, tenhoAssinatura, type Situacao } from './extras';
+import { adaptarEmAndamento, ambienteDaEntrada, estruturaTravada, montarDoIndice } from './estruturaEntrada';
 import { aquecerDominio, dominio, type Pendencia, type ReparoL } from './dominio';
 import { espacoLivre } from './banco';
 import { textoDePreenchimento } from './qualidade';
@@ -359,6 +360,10 @@ async function criarVistoria(a: AgendaItem, email: string) {
     try { await montarDaOrigem(r, a.origem.id);
     } catch { /* sem a origem: monta vazio */ }
   }
+  // Entrada enviada como arquivo (ZIP + JSON + PDF): a saída nasce igualzinha a ela (Tiago, 16/12/2026).
+  if (tipo === 'saida' && !r.ambientes.length) {
+    try { const ind = await baixarIndiceEntrada(a.id); if (ind) montarDoIndice(r, ind, a.id); } catch { /* sem o arquivo: monta vazio */ }
+  }
   await banco.gravar(r);
   return id;
 }
@@ -378,6 +383,25 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const pulos = useRef<Set<string>>(new Set());
   const [nReparos, setNReparos] = useState(0);
   useEffect(() => { if (r) dominio<ReparoL[]>('reparos', estruturaDe(r)).then((l) => setNReparos(l.length)).catch(() => {}); }, [r]);
+  // Saída com entrada enviada como arquivo: monta a estrutura (se está vazia) ou liga a saída já começada à entrada,
+  // sem apagar nada. Uma vez por vistoria; precisa de internet.
+  const [msgEstrutura, setMsgEstrutura] = useState('');
+  const ligouEstrutura = useRef('');
+  useEffect(() => {
+    if (!r || r.vistoria.tipo !== 'saida' || !r.vistoria.agenda_id || r.vistoria.status !== 'emAndamento' || r.entrada_zip || r.vistoria.entrada_id) return;
+    if (ligouEstrutura.current === r.vistoria.id || !navigator.onLine) return;
+    ligouEstrutura.current = r.vistoria.id;
+    const agendaId = r.vistoria.agenda_id;
+    baixarIndiceEntrada(agendaId).then(async (ind) => {
+      if (!ind) return;
+      let res = { ligados: 0, semPar: 0 };
+      await salvar((x) => {
+        if (x.entrada_zip) return;
+        if (!x.ambientes.length) montarDoIndice(x, ind, agendaId); else res = adaptarEmAndamento(x, ind, agendaId);
+      }, 'Estrutura da entrada');
+      if (res.ligados || res.semPar) setMsgEstrutura(`Ligamos ${res.ligados} item(ns) à entrada.${res.semPar ? ` ${res.semPar} ficaram sem correspondência (veja abaixo).` : ''}`);
+    }).catch(() => { ligouEstrutura.current = ''; });
+  }, [r?.vistoria.id, r?.vistoria.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const [aba, setAba] = useState<'ambientes' | 'geral'>(abaInicial ?? 'geral');
   const [verEquipe, setVerEquipe] = useState(false);
   const temEquipe = !!r?.equipe;
@@ -408,7 +432,8 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
     <div className="chips"><button className="chip c-ruim" onClick={() => setFrustrar(true)}>Visita frustrada</button></div></div> : null;
   async function addAmbiente(tipo: string) {
     const nome = nomeNumerado(tipo, r!.ambientes.map((a) => a.nome));
-    const am: Ambiente = { id: uuid(), vistoria_id: id, nome, ordem: r!.ambientes.length, observacao: '', complemento: '', faxina: null, faxina_texto: '' };
+    const travada = estruturaTravada(r!);
+    const am: Ambiente = { id: uuid(), vistoria_id: id, nome, ordem: r!.ambientes.length, observacao: '', complemento: '', faxina: null, faxina_texto: '', ...(travada ? { extra: 1 } : {}) };
     const { itens } = await itensDoAmbiente(nome);
     const novos = itens.map((it, k) => novoItem(am.id, it.nome, k, { cantos: it.cantos ? 1 : 0 }));
     await salvar((x) => { x.ambientes.push(am); x.itens.push(...novos); if (x.equipe) x.equipe.pendentes.push({ chave: am.id, acao: 'pegar', em: new Date().toISOString() }); });
@@ -435,7 +460,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
       if (!fotosDe(it.id).length && !it.descricao.trim() && !igual) e.push(`${am.nome} › ${it.nome}: sem foto e sem texto`);
       else if (!it.descricao.trim() && !igual) e.push(`${am.nome} › ${it.nome}: sem texto`);
       if (v.tipo !== 'entrada' && !it.situacao) e.push(`${am.nome} › ${it.nome}: marque Sem alteração ou Com alteração`);
-      if (it.situacao === 'alterado' && !it.reparo) e.push(`${am.nome} › ${it.nome}: com alteração e sem o reparo`);
+      if (it.situacao === 'alterado' && !it.reparo && am.extra !== 1) e.push(`${am.nome} › ${it.nome}: com alteração e sem o reparo`);
       if (/\bteste\b/i.test(it.nome)) e.push(`${am.nome} › ${it.nome}: nome de teste no item`);
     }
     if (eq) for (const am of r!.ambientes) if (!donoDe(eq, am.id) && lider) e.push(`${am.nome}: ninguém pegou este ambiente`);
@@ -513,6 +538,15 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
             } catch (e) { setMsgOrigem(navigator.onLine ? `O servidor não liberou a vistoria de origem agora (${(e as { message?: string })?.message?.slice(0, 80) || 'sem detalhe'}). Avise o escritório.` : 'Sem internet agora. Conecte e tente de novo.'); }
             setPuxando(false);
           }}>{puxando ? 'Baixando…' : 'Usar esta'}</button></div>}
+        {msgEstrutura && <div className="cartao"><span className="pq">{msgEstrutura}</span></div>}
+        {(() => { if (!estruturaTravada(r) || v.tipo !== 'saida') return null;
+          const soltos = r.ambientes.filter((a) => a.extra !== 1 && !ambienteDaEntrada(r, a));
+          const itensSoltos = r.itens.filter((i) => !i.entrada_item_id && r.ambientes.some((a) => a.id === i.ambiente_id && a.extra !== 1 && ambienteDaEntrada(r, a)));
+          if (!soltos.length && !itensSoltos.length) return null;
+          return <div className="cartao" style={{ background: 'var(--laranja-suave, #FFF4EC)' }}><b>Sem correspondência na entrada</b>
+            <p className="pq">Estes itens não existem na entrada. Não são apagados: o revisor decide. Se for alteração feita pelo locatário, fotografe e descreva sem reparo.</p>
+            {soltos.map((a) => <div key={a.id} className="linha"><span>{a.nome}</span>{aberta && <button className="lnk" onClick={() => salvar((x) => { const y = x.ambientes.find((z) => z.id === a.id); if (y) y.extra = 1; }, `Ambiente novo ${a.nome}`)}>É ambiente novo</button>}</div>)}
+            {itensSoltos.map((i) => <div key={i.id} className="linha"><span>{r.ambientes.find((a) => a.id === i.ambiente_id)?.nome} › {i.nome}</span></div>)}</div>; })()}
         {!r.ambientes.length && <div className="cartao vazio"><b>Nenhum ambiente ainda</b><p>Toque em <b>Ambiente</b> lá embaixo para começar pela Fachada.</p></div>}
         {eq && <button className="cartao faixa-eq" onClick={() => setVerEquipe(true)}>
           <span className="linha-ic"><Icone n="grupo" cor="var(--azul)" /><b>Vistoria em equipe · {eq.membros.length} vistoriadores</b></span>

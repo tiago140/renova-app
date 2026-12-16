@@ -79,6 +79,12 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
 
   List<Item> _itens = const [];
 
+  /// Saída com a estrutura da entrada travada (16/12/2026): item da entrada não renomeia, não apaga, não ganha subitem.
+  bool _estruturaTravada = false;
+
+  /// Ambiente novo da saída: só descreve alteração, sem reparo.
+  bool _ambienteSemReparo = false;
+
   /// Todos os itens do ambiente (no ajuste, [_itens] tem só os liberados): numeração e item principal.
   List<Item> _itensDoAmbiente = const [];
   int _indice = 0;
@@ -242,7 +248,12 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     final itens = ajustes == null ? todos : todos.where((i) => ajustes.containsKey(i.id)).toList();
     if (!mounted) return;
     final i = itens.indexWhere((x) => x.id == itemId);
+    final travada = await widget.servicos.banco.ambienteDaEntrada(widget.ambiente.id);
+    final semReparo = await widget.servicos.banco.ambienteSemReparo(widget.ambiente.id);
+    if (!mounted) return;
     setState(() {
+      _estruturaTravada = travada;
+      _ambienteSemReparo = semReparo;
       _itensDoAmbiente = todos;
       _itens = itens;
       _contagemFotos = contagem;
@@ -1021,7 +1032,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
                           children: [
                             // Saída: as fotos da saída logo abaixo do texto (a entrada fica na faixa de cima).
                             _cartaoFotos(),
-                            if (_saida && item.alterado) ...[const SizedBox(height: 10), _blocoReparoSaida(item)],
+                            if (_saida && item.alterado && !_ambienteSemReparo) ...[const SizedBox(height: 10), _blocoReparoSaida(item)],
                             ..._linhaConfira(item),
                             if (widget.ajustes == null) ...[
                               const SizedBox(height: 10),

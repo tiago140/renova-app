@@ -12,6 +12,7 @@ import '../dominio/repetidas.dart';
 import '../dominio/revisao.dart';
 import 'cofre_fotos.dart';
 import 'entrada_saida.dart';
+import 'estrutura_entrada.dart';
 
 /// Banco local do app (SQLite). Tudo fica no celular até o envio; cada foto
 /// entra como "pendente" e só sai desse estado quando o servidor confirmar o hash.
@@ -26,7 +27,7 @@ class Banco implements RegistroFotos {
     caminho ??= p.join(await getDatabasesPath(), 'renova_vistoria.db');
     final db = await openDatabase(
       caminho,
-      version: 14,
+      version: 15,
       onCreate: (db, _) async {
         await _criarV1(db);
         await _migrarV2(db);
@@ -42,6 +43,7 @@ class Banco implements RegistroFotos {
         await _migrarV12(db);
         await _migrarV13(db);
         await _migrarV14(db);
+        await _migrarV15(db);
       },
       onUpgrade: (db, de, _) async {
         if (de < 2) await _migrarV2(db);
@@ -57,6 +59,7 @@ class Banco implements RegistroFotos {
         if (de < 12) await _migrarV12(db);
         if (de < 13) await _migrarV13(db);
         if (de < 14) await _migrarV14(db);
+        if (de < 15) await _migrarV15(db);
       },
     );
     return Banco._(db);
@@ -328,6 +331,14 @@ class Banco implements RegistroFotos {
     final colunas = {for (final c in await db.rawQuery('PRAGMA table_info(vistoria)')) c['name']};
     if (colunas.isNotEmpty && !colunas.contains('garantia')) {
       await db.execute("ALTER TABLE vistoria ADD COLUMN garantia TEXT NOT NULL DEFAULT ''");
+    }
+  }
+
+  /// v15: ambiente novo da saída (estrutura da entrada travada, 16/12/2026): só descreve alteração, sem reparo.
+  static Future<void> _migrarV15(Database db) async {
+    final colunas = {for (final c in await db.rawQuery('PRAGMA table_info(ambiente)')) c['name']};
+    if (colunas.isNotEmpty && !colunas.contains('extra')) {
+      await db.execute('ALTER TABLE ambiente ADD COLUMN extra INTEGER NOT NULL DEFAULT 0');
     }
   }
 
@@ -620,6 +631,51 @@ class Banco implements RegistroFotos {
   PedidoRefazer _pedido(Map<String, Object?> l) =>
       PedidoRefazer.deJson({...(jsonDecode(l['dados'] as String) as Map).cast<String, Object?>(), 'estado': l['estado']});
 
+  // ---------- Estrutura da entrada (Tiago, 16/12/2026) ----------
+
+  /// A saída tem a estrutura da entrada (entrada do sistema ou arquivo): item e ambiente da entrada não mudam.
+  Future<bool> estruturaTravada(String vistoriaId) async {
+    final v = await db.query('vistoria', columns: ['tipo', 'entrada_id'], where: 'id = ?', whereArgs: [vistoriaId]);
+    if (v.isEmpty || v.first['tipo'] != TipoVistoria.saida.name) return false;
+    final entradaId = v.first['entrada_id'] as String?;
+    if (entradaId != null && entradaId.isNotEmpty) return true;
+    final n = Sqflite.firstIntValue(await db.rawQuery(
+            "SELECT COUNT(*) FROM item JOIN ambiente ON ambiente.id = item.ambiente_id "
+            "WHERE ambiente.vistoria_id = ? AND item.entrada_item_id LIKE 'zip-%'",
+            [vistoriaId])) ??
+        0;
+    return n > 0;
+  }
+
+  /// Item que veio da entrada (não renomeia, não apaga, não ganha subitem).
+  Future<bool> itemDaEntrada(String itemId) async {
+    final l = await db.rawQuery(
+        'SELECT item.entrada_item_id AS e, ambiente.vistoria_id AS v FROM item JOIN ambiente ON ambiente.id = item.ambiente_id WHERE item.id = ?',
+        [itemId]);
+    if (l.isEmpty || l.first['e'] == null) return false;
+    return estruturaTravada(l.first['v'] as String);
+  }
+
+  /// Ambiente que veio da entrada (não renomeia, não apaga, não duplica, não ganha item).
+  Future<bool> ambienteDaEntrada(String ambienteId) async {
+    final l = await db.query('ambiente', columns: ['vistoria_id', 'extra'], where: 'id = ?', whereArgs: [ambienteId]);
+    if (l.isEmpty || ((l.first['extra'] as int?) ?? 0) == 1) return false;
+    final tem = Sqflite.firstIntValue(await db
+            .rawQuery('SELECT COUNT(*) FROM item WHERE ambiente_id = ? AND entrada_item_id IS NOT NULL', [ambienteId])) ??
+        0;
+    return tem > 0 && await estruturaTravada(l.first['vistoria_id'] as String);
+  }
+
+  /// Ambiente novo da saída: só descreve alteração e não leva reparo.
+  Future<bool> ambienteSemReparo(String ambienteId) async {
+    final l = await db.query('ambiente', columns: ['extra'], where: 'id = ?', whereArgs: [ambienteId]);
+    return l.isNotEmpty && ((l.first['extra'] as int?) ?? 0) == 1;
+  }
+
+  /// Marca um ambiente da saída como novo (sem correspondência na entrada).
+  Future<void> marcarAmbienteNovo(String ambienteId) =>
+      db.update('ambiente', {'extra': 1}, where: 'id = ?', whereArgs: [ambienteId]);
+
   // ---------- Ambientes e itens ----------
 
   Future<List<Ambiente>> ambientes(String vistoriaId) async {
@@ -634,6 +690,7 @@ class Banco implements RegistroFotos {
               ordem: l['ordem'] as int,
               faxina: l['faxina'] == null ? null : (l['faxina'] as int) == 1,
               faxinaTexto: (l['faxina_texto'] as String?) ?? '',
+              extra: ((l['extra'] as int?) ?? 0) == 1,
             ))
         .toList();
   }
@@ -646,9 +703,11 @@ class Banco implements RegistroFotos {
     String observacao = '',
   }) async {
     final existentes = await ambientes(vistoriaId);
+    final travada = await estruturaTravada(vistoriaId);
     final ambiente = Ambiente(
       id: _uuid.v4(),
       vistoriaId: vistoriaId,
+      extra: travada,
       nome: nomeComNumeracao(nomeSemCaixaAlta(tipo), existentes.map((a) => a.nome)),
       complemento: nomeSemCaixaAlta(complemento),
       observacao: observacao,
@@ -662,6 +721,7 @@ class Banco implements RegistroFotos {
         'complemento': complemento,
         'observacao': observacao,
         'ordem': ambiente.ordem,
+        'extra': travada ? 1 : 0,
       });
       var ordem = 0;
       for (final i in itens) {
@@ -682,6 +742,7 @@ class Banco implements RegistroFotos {
   /// vez (transação): se o app cair no meio, nada fica pela metade. Os arquivos
   /// são apagados depois; um que sobrar é só lixo, sem registro apontando para ele.
   Future<void> excluirAmbiente(String ambienteId, {CofreFotos? cofre}) async {
+    if (await ambienteDaEntrada(ambienteId)) throw EstruturaTravada('Este ambiente vem da entrada e não pode ser apagado.');
     final ids = [for (final i in await itens(ambienteId)) i.id];
     await _excluirItens(ids, cofre: cofre, ambienteId: ambienteId);
   }
@@ -692,6 +753,7 @@ class Banco implements RegistroFotos {
   /// [nome] = outro nome para a cópia (ex.: duplicar o "Dormitório" como "Suíte" ou
   /// "Escritório"); sem ele continua "Dormitório 2".
   Future<Ambiente> duplicarAmbiente(String ambienteId, {bool comTextos = false, String? nome}) async {
+    if (await ambienteDaEntrada(ambienteId)) throw EstruturaTravada('Este ambiente vem da entrada e não pode ser duplicado.');
     final l = await db.query('ambiente', where: 'id = ?', whereArgs: [ambienteId]);
     final original = l.first;
     final vistoriaId = original['vistoria_id'] as String;
@@ -798,6 +860,7 @@ class Banco implements RegistroFotos {
   Future<Item> adicionarItem(String ambienteId, String nome, {String? paiId}) async {
     // Digitado todo em maiúsculas vira só a primeira maiúscula (mantém TV, LED, MDF…).
     nome = nomeSemCaixaAlta(nome);
+    if (await ambienteDaEntrada(ambienteId)) throw EstruturaTravada('Este ambiente vem da entrada: não se cria item nem subitem nele.');
     final ultimo = Sqflite.firstIntValue(
             await db.rawQuery('SELECT MAX(ordem) FROM item WHERE ambiente_id = ?', [ambienteId])) ??
         -1;
@@ -823,10 +886,17 @@ class Banco implements RegistroFotos {
     return t == null ? null : (jsonDecode(t) as Map).cast<String, Object?>();
   }
 
-  Future<void> salvarItem(Item i) => db.update(
+  Future<void> salvarItem(Item i) async {
+    // Item da entrada mantém o nome; item de ambiente novo não leva reparo nem classificação.
+    final travado = await itemDaEntrada(i.id);
+    final semReparo = await ambienteSemReparo(i.ambienteId);
+    final nomeFinal = travado
+        ? ((await db.query('item', columns: ['nome'], where: 'id = ?', whereArgs: [i.id])).firstOrNull?['nome'] as String? ?? i.nome)
+        : i.nome;
+    await db.update(
         'item',
         {
-          'nome': i.nome,
+          'nome': nomeFinal,
           'quantidade': i.quantidade,
           'material': i.material,
           'pintura': i.pintura,
@@ -835,15 +905,19 @@ class Banco implements RegistroFotos {
           'descricao': i.descricao,
           'ficha': i.ficha,
           'situacao': i.situacao,
-          'classificacao': i.classificacao,
-          'reparo': i.reparo,
+          'classificacao': semReparo ? '' : i.classificacao,
+          'reparo': semReparo ? '' : i.reparo,
         },
         where: 'id = ?',
         whereArgs: [i.id],
       );
+  }
 
   /// Exclui o item, os subitens dele e as fotos (arquivo + registro).
-  Future<void> excluirItem(String itemId, {CofreFotos? cofre}) => _excluirItens([itemId], cofre: cofre);
+  Future<void> excluirItem(String itemId, {CofreFotos? cofre}) async {
+    if (await itemDaEntrada(itemId)) throw EstruturaTravada();
+    await _excluirItens([itemId], cofre: cofre);
+  }
 
   /// Apaga do celular uma vistoria que não aconteceu (visita frustrada). Só se não tiver
   /// nenhuma foto: assim nada de trabalho se perde. Lança [StateError] se tiver.

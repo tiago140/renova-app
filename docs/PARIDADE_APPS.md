@@ -21,7 +21,7 @@ Levantamento feito pelo código; "a conferir" quer dizer que ainda não foi comp
 
 | Função | Observação |
 | --- | --- |
-| Montar a saída a partir do PDF ou ZIP da entrada anexado no agendamento | No iPhone a saída só nasce de uma vistoria feita no app |
+| Montar a saída a partir do PDF anexado no agendamento (leitura do PDF no app) | No iPhone a saída nasce da vistoria de origem no sistema ou do índice do ZIP/JSON da entrada (16/12/2026); a leitura direta do PDF no aparelho continua só no Android |
 | Revisão padrão da Nova na conclusão | |
 | Envio das fotos com o app fechado | Limite do iPhone: o webapp só envia com o app aberto |
 | Registro do trajeto com o app em segundo plano | Limite do iPhone: só registra com o app aberto |
@@ -86,3 +86,19 @@ O celular do vistoriador mandou 154 fotos, mas o resumo da vistoria (itens, text
 ### A conferir tela a tela
 
 Câmera em tela cheia, tema escuro, tamanho de letra e alto contraste, tela de envio com "Enviar agora", edição de foto (marcar, desenhar, girar, apagar).
+
+## 16/12/2026 — a saída segue a estrutura da entrada (regra do Tiago)
+
+O vistoriador não inventa, não renomeia e não apaga item da entrada. Vale para a saída com entrada do sistema ou com a entrada enviada em arquivo (ZIP + JSON + PDF), nova e em andamento.
+
+| Função | Android | iPhone |
+| --- | --- | --- |
+| Montar a saída pelo índice da entrada do agendamento (mesmos ambientes, itens, subitens, nomes, ordem, texto e fotos) | `lib/dados/estrutura_entrada.dart` (`EstruturaEntrada.aplicar`), chamado ao abrir a saída; as fotos seguem pelo `EntradaZip.ligar` | `iphone-ios/src/estruturaEntrada.ts` (`montarDoIndice`), ao iniciar e ao abrir a saída |
+| Saída já começada: ligar cada item ao da entrada sem apagar nada; o que não tem par fica como está e aparece como sem correspondência | `_adaptar` (aviso ao abrir) | `adaptarEmAndamento` + cartão "Sem correspondência na entrada" (com "É ambiente novo") |
+| Item da entrada: não renomeia, não reordena, não apaga, não ganha subitem | Menus escondidos e trava no banco (`EstruturaTravada`) | Menus escondidos (`itemDaEntrada`) |
+| Ambiente da entrada: não renomeia, não reordena, não duplica, não apaga, não ganha item | Idem (`ambienteDaEntrada`) | Idem |
+| Ambiente novo, só para descrever alteração: nasce marcado (`extra`), sem reparo nem classificação | Coluna `extra` no banco local (v15); `salvarItem` zera reparo | Campo `extra` no ambiente; bloco de reparo escondido |
+| Casamento por nome (sinônimos, número sem zero, plural, posição) | `fichasDaEstrutura`, `casarAmbientesDoIndice`, `casarItensDoIndice` | `fichasDoNome`, `casarAmbientes`, `casarItens` |
+
+Situação: o iPhone foi conferido (`tsc`, build e teste com dados simulados). O Android foi analisado, testado (inclui `test/estrutura_entrada_test.dart`) e compilado na nuvem pelo workflow `.github/workflows/apk.yml` (execução 49847957544, APK no artefato `renova-vistoria-apk`). Falta conferir no aparelho. O campo `extra` do ambiente vai no snapshot; o painel (`snapshot.ts`) ainda precisa passar a lê-lo.
+Diferença conhecida: no Android o seletor de origem ("Ler laudo em PDF" / "Começar sem entrada") ainda aparece até o índice da entrada chegar com internet.
