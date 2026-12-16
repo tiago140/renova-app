@@ -93,6 +93,18 @@ export async function baixarOrigem(id: string): Promise<Record<string, unknown> 
   return (r.data as Record<string, unknown>) ?? null;
 }
 
+/** Entrada enviada como arquivo (ZIP + JSON + PDF): o índice ambiente → item → texto e fotos (links de 24 h). null = não tem. */
+export async function baixarIndiceEntrada(agendaId: string): Promise<import('./estruturaEntrada').IndiceEntrada | null> {
+  const s = (await sb.auth.getSession()).data.session;
+  if (!s || !agendaId || !navigator.onLine) return null;
+  try {
+    const r = await fetch(`${URL}/functions/v1/agenda-app`, { method: 'POST', headers: { Authorization: `Bearer ${s.access_token}`, apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ modo: 'entrada_fotos', agenda_id: agendaId }) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return j?.tem === true && Array.isArray(j.ambientes) ? (j as import('./estruturaEntrada').IndiceEntrada) : null;
+  } catch { return null; }
+}
+
 // ===================== Envio =====================
 export interface EstadoEnvio { pendentes: number; enviando: boolean; erro: string | null; ultima: string | null; total: number; bytesSeg: number }
 let estado: EstadoEnvio = { pendentes: 0, enviando: false, erro: null, ultima: null, total: 0, bytesSeg: 0 };
