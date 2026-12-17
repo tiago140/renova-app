@@ -119,7 +119,6 @@ class PainelRemoto {
       final p = PerfilApp.deJson(await _rpc('rv_app_perfil', {}));
       Preferencias.instancia.gravarBool(chave, p.podeCriarVistoria);
       Preferencias.instancia.gravarBool(chaveMedidoresNoInicio, p.medidoresNoInicio);
-      unawaited(atualizarRegrasInicio());
       return p;
     } on ErroPainel {
       return PerfilApp(podeCriarVistoria: Preferencias.instancia.lerBool(chave), medidoresNoInicio: medidoresNoInicio());
