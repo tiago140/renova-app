@@ -187,6 +187,7 @@ class _AgendaPageState extends State<AgendaPage> {
     if (!remoto) return;
     _ultimaRemota = DateTime.now();
     final perfil = await PainelRemoto.perfil();
+    unawaited(PainelRemoto.atualizarRegrasInicio());
     if (mounted) setState(() => _perfilApp = perfil);
     if (Sessao.logado) {
       unawaited(NovidadesAgenda.conferir());

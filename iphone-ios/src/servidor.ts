@@ -363,3 +363,40 @@ export async function conferirPedidosDoPainel() {
     }
   }
 }
+
+// ---------- Regras de início da vistoria (Tiago, 17/12/2026) ----------
+// A equipe liga, por vistoriador, a trava de GPS (só inicia a até 150 m do endereço) e o medidor obrigatório
+// (foto do medidor, ou da comprovação de que não há leitura). Igual ao Android (dominio/geofence.dart, verificarInicio).
+export interface RegrasInicio { medidor: boolean; gps: boolean; raio_m: number }
+const CHAVE_REGRAS = 'regras_inicio';
+export async function regrasInicio(): Promise<RegrasInicio> {
+  const guardada = (): RegrasInicio => { try { const j = JSON.parse(localStorage.getItem(CHAVE_REGRAS) ?? 'null'); if (j && typeof j === 'object') return { medidor: !!j.medidor, gps: !!j.gps, raio_m: Number(j.raio_m) || 150 }; } catch { /* sem regra guardada */ } return { medidor: false, gps: false, raio_m: 150 }; };
+  if (!navigator.onLine) return guardada();
+  try {
+    const r = await sb.rpc('rv_app_inicio_regras', {});
+    if (r.error || !r.data) return guardada();
+    const j = r.data as Record<string, unknown>; const x: RegrasInicio = { medidor: j.medidor === true, gps: j.gps === true, raio_m: Number(j.raio_m) || 150 };
+    try { localStorage.setItem(CHAVE_REGRAS, JSON.stringify(x)); } catch { /* sem espaço */ }
+    return x;
+  } catch { return guardada(); }
+}
+/** Distância em metros (haversine). */
+export function distanciaM(lat1: number, lng1: number, lat2: number, lng2: number) {
+  const R = 6371000, rad = Math.PI / 180; const dLat = (lat2 - lat1) * rad, dLon = (lng2 - lng1) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+export type ResultadoInicio = { ok: true; metros?: number } | { ok: false; motivo: 'sem_gps' | 'fora'; metros?: number };
+/** Trava de GPS ao iniciar: a precisão do GPS é descontada (no máximo 100 m), como na trava de conclusão. */
+export async function conferirInicio(a: AgendaItem, raio: number): Promise<ResultadoInicio> {
+  try { if (await sb.rpc('rv_app_inicio_liberado', { p_agenda: a.id }).then((r) => r.data === true)) return { ok: true }; } catch { /* sem internet: confere pelo GPS */ }
+  if (a.lat == null || a.lng == null) return { ok: true }; // sem coordenadas do endereço: o servidor ainda vai localizar; não trava
+  const pos = await posicao();
+  if (!pos) return { ok: false, motivo: 'sem_gps' };
+  const d = distanciaM(pos.lat, pos.lng, a.lat, a.lng);
+  return d - Math.min(pos.acc || 0, 100) <= raio ? { ok: true, metros: Math.round(d) } : { ok: false, motivo: 'fora', metros: Math.round(d) };
+}
+export async function avisarInicioFora(agendaId: string, metros?: number) {
+  const r = await sb.rpc('rv_app_inicio_pedir', { p_agenda: agendaId, p_metros: metros ?? null });
+  if (r.error) throw r.error;
+}

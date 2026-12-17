@@ -271,7 +271,20 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     if (ok == true) _carregar();
   }
 
+  /// Agendamentos que estão sendo iniciados agora. Nunca duas vistorias para o mesmo agendamento: toque repetido em
+  /// "Iniciar" (REVIST-2026-00448, 17/12/2026: 11 vistorias em 4 s) espera a primeira terminar e é ignorado.
+  final Set<String> _iniciando = {};
+
   Future<void> _iniciar(AgendaItem a) async {
+    if (!_iniciando.add(a.id)) return;
+    try {
+      await _iniciarSemTrava(a);
+    } finally {
+      _iniciando.remove(a.id);
+    }
+  }
+
+  Future<void> _iniciarSemTrava(AgendaItem a) async {
     if (_marca(a) != null) {
       _avisar('Visita frustrada registrada: desfaça antes de iniciar (o morador chegou).');
       return;

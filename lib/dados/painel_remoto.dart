@@ -125,6 +125,40 @@ class PainelRemoto {
     }
   }
 
+  /// Regras de início da vistoria deste vistoriador (`rv_app_inicio_regras`: medidor obrigatório e trava de GPS,
+  /// ligados pela equipe no painel › Ajustes). Guarda a última resposta; sem internet vale a última, e sem nenhuma
+  /// as travas ficam desligadas.
+  static Future<void> atualizarRegrasInicio() async {
+    try {
+      final r = await _rpc('rv_app_inicio_regras', const {});
+      if (r is Map) {
+        Preferencias.instancia.gravarBool(chaveMedidorObrigatorio, r['medidor'] == true);
+        Preferencias.instancia.gravarBool(chaveGpsNoInicio, r['gps'] == true);
+      }
+    } on ErroPainel {
+      // sem internet: fica a última resposta
+    }
+  }
+
+  /// A equipe liberou o início desta vistoria fora do endereço? Sem internet, não.
+  static Future<bool> inicioLiberado(String agendaId) async {
+    try {
+      return await _rpc('rv_app_inicio_liberado', {'p_agenda': agendaId}) == true;
+    } on ErroPainel {
+      return false;
+    }
+  }
+
+  /// Avisa a equipe que o vistoriador está longe do endereço (aparece no histórico do agendamento).
+  static Future<bool> avisarInicioFora(String agendaId, int? metros) async {
+    try {
+      await _rpc('rv_app_inicio_pedir', {'p_agenda': agendaId, 'p_metros': metros});
+      return true;
+    } on ErroPainel {
+      return false;
+    }
+  }
+
   /// Atualiza a cópia local: avisa o painel dos ajustes já enviados ([naNuvem]
   /// diz se a vistoria inteira já subiu), busca a situação das vistorias
   /// concluídas e os pedidos de refazer de quem tem algum. Devolve falso se
@@ -252,6 +286,16 @@ const chaveMedidoresNoInicio = 'medidores_no_inicio';
 
 /// Medidores antes dos ambientes? A última resposta do painel; sem nenhuma, ligado (a regra de 27/10).
 bool medidoresNoInicio() => Preferencias.instancia.lerBool(chaveMedidoresNoInicio, padrao: true);
+
+/// Regras de início por vistoriador (Tiago, 17/12/2026): onde o app guarda a última resposta do painel.
+const chaveMedidorObrigatorio = 'inicio_medidor_obrigatorio';
+const chaveGpsNoInicio = 'inicio_gps_travado';
+
+/// Este vistoriador só inicia com a foto de cada medidor (ou da comprovação de que não há leitura)?
+bool medidorObrigatorio() => Preferencias.instancia.lerBool(chaveMedidorObrigatorio);
+
+/// Este vistoriador só inicia a até 150 m do endereço?
+bool gpsNoInicio() => Preferencias.instancia.lerBool(chaveGpsNoInicio);
 
 /// Puro (testável): só cria vistoria pelo app quem está logado e é master.
 bool podeCriarVistoria({required bool logado, PerfilApp? perfil}) => logado && (perfil?.podeCriarVistoria ?? false);

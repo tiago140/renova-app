@@ -102,3 +102,16 @@ O vistoriador não inventa, não renomeia e não apaga item da entrada. Vale par
 
 Situação: o iPhone foi conferido (`tsc`, build e teste com dados simulados). O Android foi analisado, testado (inclui `test/estrutura_entrada_test.dart`) e compilado na nuvem pelo workflow `.github/workflows/apk.yml` (execução 49847957544, APK no artefato `renova-vistoria-apk`). Falta conferir no aparelho. O campo `extra` do ambiente vai no snapshot; o painel (`snapshot.ts`) ainda precisa passar a lê-lo.
 Diferença conhecida: no Android o seletor de origem ("Ler laudo em PDF" / "Começar sem entrada") ainda aparece até o índice da entrada chegar com internet.
+
+## Entrega de 17/12/2026: travas de início e vistoria única por agendamento
+
+| Função | Android | iPhone |
+| --- | --- | --- |
+| Trava de GPS ao iniciar (a até 150 m do endereço; a equipe libera; vistoriador pode avisar a equipe) | Sim: `lib/dominio/geofence.dart` (`verificarInicio`) e `lib/telas/trava_inicio.dart` | Sim: `iphone-ios/src/servidor.ts` (`conferirInicio`) e diálogo em `App.tsx` |
+| Foto de cada medidor (ou da comprovação de que não há leitura) antes dos ambientes, por vistoriador | Sim: `faltasInicioMedidores` em `modelos.dart` e etapa de medidores | Sim: aba Ambientes bloqueada em `App.tsx` |
+| Regras por vistoriador (painel › Ajustes › Início da vistoria) | Lidas por `PainelRemoto.atualizarRegrasInicio` | Lidas por `regrasInicio()` |
+| Nunca duas vistorias para o mesmo agendamento (toque repetido) | Sim (`_iniciando` em `agenda_painel_view.dart`) | Já existia (`criando` em `App.tsx`) |
+
+- No iPhone a regra do GPS e do medidor está escrita em TypeScript, e não na ponte `tool/dominio_web.dart`, porque o ambiente de desenvolvimento não tinha Dart para recompilar `dominio.js`. Quando houver, mover para a ponte.
+- Imóvel sem coordenadas não trava (as duas plataformas).
+- Falta publicar: apk novo (Android) e portal (iPhone), cada um com aprovação do Tiago.

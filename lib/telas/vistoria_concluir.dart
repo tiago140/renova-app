@@ -28,13 +28,22 @@ extension _VistoriaConcluir on _VistoriaPageState {
   /// opção da Renova (painel › Ajustes, [medidoresNoInicio]): desligada, os
   /// ambientes abrem logo e os medidores só travam o envio.
   bool get _etapaMedidores =>
-      medidoresNoInicio() && _vistoria?.status == StatusVistoria.emAndamento && !_emAjuste && !_medidoresOk;
+      _vistoria?.status == StatusVistoria.emAndamento &&
+      !_emAjuste &&
+      ((medidoresNoInicio() && !_medidoresOk) || (medidorObrigatorio() && !_inicioMedidoresOk));
+
+  /// Medidor obrigatório por vistoriador (17/12/2026): cada medidor com ao menos 1 foto (a do medidor ou a que
+  /// comprova que não há leitura). Equipe: só o líder fotografa.
+  bool get _inicioMedidoresOk =>
+      (_equipe?.souAjudante ?? false) || faltasInicioMedidores(_medidores, (id) => _marcacoes[id]?.length ?? 0).isEmpty;
 
   /// Vai para os ambientes, salvo na etapa dos medidores (aí avisa e fica na Geral).
   void _irParaAmbientes([VoidCallback? junto]) {
     if (_etapaMedidores) {
       _atualizar(() => _abaGeral = true);
-      _avisar('Primeiro os medidores: 2 fotos, o nº e a leitura de cada (ou "Não possui"). Depois os ambientes abrem.');
+      _avisar(medidorObrigatorio() && !_inicioMedidoresOk
+          ? 'Primeiro a foto de cada medidor (ou a foto que comprove que não há leitura). Depois os ambientes abrem.'
+          : 'Primeiro os medidores: 2 fotos, o nº e a leitura de cada (ou "Não possui"). Depois os ambientes abrem.');
       return;
     }
     _atualizar(() {
