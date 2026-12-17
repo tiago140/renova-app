@@ -41,6 +41,7 @@ import '../dominio/divisao.dart';
 import '../dominio/fechamento.dart';
 import '../dominio/trava_conclusao.dart';
 import '../dominio/geofence.dart';
+import 'trava_inicio.dart';
 import '../dominio/modelos.dart';
 import '../dominio/modelos_painel.dart' show ModeloAmbiente;
 import '../dominio/organizacao.dart';
@@ -153,6 +154,11 @@ class _VistoriaPageState extends State<VistoriaPage> {
 
   Future<void> _iniciar() async {
     final v = await widget.servicos.banco.vistoria(widget.vistoriaId);
+    // Trava de GPS ao iniciar (17/12/2026): quem a equipe marcou só inicia a até 150 m do endereço.
+    if (v.status == StatusVistoria.agendada && mounted && !await podeIniciarNoEndereco(context, v)) {
+      if (mounted) Navigator.of(context).maybePop();
+      return;
+    }
     // O cronômetro começa quando a vistoria é aberta pela primeira vez.
     if (v.status == StatusVistoria.agendada) {
       final iniciada = await widget.servicos.banco.iniciar(v.id);

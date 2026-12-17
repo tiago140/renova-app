@@ -481,6 +481,21 @@ List<FaltaMedidor> faltasDosMedidores(List<Medidor> medidores, int Function(Stri
   return [for (final m in medidores) ...faltasDoMedidor(m, fotos(m.itemId))];
 }
 
+/// Medidor obrigatório no INÍCIO (Tiago, 17/12/2026; por vistoriador): cada medidor precisa de ao menos 1 foto: a do
+/// medidor ou, quando não há medidor/leitura ("Não possui", "Sem acesso"), a que comprova isso. Puro.
+List<FaltaMedidor> faltasInicioMedidores(List<Medidor> medidores, int Function(String itemId) fotos) {
+  const todos = TipoMedidor.values;
+  return [
+    for (final t in todos)
+      if (() {
+        final m = medidores.where((x) => x.tipo == t).firstOrNull;
+        final id = m?.itemId;
+        return id == null ? true : fotos(id) < 1;
+      }())
+        FaltaMedidor(t, 'Medidor de ${rotuloMedidor(t).toLowerCase()}: falta a foto do medidor (ou a foto que comprova que não há leitura)'),
+  ];
+}
+
 /// O mesmo que [faltasDosMedidores], só o texto.
 List<String> faltasMedidores(List<Medidor> medidores, int Function(String itemId) fotos) =>
     [for (final f in faltasDosMedidores(medidores, fotos)) f.descricao];

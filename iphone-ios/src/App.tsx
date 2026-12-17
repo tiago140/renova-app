@@ -3,7 +3,7 @@
 // Mesmo servidor e mesmo formato de dados do app Android.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { banco, pedirArmazenamentoPersistente, sha256, uuid, type Ambiente, type Foto, type Item, type Registro, type Vistoria } from './banco';
-import { aceitar, agendarEnvio, baixarIndiceEntrada, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, enviarTudo, ouvirEnvio, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
+import { aceitar, avisarInicioFora, conferirInicio, regrasInicio, agendarEnvio, baixarIndiceEntrada, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, enviarTudo, ouvirEnvio, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
 import { Camera } from './Camera';
 import { TextoCurto, BotaoMapa, esquecerMapa, mapaPreferido, nomeMapa, Entrada, Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
 import { TelaItem } from './Item';
@@ -133,9 +133,13 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
   }, [ag]);
   // Nunca duas vistorias para a mesma agenda: guarda o que está sendo criado (toque repetido) e o que já foi criado.
   const criando = useRef(new Map<string, Promise<string>>());
+  const [travaGps, setTravaGps] = useState<null | { a: AgendaItem; motivo: 'sem_gps' | 'fora'; metros?: number; raio: number; aviso?: string }>(null);
   async function iniciar(a: AgendaItem) {
     const existe = locais.find((r) => r.vistoria.agenda_id === a.id);
     if (existe) return ir({ t: 'vistoria', id: existe.vistoria.id });
+    // Trava de GPS (Tiago, 17/12/2026): quem a equipe marcou só inicia a até 150 m do endereço da vistoria.
+    const rg = await regrasInicio();
+    if (rg.gps) { const c = await conferirInicio(a, rg.raio_m); if (!c.ok) { setTravaGps({ a, motivo: c.motivo, metros: c.metros, raio: rg.raio_m }); return; } }
     let p = criando.current.get(a.id);
     if (!p) { p = criarVistoria(a, email); criando.current.set(a.id, p); }
     const id = await p;
@@ -162,6 +166,16 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
         {!locais.length && <div className="cartao vazio"><b>Nenhuma vistoria no celular</b><p>Abra a Agenda e toque em Iniciar vistoria.</p></div>}
       </>)}
       {chegou.length > 0 && <button className="faixa azul-s" style={{ border: 0, width: '100%' }} onClick={() => { setChegou([]); setAba('agenda'); }}><b>{chegou.length === 1 ? 'Nova vistoria na sua agenda' : `${chegou.length} vistorias novas na sua agenda`}:</b>&nbsp;{chegou.slice(0, 2).join('; ')}</button>}
+      {travaGps && <div className="folha-fundo centro"><div className="dialogo">
+        <h2 style={{ color: 'var(--vermelho, #c0392b)' }}>{travaGps.motivo === 'fora' ? 'Você não está no endereço' : 'Ligue a localização'}</h2>
+        <p>{travaGps.motivo === 'fora'
+          ? `Você está a ${travaGps.metros! < 1000 ? `${travaGps.metros} m` : `${(travaGps.metros! / 1000).toFixed(1).replace('.', ',')} km`} do imóvel. Para iniciar, chegue a até ${travaGps.raio} m do endereço da vistoria.`
+          : 'Não foi possível saber onde você está. Ligue a localização do celular para o Renova e tente de novo.'}</p>
+        <p className="pq apagado">Endereço da vistoria errado? Avise a equipe: ela confere e libera o início ou corrige o endereço.</p>
+        {travaGps.aviso && <p className="pq">{travaGps.aviso}</p>}
+        <div className="linha"><button className="bt-cl" onClick={async () => { try { await avisarInicioFora(travaGps.a.id, travaGps.metros); setTravaGps({ ...travaGps, aviso: 'Equipe avisada. Quando ela liberar, toque em Tentar de novo.' }); } catch { setTravaGps({ ...travaGps, aviso: 'Sem internet para avisar agora. Tente de novo com sinal.' }); } }}>Avisar a equipe</button>
+          <button className="bt-lar" onClick={() => { const a = travaGps.a; setTravaGps(null); void iniciar(a); }}>Tentar de novo</button></div>
+        <div className="linha"><span /><button className="lnk" onClick={() => setTravaGps(null)}>Fechar</button></div></div></div>}
       {avisos.length > 0 && <div className="folha-fundo centro"><div className="dialogo"><h2>{avisos[0].titulo || 'Aviso da Renova'}</h2><p style={{ whiteSpace: 'pre-wrap' }}>{avisos[0].texto}</p>
         <div className="linha"><span /><button className="bt-lar" onClick={async () => { const a = avisos[0]; setAvisos(avisos.slice(1)); try { await sb.rpc('rv_app_aviso_visto', { p_id: a.id }); } catch { /* vai na próxima */ } }}>Entendi</button></div></div></div>}
       {versaoNova && <button className="faixa azul-s" style={{ border: 0, width: '100%', justifyContent: 'center' }} onClick={() => location.reload()}>Versão nova do app pronta. Toque para atualizar.</button>}
@@ -414,6 +428,8 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const [cam, setCam] = useState<{ itemId: string; titulo: string } | null>(null);
   const [faltas, setFaltas] = useState<string[] | null>(null);
   const [frustrar, setFrustrar] = useState(false);
+  const [regraMed, setRegraMed] = useState(false);
+  useEffect(() => { regrasInicio().then((x) => setRegraMed(x.medidor)).catch(() => {}); }, []);
   useEffect(() => { if (r && !abaInicial && r.ambientes.length) setAba('ambientes'); }, [r?.vistoria.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!r) return <div className="carregando">Abrindo…</div>;
   const v = r.vistoria; const eq = r.equipe ?? null; const lider = !eq || ehLider(eq);
@@ -423,6 +439,11 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const faltaMed = (t: string) => { const m = r.medidores.find((x) => x.tipo === t)!; const f = fotosDe(`medidor:${id}:${t}`).length;
     return m.nao_possui ? (f ? '' : 'falta a foto do local') : !f ? 'falta a foto' : !m.numero && !m.leitura ? 'falta o nº ou a leitura' : ''; };
   const medPend = lider ? (['energia', 'agua', 'gas'] as const).filter((t) => faltaMed(t)) : [];
+  // Medidor obrigatório (Tiago, 17/12/2026): para quem a equipe marcou, os ambientes só abrem com a foto de cada medidor
+  // (ou a foto que comprove que não há medidor/leitura). Igual ao Android (dominio/medidor.dart, faltasInicioMedidores).
+  const medSemFoto = (['energia', 'agua', 'gas'] as const).filter((t) => !fotosDe(`medidor:${id}:${t}`).length);
+  const travaMed = regraMed && lider && aberta && !emAjuste && medSemFoto.length > 0;
+  const abaEf = travaMed ? 'geral' : aba;
   // Visita frustrada de dentro da vistoria: só enquanto ela ainda não começou por dentro (nenhuma foto de ambiente
   // e nenhum item escrito). Foto de medidor ou de chaves não impede (Tiago, 07/12/2026): o medidor fica do lado de fora
   // e o vistoriador fotografa antes de descobrir que não entra. Em equipe e em ajuste não aparece.
@@ -511,18 +532,20 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
       <Barra r={r} voltar={() => ir({ t: 'inicio' })} />
       {frustrar && v.agenda_id && <FolhaFrustrada agendaId={v.agenda_id} endereco={v.endereco} aoFechar={() => setFrustrar(false)}
         aoRegistrar={async () => { setFrustrar(false); try { await banco.apagar(id); } catch { /* a vistoria vazia fica; a frustrada já foi registrada */ } ir({ t: 'inicio' }); }} />}
-      <div className="acoes-vist">
+      {travaMed && <div className="cartao etapa" style={{ borderColor: 'var(--laranja)' }}><h3><Icone n="velocimetro" cor="var(--laranja)" />Fotografe os medidores para iniciar</h3>
+        <p>A equipe exige a foto de cada medidor antes de começar os ambientes. Se o imóvel não tem o medidor ou não há leitura, fotografe o local como comprovação. Falta: {medSemFoto.map((t) => MED[t].nome.toLowerCase()).join(', ')}.</p></div>}
+      {!travaMed && <div className="acoes-vist">
         <button onClick={() => setBuscaItem('')}><Icone n="busca" t={18} />Buscar item</button>
         {pilha.length > 0 && aberta && <button onClick={async () => { const x = await desfazer(); if (x) setToast(`Desfeito: ${x}`); }}>↶ Desfazer ({pilha.length})</button>}
         {nReparos > 0 && <button onClick={() => ir({ t: 'reparos', id })}>🔧 {nReparos} reparos</button>}
-      </div>
+      </div>}
       {emAjuste && <CartaoAjuste r={r} ir={ir} recarregar={recarregar} />}
       {toast && <div className="toast" onClick={() => setToast('')}>{toast}</div>}
       <div className="segmento suave">
-        <button className={aba === 'ambientes' ? 'sel' : ''} onClick={() => setAba('ambientes')}>Ambientes</button>
-        <button className={aba === 'geral' ? 'sel' : ''} onClick={() => setAba('geral')}>Geral e medidores</button>
+        <button className={abaEf === 'ambientes' ? 'sel' : ''} disabled={travaMed} title={travaMed ? 'Fotografe os medidores primeiro' : undefined} onClick={() => setAba('ambientes')}>Ambientes{travaMed ? ' 🔒' : ''}</button>
+        <button className={abaEf === 'geral' ? 'sel' : ''} onClick={() => setAba('geral')}>Geral e medidores</button>
       </div>
-      {aba === 'ambientes' && (<>
+      {abaEf === 'ambientes' && (<>
         {(() => { if (!r || v.tipo !== 'entrada' || !aberta) return null; const alvos = r.itens.filter((i) => !i.descricao.trim() && r.fotos.some((f) => f.item_id === i.id && !f.oculta && f.midia === 'foto') && (!eq || donoDe(eq, i.ambiente_id) === eq.eu)); if (!alvos.length) return null;
           return <button className="cartao lote" onClick={() => setLote({ fase: 'perguntar', total: alvos.length, feitos: 0, escritos: 0, falhas: [] })}><Icone n="brilho" cor="var(--laranja)" /><b>Descrever com a Nova · {alvos.length} {alvos.length === 1 ? 'item' : 'itens'}</b><span className="pq apagado">A Nova escreve pelas fotos os itens em branco.</span></button>; })()}
         {cartaoFrustrada}
@@ -574,7 +597,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
           </div>
         ); })}
       </>)}
-      {aba === 'geral' && (<>
+      {abaEf === 'geral' && (<>
         <div className="cartao info">
           <div><Icone n="relogio" t={18} /><span>Início</span><b>{new Date(v.inicio).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '')}</b></div>
           <div><Icone n="pessoa" t={18} /><span>Vistoriador</span><b>{v.vistoriador.split('@')[0]}</b></div>
