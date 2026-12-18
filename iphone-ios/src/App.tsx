@@ -764,7 +764,14 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
 }
 function EnvioLinha() {
   const e = useEnvio();
-  return <div className="envio-linha"><Icone n="nuvem" cor="var(--azul)" /><span className="selo cinza">{e?.enviando ? `Enviando · ${e.pendentes}` : e?.pendentes ? `${e.pendentes} para enviar` : 'Tudo enviado'}</span><button className="lnk" onClick={() => enviarTudo({ dadosAgora: true })}><Icone n="nuvem" t={18} />Enviar agora</button></div>;
+  const feito = !e?.pendentes; const falha = !!e?.erro && !!e?.pendentes; const total = Math.max(e?.total ?? 0, e?.pendentes ?? 0); const enviadas = Math.max(0, total - (e?.pendentes ?? 0));
+  const cor = feito ? 'var(--ok)' : falha ? 'var(--laranja)' : 'var(--azul)';
+  const titulo = feito ? 'Tudo enviado' : falha ? 'Envio com falha, tentando de novo' : `Enviando ${enviadas} de ${total}`;
+  const apoio = feito ? 'A vistoria já está com a Renova.' : falha ? 'Nada foi perdido: as fotos ficam guardadas e sobem sozinhas quando a conexão voltar.' : 'Mantenha o app aberto até terminar. As fotos que faltam sobem sozinhas.';
+  return <div className="envio-linha envio-painel" style={{ borderColor: cor }}><div className="linha-ic"><Icone n="nuvem" cor={cor} /><b style={{ color: cor }}>{titulo}</b></div>
+    <div className="barra-env"><span style={{ width: `${feito ? 100 : total ? Math.round((enviadas / total) * 100) : 0}%`, background: cor }} /></div>
+    <p className="apagado pq">{apoio}</p>
+    {!feito && <button className="lnk" onClick={() => enviarTudo({ dadosAgora: true })}><Icone n="nuvem" t={18} />Enviar agora</button>}</div>;
 }
 function Deslizar({ texto, aoConcluir }: { texto: string; aoConcluir: () => Promise<boolean> }) {
   const trilho = useRef<HTMLDivElement>(null); const [x, setX] = useState(0); const ini = useRef<number | null>(null);

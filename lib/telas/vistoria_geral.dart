@@ -744,6 +744,7 @@ extension _VistoriaGeral on _VistoriaPageState {
                       : '${lista.length} ${lista.length == 1 ? 'ponto para conferir' : 'pontos para conferir'} — dá para concluir assim mesmo.',
           style: TextStyle(color: lista.isEmpty && _medidoresOk ? CoresRenova.ok : CoresRenova.apagado, fontSize: 13),
         ),
+        if (concluida) ProgressoEnvio(v.id),
         const SizedBox(height: 14),
         DeslizarParaConfirmar(
           texto: concluida ? 'Concluída' : 'Deslize para concluir',
