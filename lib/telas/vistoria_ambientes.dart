@@ -505,6 +505,12 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         if (_busca.isEmpty && _emAjuste) _cartaoAjuste(),
         for (final a in _ambientes)
           Padding(padding: const EdgeInsets.only(bottom: 12), child: _cartaoAmbiente(a)),
+        // Chaves: último passo dos ambientes, fora dos medidores (Tiago, 18/12/2026). Na equipe, só o líder.
+        if (_busca.isEmpty && _vistoria != null && !(_equipe?.souAjudante ?? false)) ...[
+          const Rotulo('Último passo: chaves'),
+          _cartaoChaves(_vistoria!),
+          const SizedBox(height: 12),
+        ],
         if (_busca.isEmpty && !_emAjuste) _cartaoReparos(),
       ],
     );
