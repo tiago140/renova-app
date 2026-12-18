@@ -32,12 +32,12 @@ void main() {
       expect(fotosPodemSubir(soWifi: true, wifi: false, forcando: true), isTrue);
     });
 
-    test('paralelismo: 6 Wi-Fi, 4 móvel e reduz com quedas seguidas', () {
-      expect(enviosSimultaneos(wifi: true), 6);
-      expect(enviosSimultaneos(wifi: false), 4);
-      expect(enviosSimultaneos(wifi: true, falhasRede: 1), 6);
-      expect(enviosSimultaneos(wifi: true, falhasRede: 2), 3);
-      expect(enviosSimultaneos(wifi: false, falhasRede: 3), 2);
+    test('paralelismo: 10 Wi-Fi, 8 móvel e reduz com quedas seguidas', () {
+      expect(enviosSimultaneos(wifi: true), 10);
+      expect(enviosSimultaneos(wifi: false), 8);
+      expect(enviosSimultaneos(wifi: true, falhasRede: 1), 10);
+      expect(enviosSimultaneos(wifi: true, falhasRede: 2), 5);
+      expect(enviosSimultaneos(wifi: false, falhasRede: 3), 4);
       expect(enviosSimultaneos(wifi: true, falhasRede: 4), 1);
       expect(enviosSimultaneos(wifi: false, falhasRede: 9), 1);
     });

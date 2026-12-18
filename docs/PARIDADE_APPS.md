@@ -113,6 +113,7 @@ Diferença conhecida: no Android o seletor de origem ("Ler laudo em PDF" / "Come
 | Teto de fotos escondidas por repetidas (no máximo metade das fotos do item) e foto de defeito nunca agrupada | Sim (`repetidas.dart` + `banco.agruparRepetida`) | Sim (`qualidade.ts › gruposRepetidas`) |
 | Backup dos dados da vistoria (JSON, 60 dias) antes de ela sair do celular; sem backup gravado a vistoria fica | Sim (`LimpezaLocal.guardarBackup`) | Não cabe: o app do iPhone não guarda fotos em disco próprio, tudo fica no servidor; registrar a limpeza equivalente quando o envio em segundo plano do iPhone entrar |
 | Com "só Wi-Fi", fotos de vistoria concluída há 15 min ou mais sobem pelo 4G | Sim (`fotosPodemSubir`) | Não cabe: o iPhone não tem a opção "só Wi-Fi" |
+| Mais fotos por vez no envio (a foto média tem ~380 KB) | Sim: 10 no Wi-Fi e 8 no 4G, reduz sozinho com quedas (`enviosSimultaneos`) | Sim: 12 envios paralelos (`servidor.ts`), 4 se houver vídeo |
 | Nunca duas vistorias para o mesmo agendamento (toque repetido) | Sim (`_iniciando` em `agenda_painel_view.dart`) | Já existia (`criando` em `App.tsx`) |
 
 - No iPhone a regra do GPS e do medidor está escrita em TypeScript, e não na ponte `tool/dominio_web.dart`, porque o ambiente de desenvolvimento não tinha Dart para recompilar `dominio.js`. Quando houver, mover para a ponte.
