@@ -307,6 +307,16 @@ void main() {
       expect(repetidaDe(longe, existentes), isNull, reason: 'fora da janela de tempo');
     });
 
+    test('teto de escondidas: no máximo metade das fotos do item; defeito nunca é agrupado', () {
+      expect(maximoEscondidas(10), 5);
+      expect(maximoEscondidas(30), 15);
+      expect(maximoEscondidas(1), 0);
+      expect(ehFotoDeDefeito('Defeito: mancha'), isTrue);
+      expect(ehFotoDeDefeito(' defeito: trinca'), isTrue);
+      expect(ehFotoDeDefeito('Canto 1'), isFalse);
+      expect(ehFotoDeDefeito(null), isFalse);
+    });
+
     test('nitidez: imagem com detalhes > imagem lisa', () {
       final lisa = Uint8List.fromList(List.filled(100, 128));
       final xadrez = Uint8List.fromList([for (var i = 0; i < 100; i++) ((i ~/ 10) + i).isEven ? 0 : 255]);

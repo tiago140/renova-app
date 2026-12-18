@@ -37,7 +37,12 @@ export async function medir(mini: Blob): Promise<Medida> {
   return { preta, nitidez, hash: BigInt(`0b${bits}`).toString(16).padStart(16, '0') };
 }
 export function distancia(a: string, b: string) { let v = BigInt(`0x${a}`) ^ BigInt(`0x${b}`); let n = 0; while (v) { v &= v - 1n; n++; } return n; }
-export interface Assinatura { id: string; hash?: string | null; nitidez?: number | null; capturada_em: string }
+export interface Assinatura { id: string; hash?: string | null; nitidez?: number | null; capturada_em: string; marcacao?: string | null }
+/** Teto de fotos escondidas por repetidas (Tiago, 18/12/2026): no máximo metade das fotos do item (10 → 5, 30 → 15). Igual a repetidas.dart. */
+export const fracaoMaximaEscondidas = 0.5;
+export const maximoEscondidas = (totalFotos: number) => Math.floor(totalFotos * fracaoMaximaEscondidas);
+/** Foto de defeito (marcação "Defeito: …") nunca é agrupada nem escondida. */
+export const ehFotoDeDefeito = (marcacao?: string | null) => (marcacao ?? '').trim().toLowerCase().startsWith('defeito');
 /** A foto existente mais parecida com a nova (mesmo ângulo, até 3 min), ou nulo. */
 export function repetidaDe<T extends Assinatura>(nova: Assinatura, existentes: T[]): T | null {
   if (!nova.hash) return null; let melhor: T | null = null; let menor = limiteRepetida + 1;
@@ -51,10 +56,15 @@ export function repetidaDe<T extends Assinatura>(nova: Assinatura, existentes: T
 /** Grupos de fotos repetidas do item (cada grupo com 2 ou mais). */
 export function gruposRepetidas<T extends Assinatura>(fotos: T[]): T[][] {
   const grupos: T[][] = []; const visto = new Set<string>();
+  // Teto: junto, os grupos escondem no máximo metade das fotos do item; defeito nunca entra em grupo.
+  let sobra = maximoEscondidas(fotos.length);
   for (const f of fotos) {
-    if (visto.has(f.id) || !f.hash) continue;
-    const g = [f, ...fotos.filter((e) => e.id !== f.id && !visto.has(e.id) && e.hash && Math.abs(Date.parse(f.capturada_em) - Date.parse(e.capturada_em)) <= janelaRepetidaMs && distancia(f.hash!, e.hash) <= limiteRepetida)];
-    if (g.length > 1) { g.forEach((x) => visto.add(x.id)); grupos.push(g); }
+    if (visto.has(f.id) || !f.hash || ehFotoDeDefeito(f.marcacao)) continue;
+    let g = [f, ...fotos.filter((e) => e.id !== f.id && !visto.has(e.id) && e.hash && !ehFotoDeDefeito(e.marcacao) && Math.abs(Date.parse(f.capturada_em) - Date.parse(e.capturada_em)) <= janelaRepetidaMs && distancia(f.hash!, e.hash) <= limiteRepetida)];
+    if (g.length < 2 || sobra < 1) continue;
+    // Grupo maior que a sobra: escondem-se só as mais fracas; as melhores ficam fora do grupo, visíveis.
+    if (g.length - 1 > sobra) { const melhor = representante(g); const fracas = g.filter((x) => x.id !== melhor.id).sort((a, b) => (a.nitidez ?? 0) - (b.nitidez ?? 0)).slice(0, sobra); g = [melhor, ...fracas]; }
+    g.forEach((x) => visto.add(x.id)); grupos.push(g); sobra -= g.length - 1;
   }
   return grupos;
 }

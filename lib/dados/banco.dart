@@ -1264,8 +1264,10 @@ class Banco implements RegistroFotos {
   /// elege a mais nítida como representante. Devolve quantas fotos o grupo tem
   /// (0 = não é repetida).
   Future<int> agruparRepetida(FotoSalva nova) async {
-    if (nova.ehVideo || nova.assinatura == null) return 0;
-    final fotos = (await fotosDoItem(nova.itemId)).where((f) => !f.ehVideo && f.assinatura != null).toList();
+    if (nova.ehVideo || nova.assinatura == null || ehFotoDeDefeito(nova.marcacao)) return 0;
+    final todas = await fotosDoItem(nova.itemId);
+    final fotos =
+        todas.where((f) => !f.ehVideo && f.assinatura != null && !ehFotoDeDefeito(f.marcacao)).toList();
     AssinaturaFoto ass(FotoSalva f) => AssinaturaFoto(f.id, f.assinatura!, f.nitidez ?? 0, f.capturadaEm, f.grupoId);
     final par = repetidaDe(ass(nova), fotos.map(ass));
     if (par == null) return 0;
@@ -1273,6 +1275,11 @@ class Banco implements RegistroFotos {
     final membros = fotos
         .where((f) => f.id == nova.id || f.id == par.id || (grupoAntigo != null && f.grupoId == grupoAntigo))
         .toList();
+    // Teto (18/12/2026): as repetidas escondem no máximo metade das fotos do item. Passou disso, a foto nova
+    // fica visível, sem grupo: ninguém perde foto por causa do agrupamento.
+    final idsDoGrupo = membros.map((m) => m.id).toSet();
+    final escondidasFora = todas.where((f) => f.repetidaEscondida && !idsDoGrupo.contains(f.id)).length;
+    if (escondidasFora + (membros.length - 1) > maximoEscondidas(todas.length)) return 0;
     final rep = representante(membros.map(ass));
     await db.transaction((txn) async {
       for (final m in membros) {
