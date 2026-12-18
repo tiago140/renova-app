@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -201,6 +202,8 @@ class LimpezaLocal {
     for (final e in podeSair.entries) {
       if (!e.value) continue;
       final vid = e.key;
+      // Backup antes de tirar do celular (18/12/2026): sem o backup gravado, a vistoria fica.
+      if (!await guardarBackup(vid)) continue;
       for (final f in fotos.where((f) => f['vistoria_id'] == vid)) {
         final caminho = f['caminho'] as String;
         bytes += await _apagar(caminho, (n) => arquivos += n);
@@ -223,6 +226,7 @@ class LimpezaLocal {
   /// tudo confirmado no servidor, igual à limpeza; o vistoriador não edita mais. true = apagou.
   Future<bool> removerVistoria(String vistoriaId) async {
     if (!await _todaNaNuvem(vistoriaId)) return false;
+    if (!await guardarBackup(vistoriaId)) return false;
     final fotos = await banco.db.query('foto', columns: ['caminho', 'midia'], where: 'vistoria_id = ?', whereArgs: [vistoriaId]);
     for (final f in fotos) {
       final caminho = f['caminho'] as String;
@@ -233,6 +237,49 @@ class LimpezaLocal {
     await _apagarPasta(vistoriaId);
     unawaited(medirEspaco());
     return true;
+  }
+
+  /// Pasta dos backups (fora da pasta das vistorias, que a limpeza esvazia). Cada backup é um JSON pequeno com os
+  /// dados da vistoria e o recibo das fotos; as fotos ficam no servidor.
+  Directory get pastaBackup => Directory(p.join(pastaVistorias.parent.path, 'backup_vistorias'));
+
+  /// Dias que o backup fica no celular.
+  static const diasBackup = 60;
+
+  /// Grava o backup dos dados da vistoria antes de ela sair do celular. true = gravado (ou já existia).
+  Future<bool> guardarBackup(String vistoriaId) async {
+    try {
+      final pasta = pastaBackup;
+      await pasta.create(recursive: true);
+      final arquivo = File(p.join(pasta.path, '$vistoriaId.json'));
+      if (await arquivo.exists() && await arquivo.length() > 0) return true;
+      final snap = await exportarVistoria(banco, vistoriaId);
+      final recibos = await banco.db.query('foto', columns: ['id', 'sha256', 'enviada_em'], where: 'vistoria_id = ?', whereArgs: [vistoriaId]);
+      final temp = File('${arquivo.path}.tmp');
+      await temp.writeAsString(jsonEncode({
+        'salvo_em': DateTime.now().toUtc().toIso8601String(),
+        'vistoria_id': vistoriaId,
+        'snapshot': snap,
+        'fotos': recibos,
+      }), flush: true);
+      await temp.rename(arquivo.path);
+      unawaited(_limparBackupsAntigos());
+      return true;
+    } catch (e, pilha) {
+      RelatorioErros.instancia.registrar(e, pilha, origem: 'limpeza');
+      return false;
+    }
+  }
+
+  Future<void> _limparBackupsAntigos() async {
+    try {
+      final limite = DateTime.now().subtract(const Duration(days: diasBackup));
+      await for (final e in pastaBackup.list(followLinks: false)) {
+        if (e is File && e.path.endsWith('.json') && (await e.lastModified()).isBefore(limite)) await e.delete();
+      }
+    } on FileSystemException {
+      // Fica para a próxima.
+    }
   }
 
   /// Dados da vistoria no banco local (ela some da lista do celular; continua

@@ -23,6 +23,15 @@ void main() {
   databaseFactory = databaseFactoryFfi;
 
   group('puros', () {
+    test('só Wi-Fi: vistoria concluída parada há 15 min ou mais libera as fotos pelo 4G', () {
+      expect(fotosPodemSubir(soWifi: false, wifi: false), isTrue);
+      expect(fotosPodemSubir(soWifi: true, wifi: true), isTrue);
+      expect(fotosPodemSubir(soWifi: true, wifi: false), isFalse);
+      expect(fotosPodemSubir(soWifi: true, wifi: null, concluidaParadaHa: const Duration(minutes: 14)), isFalse);
+      expect(fotosPodemSubir(soWifi: true, wifi: false, concluidaParadaHa: const Duration(minutes: 15)), isTrue);
+      expect(fotosPodemSubir(soWifi: true, wifi: false, forcando: true), isTrue);
+    });
+
     test('paralelismo: 6 Wi-Fi, 4 móvel e reduz com quedas seguidas', () {
       expect(enviosSimultaneos(wifi: true), 6);
       expect(enviosSimultaneos(wifi: false), 4);

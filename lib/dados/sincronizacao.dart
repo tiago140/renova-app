@@ -434,6 +434,18 @@ class MotorEnvio {
     }
   }
 
+  /// Há quanto tempo a vistoria concluída mais antiga espera por fotos ainda não confirmadas (nulo = nenhuma).
+  /// Serve para o "só Wi-Fi" não segurar fotos de vistoria já concluída por horas (18/12/2026).
+  Future<Duration?> concluidaParadaHa() async {
+    final l = await banco.db.rawQuery(
+        "SELECT MIN(v.fim) AS fim FROM vistoria v WHERE v.status IN (?, ?) AND v.fim IS NOT NULL AND EXISTS ("
+        "SELECT 1 FROM fila_envio f WHERE f.vistoria_id = v.id AND f.tipo <> ? AND f.estado <> ?)",
+        [StatusVistoria.finalizadaAguardandoEnvio.name, StatusVistoria.enviada.name, TipoFila.dados, EstadoFila.confirmado]);
+    final fim = l.isEmpty ? null : l.first['fim'] as String?;
+    final quando = fim == null ? null : DateTime.tryParse(fim);
+    return quando == null ? null : DateTime.now().toUtc().difference(quando.toUtc());
+  }
+
   /// Processa a fila por até [limite]. [incluirArquivos] falso = só os dados
   /// (modo "só Wi-Fi" sem Wi-Fi garantido). Devolve falso se parou por falta de login.
   ///
@@ -982,7 +994,11 @@ class Sincronizacao with WidgetsBindingObserver {
         // "Só Wi-Fi": com o Wi-Fi confirmado agora, as fotos sobem já (sem esperar o segundo plano).
         // Envio forçado pelo escritório (ReenvioPainel.forcando): as fotos sobem já, mesmo pelos dados móveis.
         await motor.processar(
-            incluirArquivos: !soWifi || wifi == true || ReenvioPainel.forcando,
+            incluirArquivos: fotosPodemSubir(
+                soWifi: soWifi,
+                wifi: wifi,
+                forcando: ReenvioPainel.forcando,
+                concluidaParadaHa: soWifi && wifi != true ? await motor.concluidaParadaHa() : null),
             paralelos: enviosSimultaneos(wifi: wifi, falhasRede: motor.falhasSeguidasRede));
         houveTrabalho = motor.medida.ultimaRodada?.houveTrabalho ?? false;
         // "Reenviar agora" do painel: pergunta no máximo a cada minuto; o que entrou na fila sobe na próxima rodada.
@@ -1470,7 +1486,10 @@ Future<void> processarEmSegundoPlano({bool soWifiAoAgendar = false, bool urgente
     await ReenvioPainel.conferir(motor, forcar: true); // "Reenviar agora" pedido no painel
     final soWifi = Preferencias.instancia.lerBool(chaveSoWifi);
     // Tarefa agendada "com qualquer rede" mas o vistoriador mudou para só Wi-Fi: só os dados.
-    final arquivos = !soWifi || soWifiAoAgendar;
+    final arquivos = fotosPodemSubir(
+        soWifi: soWifi,
+        wifi: soWifiAoAgendar ? true : null,
+        concluidaParadaHa: soWifi && !soWifiAoAgendar ? await motor.concluidaParadaHa() : null);
     final comLogin = await motor.processar(
         limite: urgente ? _limiteUrgente : const Duration(minutes: 8),
         incluirArquivos: arquivos,

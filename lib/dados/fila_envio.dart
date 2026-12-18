@@ -62,6 +62,19 @@ int enviosSimultaneos({bool? wifi, int falhasRede = 0}) {
   return base;
 }
 
+/// Vistoria concluída com fotos ainda pendentes há mais que isto: as fotos sobem mesmo com "só Wi-Fi" (18/12/2026).
+const esperaMaximaSoWifi = Duration(minutes: 15);
+
+/// Puro (testável): as fotos podem subir agora? Sem "só Wi-Fi", com Wi-Fi, com envio forçado pelo escritório, ou com uma
+/// vistoria concluída que já espera há [esperaMaximaSoWifi] ou mais ([concluidaParadaHa]; nulo = nenhuma parada).
+bool fotosPodemSubir({
+  required bool soWifi,
+  required bool? wifi,
+  bool forcando = false,
+  Duration? concluidaParadaHa,
+}) =>
+    !soWifi || wifi == true || forcando || (concluidaParadaHa != null && concluidaParadaHa >= esperaMaximaSoWifi);
+
 /// Os dados da vistoria (retrato) que mudaram esperam este tempo antes de
 /// subir, para juntar várias mudanças seguidas (o vistoriador está
 /// fotografando) num envio só. Nunca passa disso: depois da espera sobe.
