@@ -46,8 +46,19 @@ jobs:
           --dart-define=IA_URL=${{ secrets.IA_URL || 'https://xzpgufkdhtsyfiljvosi.supabase.co/functions/v1/descrever-item' }}
           --dart-define=VERSAO=apk-${{ github.run_number }}
           --dart-define=IA_CHAVE=${{ secrets.IA_CHAVE || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh6cGd1ZmtkaHRzeWZpbGp2b3NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNTA4NTQsImV4cCI6MjEwNjgyNjg1NH0.2XpireIpjMj8CQONCgwsE_I0FNA7a7E6TvcvMOTZX7c' }}
+      # Pacote para a Play Store (exige .aab). O número da versão sobe a cada execução (a Play recusa repetido).
+      - run: >-
+          flutter build appbundle --release --build-number=${{ github.run_number }}
+          --dart-define=IA_URL=${{ secrets.IA_URL || 'https://xzpgufkdhtsyfiljvosi.supabase.co/functions/v1/descrever-item' }}
+          --dart-define=VERSAO=apk-${{ github.run_number }}
+          --dart-define=IA_CHAVE=${{ secrets.IA_CHAVE || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh6cGd1ZmtkaHRzeWZpbGp2b3NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNTA4NTQsImV4cCI6MjEwNjgyNjg1NH0.2XpireIpjMj8CQONCgwsE_I0FNA7a7E6TvcvMOTZX7c' }}
       - uses: actions/upload-artifact@v4
         with:
           name: renova-vistoria-apk
           path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: renova-vistoria-aab
+          path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 30

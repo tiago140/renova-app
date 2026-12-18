@@ -598,6 +598,20 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
             })}
           </div>
         ); })}
+        <h3 className="sec">ÚLTIMA ETAPA DOS AMBIENTES: CHAVES</h3>
+        <div className={`cartao chaves ${v.com_chaves == null && lider ? 'pend' : ''}`} style={lider ? undefined : { pointerEvents: 'none', opacity: .6 }}>
+          <div className="linha-ic"><Icone n="chave" t={24} cor="var(--laranja)" /><div><b>{v.com_chaves == null ? 'Ainda não informado' : v.com_chaves ? `${v.qtd_chaves || '?'} chaves${v.desc_chaves ? ' · ' + v.desc_chaves : ''} · ${fotosDe(`chaves:${id}`).length} fotos` : 'Sem chaves'}</b>
+            {v.com_chaves == null && <p className="c-ruim pq">Falta: dizer se tem chaves. Sem isso, a conclusão fica com divergência.</p>}</div></div>
+          <div className="chips">{[[1, 'Com chaves'], [0, 'Sem chaves']].map(([k, t]) => <button key={k} disabled={!aberta} className={`chip ${v.com_chaves === k ? 'sel' : ''}`} onClick={() => salvar((x) => { x.vistoria.com_chaves = k as number; })}>{t}</button>)}</div>
+          {v.com_chaves === 1 && <>
+            <div className="dois"><Entrada inputMode="numeric" placeholder="Quantidade" valor={String(v.qtd_chaves || '')} disabled={!aberta} aoGravar={(val) => salvar((x) => { x.vistoria.qtd_chaves = Number(val) || 0; })} />
+              <Entrada placeholder="Ex.: simples e tetra" valor={String(v.desc_chaves)} disabled={!aberta} aoGravar={(val) => salvar((x) => { x.vistoria.desc_chaves = val; })} /></div>
+            <div className="chips">{['Com a imobiliária', 'Ficaram no imóvel', 'Com o proprietário', 'Com o locatário', 'Na portaria'].map((o) => <button key={o} disabled={!aberta} className={`chip ${v.local_chaves === o ? 'sel' : ''}`} onClick={() => salvar((x) => { x.vistoria.local_chaves = o; })}>{o}</button>)}</div>
+            {fotosDe(`chaves:${id}`).length > 0 && <div className="tira">{fotosDe(`chaves:${id}`).map((f) => <Mini key={f.id} id={f.id} f={f} abrir={() => setVerG({ itemId: `chaves:${id}`, foto: f.id })} />)}</div>}
+            {aberta && <button className="grande laranja" onClick={() => setCam({ itemId: `chaves:${id}`, titulo: 'Chaves' })}><Icone n="camera" />Fotografar as chaves</button>}
+          </>}
+          {v.com_chaves === 0 && <Entrada placeholder="Motivo (fechadura com senha, portaria…)" valor={String(v.motivo_sem_chaves)} disabled={!aberta} aoGravar={(val) => salvar((x) => { x.vistoria.motivo_sem_chaves = val; })} />}
+        </div>
       </>)}
       {abaEf === 'geral' && (<>
         <div className="cartao info">
@@ -642,20 +656,6 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
           {v.tipo !== 'entrada' && <><h4 className="rot">IMÓVEL ENTREGUE LIMPO?</h4><div className="chips">{[[1, 'Sim, faxinado'], [0, 'Não, precisa de faxina']].map(([k, t]) => <button key={k} disabled={!aberta || !lider} className={`chip ${v.faxinado === k ? (k ? 'sel' : 'sel ruim') : ''}`} onClick={() => salvar((x) => { x.vistoria.faxinado = k as number; })}>{t}</button>)}</div></>}
           <h4 className="rot">OBSERVAÇÕES GERAIS</h4><textarea rows={2} disabled={!aberta || !lider} defaultValue={v.observacoes} onBlur={(e) => { const t = e.target.value; if (t !== v.observacoes) salvar((x) => { x.vistoria.observacoes = t; }); }} placeholder="O que vale para o imóvel todo" /></div>
         <button className="cartao linha-rep" onClick={() => ir({ t: 'reparos', id })}><Icone n="ajustes" cor="var(--laranja)" /><b>Sugestão de reparos · {nReparos}</b><Icone n="dir" /></button>
-        <h3 className="sec">ÚLTIMA ETAPA: CHAVES</h3>
-        <div className={`cartao chaves ${v.com_chaves == null && lider ? 'pend' : ''}`} style={lider ? undefined : { pointerEvents: 'none', opacity: .6 }}>
-          <div className="linha-ic"><Icone n="chave" t={24} cor="var(--laranja)" /><div><b>{v.com_chaves == null ? 'Ainda não informado' : v.com_chaves ? `${v.qtd_chaves || '?'} chaves${v.desc_chaves ? ' · ' + v.desc_chaves : ''} · ${fotosDe(`chaves:${id}`).length} fotos` : 'Sem chaves'}</b>
-            {v.com_chaves == null && <p className="c-ruim pq">Falta: dizer se tem chaves. Sem isso, a conclusão fica com divergência.</p>}</div></div>
-          <div className="chips">{[[1, 'Com chaves'], [0, 'Sem chaves']].map(([k, t]) => <button key={k} disabled={!aberta} className={`chip ${v.com_chaves === k ? 'sel' : ''}`} onClick={() => salvar((x) => { x.vistoria.com_chaves = k as number; })}>{t}</button>)}</div>
-          {v.com_chaves === 1 && <>
-            <div className="dois"><Entrada inputMode="numeric" placeholder="Quantidade" valor={String(v.qtd_chaves || '')} disabled={!aberta} aoGravar={(val) => salvar((x) => { x.vistoria.qtd_chaves = Number(val) || 0; })} />
-              <Entrada placeholder="Ex.: simples e tetra" valor={String(v.desc_chaves)} disabled={!aberta} aoGravar={(val) => salvar((x) => { x.vistoria.desc_chaves = val; })} /></div>
-            <div className="chips">{['Com a imobiliária', 'Ficaram no imóvel', 'Com o proprietário', 'Com o locatário', 'Na portaria'].map((o) => <button key={o} disabled={!aberta} className={`chip ${v.local_chaves === o ? 'sel' : ''}`} onClick={() => salvar((x) => { x.vistoria.local_chaves = o; })}>{o}</button>)}</div>
-            {fotosDe(`chaves:${id}`).length > 0 && <div className="tira">{fotosDe(`chaves:${id}`).map((f) => <Mini key={f.id} id={f.id} f={f} abrir={() => setVerG({ itemId: `chaves:${id}`, foto: f.id })} />)}</div>}
-            {aberta && <button className="grande laranja" onClick={() => setCam({ itemId: `chaves:${id}`, titulo: 'Chaves' })}><Icone n="camera" />Fotografar as chaves</button>}
-          </>}
-          {v.com_chaves === 0 && <Entrada placeholder="Motivo (fechadura com senha, portaria…)" valor={String(v.motivo_sem_chaves)} disabled={!aberta} aoGravar={(val) => salvar((x) => { x.vistoria.motivo_sem_chaves = val; })} />}
-        </div>
         <div className="cartao finalizar">
           <h3><Icone n="bandeira" />{lider ? 'Finalizar vistoria' : 'Concluir minha parte'}</h3>
           {!lider ? (eq!.parte_concluida ? <p className="c-ok">Sua parte foi concluída. O líder fecha a vistoria.</p> : <>

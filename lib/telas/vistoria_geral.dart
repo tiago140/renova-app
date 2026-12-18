@@ -482,12 +482,6 @@ extension _VistoriaGeral on _VistoriaPageState {
         ))),
         const SizedBox(height: 16),
         _historico(v),
-        // Chaves: última etapa antes de finalizar (18/12/2026). Num lugar só (na equipe, com o líder).
-        if (!(_equipe?.souAjudante ?? false)) ...[
-          const SizedBox(height: 16),
-          const Rotulo('Última etapa: chaves'),
-          _cartaoChaves(v),
-        ],
         const SizedBox(height: 22),
         _finalizar(v),
       ],

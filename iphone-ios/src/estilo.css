@@ -404,3 +404,19 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .envio-painel { display: block; border: 1.5px solid var(--linha); border-radius: 14px; padding: 12px; margin-top: 12px; }
 .barra-env { height: 8px; border-radius: 6px; background: var(--azul-suave); overflow: hidden; margin: 8px 0 6px; }
 .barra-env span { display: block; height: 100%; border-radius: 6px; transition: width .3s; }
+
+/* Revisão do modo escuro (18/12/2026): peças que seguiam brancas ou azul-marinho sobre fundo azul-marinho. */
+:root[data-tema="escuro"] {
+  --painel: #131C4A; --realce: #9DB8FF; --marinho: #2B3A94; --marinho2: #3647A8; --sombra: rgba(0, 0, 0, .45);
+}
+:root[data-tema="escuro"] .bt-med { background: #1B2558; border-color: var(--linha); color: var(--tinta); }
+:root[data-tema="escuro"] .bt-med.sel { border-color: var(--azul); box-shadow: 0 0 0 2px #24307A; background: #24307A; }
+:root[data-tema="escuro"] .bt-med b { color: var(--tinta); }
+:root[data-tema="escuro"] .faixa-nova { background: #1B2558; color: var(--tinta); }
+:root[data-tema="escuro"] .faixa-nova button { background: #24307A; color: var(--tinta); border-color: var(--linha); }
+:root[data-tema="escuro"] .menu-pop, :root[data-tema="escuro"] select, :root[data-tema="escuro"] .txt-ferr button { background: var(--cartao); color: var(--tinta); border-color: var(--linha); }
+:root[data-tema="escuro"] .grande.cinza { background: #24307A; color: var(--tinta); }
+:root[data-tema="escuro"] .grande.marinho, :root[data-tema="escuro"] .hero, :root[data-tema="escuro"] .texto-item, :root[data-tema="escuro"] .login-topo, :root[data-tema="escuro"] .tile.marinho { border: 1px solid #3A4BB0; }
+:root[data-tema="escuro"] .toast { background: #24307A; color: #fff; border: 1px solid #3A4BB0; }
+:root[data-tema="escuro"] .barra-env { background: #1B2A63; }
+:root[data-tema="escuro"] .envio-painel { background: transparent; }

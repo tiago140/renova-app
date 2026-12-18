@@ -117,7 +117,9 @@ Diferença conhecida: no Android o seletor de origem ("Ler laudo em PDF" / "Come
 | Nunca duas vistorias para o mesmo agendamento (toque repetido) | Sim (`_iniciando` em `agenda_painel_view.dart`) | Já existia (`criando` em `App.tsx`) |
 | Medidores em 3 botões (Energia, Água, Gás) com "N de 3 prontos"; só o medidor escolhido fica aberto | Sim (`_quadroMedidores`, `_medidorAberto` em `vistoria_geral.dart`) | Sim (`quadro-med`, `medSel` em `App.tsx`) |
 | Envio da vistoria em destaque dentro de Finalizar: barra, "X de Y" e frase clara (tudo enviado, falha sem perda) | Sim (`ProgressoEnvio` em `nuvem_widgets.dart`) | Sim (`EnvioLinha` em `App.tsx`) |
-| Chaves como última etapa, logo antes de Finalizar | Sim (`vistoria_geral.dart`) | Sim (`App.tsx`) |
+| Modo escuro revisado: peças brancas ou azul-marinho sobre fundo escuro (botões de medidor, faixa da Nova, links, avisos) | Sim (`agenda_page.dart`, `nuvem_widgets.dart`; a paleta escura já existia em `tema.dart`) | Sim (bloco "Revisão do modo escuro" em `estilo.css`) |
+| Ícone novo do app (quatro prédios em branco e azul-claro sobre marinho) | Sim (`mipmap-*` do Android) | Sim (`public/icon-*.png`, `apple-touch-icon`) |
+| Chaves como último passo da aba Ambientes, fora dos medidores | Sim (`vistoria_ambientes.dart`) | Sim (`App.tsx`, aba Ambientes) |
 
 - No iPhone a regra do GPS e do medidor está escrita em TypeScript, e não na ponte `tool/dominio_web.dart`, porque o ambiente de desenvolvimento não tinha Dart para recompilar `dominio.js`. Quando houver, mover para a ponte.
 - Imóvel sem coordenadas não trava (as duas plataformas).
