@@ -71,9 +71,13 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   ditado?: { texto: string; aoMudar: (t: string) => void } }) {
   const [ouvindo, setOuvindo] = useState(false); const [falado, setFalado] = useState(ditado?.texto ?? ''); const [parcial, setParcial] = useState(''); const pararDitado = useRef<() => void>(() => {});
   useEffect(() => () => pararDitado.current(), []);
+  useEffect(() => { if (ditado && temDitado() && localStorage.getItem('campo-ditado') === '1') { const t = setTimeout(() => alternarDitado(false), 400); return () => clearTimeout(t); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { navigator.storage?.estimate?.().then((e) => { const livre = (e.quota ?? 0) - (e.usage ?? 0); if (e.quota && livre < 200 * 1048576) avisar(`Pouco espaço no iPhone para o app (${Math.round(livre / 1048576)} MB). Deixe o app aberto com internet para enviar as fotos e libere espaço no Perfil.`); }).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  function alternarDitado() {
-    if (ouvindo) { pararDitado.current(); return; }
+  // Ditado lembrado (como no Android): ligou uma vez, já abre ouvindo nos próximos itens. Desligar pelo botão apaga a lembrança.
+  const lembrar = (v: boolean) => { try { if (v) localStorage.setItem('campo-ditado', '1'); else localStorage.removeItem('campo-ditado'); } catch { /* sem espaço */ } };
+  function alternarDitado(manual = true) {
+    if (ouvindo) { if (manual) lembrar(false); pararDitado.current(); return; }
+    if (manual) lembrar(true);
     let base = falado; setOuvindo(true);
     pararDitado.current = ditar((f) => { base = juntarDitado(base, f); setFalado(base); setParcial(''); ditado?.aoMudar(base); }, setParcial, (e) => { setOuvindo(false); setParcial(''); if (e) avisar(e); video.current?.play().catch(() => {}); });
     setTimeout(() => video.current?.play().catch(() => {}), 600);
@@ -171,6 +175,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
 
   async function mudarModo(m: Modo) {
     if (gravando) return;
+    if (m === 'video' && ouvindo) pararDitado.current(); // o vídeo usa o microfone: o ditado para (a lembrança fica)
     setModo(m); localStorage.setItem('campo-modo', m);
     if ((m === 'video') !== (modo === 'video')) await abrir(lente, m === 'video');
   }
@@ -222,7 +227,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   }
 
   async function disparar() {
-    if (modo === '12mp') { nativa.current?.click(); return; }
+    if (modo === '12mp') { if (ouvindo) pararDitado.current(); nativa.current?.click(); return; } // a câmera do iPhone toma o microfone
     if (modo === 'video') return video_();
     return tirar();
   }
@@ -322,7 +327,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       <div className="cam-topo">
         <button className="cam-circ" onClick={aoFechar} aria-label="Fechar">✕</button>
         <div className="cam-tit"><b>{titulo}</b><span>Fotos: {contagem}{res ? ` · ${res}` : ''}</span></div>
-        {ditado && temDitado() ? <button className={`cam-circ ${ouvindo ? 'rec' : ''}`} onClick={alternarDitado} aria-label={ouvindo ? 'Parar o ditado' : 'Ditar enquanto fotografa'}>🎙</button> : <span className="cam-esp" />}
+        {ditado ? <button className={`cam-circ ${ouvindo ? 'rec' : ''}`} onClick={() => alternarDitado(true)} aria-label={ouvindo ? 'Parar o ditado' : 'Ditar enquanto fotografa'}>🎙</button> : <span className="cam-esp" />}
       </div>
       {ditado && (ouvindo || falado) && <div className="cam-ditado">{ouvindo && <b>● Ouvindo… </b>}{falado.slice(-160)}{parcial && <i> {parcial}…</i>}</div>}
       {flash && <div className="cam-flash" />}
