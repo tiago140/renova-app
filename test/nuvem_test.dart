@@ -405,9 +405,9 @@ void main() {
 
   group('envio no talo', () {
     test('quantos ao mesmo tempo, conferência extra e aviso', () {
-      expect(enviosSimultaneos(wifi: true), 6);
-      expect(enviosSimultaneos(wifi: false), 4);
-      expect(enviosSimultaneos(), 4); // sem saber a rede
+      expect(enviosSimultaneos(wifi: true), 10);
+      expect(enviosSimultaneos(wifi: false), 8);
+      expect(enviosSimultaneos(), 8); // sem saber a rede
       // Simples de primeira: quem confere é o servidor (gatilho do app_fotos).
       expect(precisaConferirTamanho(simples: true, tentativas: 0), isFalse);
       expect(precisaConferirTamanho(simples: true, tentativas: 1), isTrue);

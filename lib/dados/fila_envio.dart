@@ -49,18 +49,31 @@ Duration esperaBackoff(int falhas) {
 }
 
 /// Puro (testável): quantas fotos/vídeos sobem ao mesmo tempo. Wi-Fi (rede
-/// sem limite) 6; dados móveis ou rede desconhecida 4. Os dados da vistoria
+/// sem limite) 10; dados móveis ou rede desconhecida 8. Os dados da vistoria
 /// sobem sempre um por vez, em ordem.
 ///
 /// Adaptação: [falhasRede] = quedas de rede seguidas (zera no primeiro envio
 /// que dá certo). 2 ou 3 quedas: metade (mínimo 2); 4 ou mais: um por vez.
 /// Volta ao normal sozinho quando os envios voltam a dar certo.
 int enviosSimultaneos({bool? wifi, int falhasRede = 0}) {
-  final base = wifi == true ? 6 : 4;
+  final base = wifi == true ? 10 : 8; // 18/12/2026: a foto média tem ~380 KB; antes 6 e 4
   if (falhasRede >= 4) return 1;
   if (falhasRede >= 2) return max(2, base ~/ 2);
   return base;
 }
+
+/// Vistoria concluída com fotos ainda pendentes há mais que isto: as fotos sobem mesmo com "só Wi-Fi" (18/12/2026).
+const esperaMaximaSoWifi = Duration(minutes: 15);
+
+/// Puro (testável): as fotos podem subir agora? Sem "só Wi-Fi", com Wi-Fi, com envio forçado pelo escritório, ou com uma
+/// vistoria concluída que já espera há [esperaMaximaSoWifi] ou mais ([concluidaParadaHa]; nulo = nenhuma parada).
+bool fotosPodemSubir({
+  required bool soWifi,
+  required bool? wifi,
+  bool forcando = false,
+  Duration? concluidaParadaHa,
+}) =>
+    !soWifi || wifi == true || forcando || (concluidaParadaHa != null && concluidaParadaHa >= esperaMaximaSoWifi);
 
 /// Os dados da vistoria (retrato) que mudaram esperam este tempo antes de
 /// subir, para juntar várias mudanças seguidas (o vistoriador está
