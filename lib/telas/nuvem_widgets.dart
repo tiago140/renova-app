@@ -24,6 +24,56 @@ String _textoSelo(EstadoNuvem e) {
   return 'Na nuvem ${e.confirmadas}/${e.total}';
 }
 
+/// Envio da vistoria em destaque (18/12/2026), dentro de "Finalizar": barra, "X de Y fotos" e uma frase
+/// clara do que fazer (continuar usando o app; nada se perde). Some enquanto a vistoria não entrou na fila.
+class ProgressoEnvio extends StatelessWidget {
+  final String vistoriaId;
+
+  const ProgressoEnvio(this.vistoriaId, {super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<EstadoNuvem>(
+        valueListenable: Sincronizacao.instancia.estadoDa(vistoriaId),
+        builder: (context, e, _) {
+          if (!e.logado || !e.registrada) return const SizedBox.shrink();
+          final v = _visual(e);
+          final titulo = e.completo
+              ? 'Tudo enviado'
+              : e.erros > 0
+                  ? 'Envio com falha, tentando de novo'
+                  : 'Enviando ${e.confirmadas} de ${e.total} fotos';
+          final apoio = e.completo
+              ? 'A vistoria já está com a Renova.'
+              : e.erros > 0
+                  ? 'Nada foi perdido: as fotos ficam guardadas e sobem sozinhas quando a conexão voltar.'
+                  : 'Pode continuar usando o app. As fotos que faltam sobem sozinhas.';
+          return Container(
+            margin: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: v.cor.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: v.cor.withValues(alpha: 0.35)),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Icon(v.icone, color: v.cor, size: 22),
+                const SizedBox(width: 8),
+                Expanded(child: Text(titulo, style: TextStyle(fontWeight: FontWeight.w700, color: v.cor))),
+              ]),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(value: e.fracao.clamp(0.0, 1.0), minHeight: 8, color: v.cor, backgroundColor: v.cor.withValues(alpha: 0.15)),
+              ),
+              const SizedBox(height: 6),
+              Text(apoio, style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
+            ]),
+          );
+        },
+      );
+}
+
 /// Selo "Na nuvem 38/40" da vistoria: gira enquanto envia, verde com tudo
 /// confirmado, laranja com erro. Tocar mostra o motivo e "Tentar agora".
 class SeloNuvem extends StatelessWidget {

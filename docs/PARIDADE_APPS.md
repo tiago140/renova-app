@@ -115,6 +115,9 @@ Diferença conhecida: no Android o seletor de origem ("Ler laudo em PDF" / "Come
 | Com "só Wi-Fi", fotos de vistoria concluída há 15 min ou mais sobem pelo 4G | Sim (`fotosPodemSubir`) | Não cabe: o iPhone não tem a opção "só Wi-Fi" |
 | Mais fotos por vez no envio (a foto média tem ~380 KB) | Sim: 10 no Wi-Fi e 8 no 4G, reduz sozinho com quedas (`enviosSimultaneos`) | Sim: 12 envios paralelos (`servidor.ts`), 4 se houver vídeo |
 | Nunca duas vistorias para o mesmo agendamento (toque repetido) | Sim (`_iniciando` em `agenda_painel_view.dart`) | Já existia (`criando` em `App.tsx`) |
+| Medidores em 3 botões (Energia, Água, Gás) com "N de 3 prontos"; só o medidor escolhido fica aberto | Sim (`_quadroMedidores`, `_medidorAberto` em `vistoria_geral.dart`) | Sim (`quadro-med`, `medSel` em `App.tsx`) |
+| Envio da vistoria em destaque dentro de Finalizar: barra, "X de Y" e frase clara (tudo enviado, falha sem perda) | Sim (`ProgressoEnvio` em `nuvem_widgets.dart`) | Sim (`EnvioLinha` em `App.tsx`) |
+| Chaves como última etapa, logo antes de Finalizar | Sim (`vistoria_geral.dart`) | Sim (`App.tsx`) |
 
 - No iPhone a regra do GPS e do medidor está escrita em TypeScript, e não na ponte `tool/dominio_web.dart`, porque o ambiente de desenvolvimento não tinha Dart para recompilar `dominio.js`. Quando houver, mover para a ponte.
 - Imóvel sem coordenadas não trava (as duas plataformas).

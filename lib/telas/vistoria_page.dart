@@ -123,6 +123,10 @@ class _VistoriaPageState extends State<VistoriaPage> {
   final _rolagemGeral = ScrollController();
   final _chavesMedidor = {for (final t in TipoMedidor.values) t: GlobalKey()};
 
+  /// Medidor aberto na aba Geral (18/12/2026): os três viram botões e só o escolhido fica aberto.
+  /// Nulo = o primeiro que ainda falta.
+  TipoMedidor? _medAberto;
+
   /// Mostra o que falta nos campos dos medidores (tentou concluir sem eles).
   bool _destacarMedidores = false;
 

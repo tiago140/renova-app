@@ -393,6 +393,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const [menuAmb, setMenuAmb] = useState<Ambiente | null>(null);
   const [buscaItem, setBuscaItem] = useState<string | null>(null);
   const [toast, setToast] = useState('');
+  const [medAberto, setMedAberto] = useState<string | null>(null);
   const [etapa, setEtapa] = useState<null | { t: 'tipo' } | { t: 'chaves' } | { t: 'semMedidor' } | { t: 'confira'; lista: Pendencia[] } | { t: 'aprovados'; lista: Item[] } | { t: 'fora'; msg: string } | { t: 'assinar' } | { t: 'desenhar' }>(null);
   const pulos = useRef<Set<string>>(new Set());
   const [nReparos, setNReparos] = useState(0);
@@ -439,6 +440,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const faltaMed = (t: string) => { const m = r.medidores.find((x) => x.tipo === t)!; const f = fotosDe(`medidor:${id}:${t}`).length;
     return m.nao_possui ? (f ? '' : 'falta a foto do local') : !f ? 'falta a foto' : !m.numero && !m.leitura ? 'falta o nº ou a leitura' : ''; };
   const medPend = lider ? (['energia', 'agua', 'gas'] as const).filter((t) => faltaMed(t)) : [];
+  const medSel = medAberto ?? medPend[0] ?? 'energia';
   // Medidor obrigatório (Tiago, 17/12/2026): para quem a equipe marcou, os ambientes só abrem com a foto de cada medidor
   // (ou a foto que comprove que não há medidor/leitura). Igual ao Android (dominio/medidor.dart, faltasInicioMedidores).
   const medSemFoto = (['energia', 'agua', 'gas'] as const).filter((t) => !fotosDe(`medidor:${id}:${t}`).length);
@@ -607,9 +609,12 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         </div>
         {eq && !lider && <div className="faixa aviso">Medidores, chaves e a conclusão da vistoria são do líder ({primeiroNome(eq.membros.find((m) => m.email === eq.lider) ?? { email: eq.lider, nome: eq.lider })}). Você conclui a sua parte.</div>}
         {cartaoFrustrada}
-        {medPend.length > 0 && aberta && <div className="cartao etapa"><h3><Icone n="velocimetro" cor="var(--laranja)" />Primeira etapa: medidores</h3>
-          <div className="chips">{medPend.map((t) => <span key={t} className="chip-falta"><Icone n="camera" t={13} />{MED[t].nome} · {faltaMed(t)}</span>)}</div></div>}
-        {(['energia', 'agua', 'gas'] as const).map((t) => {
+        <div className="cartao etapa quadro-med" style={medPend.length && aberta ? { borderColor: 'var(--laranja)' } : undefined}>
+          <h3><Icone n="velocimetro" cor="var(--laranja)" />{medPend.length && aberta ? 'Primeira etapa: medidores' : 'Medidores'}<span className="contador-med">{3 - medPend.length} de 3 prontos</span></h3>
+          <div className="tres-med">{(['energia', 'agua', 'gas'] as const).map((t) => { const ok = !faltaMed(t); const sel = t === medSel;
+            return <button key={t} className={`bt-med ${sel ? 'sel' : ''} ${ok ? 'ok' : ''}`} onClick={() => setMedAberto(t)}><Icone n={MED[t].ic} t={22} cor={ok ? 'var(--ok)' : 'var(--laranja)'} /><b>{MED[t].nome}</b><small>{ok ? 'pronto' : faltaMed(t)}</small></button>; })}</div>
+        </div>
+        {(['energia', 'agua', 'gas'] as const).filter((t) => !aberta || t === medSel).map((t) => {
           const m = r.medidores.find((x) => x.tipo === t)!; const fid = `medidor:${id}:${t}`; const fs = fotosDe(fid); const falta = faltaMed(t);
           const set = (p: Partial<typeof m>) => salvar((x) => { Object.assign(x.medidores.find((y) => y.tipo === t)!, p); });
           return (
@@ -632,7 +637,12 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
             </div>
           );
         })}
-        <h3 className="sec">CHAVES</h3>
+        <h3 className="sec">TIPO DO IMÓVEL</h3>
+        <div className="cartao"><div className="chips">{['apartamento', 'casa', 'sobrado', 'kitnet', 'comercial', 'galpão', 'terreno'].map((t) => <button key={t} disabled={!aberta || !lider} className={`chip ${v.tipo_imovel === t ? 'sel' : ''}`} onClick={() => salvar((x) => { x.vistoria.tipo_imovel = t; })}>{t}</button>)}</div>
+          {v.tipo !== 'entrada' && <><h4 className="rot">IMÓVEL ENTREGUE LIMPO?</h4><div className="chips">{[[1, 'Sim, faxinado'], [0, 'Não, precisa de faxina']].map(([k, t]) => <button key={k} disabled={!aberta || !lider} className={`chip ${v.faxinado === k ? (k ? 'sel' : 'sel ruim') : ''}`} onClick={() => salvar((x) => { x.vistoria.faxinado = k as number; })}>{t}</button>)}</div></>}
+          <h4 className="rot">OBSERVAÇÕES GERAIS</h4><textarea rows={2} disabled={!aberta || !lider} defaultValue={v.observacoes} onBlur={(e) => { const t = e.target.value; if (t !== v.observacoes) salvar((x) => { x.vistoria.observacoes = t; }); }} placeholder="O que vale para o imóvel todo" /></div>
+        <button className="cartao linha-rep" onClick={() => ir({ t: 'reparos', id })}><Icone n="ajustes" cor="var(--laranja)" /><b>Sugestão de reparos · {nReparos}</b><Icone n="dir" /></button>
+        <h3 className="sec">ÚLTIMA ETAPA: CHAVES</h3>
         <div className={`cartao chaves ${v.com_chaves == null && lider ? 'pend' : ''}`} style={lider ? undefined : { pointerEvents: 'none', opacity: .6 }}>
           <div className="linha-ic"><Icone n="chave" t={24} cor="var(--laranja)" /><div><b>{v.com_chaves == null ? 'Ainda não informado' : v.com_chaves ? `${v.qtd_chaves || '?'} chaves${v.desc_chaves ? ' · ' + v.desc_chaves : ''} · ${fotosDe(`chaves:${id}`).length} fotos` : 'Sem chaves'}</b>
             {v.com_chaves == null && <p className="c-ruim pq">Falta: dizer se tem chaves. Sem isso, a conclusão fica com divergência.</p>}</div></div>
@@ -646,11 +656,6 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
           </>}
           {v.com_chaves === 0 && <Entrada placeholder="Motivo (fechadura com senha, portaria…)" valor={String(v.motivo_sem_chaves)} disabled={!aberta} aoGravar={(val) => salvar((x) => { x.vistoria.motivo_sem_chaves = val; })} />}
         </div>
-        <h3 className="sec">TIPO DO IMÓVEL</h3>
-        <div className="cartao"><div className="chips">{['apartamento', 'casa', 'sobrado', 'kitnet', 'comercial', 'galpão', 'terreno'].map((t) => <button key={t} disabled={!aberta || !lider} className={`chip ${v.tipo_imovel === t ? 'sel' : ''}`} onClick={() => salvar((x) => { x.vistoria.tipo_imovel = t; })}>{t}</button>)}</div>
-          {v.tipo !== 'entrada' && <><h4 className="rot">IMÓVEL ENTREGUE LIMPO?</h4><div className="chips">{[[1, 'Sim, faxinado'], [0, 'Não, precisa de faxina']].map(([k, t]) => <button key={k} disabled={!aberta || !lider} className={`chip ${v.faxinado === k ? (k ? 'sel' : 'sel ruim') : ''}`} onClick={() => salvar((x) => { x.vistoria.faxinado = k as number; })}>{t}</button>)}</div></>}
-          <h4 className="rot">OBSERVAÇÕES GERAIS</h4><textarea rows={2} disabled={!aberta || !lider} defaultValue={v.observacoes} onBlur={(e) => { const t = e.target.value; if (t !== v.observacoes) salvar((x) => { x.vistoria.observacoes = t; }); }} placeholder="O que vale para o imóvel todo" /></div>
-        <button className="cartao linha-rep" onClick={() => ir({ t: 'reparos', id })}><Icone n="ajustes" cor="var(--laranja)" /><b>Sugestão de reparos · {nReparos}</b><Icone n="dir" /></button>
         <div className="cartao finalizar">
           <h3><Icone n="bandeira" />{lider ? 'Finalizar vistoria' : 'Concluir minha parte'}</h3>
           {!lider ? (eq!.parte_concluida ? <p className="c-ok">Sua parte foi concluída. O líder fecha a vistoria.</p> : <>
@@ -759,7 +764,14 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
 }
 function EnvioLinha() {
   const e = useEnvio();
-  return <div className="envio-linha"><Icone n="nuvem" cor="var(--azul)" /><span className="selo cinza">{e?.enviando ? `Enviando · ${e.pendentes}` : e?.pendentes ? `${e.pendentes} para enviar` : 'Tudo enviado'}</span><button className="lnk" onClick={() => enviarTudo({ dadosAgora: true })}><Icone n="nuvem" t={18} />Enviar agora</button></div>;
+  const feito = !e?.pendentes; const falha = !!e?.erro && !!e?.pendentes; const total = Math.max(e?.total ?? 0, e?.pendentes ?? 0); const enviadas = Math.max(0, total - (e?.pendentes ?? 0));
+  const cor = feito ? 'var(--ok)' : falha ? 'var(--laranja)' : 'var(--azul)';
+  const titulo = feito ? 'Tudo enviado' : falha ? 'Envio com falha, tentando de novo' : `Enviando ${enviadas} de ${total}`;
+  const apoio = feito ? 'A vistoria já está com a Renova.' : falha ? 'Nada foi perdido: as fotos ficam guardadas e sobem sozinhas quando a conexão voltar.' : 'Mantenha o app aberto até terminar. As fotos que faltam sobem sozinhas.';
+  return <div className="envio-linha envio-painel" style={{ borderColor: cor }}><div className="linha-ic"><Icone n="nuvem" cor={cor} /><b style={{ color: cor }}>{titulo}</b></div>
+    <div className="barra-env"><span style={{ width: `${feito ? 100 : total ? Math.round((enviadas / total) * 100) : 0}%`, background: cor }} /></div>
+    <p className="apagado pq">{apoio}</p>
+    {!feito && <button className="lnk" onClick={() => enviarTudo({ dadosAgora: true })}><Icone n="nuvem" t={18} />Enviar agora</button>}</div>;
 }
 function Deslizar({ texto, aoConcluir }: { texto: string; aoConcluir: () => Promise<boolean> }) {
   const trilho = useRef<HTMLDivElement>(null); const [x, setX] = useState(0); const ini = useRef<number | null>(null);
