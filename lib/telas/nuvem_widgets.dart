@@ -261,7 +261,7 @@ class _PainelNuvemState extends State<PainelNuvem> {
           const SizedBox(height: 12),
           // Material (e não Container com cor) para o SwitchListTile pintar o toque.
           Material(
-            color: Colors.white,
+            color: CoresRenova.painel,
             borderRadius: BorderRadius.circular(20),
             child: StatefulBuilder(
               builder: (context, atualizar) => SwitchListTile(

@@ -227,7 +227,7 @@ class _AgendaPageState extends State<AgendaPage> {
   Widget _faixaAvisos() => Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
         child: Material(
-          color: const Color(0xFFFFF4E5),
+          color: CoresRenova.laranjaSuave,
           borderRadius: BorderRadius.circular(14),
           child: ListTile(
             dense: true,
