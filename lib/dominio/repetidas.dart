@@ -34,6 +34,16 @@ const limiteRepetida = 6;
 /// Tempo máximo entre fotos de um grupo (fotos iguais tiradas em sequência).
 const janelaRepetida = Duration(minutes: 3);
 
+/// Teto de fotos escondidas por repetidas (Tiago, 18/12/2026): no máximo metade das fotos do item
+/// (10 fotos → até 5 escondidas, 30 → até 15). Igual a iphone-ios/src/qualidade.ts.
+const fracaoMaximaEscondidas = 0.5;
+
+/// Quantas fotos de um item com [totalFotos] podem ficar escondidas por repetidas.
+int maximoEscondidas(int totalFotos) => (totalFotos * fracaoMaximaEscondidas).floor();
+
+/// Foto de defeito (marcação "Defeito: …") nunca é agrupada nem escondida.
+bool ehFotoDeDefeito(String? marcacao) => (marcacao ?? '').trim().toLowerCase().startsWith('defeito');
+
 class AssinaturaFoto {
   final String id;
   final int hash;

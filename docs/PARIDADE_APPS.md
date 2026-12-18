@@ -110,6 +110,7 @@ Diferença conhecida: no Android o seletor de origem ("Ler laudo em PDF" / "Come
 | Trava de GPS ao iniciar (a até 150 m do endereço; a equipe libera; vistoriador pode avisar a equipe) | Sim: `lib/dominio/geofence.dart` (`verificarInicio`) e `lib/telas/trava_inicio.dart` | Sim: `iphone-ios/src/servidor.ts` (`conferirInicio`) e diálogo em `App.tsx` |
 | Foto de cada medidor (ou da comprovação de que não há leitura) antes dos ambientes, por vistoriador | Sim: `faltasInicioMedidores` em `modelos.dart` e etapa de medidores | Sim: aba Ambientes bloqueada em `App.tsx` |
 | Regras por vistoriador (painel › Ajustes › Início da vistoria) | Lidas por `PainelRemoto.atualizarRegrasInicio` | Lidas por `regrasInicio()` |
+| Teto de fotos escondidas por repetidas (no máximo metade das fotos do item) e foto de defeito nunca agrupada | Sim (`repetidas.dart` + `banco.agruparRepetida`) | Sim (`qualidade.ts › gruposRepetidas`) |
 | Nunca duas vistorias para o mesmo agendamento (toque repetido) | Sim (`_iniciando` em `agenda_painel_view.dart`) | Já existia (`criando` em `App.tsx`) |
 
 - No iPhone a regra do GPS e do medidor está escrita em TypeScript, e não na ponte `tool/dominio_web.dart`, porque o ambiente de desenvolvimento não tinha Dart para recompilar `dominio.js`. Quando houver, mover para a ponte.
