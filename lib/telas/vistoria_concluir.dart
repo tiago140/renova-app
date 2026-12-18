@@ -58,6 +58,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
     _atualizar(() {
       _abaGeral = true;
       _destacarMedidores = true;
+      if (tipo != null) _medAberto = tipo;
     });
     await WidgetsBinding.instance.endOfFrame;
     // Os medidores ficam no topo da aba: sobe primeiro (o cartão pode nem estar montado).

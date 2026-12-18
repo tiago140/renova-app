@@ -433,6 +433,7 @@ extension _VistoriaGeral on _VistoriaPageState {
         _quadroMedidores(),
         const SizedBox(height: 10),
         for (final m in _medidores)
+          if (!_medidoresEmBotoes || m.tipo == _medidorAberto)
           Padding(
             // Chave para uma pendência do medidor rolar a tela até ele.
             key: _chavesMedidor[m.tipo],
@@ -479,14 +480,14 @@ extension _VistoriaGeral on _VistoriaPageState {
             _carregar();
           },
         ))),
-        // Chaves num lugar só (na equipe, com o líder).
-        if (!(_equipe?.souAjudante ?? false)) ...[
-          const SizedBox(height: 16),
-          const Rotulo('Chaves'),
-          _cartaoChaves(v),
-        ],
         const SizedBox(height: 16),
         _historico(v),
+        // Chaves: última etapa antes de finalizar (18/12/2026). Num lugar só (na equipe, com o líder).
+        if (!(_equipe?.souAjudante ?? false)) ...[
+          const SizedBox(height: 16),
+          const Rotulo('Última etapa: chaves'),
+          _cartaoChaves(v),
+        ],
         const SizedBox(height: 22),
         _finalizar(v),
       ],
@@ -583,6 +584,18 @@ extension _VistoriaGeral on _VistoriaPageState {
     );
   }
 
+  /// Só em andamento e fora de ajuste os medidores viram botões; concluída, todos aparecem como foram enviados.
+  bool get _medidoresEmBotoes => _vistoria?.status == StatusVistoria.emAndamento && !_emAjuste;
+
+  /// O medidor aberto: o escolhido, ou o primeiro que ainda falta, ou o de energia.
+  TipoMedidor get _medidorAberto {
+    if (_medAberto != null) return _medAberto!;
+    for (final m in _medidores) {
+      if (resumoFaltaMedidor(m, _marcacoes[m.itemId]?.length ?? 0) != null) return m.tipo;
+    }
+    return _medidores.isEmpty ? TipoMedidor.energia : _medidores.first.tipo;
+  }
+
   Widget _quadroMedidores() {
     final etapa = _etapaMedidores;
     final pronto = _faltasMedidores.isEmpty;
@@ -597,6 +610,8 @@ extension _VistoriaGeral on _VistoriaPageState {
             child: Text(etapa ? 'Primeira etapa: medidores' : 'Medidores',
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ),
+          Text('${_medidores.where((m) => resumoFaltaMedidor(m, _marcacoes[m.itemId]?.length ?? 0) == null).length} de ${_medidores.length} prontos',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: CoresRenova.apagado)),
         ]),
         const SizedBox(height: 4),
         Text(
@@ -607,24 +622,44 @@ extension _VistoriaGeral on _VistoriaPageState {
           style: TextStyle(color: CoresRenova.apagado, fontSize: 12.5),
         ),
         const SizedBox(height: 6),
-        Wrap(spacing: 6, runSpacing: 6, children: [
+        Row(children: [
           for (final m in _medidores)
-            () {
-              final n = _marcacoes[m.itemId]?.length ?? 0;
-              final falta = resumoFaltaMedidor(m, n);
-              final ok = falta == null;
-              final texto = m.naoPossui
-                  ? (falta ?? 'não possui')
-                  : falta ?? (m.semAcesso ? 'sem acesso' : '$n/$fotosMinimasMedidor fotos');
-              return GestureDetector(
-                onTap: () => _irAoMedidor(m.tipo),
-                child: Selo('${rotuloMedidor(m.tipo)} · $texto',
-                    cor: ok ? CoresRenova.ok : CoresRenova.laranja,
-                    icone: ok
-                        ? Icons.check_rounded
-                        : (n < fotosMinimasMedidor ? Icons.photo_camera_outlined : Icons.edit_note_rounded)),
-              );
-            }(),
+            Expanded(
+              child: () {
+                final n = _marcacoes[m.itemId]?.length ?? 0;
+                final falta = resumoFaltaMedidor(m, n);
+                final ok = falta == null;
+                final sel = m.tipo == _medidorAberto;
+                final texto = m.naoPossui
+                    ? (falta ?? 'não possui')
+                    : falta ?? (m.semAcesso ? 'sem acesso' : 'pronto');
+                final corBotao = ok ? CoresRenova.ok : CoresRenova.laranja;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 3),
+                  child: GestureDetector(
+                    onTap: () => _irAoMedidor(m.tipo),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                      decoration: BoxDecoration(
+                        color: CoresRenova.painel,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: sel ? CoresRenova.azul : CoresRenova.linha, width: sel ? 2 : 1.2),
+                      ),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(ok ? Icons.check_circle_rounded : Icons.speed_rounded, color: corBotao, size: 22),
+                        const SizedBox(height: 2),
+                        Text(rotuloMedidor(m.tipo), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                        Text(texto,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11.5, color: corBotao)),
+                      ]),
+                    ),
+                  ),
+                );
+              }(),
+            ),
         ]),
         if (pronto && _vistoria?.status == StatusVistoria.emAndamento && !_emAjuste) ...[
           const SizedBox(height: 8),
