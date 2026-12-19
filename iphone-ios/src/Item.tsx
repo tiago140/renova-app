@@ -58,6 +58,24 @@ function TiraEntrada({ caminhos, abrir }: { caminhos: string[]; abrir: () => voi
   );
 }
 
+/** Foto com zoom por botão (− 1× +) e por pinça; rola dentro da área quando ampliada. Toque simples (sem zoom) vai para a próxima. */
+function ImgZoom({ src, aoToque }: { src: string; aoToque: () => void }) {
+  const [z, setZ] = useState(1);
+  useEffect(() => { setZ(1); }, [src]);
+  return (
+    <div className="zoomimg">
+      <div className="zoomimg-area" style={{ overflow: z > 1 ? 'auto' : 'hidden' }}>
+        <img src={src} alt="" style={z > 1 ? { width: `${z * 100}%`, maxWidth: 'none', maxHeight: 'none', margin: 'auto' } : undefined} onClick={() => { if (z === 1) aoToque(); }} />
+      </div>
+      <div className="zoomimg-bt">
+        <button aria-label="Diminuir o zoom" onClick={() => setZ(Math.max(1, z - 1))}>−</button>
+        <button aria-label="Zoom normal" onClick={() => setZ(1)}>{z}×</button>
+        <button aria-label="Aumentar o zoom" onClick={() => setZ(Math.min(5, z + 1))}>+</button>
+      </div>
+    </div>
+  );
+}
+
 function FotosEntrada({ caminhos, saida, aoFechar }: { caminhos: string[]; saida: Foto[]; aoFechar: () => void }) {
   const [urls, setUrls] = useState<string[]>([]); const [erro, setErro] = useState('');
   const [i, setI] = useState(0); const [j, setJ] = useState(0); const [su, setSu] = useState('');
@@ -70,10 +88,10 @@ function FotosEntrada({ caminhos, saida, aoFechar }: { caminhos: string[]; saida
     <div className="visu">
       <div className="visu-topo"><button className="cam-circ" onClick={aoFechar} aria-label="Fechar">✕</button><div className="cam-tit"><b>Entrada × saída</b><span>Tire a foto da saída no mesmo ângulo</span></div><span className="cam-esp" /></div>
       <div className="comparar">
-        <div><span className="selo t-entrada">ENTRADA {urls.length ? `${i + 1}/${urls.length}` : ''}</span>{urls[i] ? <img src={urls[i]} alt="" onClick={() => setI((i + 1) % urls.length)} /> : <p>{erro || (caminhos.length ? 'Carregando…' : 'A entrada não tem foto deste item.')}</p>}</div>
-        <div><span className="selo t-saida">SAÍDA {saida.length ? `${j + 1}/${saida.length}` : ''}</span>{su ? <img src={su} alt="" onClick={() => setJ((j + 1) % saida.length)} /> : <p>Sem foto da saída ainda.</p>}</div>
+        <div><span className="selo t-entrada">ENTRADA {urls.length ? `${i + 1}/${urls.length}` : ''}</span>{urls[i] ? <ImgZoom src={urls[i]} aoToque={() => setI((i + 1) % urls.length)} /> : <p>{erro || (caminhos.length ? 'Carregando…' : 'A entrada não tem foto deste item.')}</p>}</div>
+        <div><span className="selo t-saida">SAÍDA {saida.length ? `${j + 1}/${saida.length}` : ''}</span>{su ? <ImgZoom src={su} aoToque={() => setJ((j + 1) % saida.length)} /> : <p>Sem foto da saída ainda.</p>}</div>
       </div>
-      <p className="cam-dica" style={{ padding: 12 }}>Toque na foto para ver a próxima.</p>
+      <p className="cam-dica" style={{ padding: 12 }}>Toque na foto para ver a próxima. Use + e − para dar zoom.</p>
     </div>
   );
 }

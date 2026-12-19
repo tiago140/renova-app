@@ -31,8 +31,10 @@ int distancia(int a, int b) {
 /// Até 6 bits diferentes de 64 = mesma cena, mesmo enquadramento.
 const limiteRepetida = 6;
 
-/// Tempo máximo entre fotos de um grupo (fotos iguais tiradas em sequência).
-const janelaRepetida = Duration(minutes: 3);
+/// TRAVA (Tiago, 19/12/2026): só é repetida a foto tirada a MENOS de 2 segundos da outra (disparo em rajada).
+/// Com 2 segundos ou mais entre uma foto e outra, o vistoriador fez de propósito: nunca se agrupa nem se esconde.
+/// Igual a iphone-ios/src/qualidade.ts.
+const janelaRepetida = Duration(seconds: 2);
 
 /// Teto de fotos escondidas por repetidas (Tiago, 18/12/2026): no máximo metade das fotos do item
 /// (10 fotos → até 5 escondidas, 30 → até 15). Igual a iphone-ios/src/qualidade.ts.
@@ -60,7 +62,7 @@ AssinaturaFoto? repetidaDe(AssinaturaFoto nova, Iterable<AssinaturaFoto> existen
   var menor = limiteRepetida + 1;
   for (final e in existentes) {
     if (e.id == nova.id) continue;
-    if (nova.capturadaEm.difference(e.capturadaEm).abs() > janelaRepetida) continue;
+    if (nova.capturadaEm.difference(e.capturadaEm).abs() >= janelaRepetida) continue;
     final d = distancia(nova.hash, e.hash);
     if (d < menor) {
       menor = d;
