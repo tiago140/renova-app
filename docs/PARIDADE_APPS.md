@@ -146,5 +146,5 @@ O Android já conferia o envio por tamanho, hash e MD5 no servidor (`rv_app_foto
 | Gravação: foto vinda vazia da câmera é recusada; o arquivo gravado precisa ter o tamanho dos bytes (grava de novo uma vez; senão pede para tirar de novo) | Feito (`cofre_fotos.dart`) | Equivalente: grava, lê de volta e compara o hash (`comum.tsx`) |
 | Envio: arquivo existente com 0 byte não sobe mais como se fosse a foto; sobe a miniatura e avisa o painel, ou pede para tirar de novo | Feito (`sincronizacao.dart`) | Equivalente (`servidor.ts`) |
 
-Pendente no servidor (precisa de "pode aplicar"): `rv_app_fotos_conferir` ignora a conferência quando o MD5 não vem, que é o caso do iPhone; e não recusa `bytes = 0`.
+Servidor (aplicado em 19/12/2026, `renova-backend/supabase/sql/fotos_conferencia_vazia.sql`): `rv_app_fotos_conferir` agora recusa `bytes = 0` e arquivo vazio, e confere o tamanho também quando o MD5 não vem (caso do iPhone).
 
