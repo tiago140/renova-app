@@ -99,6 +99,30 @@ function tx<T>(loja: string, modo: IDBTransactionMode, fn: (s: IDBObjectStore) =
   }), prazo);
 }
 
+// Arquivos das fotos. No iPhone, um Blob guardado no IndexedDB fica num arquivo à parte e às vezes volta com o tamanho certo e
+// sem conteúdo (o servidor recebia a foto vazia). Por isso fotos e miniaturas são guardadas como bytes (ArrayBuffer), dentro do
+// próprio banco; só vídeo grande continua como Blob. Quem lê recebe sempre um Blob, como antes (arquivos antigos também funcionam).
+const LIMITE_BYTES = 40 * 1024 * 1024;
+type Guardado = Blob | { buf: ArrayBuffer; tipo: string };
+const comoBlob = (v: Guardado | undefined): Blob | undefined => (!v ? undefined : v instanceof Blob ? v : new Blob([v.buf], { type: v.tipo }));
+export async function hashBytes(b: ArrayBuffer) {
+  const h = await crypto.subtle.digest('SHA-256', b);
+  return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+/** Segunda cópia da foto, em outro lugar do aparelho (Cache Storage), até ela subir ao servidor: se o arquivo principal
+ *  estragar, a foto volta daqui. Falhar aqui nunca atrapalha a foto. */
+const CACHE_COPIA = 'renova-fotos-copia';
+const urlCopia = (k: string) => `/copia-foto/${encodeURIComponent(k)}`;
+export const copia = {
+  async guardar(k: string, buf: ArrayBuffer, tipo: string): Promise<boolean> {
+    try { if (typeof caches === 'undefined' || buf.byteLength > LIMITE_BYTES) return false; const c = await caches.open(CACHE_COPIA); await c.put(urlCopia(k), new Response(buf.slice(0), { headers: { 'content-type': tipo } })); return true; } catch { return false; }
+  },
+  async ler(k: string): Promise<ArrayBuffer | null> {
+    try { if (typeof caches === 'undefined') return null; const r = await (await caches.open(CACHE_COPIA)).match(urlCopia(k)); return r ? await r.arrayBuffer() : null; } catch { return null; }
+  },
+  async apagar(k: string) { try { if (typeof caches !== 'undefined') await (await caches.open(CACHE_COPIA)).delete(urlCopia(k)); } catch { /* */ } },
+};
+
 export const banco = {
   listar: () => tx<Registro[]>('vistorias', 'readonly', (s) => s.getAll()),
   ler: (id: string) => tx<Registro | undefined>('vistorias', 'readonly', (s) => s.get(id)),
@@ -111,9 +135,20 @@ export const banco = {
     t.oncomplete = () => ok(fim); t.onerror = () => erro(t.error); t.onabort = () => erro(t.error ?? new Error('Gravação cancelada (memória do aparelho cheia?)'));
   })),
   apagar: (id: string) => tx('vistorias', 'readwrite', (s) => s.delete(id)),
-  arquivo: (k: string) => tx<Blob | undefined>('arquivos', 'readonly', (s) => s.get(k)),
-  guardarArquivo: (k: string, b: Blob) => tx('arquivos', 'readwrite', (s) => s.put(b, k), 45000),
-  apagarArquivo: (k: string) => tx('arquivos', 'readwrite', (s) => s.delete(k)),
+  arquivo: async (k: string): Promise<Blob | undefined> => comoBlob(await tx<Guardado | undefined>('arquivos', 'readonly', (s) => s.get(k))),
+  /** O conteúdo do arquivo em bytes (nulo se não existe ou não dá para ler). */
+  bytes: async (k: string): Promise<ArrayBuffer | null> => {
+    const v = await tx<Guardado | undefined>('arquivos', 'readonly', (s) => s.get(k)); if (!v) return null;
+    if (v instanceof Blob) { try { return await v.arrayBuffer(); } catch { return null; } }
+    return v.buf ?? null;
+  },
+  guardarBytes: (k: string, buf: ArrayBuffer, tipo: string) => tx('arquivos', 'readwrite', (s) => s.put({ buf, tipo }, k), 45000),
+  guardarArquivo: async (k: string, b: Blob) => {
+    if (b.size > LIMITE_BYTES) return tx('arquivos', 'readwrite', (s) => s.put(b, k), 45000);
+    const buf = await b.arrayBuffer(); if (!buf.byteLength) throw new Error('arquivo vazio');
+    return tx('arquivos', 'readwrite', (s) => s.put({ buf, tipo: b.type }, k), 45000);
+  },
+  apagarArquivo: async (k: string) => { await tx('arquivos', 'readwrite', (s) => s.delete(k)); void copia.apagar(k); },
   chave: <T,>(k: string) => tx<T | undefined>('chaves', 'readonly', (s) => s.get(k)),
   guardarChave: (k: string, v: unknown) => tx('chaves', 'readwrite', (s) => s.put(v, k)),
 };
@@ -128,10 +163,7 @@ export async function espacoLivre(): Promise<{ usado: number; total: number } | 
 }
 
 export const uuid = () => crypto.randomUUID();
-export async function sha256(b: Blob) {
-  const h = await crypto.subtle.digest('SHA-256', await b.arrayBuffer());
-  return [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('');
-}
+export async function sha256(b: Blob) { return hashBytes(await b.arrayBuffer()); }
 
 /** O snapshot no formato do app Android (dados/snapshot_vistoria.dart), para o painel ler igual. */
 export function snapshot(r: Registro) {

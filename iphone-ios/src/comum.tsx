@@ -1,8 +1,8 @@
 // Peças usadas por várias telas do app de campo.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { banco, sha256, uuid, type Foto, type Item, type Registro } from './banco';
+import { banco, copia, hashBytes, uuid, type Foto, type Item, type Registro } from './banco';
 import { agendarEnvio } from './servidor';
-import { vistoriaEmUso } from './medidor';
+import { anotar, vistoriaEmUso } from './medidor';
 import { type Capturada } from './Camera';
 import { Icone } from './Icone';
 import { nomeCitado } from './dominio/conferencia';
@@ -109,11 +109,26 @@ export async function guardarFoto(vid: string, itemId: string, item: string, amb
   if (!blob.size) throw new Error('a foto saiu vazia. Tire de novo.');
   const mini = await firme(c.mini, 'image/jpeg').catch(() => c.mini);
   c = { ...c, blob, mini: mini.size ? mini : blob };
-  await banco.guardarArquivo(id, c.blob);
-  await banco.guardarArquivo(`${id}.mini`, c.mini);
-  const conf = await banco.arquivo(id);
-  if (!conf || !conf.size) { await banco.apagarArquivo(id); await banco.apagarArquivo(`${id}.mini`); throw new Error('o aparelho não guardou a foto (memória cheia?). Tire de novo.'); }
-  return { id, vistoria_id: vid, item_id: itemId, item, ambiente, midia: c.midia ?? 'foto', lente: c.lente, bytes: c.blob.size, sha256: await sha256(c.blob),
+  // O hash é do conteúdo que a câmera entregou. A foto só vale depois de gravada E lida de volta com o mesmo hash
+  // (conferir só o tamanho não pega o arquivo vazio do iPhone). Até 3 gravações; sem sucesso, o vistoriador tira de novo ainda no imóvel.
+  const bytes = await c.blob.arrayBuffer(); const hash = await hashBytes(bytes);
+  const gravarConferindo = async (k: string, b: Blob, buf: ArrayBuffer, h: string | null) => {
+    for (let t = 1; t <= 3; t++) {
+      try {
+        await banco.guardarArquivo(k, b);
+        const lido = await banco.bytes(k);
+        if (lido && lido.byteLength === buf.byteLength && (h == null || (await hashBytes(lido)) === h)) return true;
+      } catch { /* tenta de novo */ }
+      anotar('foto_gravacao_corrompida', null, { tentativa: t, midia: c.midia ?? 'foto' });
+    }
+    return false;
+  };
+  const guardou = await gravarConferindo(id, c.blob, bytes, c.blob.size > 40 * 1024 * 1024 ? null : hash);
+  if (!guardou) { await banco.apagarArquivo(id).catch(() => {}); throw new Error('o aparelho não guardou a foto direito (memória cheia?). Tire de novo.'); }
+  const bm = await c.mini.arrayBuffer();
+  if (!(await gravarConferindo(`${id}.mini`, c.mini, bm, await hashBytes(bm)))) { await banco.apagarArquivo(id).catch(() => {}); await banco.apagarArquivo(`${id}.mini`).catch(() => {}); throw new Error('o aparelho não guardou a miniatura. Tire de novo.'); }
+  if ((c.midia ?? 'foto') === 'foto') void copia.guardar(id, bytes, 'image/jpeg'); // segunda cópia até a foto subir ao servidor
+  return { id, vistoria_id: vid, item_id: itemId, item, ambiente, midia: c.midia ?? 'foto', lente: c.lente, bytes: c.blob.size, sha256: hash,
     capturada_em: new Date().toISOString(), oculta: 0, origem: 'app', marcacao: null, enviada_em: null, nitidez: c.nitidez ?? null, hash: c.hash ?? null };
 }
 
