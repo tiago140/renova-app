@@ -13,7 +13,7 @@ export const palavraDePreenchimento = (t: string) => PREENCHIMENTOS.includes(soL
 export const textoDePreenchimento = (t: string) => { if (!t.trim()) return false; const l = soLetras(t); return l.length < 5 || PREENCHIMENTOS.includes(l); };
 export const mensagemFotoTremida = 'Foto tremida: tire de novo com o celular parado.';
 const nitidezMinima = 25, nitidezCritica = 8, giroForte = 0.5, giroModerado = 0.25, aceleracaoForte = 2.0;
-export const limiteRepetida = 6; const janelaRepetidaMs = 3 * 60000;
+export const limiteRepetida = 6; const janelaRepetidaMs = 2000; // TRAVA (19/12/2026): só é repetida a foto a MENOS de 2 s da outra; com 2 s ou mais não se agrupa nem se esconde
 
 export interface Medida { preta: boolean; nitidez: number; hash: string }
 export async function medir(mini: Blob): Promise<Medida> {
@@ -43,12 +43,12 @@ export const fracaoMaximaEscondidas = 0.5;
 export const maximoEscondidas = (totalFotos: number) => Math.floor(totalFotos * fracaoMaximaEscondidas);
 /** Foto de defeito (marcação "Defeito: …") nunca é agrupada nem escondida. */
 export const ehFotoDeDefeito = (marcacao?: string | null) => (marcacao ?? '').trim().toLowerCase().startsWith('defeito');
-/** A foto existente mais parecida com a nova (mesmo ângulo, até 3 min), ou nulo. */
+/** A foto existente mais parecida com a nova (mesmo ângulo, a menos de 2 s), ou nulo. */
 export function repetidaDe<T extends Assinatura>(nova: Assinatura, existentes: T[]): T | null {
   if (!nova.hash) return null; let melhor: T | null = null; let menor = limiteRepetida + 1;
   for (const e of existentes) {
     if (e.id === nova.id || !e.hash) continue;
-    if (Math.abs(Date.parse(nova.capturada_em) - Date.parse(e.capturada_em)) > janelaRepetidaMs) continue;
+    if (Math.abs(Date.parse(nova.capturada_em) - Date.parse(e.capturada_em)) >= janelaRepetidaMs) continue;
     const d = distancia(nova.hash, e.hash); if (d < menor) { menor = d; melhor = e; }
   }
   return melhor;
@@ -60,7 +60,7 @@ export function gruposRepetidas<T extends Assinatura>(fotos: T[]): T[][] {
   let sobra = maximoEscondidas(fotos.length);
   for (const f of fotos) {
     if (visto.has(f.id) || !f.hash || ehFotoDeDefeito(f.marcacao)) continue;
-    let g = [f, ...fotos.filter((e) => e.id !== f.id && !visto.has(e.id) && e.hash && !ehFotoDeDefeito(e.marcacao) && Math.abs(Date.parse(f.capturada_em) - Date.parse(e.capturada_em)) <= janelaRepetidaMs && distancia(f.hash!, e.hash) <= limiteRepetida)];
+    let g = [f, ...fotos.filter((e) => e.id !== f.id && !visto.has(e.id) && e.hash && !ehFotoDeDefeito(e.marcacao) && Math.abs(Date.parse(f.capturada_em) - Date.parse(e.capturada_em)) < janelaRepetidaMs && distancia(f.hash!, e.hash) <= limiteRepetida)];
     if (g.length < 2 || sobra < 1) continue;
     // Grupo maior que a sobra: escondem-se só as mais fracas; as melhores ficam fora do grupo, visíveis.
     if (g.length - 1 > sobra) { const melhor = representante(g); const fracas = g.filter((x) => x.id !== melhor.id).sort((a, b) => (a.nitidez ?? 0) - (b.nitidez ?? 0)).slice(0, sobra); g = [melhor, ...fracas]; }
