@@ -165,3 +165,7 @@ Servidor (aplicado em 19/12/2026, `renova-backend/supabase/sql/fotos_conferencia
 ## 19/12/2026: iPhone com a tela travada contra zoom
 - iPhone: o app não entra mais em zoom por pinça nem por duplo toque (viewport travado, gestos bloqueados, `touch-action: manipulation`). O zoom das fotos da entrada e da saída é só pelos botões − e +, com o controle fixo no alto de cada foto.
 - Android: o app já não tem zoom de tela; nada a mudar.
+
+## 19/12/2026: zoom e arrasto nas fotos da entrada × saída
+- Nos dois apps: zoom por pinça e pelos botões, e a foto ampliada se arrasta para qualquer lado (comparar ângulos). Só a foto se mexe; a tela do app continua travada.
+- iPhone: `ImgZoom` em `iphone-ios/src/Item.tsx` (gestos próprios, sem o zoom do navegador). Android: `lib/telas/comparar_fotos_page.dart` (com a foto ampliada, o deslizar entre fotos para e o dedo arrasta a foto).

@@ -58,19 +58,46 @@ function TiraEntrada({ caminhos, abrir }: { caminhos: string[]; abrir: () => voi
   );
 }
 
-/** Foto com zoom por botão (− 1× +) e por pinça; rola dentro da área quando ampliada. Toque simples (sem zoom) vai para a próxima. */
+/** Foto com zoom por pinça e pelos botões − e +; ampliada, arrasta-se com o dedo para qualquer lado. Só a foto se mexe: a tela do app fica travada. Toque simples (sem zoom) vai para a próxima. */
 function ImgZoom({ src, aoToque }: { src: string; aoToque: () => void }) {
-  const [z, setZ] = useState(1);
-  useEffect(() => { setZ(1); }, [src]);
+  const [t, setT] = useState({ z: 1, x: 0, y: 0 });
+  const area = useRef<HTMLDivElement>(null);
+  const g = useRef<{ x: number; y: number; d: number; z: number; ox: number; oy: number; moveu: boolean } | null>(null);
+  useEffect(() => { setT({ z: 1, x: 0, y: 0 }); }, [src]);
+  const limitar = (z: number, x: number, y: number) => {
+    const w = area.current?.clientWidth ?? 0, h = area.current?.clientHeight ?? 0;
+    const mx = ((z - 1) * w) / 2, my = ((z - 1) * h) / 2;
+    return { z, x: Math.max(-mx, Math.min(mx, x)), y: Math.max(-my, Math.min(my, y)) };
+  };
+  const dist = (e: React.TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  const inicio = (e: React.TouchEvent, moveu: boolean) => { const p = e.touches[0]; g.current = { x: p.clientX, y: p.clientY, d: e.touches.length > 1 ? dist(e) : 0, z: t.z, ox: t.x, oy: t.y, moveu: moveu || e.touches.length > 1 }; };
+  const mover = (e: React.TouchEvent) => {
+    const s = g.current; if (!s) return;
+    if (e.touches.length > 1) {
+      if (!s.d) { s.d = dist(e); s.z = t.z; }
+      s.moveu = true; setT(limitar(Math.max(1, Math.min(5, (s.z * dist(e)) / s.d)), t.x, t.y));
+    } else if (t.z > 1) {
+      const p = e.touches[0]; const dx = p.clientX - s.x, dy = p.clientY - s.y;
+      if (Math.abs(dx) + Math.abs(dy) > 6) s.moveu = true;
+      setT(limitar(t.z, s.ox + dx, s.oy + dy));
+    } else if (Math.abs(e.touches[0].clientX - s.x) + Math.abs(e.touches[0].clientY - s.y) > 10) s.moveu = true;
+  };
+  const fim = (e: React.TouchEvent) => {
+    const s = g.current; if (!s) return;
+    if (e.touches.length) { inicio(e, true); return; }
+    g.current = null;
+    if (!s.moveu && t.z === 1) aoToque();
+  };
+  const passo = (d: number) => setT(limitar(Math.max(1, Math.min(5, Math.round(t.z) + d)), t.x, t.y));
   return (
     <div className="zoomimg">
-      <div className="zoomimg-area" style={{ overflow: z > 1 ? 'auto' : 'hidden' }}>
-        <img src={src} alt="" style={z > 1 ? { width: `${z * 100}%`, maxWidth: 'none', maxHeight: 'none', margin: 'auto' } : undefined} onClick={() => { if (z === 1) aoToque(); }} />
+      <div ref={area} className="zoomimg-area" onTouchStart={(e) => inicio(e, false)} onTouchMove={mover} onTouchEnd={fim} onTouchCancel={() => { g.current = null; }}>
+        <img src={src} alt="" draggable={false} style={{ transform: `translate(${t.x}px, ${t.y}px) scale(${t.z})` }} />
       </div>
       <div className="zoomimg-bt">
-        <button aria-label="Diminuir o zoom" onClick={() => setZ(Math.max(1, z - 1))}>−</button>
-        <span className="nivel" aria-label={`Zoom ${z} vezes`}>🔍 {z}×</span>
-        <button aria-label="Aumentar o zoom" onClick={() => setZ(Math.min(5, z + 1))}>+</button>
+        <button aria-label="Diminuir o zoom" onClick={() => passo(-1)}>−</button>
+        <span className="nivel" aria-label="Zoom">🔍 {Math.round(t.z * 10) / 10}×</span>
+        <button aria-label="Aumentar o zoom" onClick={() => passo(1)}>+</button>
       </div>
     </div>
   );
@@ -91,7 +118,7 @@ function FotosEntrada({ caminhos, saida, aoFechar }: { caminhos: string[]; saida
         <div><span className="selo t-entrada">ENTRADA {urls.length ? `${i + 1}/${urls.length}` : ''}</span>{urls[i] ? <ImgZoom src={urls[i]} aoToque={() => setI((i + 1) % urls.length)} /> : <p>{erro || (caminhos.length ? 'Carregando…' : 'A entrada não tem foto deste item.')}</p>}</div>
         <div><span className="selo t-saida">SAÍDA {saida.length ? `${j + 1}/${saida.length}` : ''}</span>{su ? <ImgZoom src={su} aoToque={() => setJ((j + 1) % saida.length)} /> : <p>Sem foto da saída ainda.</p>}</div>
       </div>
-      <p className="cam-dica" style={{ padding: 12 }}>Toque na foto para ver a próxima. Use os botões + e − para dar zoom.</p>
+      <p className="cam-dica" style={{ padding: 12 }}>Toque na foto para ver a próxima. Abra os dedos ou use + e − para dar zoom; arraste a foto para ver outro canto.</p>
     </div>
   );
 }
