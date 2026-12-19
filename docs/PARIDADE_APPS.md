@@ -150,5 +150,5 @@ Servidor (aplicado em 19/12/2026, `renova-backend/supabase/sql/fotos_conferencia
 
 
 ## 19/12/2026: medidor não sobe a tela
-- Android: ao tocar em Energia, Água ou Gás, a tela vai direto ao cartão do medidor (antes subia ao topo e depois descia). `lib/telas/vistoria_concluir.dart`, `_irAoMedidor`.
+- Android: ao tocar em Energia, Água ou Gás, a tela vai direto ao cartão do medidor (antes subia ao topo e depois descia). Ao tocar no botão do medidor a tela fica travada, sem rolar; só pendência rola até o cartão. `lib/telas/vistoria_concluir.dart`, `_irAoMedidor`.
 - iPhone: não tem rolagem automática ao escolher o medidor (conferido em `iphone-ios/src`); nada a mudar.

@@ -54,15 +54,17 @@ extension _VistoriaConcluir on _VistoriaPageState {
 
   /// Abre a aba Geral no medidor [tipo] (nulo = no quadro dos medidores) e
   /// passa a mostrar o que falta em cada campo.
-  Future<void> _irAoMedidor(TipoMedidor? tipo) async {
+  Future<void> _irAoMedidor(TipoMedidor? tipo, {bool rolar = true}) async {
     _atualizar(() {
       _abaGeral = true;
       _destacarMedidores = true;
       if (tipo != null) _medAberto = tipo;
     });
+    // Tocar no botão do medidor deixa a tela TRAVADA, sem rolar nem balançar (Tiago, 19/12/2026).
+    if (!rolar) return;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || !_rolagemGeral.hasClients) return;
-    // Tocar num medidor NÃO sobe a tela (Tiago, 19/12/2026): vai direto ao cartão dele, onde estão as linhas
+    // Vindo de uma pendência, vai ao cartão: não sobe a tela (Tiago, 19/12/2026): vai direto ao cartão dele, onde estão as linhas
     // do medidor. Só sobe ao topo quando não há medidor escolhido ou o cartão ainda não está montado.
     if (tipo == null) {
       _rolagemGeral.jumpTo(0);

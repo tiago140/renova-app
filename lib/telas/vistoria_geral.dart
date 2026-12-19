@@ -631,7 +631,7 @@ extension _VistoriaGeral on _VistoriaPageState {
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 3),
                   child: GestureDetector(
-                    onTap: () => _irAoMedidor(m.tipo),
+                    onTap: () => _irAoMedidor(m.tipo, rolar: false),
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
                       decoration: BoxDecoration(
