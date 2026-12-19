@@ -25,6 +25,10 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Ditado por voz enquanto a câmera do celular (0,6×) está na frente: o serviço da bolha mantém o microfone do Renova. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Apagar da galeria, sem pedir confirmação a cada vez, as fotos que o Renova já guardou (liberação especial "Gerenciar mídia"). -->
+    <uses-permission android:name="android.permission.MANAGE_MEDIA" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- "Preparar o celular": tirar o Renova da economia de bateria (não fecha no meio da vistoria). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
@@ -62,7 +66,7 @@
         <service
             android:name=".RetornoCameraService"
             android:exported="false"
-            android:foregroundServiceType="specialUse">
+            android:foregroundServiceType="specialUse|microphone">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Bolha flutuante sobre o app de câmera do celular que conta as fotos tiradas para a vistoria e permite voltar ao app com um toque." />

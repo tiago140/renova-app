@@ -157,3 +157,8 @@ Servidor (aplicado em 19/12/2026, `renova-backend/supabase/sql/fotos_conferencia
 - Repetidas: só é repetida a foto tirada a MENOS de 2 segundos da outra (antes, até 3 minutos). Com 2 s ou mais, nunca se agrupa nem se esconde. Android `lib/dominio/repetidas.dart` (+ teste); iPhone `iphone-ios/src/qualidade.ts`.
 - Zoom na comparação entrada × saída: botão de lupa (1× a 4×) e pinça. Android `lib/telas/comparar_fotos_page.dart`; iPhone `ImgZoom` em `iphone-ios/src/Item.tsx` (botões − 1× +, a foto rola dentro da área).
 - Fotos já agrupadas antes como repetidas continuam como estão; só valem para fotos novas.
+
+## 19/12/2026: câmera do celular (0,6× no Xiaomi): descrever por voz e apagar da galeria
+- Só Android. O iPhone não tem a câmera do sistema como desvio (a câmera do app já dá o 0,6×), então não há o que fazer lá.
+- Voz: ao sair para a câmera do celular, o ditado (se estiver ligado na câmera do app) segue ouvindo; o serviço da bolha passa a ser também do tipo microfone (`RetornoCameraService`). O texto entra no fim da descrição do item. Para quando o Renova volta à frente.
+- Apagar da galeria: nova liberação "Apagar as fotos da galeria" (Gerenciar mídia, Android 12+) na tela Preparar o celular; com ela o Renova apaga a cópia sem pedir confirmação (`apagarMidias` no `MainActivity`). Sem ela, segue pela confirmação do sistema, como antes.

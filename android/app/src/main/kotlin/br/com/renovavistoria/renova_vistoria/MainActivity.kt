@@ -104,6 +104,13 @@ class MainActivity : FlutterActivity() {
                         "confirmarBloqueio" -> confirmarBloqueio(
                             call.argument<String>("titulo") ?: "", call.argument<String>("texto") ?: "", result)
                         "rede" -> result.success(redeAtual())
+                        "apagarMidias" -> {
+                            val ids = call.argument<List<String>>("ids") ?: emptyList()
+                            Thread {
+                                val feitas = try { apagarMidias(ids) } catch (e: Exception) { emptyList() }
+                                runOnUiThread { result.success(feitas) }
+                            }.start()
+                        }
                         "quadroDoVideo" -> {
                             // Fora da thread principal: abrir o vídeo e decodificar um quadro leva ~100–300 ms.
                             val caminho = call.argument<String>("caminho") ?: ""
@@ -337,6 +344,7 @@ class MainActivity : FlutterActivity() {
         "fotos" to concedida(permissaoDasFotos()),
         "notificacoes" to notificacoesLigadas(),
         "sobreposicao" to podeSobrepor(),
+        "gerenciarMidia" to podeGerenciarMidia(),
         "bateria" to semEconomiaDeBateria(),
         "xiaomi" to ehXiaomi()
     )
@@ -358,6 +366,7 @@ class MainActivity : FlutterActivity() {
                 }
             }
             "sobreposicao" -> result.success(if (abrirSobreposicao()) "aberta" else "falhou")
+            "gerenciarMidia" -> result.success(if (abrirGerenciarMidia()) "aberta" else "falhou")
             "bateria" -> result.success(if (abrirBateria()) "aberta" else "falhou")
             "inicioAutomatico" -> result.success(if (abrirInicioAutomatico()) "aberta" else "falhou")
             "janelasSegundoPlano" -> result.success(if (abrirOutrasPermissoesXiaomi()) "aberta" else "falhou")
@@ -413,6 +422,32 @@ class MainActivity : FlutterActivity() {
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
 
     private fun abrirDetalhesApp(): Boolean = tentarAbrir(detalhesDoApp())
+
+    /** "Gerenciar mídia" (Android 12+): deixa o Renova apagar as fotos que ele mesmo importou, sem confirmação. Antes do 12, não existe (vale como liberado). */
+    private fun podeGerenciarMidia(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) android.provider.MediaStore.canManageMedia(this) else true
+
+    private fun abrirGerenciarMidia(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) tentarAbrir(
+            Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA, Uri.parse("package:$packageName")),
+            Intent(Settings.ACTION_REQUEST_MANAGE_MEDIA),
+            detalhesDoApp()
+        ) else false
+
+    /** Apaga da galeria os ids pedidos (id do MediaStore). Devolve os que saíram; os demais o Dart tenta pelo outro caminho. */
+    private fun apagarMidias(ids: List<String>): List<String> {
+        val feitos = ArrayList<String>()
+        for (id in ids) {
+            try {
+                val uri = android.content.ContentUris.withAppendedId(
+                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toLong())
+                if (contentResolver.delete(uri, null, null) > 0) feitos.add(id)
+            } catch (e: Exception) {
+                // Sem a liberação ou sem permissão sobre este arquivo: fica para o caminho com confirmação.
+            }
+        }
+        return feitos
+    }
 
     private fun abrirSobreposicao(): Boolean = tentarAbrir(
         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")),

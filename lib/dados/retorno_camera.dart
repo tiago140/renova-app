@@ -94,6 +94,13 @@ class Aparelho {
     return {for (final e in (m ?? const {}).entries) '${e.key}': e.value == true};
   }
 
+  /// Apaga da galeria (sem confirmação, se o "Gerenciar mídia" estiver liberado) os ids pedidos.
+  /// Devolve os ids que saíram; os outros ficam para o caminho com confirmação do sistema.
+  static Future<List<String>> apagarMidias(List<String> ids) async {
+    final r = await _invocar<List<Object?>>('apagarMidias', {'ids': ids});
+    return [for (final x in r ?? const []) '$x'];
+  }
+
   /// Pede uma liberação. Resposta: 'liberada', 'negada', 'bloqueada'
   /// (só nas configurações do app), 'aberta' (tela do sistema aberta) ou 'falhou'.
   static Future<String> pedirLiberacao(String chave) async =>

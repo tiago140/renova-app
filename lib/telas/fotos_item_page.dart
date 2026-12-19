@@ -6,7 +6,9 @@ import 'package:photo_manager/photo_manager.dart' show AssetEntity;
 
 import '../dados/cofre_fotos.dart';
 import '../dados/desfazer.dart';
+import '../dados/ditado.dart';
 import '../dados/importador_galeria.dart';
+import '../dados/preferencias.dart';
 import '../dados/retorno_camera.dart';
 import '../dominio/conferencia.dart';
 import '../dominio/tremida.dart';
@@ -65,13 +67,20 @@ class FotosItemPage extends StatefulWidget {
   /// 'celular' em [abrirCameraDireto]); na volta, importa as fotos aqui.
   final bool abrirCameraDoCelular;
 
+  /// Ditado também na câmera do celular (0,6×): recebe o texto inteiro do item a cada pedaço falado;
+  /// [textoBase] é o texto do item neste momento (nulo = o do [alvo]).
+  final void Function(String texto)? aoDitar;
+  final String? textoBase;
+
   const FotosItemPage(
       {super.key,
       required this.servicos,
       required this.alvo,
       this.temProximo = false,
       this.diretoNaCamera = false,
-      this.abrirCameraDoCelular = false});
+      this.abrirCameraDoCelular = false,
+      this.aoDitar,
+      this.textoBase});
 
   @override
   State<FotosItemPage> createState() => _FotosItemPageState();
@@ -130,12 +139,15 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
     for (final s in _importacoes) {
       s.cancel();
     }
+    _sessaoCelular = null;
+    unawaited(_ditadoCelular.parar().catchError((_) {}));
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
     if (estado == AppLifecycleState.resumed && _saidaParaCamera != null) {
+      unawaited(_pararDitadoCelular());
       RetornoCamera.parar();
       _importar();
     }
@@ -274,13 +286,52 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
       _semBolhaAceito = true;
     }
     _saidaParaCamera = DateTime.now();
+    await _ligarDitadoCelular();
     try {
       await _importador.abrirCameraDoCelular();
     } catch (_) {
       _saidaParaCamera = null;
+      await _pararDitadoCelular();
       await RetornoCamera.parar();
       _avisar('Não foi possível abrir a câmera do celular.');
     }
+  }
+
+  // ---------- Ditado com a câmera do celular na frente (Tiago, 19/12/2026) ----------
+  // O microfone fica com o Renova (serviço da bolha, tipo microfone): o que for falado entra no fim do texto do
+  // item, como na câmera do app. Para quando o Renova volta para a frente.
+  final _ditadoCelular = Ditado(silencioMaximo: const Duration(minutes: 10));
+  SessaoDitado? _sessaoCelular;
+  late String _textoCelular = widget.textoBase ?? widget.alvo.texto;
+
+  Future<void> _ligarDitadoCelular() async {
+    final aoDitar = widget.aoDitar;
+    if (aoDitar == null || !Preferencias.instancia.lerBool('camera.ditar')) return;
+    if ((await Aparelho.estadoLiberacoes())['microfone'] != true) return;
+    final sessao = _sessaoCelular = SessaoDitado(_textoCelular, _textoCelular.length);
+    try {
+      await _ditadoCelular.iniciar(
+        aoResultado: (trecho, palavras) {
+          if (_sessaoCelular != sessao) return;
+          sessao.resultado(trecho, palavras);
+          if (sessao.texto == _textoCelular) return;
+          _textoCelular = sessao.texto;
+          aoDitar(sessao.texto);
+        },
+        aoParar: () {
+          if (_sessaoCelular == sessao) _sessaoCelular = null;
+        },
+      );
+    } catch (_) {
+      _sessaoCelular = null;
+    }
+  }
+
+  Future<void> _pararDitadoCelular() async {
+    _sessaoCelular = null;
+    try {
+      await _ditadoCelular.parar();
+    } catch (_) {}
   }
 
   /// Na volta da câmera do celular: a tela já está aqui; as fotos chegam aos poucos.

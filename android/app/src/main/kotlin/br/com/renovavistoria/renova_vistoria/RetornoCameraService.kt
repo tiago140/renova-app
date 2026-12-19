@@ -105,8 +105,17 @@ class RetornoCameraService : Service() {
             gerenciador.createNotificationChannel(canal)
         }
         val notificacao = montarNotificacao()
+        // Com o microfone liberado, o serviço também é do tipo "microfone": o ditado do Renova continua ouvindo
+        // enquanto a câmera do celular está na frente. Sem a permissão o tipo microfone derrubaria o app.
+        val microfone = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICACAO_ID, notificacao, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            var tipo = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            if (microfone) tipo = tipo or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            startForeground(NOTIFICACAO_ID, notificacao, tipo)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            startForeground(NOTIFICACAO_ID, notificacao,
+                if (microfone) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
         } else {
             startForeground(NOTIFICACAO_ID, notificacao)
         }
