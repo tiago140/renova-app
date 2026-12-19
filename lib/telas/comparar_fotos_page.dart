@@ -27,6 +27,8 @@ class CompararFotosPage extends StatefulWidget {
 class _CompararFotosPageState extends State<CompararFotosPage> {
   late int _e = widget.inicialEntrada.clamp(0, widget.entrada.isEmpty ? 0 : widget.entrada.length - 1);
   int _s = 0;
+  // Foto ampliada: o deslizar entre fotos para, e o dedo passa a arrastar a foto (Tiago, 19/12/2026).
+  bool _zoomE = false, _zoomS = false;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -54,8 +56,16 @@ class _CompararFotosPageState extends State<CompararFotosPage> {
           PageView.builder(
             controller: PageController(initialPage: atual),
             itemCount: fotos.length,
+            physics: (rotulo == 'ENTRADA' ? _zoomE : _zoomS) ? const NeverScrollableScrollPhysics() : null,
             onPageChanged: aoMudar,
-            itemBuilder: (_, i) => _FotoComZoom(key: ValueKey(fotos[i].id), foto: fotos[i]),
+            itemBuilder: (_, i) => _FotoComZoom(
+              key: ValueKey(fotos[i].id),
+              foto: fotos[i],
+              aoZoom: (z) {
+                if ((rotulo == 'ENTRADA' ? _zoomE : _zoomS) == z) return;
+                setState(() => rotulo == 'ENTRADA' ? _zoomE = z : _zoomS = z);
+              },
+            ),
           ),
         Positioned(
           left: 12,
@@ -77,7 +87,8 @@ class _CompararFotosPageState extends State<CompararFotosPage> {
 /// Foto com zoom por pinça E por botão (Tiago, 19/12/2026): cada toque no botão da lupa aproxima mais; no máximo volta a 1×.
 class _FotoComZoom extends StatefulWidget {
   final FotoSalva foto;
-  const _FotoComZoom({super.key, required this.foto});
+  final ValueChanged<bool> aoZoom;
+  const _FotoComZoom({super.key, required this.foto, required this.aoZoom});
 
   @override
   State<_FotoComZoom> createState() => _FotoComZoomState();
@@ -96,8 +107,9 @@ class _FotoComZoomState extends State<_FotoComZoom> {
   void _aproximar() {
     final tam = context.size;
     if (tam == null) return;
-    final n = _nivel >= 4 ? 1.0 : _nivel + 1;
+    final n = _nivel >= 4 ? 1.0 : _nivel.floorToDouble() + 1;
     setState(() => _nivel = n);
+    widget.aoZoom(n > 1);
     // Zoom em torno do centro da área da foto.
     _c.value = Matrix4.diagonal3Values(n, n, 1)..setTranslationRaw(tam.width / 2 * (1 - n), tam.height / 2 * (1 - n), 0);
   }
@@ -108,6 +120,12 @@ class _FotoComZoomState extends State<_FotoComZoom> {
           child: InteractiveViewer(
             transformationController: _c,
             maxScale: 5,
+            // Pinça ou arrasto terminou: atualiza o nível e avisa se a foto está ampliada.
+            onInteractionEnd: (_) {
+              final z = _c.value.getMaxScaleOnAxis();
+              setState(() => _nivel = z < 1.02 ? 1 : z);
+              widget.aoZoom(z >= 1.02);
+            },
             child: Center(child: ImagemFoto(widget.foto, fit: BoxFit.contain)),
           ),
         ),
@@ -125,7 +143,7 @@ class _FotoComZoomState extends State<_FotoComZoom> {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.zoom_in_rounded, color: Colors.white, size: 22),
                   const SizedBox(width: 4),
-                  Text('${_nivel.toInt()}×', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  Text('${_nivel.toStringAsFixed(_nivel == _nivel.roundToDouble() ? 0 : 1)}×', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                 ]),
               ),
             ),
