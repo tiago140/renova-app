@@ -157,3 +157,7 @@ Servidor (aplicado em 19/12/2026, `renova-backend/supabase/sql/fotos_conferencia
 - Repetidas: só é repetida a foto tirada a MENOS de 2 segundos da outra (antes, até 3 minutos). Com 2 s ou mais, nunca se agrupa nem se esconde. Android `lib/dominio/repetidas.dart` (+ teste); iPhone `iphone-ios/src/qualidade.ts`.
 - Zoom na comparação entrada × saída: botão de lupa (1× a 4×) e pinça. Android `lib/telas/comparar_fotos_page.dart`; iPhone `ImgZoom` em `iphone-ios/src/Item.tsx` (botões − 1× +, a foto rola dentro da área).
 - Fotos já agrupadas antes como repetidas continuam como estão; só valem para fotos novas.
+
+## 19/12/2026: iPhone com a tela travada contra zoom
+- iPhone: o app não entra mais em zoom por pinça nem por duplo toque (viewport travado, gestos bloqueados, `touch-action: manipulation`). O zoom das fotos da entrada e da saída é só pelos botões − e +, com o controle fixo no alto de cada foto.
+- Android: o app já não tem zoom de tela; nada a mudar.

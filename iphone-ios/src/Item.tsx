@@ -69,7 +69,7 @@ function ImgZoom({ src, aoToque }: { src: string; aoToque: () => void }) {
       </div>
       <div className="zoomimg-bt">
         <button aria-label="Diminuir o zoom" onClick={() => setZ(Math.max(1, z - 1))}>−</button>
-        <button aria-label="Zoom normal" onClick={() => setZ(1)}>{z}×</button>
+        <span className="nivel" aria-label={`Zoom ${z} vezes`}>🔍 {z}×</span>
         <button aria-label="Aumentar o zoom" onClick={() => setZ(Math.min(5, z + 1))}>+</button>
       </div>
     </div>
@@ -91,7 +91,7 @@ function FotosEntrada({ caminhos, saida, aoFechar }: { caminhos: string[]; saida
         <div><span className="selo t-entrada">ENTRADA {urls.length ? `${i + 1}/${urls.length}` : ''}</span>{urls[i] ? <ImgZoom src={urls[i]} aoToque={() => setI((i + 1) % urls.length)} /> : <p>{erro || (caminhos.length ? 'Carregando…' : 'A entrada não tem foto deste item.')}</p>}</div>
         <div><span className="selo t-saida">SAÍDA {saida.length ? `${j + 1}/${saida.length}` : ''}</span>{su ? <ImgZoom src={su} aoToque={() => setJ((j + 1) % saida.length)} /> : <p>Sem foto da saída ainda.</p>}</div>
       </div>
-      <p className="cam-dica" style={{ padding: 12 }}>Toque na foto para ver a próxima. Use + e − para dar zoom.</p>
+      <p className="cam-dica" style={{ padding: 12 }}>Toque na foto para ver a próxima. Use os botões + e − para dar zoom.</p>
     </div>
   );
 }
