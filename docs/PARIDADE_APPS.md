@@ -137,3 +137,14 @@ Conferência de parâmetros: foto preta, vazia, tremida e repetida têm os mesmo
 
 Falta publicar: apk novo no Android e portal no iPhone, ambos com aprovação do Tiago. Não há Flutter neste ambiente: o Dart foi alterado sem compilar; o CI do apk compila.
 
+### 19/12/2026: Android com as mesmas proteções contra foto vazia
+
+O Android já conferia o envio por tamanho, hash e MD5 no servidor (`rv_app_fotos_conferir`), e em 14 dias o armazenamento não recebeu nenhuma foto vazia (0 de 76.851). Faltavam dois furos, fechados agora:
+
+| Mudança | Android | iPhone |
+| --- | --- | --- |
+| Gravação: foto vinda vazia da câmera é recusada; o arquivo gravado precisa ter o tamanho dos bytes (grava de novo uma vez; senão pede para tirar de novo) | Feito (`cofre_fotos.dart`) | Equivalente: grava, lê de volta e compara o hash (`comum.tsx`) |
+| Envio: arquivo existente com 0 byte não sobe mais como se fosse a foto; sobe a miniatura e avisa o painel, ou pede para tirar de novo | Feito (`sincronizacao.dart`) | Equivalente (`servidor.ts`) |
+
+Pendente no servidor (precisa de "pode aplicar"): `rv_app_fotos_conferir` ignora a conferência quando o MD5 não vem, que é o caso do iPhone; e não recusa `bytes = 0`.
+

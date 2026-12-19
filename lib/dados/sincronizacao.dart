@@ -652,7 +652,19 @@ class MotorEnvio {
       throw ErroEnvio(video ? 'O vídeo não está mais no celular.' : 'A foto não está mais no celular.', permanente: true);
     }
     // Vídeo grande sobe numa cópia mais leve (o original fica intacto no celular); foto e vídeo leve sobem como estão.
-    final arquivo = video ? await PreparoVideo.paraEnvio(original) : original;
+    var arquivo = video ? await PreparoVideo.paraEnvio(original) : original;
+    // Foto vazia no celular (arquivo existe, 0 byte): nunca sobe um arquivo vazio como se fosse a foto. Sobe a miniatura no
+    // lugar (melhor que perder) e avisa o painel; sem miniatura, pede para tirar de novo. Mesma regra do iPhone.
+    if (!video && await arquivo.length() == 0) {
+      final mini = File(nomeMiniatura(original.path));
+      if (await mini.exists() && await mini.length() > 0) {
+        arquivo = mini;
+        RelatorioErros.instancia.registrar(
+            StateError('Foto ${it.refId} vazia no celular: subiu a miniatura'), StackTrace.current, origem: 'nuvem');
+      } else {
+        throw const ErroEnvio('A foto ficou vazia no celular. Tire de novo.', permanente: true);
+      }
+    }
     final leve = arquivo.path != original.path;
     final tamanho = await arquivo.length();
 
