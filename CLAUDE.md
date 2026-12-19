@@ -17,3 +17,9 @@ Tudo o que for feito em um app precisa ser feito no outro.
 - Um commit por tarefa, com mensagem clara.
 - O formato do snapshot (`lib/dados/snapshot_vistoria.dart`) é lido pelo painel em `Painel-Renova_2027/painel-src/src/dados/snapshot.ts`: mude os dois juntos.
 - Subagente: `.claude/agents/app.md`.
+
+## Versão mínima do app (regra criada em 19/12/2026, depois de travar o app da loja)
+- O app compara o número do build com `rv_ajustes 'app_versao_minima'` (`lib/dados/versao_minima.dart`) e bloqueia vistoria nova se for menor.
+- Antes de subir a mínima: confira em `app_erros` e `rv_app_desempenho` quais versões estão em uso e confirme que o build da loja é MAIOR OU IGUAL a ela. Nunca suba a mínima acima do build que está na loja.
+- O número do build (`--build-number` no CI) só pode crescer. Não reinicie a contagem nem troque de repositório sem antes mexer na mínima.
+- Valor 0 = sem trava. Avise o Tiago do risco e do que vai ficar bloqueado antes de aplicar qualquer valor.
