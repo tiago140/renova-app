@@ -172,10 +172,19 @@ function criarLote() {
     if (fila.length >= 10) void descarregar(); else { clearTimeout(t); t = setTimeout(() => { void descarregar(); }, 300); }
   }) };
 }
-/** O arquivo guardado, só se dá para ler (o iPhone às vezes devolve um arquivo vazio ou ilegível). */
-async function inteiro(b: Blob | undefined): Promise<Blob | null> {
+/** Fotos cujo arquivo no aparelho o servidor recebeu vazio ("No content provided"). Nas próximas rodadas sobe a miniatura no lugar
+ *  (ou a foto sai da vistoria), em vez de tentar de novo para sempre (4.414 tentativas em 31 vistorias entre 07 e 18/12/2026). */
+const arquivoRuim = new Set<string>();
+/** O arquivo guardado, só se dá para ler (o iPhone às vezes devolve um arquivo vazio ou ilegível).
+ *  `completo` (fotos): lê o arquivo inteiro e devolve uma cópia na memória. O iPhone às vezes guarda o arquivo no banco do aparelho com
+ *  o tamanho certo, mas sem o conteúdo; ler só o primeiro byte não pega isso e o envio chegava vazio ao servidor. */
+async function inteiro(b: Blob | undefined, completo = false): Promise<Blob | null> {
   if (!b || !b.size) return null;
-  try { return (await b.slice(0, 1).arrayBuffer()).byteLength === 1 ? b : null; } catch { return null; }
+  try {
+    if (!completo) return (await b.slice(0, 1).arrayBuffer()).byteLength === 1 ? b : null;
+    const buf = await b.arrayBuffer();
+    return buf.byteLength === b.size ? new Blob([buf], { type: b.type }) : null;
+  } catch { return null; }
 }
 /** Cópia da foto com 1024 px no lado maior, JPEG 80 (mesmos números do Android). Falhou: segue sem ela. */
 async function versaoIa(b: Blob): Promise<Blob | null> {
@@ -256,8 +265,8 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
           if (n > 2 && fotografando) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
           const f = faltam[i++];
           try {
-          let blob = await inteiro(await banco.arquivo(f.id));
-          const mini = await inteiro(await banco.arquivo(`${f.id}.mini`));
+          let blob = arquivoRuim.has(f.id) ? null : await inteiro(await banco.arquivo(f.id), f.midia !== 'video');
+          const mini = await inteiro(await banco.arquivo(`${f.id}.mini`), true);
           if (!blob) {
             // o arquivo sumiu ou ficou vazio no aparelho: sobe a miniatura no lugar; sem ela, a foto sai da vistoria (senão o envio nunca termina)
             if (f.midia !== 'video' && mini) { blob = mini; reduzidas.push(`${f.ambiente} · ${f.item}`); }
@@ -280,7 +289,11 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
             midia: f.midia, marcacao: f.marcacao, origem: f.origem, capturada_em: f.capturada_em, confirmada: true, confirmada_em: agora });
           await banco.mudar(vid, (r) => { const x = r.fotos.find((y) => y.id === f.id); if (x) { x.enviada_em = agora; if (ia) x.ia = true; } });
           avisar({ pendentes: Math.max(0, estado.pendentes - 1), bytesSeg: Math.round(bytes / Math.max(1, (Date.now() - t0) / 1000)) });
-          } catch (e) { falhas++; falharam++; ultimoErro = (e as Error).message; anotar('foto_nao_subiu', null, { erro: ultimoErro.slice(0, 120) }); if (!navigator.onLine || falhas >= 6) throw e; }
+          } catch (e) {
+            // o servidor recebeu a foto vazia: na volta seguinte dela usa a miniatura (ou tira a foto da vistoria), sem contar como falha de rede
+            if (/No content provided/i.test((e as Error).message) && !arquivoRuim.has(f.id)) { arquivoRuim.add(f.id); anotar('foto_arquivo_ruim', null, { midia: f.midia ?? 'foto' }); faltam.push(f); continue; }
+            falhas++; falharam++; ultimoErro = (e as Error).message; anotar('foto_nao_subiu', null, { erro: ultimoErro.slice(0, 120) }); if (!navigator.onLine || falhas >= 6) throw e;
+          }
         }
       };
       // 7 envios ao mesmo tempo (vídeo pesa: com vídeo na fila, 4); 14/12/2026: eram 5 e 3

@@ -124,3 +124,16 @@ Diferença conhecida: no Android o seletor de origem ("Ler laudo em PDF" / "Come
 - No iPhone a regra do GPS e do medidor está escrita em TypeScript, e não na ponte `tool/dominio_web.dart`, porque o ambiente de desenvolvimento não tinha Dart para recompilar `dominio.js`. Quando houver, mover para a ponte.
 - Imóvel sem coordenadas não trava (as duas plataformas).
 - Falta publicar: apk novo (Android) e portal (iPhone), cada um com aprovação do Tiago.
+
+### 19/12/2026: visita frustrada junto dos medidores e erros de foto
+
+Conferência de parâmetros: foto preta, vazia, tremida e repetida têm os mesmos limites nos dois apps (`foto_preta.dart` e `tremida.dart` contra `qualidade.ts`). O ditado enquanto fotografa existe nos dois e abre ligado nos próximos itens (no iPhone, ramo `iphone-ditado-sempre-na-camera`).
+
+| Mudança | Android | iPhone |
+| --- | --- | --- |
+| Visita frustrada junto dos medidores (aba Geral) e no topo dos Ambientes; o cartão só some quando a vistoria já começou por dentro. Foto de medidor ou de chaves não esconde mais o cartão (regra de 07/12) | Feito (`vistoria_geral.dart`, `vistoria_ambientes.dart`). Com foto de medidor, a vistoria vazia fica no celular (nunca perde foto) e o "desfazer" da frustrada a reaproveita | Já era assim; só o texto do cartão ("antes de começar a vistoria por dentro") |
+| Foto vazia recusada também pela "Câmera do iPhone" (12 MP) e pela galeria | Já recusava em todos os caminhos | Feito (`Camera.tsx`) |
+| Envio: foto que o aparelho guarda com o tamanho certo, mas sem conteúdo, chegava vazia ao servidor ("No content provided") e era reenviada sem parar (4.414 tentativas em 31 vistorias, 07 a 18/12). Agora o arquivo é lido inteiro antes de subir; se ainda chegar vazio, sobe a miniatura no lugar, ou a foto sai da vistoria com aviso | Não aparece no Android (sem erro de foto nos últimos 14 dias) | Feito (`servidor.ts`) |
+
+Falta publicar: apk novo no Android e portal no iPhone, ambos com aprovação do Tiago. Não há Flutter neste ambiente: o Dart foi alterado sem compilar; o CI do apk compila.
+

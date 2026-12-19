@@ -451,7 +451,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   // e o vistoriador fotografa antes de descobrir que não entra. Em equipe e em ajuste não aparece.
   const podeFrustrar = !!v.agenda_id && v.status === 'emAndamento' && !emAjuste && !eq && r.fotos.every((f) => !!f.oculta || /^(medidor|chaves):/.test(f.item_id)) && r.itens.every((i) => !(i.descricao ?? '').trim());
   const cartaoFrustrada = podeFrustrar ? <div className="cartao etapa"><h3><Icone n="info" cor="var(--laranja)" />Não conseguiu entrar no imóvel?</h3>
-    <p>Ninguém apareceu, chave não abre, imóvel impedido ou cancelada na hora. Registre a visita frustrada antes de começar os ambientes.</p>
+    <p>Ninguém apareceu, chave não abre, imóvel impedido ou cancelada na hora. Registre a visita frustrada antes de começar a vistoria por dentro.</p>
     <div className="chips"><button className="chip c-ruim" onClick={() => setFrustrar(true)}>Visita frustrada</button></div></div> : null;
   async function addAmbiente(tipo: string) {
     const nome = nomeNumerado(tipo, r!.ambientes.map((a) => a.nome));

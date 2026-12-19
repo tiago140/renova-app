@@ -394,11 +394,6 @@ extension _VistoriaGeral on _VistoriaPageState {
       controller: _rolagemGeral,
       padding: EdgeInsets.fromLTRB(16, 4, 16, 120 + MediaQuery.viewPaddingOf(context).bottom),
       children: [
-        // Antes dos medidores: se não tem vistoria, não tem medidor (Tiago, 03/11/2026).
-        if (_podeFrustrar(v)) ...[
-          _cartaoFrustrada(v),
-          const SizedBox(height: 12),
-        ],
         Cartao(
           child: Column(children: [
             if (v.codigoRv != null) linha(Icons.tag_rounded, 'Código', v.codigoRv!),
@@ -430,6 +425,11 @@ extension _VistoriaGeral on _VistoriaPageState {
               cor: CoresRenova.pendente, icone: Icons.lock_outline_rounded, quebra: true),
         ],
         const SizedBox(height: 16),
+        // Junto dos medidores, logo no começo (Tiago, 19/12/2026): o medidor fica do lado de fora e pode ser fotografado antes de descobrir que não entra.
+        if (_podeFrustrar(v)) ...[
+          _cartaoFrustrada(v),
+          const SizedBox(height: 12),
+        ],
         _quadroMedidores(),
         const SizedBox(height: 10),
         for (final m in _medidores)
@@ -917,16 +917,17 @@ extension _VistoriaGeral on _VistoriaPageState {
   }
 }
 
-// Visita frustrada de dentro da vistoria (antes dos medidores).
+// Visita frustrada de dentro da vistoria (junto dos medidores, antes de começar por dentro).
 extension _VistoriaFrustrada on _VistoriaPageState {
-  /// Vistoria da agenda que ainda não começou de verdade: nenhuma foto (nem de medidor) e nenhum
-  /// item escrito. Em equipe, não aparece (a vistoria é de todos).
+  /// Vistoria da agenda que ainda não começou por dentro: nenhuma foto de ambiente e nenhum item escrito.
+  /// Foto de medidor ou de chaves não impede (Tiago, 07/12/2026, igual ao iPhone): o medidor fica do lado de fora
+  /// e o vistoriador fotografa antes de descobrir que não entra. Em equipe, não aparece (a vistoria é de todos).
   bool _podeFrustrar(Vistoria v) =>
       v.agendaId != null &&
       v.status == StatusVistoria.emAndamento &&
       !_emAjuste &&
       _equipe == null &&
-      _marcacoes.values.every((m) => m.isEmpty) &&
+      _marcacoes.entries.every((e) => e.value.isEmpty || e.key.startsWith('medidor:') || e.key.startsWith('chaves:')) &&
       _itens.values.every((l) => l.every((i) => i.descricao.trim().isEmpty));
 
   Widget _cartaoFrustrada(Vistoria v) => Cartao(
@@ -938,7 +939,7 @@ extension _VistoriaFrustrada on _VistoriaPageState {
             const Expanded(child: Text('Não conseguiu entrar no imóvel?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
           ]),
           const SizedBox(height: 4),
-          Text('Ninguém apareceu, chave não abre, imóvel impedido ou cancelada na hora. Registre a visita frustrada antes dos medidores.',
+          Text('Ninguém apareceu, chave não abre, imóvel impedido ou cancelada na hora. Registre a visita frustrada antes de começar a vistoria por dentro.',
               style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 4, children: [

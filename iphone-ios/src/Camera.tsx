@@ -312,6 +312,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
         const f = reduzir ? await noPadrao(f0) : f0;
         const img = await createImageBitmap(f); const mini = await miniatura(f); const q = await medir(mini).catch(() => null);
         if (q?.preta) { avisar(mensagemFotoPreta); continue; }
+        if (q && q.nitidez < nitidezMaximaFotoVazia) { anotar('foto_recusada_vazia', null, { nitidez: q.nitidez, via: 'nativa' }); avisar(mensagemFotoVazia); continue; } // mesma regra do Android: vazia nunca entra, por qualquer caminho
         if (q && q.nitidez > 0 && q.nitidez < 25) avisar('A foto pode ter saído tremida. Confira e, se precisar, tire de novo.');
         await aoTirar({ blob: f, mini, lente: 'iPhone', largura: img.width, altura: img.height, nitidez: q?.nitidez, hash: q?.hash });
         setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mini); });

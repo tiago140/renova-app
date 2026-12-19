@@ -499,6 +499,11 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
       children: [
+        // Visita frustrada logo no começo, também aqui (igual ao iPhone): o cartão só some quando a vistoria já começou por dentro.
+        if (_busca.isEmpty && _vistoria != null && _podeFrustrar(_vistoria!)) ...[
+          _cartaoFrustrada(_vistoria!),
+          const SizedBox(height: 12),
+        ],
         if (_busca.isEmpty && _vistoria?.status == StatusVistoria.emAndamento && !_medidoresOk) _lembreteMedidores(),
         if (_busca.isEmpty && _equipe != null) _faixaEquipe(),
         if (_busca.isEmpty && _vistoria?.status == StatusVistoria.emAndamento) _barraPendentes(),
