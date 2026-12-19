@@ -15,6 +15,10 @@ class Protecao extends Component<{ children: ReactNode }, { erro: string }> {
       <p className="pq apagado">{this.state.erro}</p></div>);
   }
 }
+// Tela TRAVADA (Tiago, 19/12/2026): o app não entra em zoom por pinça nem por duplo toque; o zoom das fotos é pelos botões.
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault());
+document.addEventListener('touchmove', (e) => { if ((e as TouchEvent).touches.length > 1) e.preventDefault(); }, { passive: false });
+
 createRoot(document.getElementById('raiz')!).render(<Protecao><App /></Protecao>);
 
 // Funcionar sem internet + avisar quando há versão nova (a troca só acontece quando o vistoriador toca em Atualizar).
