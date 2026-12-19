@@ -61,14 +61,21 @@ extension _VistoriaConcluir on _VistoriaPageState {
       if (tipo != null) _medAberto = tipo;
     });
     await WidgetsBinding.instance.endOfFrame;
-    // Os medidores ficam no topo da aba: sobe primeiro (o cartão pode nem estar montado).
     if (!mounted || !_rolagemGeral.hasClients) return;
-    _rolagemGeral.jumpTo(0);
-    if (tipo == null) return;
-    await WidgetsBinding.instance.endOfFrame;
-    final alvo = _chavesMedidor[tipo]?.currentContext;
+    // Tocar num medidor NÃO sobe a tela (Tiago, 19/12/2026): vai direto ao cartão dele, onde estão as linhas
+    // do medidor. Só sobe ao topo quando não há medidor escolhido ou o cartão ainda não está montado.
+    if (tipo == null) {
+      _rolagemGeral.jumpTo(0);
+      return;
+    }
+    var alvo = _chavesMedidor[tipo]?.currentContext;
+    if (alvo == null || !alvo.mounted) {
+      _rolagemGeral.jumpTo(0);
+      await WidgetsBinding.instance.endOfFrame;
+      alvo = _chavesMedidor[tipo]?.currentContext;
+    }
     if (alvo == null || !alvo.mounted) return;
-    await Scrollable.ensureVisible(alvo, duration: const Duration(milliseconds: 300), alignment: 0.05);
+    await Scrollable.ensureVisible(alvo, duration: const Duration(milliseconds: 250), alignment: 0.05);
   }
 
   Future<int> _fotografarChaves(Vistoria v) async {

@@ -148,3 +148,7 @@ O Android já conferia o envio por tamanho, hash e MD5 no servidor (`rv_app_foto
 
 Servidor (aplicado em 19/12/2026, `renova-backend/supabase/sql/fotos_conferencia_vazia.sql`): `rv_app_fotos_conferir` agora recusa `bytes = 0` e arquivo vazio, e confere o tamanho também quando o MD5 não vem (caso do iPhone).
 
+
+## 19/12/2026: medidor não sobe a tela
+- Android: ao tocar em Energia, Água ou Gás, a tela vai direto ao cartão do medidor (antes subia ao topo e depois descia). `lib/telas/vistoria_concluir.dart`, `_irAoMedidor`.
+- iPhone: não tem rolagem automática ao escolher o medidor (conferido em `iphone-ios/src`); nada a mudar.
