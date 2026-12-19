@@ -162,3 +162,6 @@ Servidor (aplicado em 19/12/2026, `renova-backend/supabase/sql/fotos_conferencia
 - Só Android. O iPhone não tem a câmera do sistema como desvio (a câmera do app já dá o 0,6×), então não há o que fazer lá.
 - Voz: ao sair para a câmera do celular, o ditado (se estiver ligado na câmera do app) segue ouvindo; o serviço da bolha passa a ser também do tipo microfone (`RetornoCameraService`). O texto entra no fim da descrição do item. Para quando o Renova volta à frente.
 - Apagar da galeria: nova liberação "Apagar as fotos da galeria" (Gerenciar mídia, Android 12+) na tela Preparar o celular; com ela o Renova apaga a cópia sem pedir confirmação (`apagarMidias` no `MainActivity`). Sem ela, segue pela confirmação do sistema, como antes.
+## 19/12/2026: iPhone com a tela travada contra zoom
+- iPhone: o app não entra mais em zoom por pinça nem por duplo toque (viewport travado, gestos bloqueados, `touch-action: manipulation`). O zoom das fotos da entrada e da saída é só pelos botões − e +, com o controle fixo no alto de cada foto.
+- Android: o app já não tem zoom de tela; nada a mudar.
