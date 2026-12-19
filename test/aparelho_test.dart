@@ -151,9 +151,9 @@ void main() {
   group('preparar o celular', () {
     test('itens da Xiaomi só em Xiaomi/Redmi/POCO', () {
       expect(liberacoesDoAparelho(xiaomi: false), isNot(contains(Liberacao.inicioAutomatico)));
-      expect(liberacoesDoAparelho(xiaomi: false).length, 7);
+      expect(liberacoesDoAparelho(xiaomi: false).length, 8);
       expect(liberacoesDoAparelho(xiaomi: true).last, Liberacao.janelasSegundoPlano);
-      expect(liberacoesDoAparelho(xiaomi: true).length, 9);
+      expect(liberacoesDoAparelho(xiaomi: true).length, 10);
     });
 
     test('faltando: verificáveis pelo estado, Xiaomi pela confirmação', () {
@@ -164,6 +164,7 @@ void main() {
         'fotos': true,
         'notificacoes': true,
         'sobreposicao': true,
+        'gerenciarMidia': true,
         'bateria': false,
       };
       expect(liberacoesQueFaltam(estado: estado, confirmadas: const {}, xiaomi: false),

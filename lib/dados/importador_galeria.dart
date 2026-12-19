@@ -56,11 +56,16 @@ class ImportadorGaleria {
   Future<int> apagarDaGaleria(Iterable<String> ids) async {
     final lista = ids.toList();
     if (lista.isEmpty) return 0;
+    // 1) Sem confirmação, se o "Gerenciar mídia" estiver liberado (Preparar o celular).
+    final feitas = (await Aparelho.apagarMidias(lista)).toSet();
+    final restantes = [for (final i in lista) if (!feitas.contains(i)) i];
+    if (restantes.isEmpty) return feitas.length;
+    // 2) O que sobrou: pelo caminho com a confirmação do sistema.
     try {
-      final apagadas = await PhotoManager.editor.deleteWithIds(lista);
-      return apagadas.length;
+      final apagadas = await PhotoManager.editor.deleteWithIds(restantes);
+      return feitas.length + apagadas.length;
     } catch (_) {
-      return 0;
+      return feitas.length;
     }
   }
 

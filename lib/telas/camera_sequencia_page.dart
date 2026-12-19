@@ -71,6 +71,14 @@ Future<String?> abrirCameraDireto(
   void Function(String texto)? aoDitar,
 }) async {
   final navegador = Navigator.of(context);
+  // Guarda o último texto ditado: se a câmera devolver 'celular' (0,6×), o ditado segue a partir dele.
+  var textoAtual = alvo.texto;
+  final ditar = aoDitar == null
+      ? null
+      : (String t) {
+          textoAtual = t;
+          aoDitar(t);
+        };
   final r = await navegador.push<String>(PageRouteBuilder(
     opaque: true,
     transitionDuration: Duration.zero,
@@ -81,12 +89,18 @@ Future<String?> abrirCameraDireto(
         temProximo: temProximo,
         comecarEmVideo: comecarEmVideo,
         aoGuardarPendentes: aoGuardarPendentes,
-        aoDitar: aoDitar),
+        aoDitar: ditar),
   ));
   if (r != 'celular' || !navegador.mounted) return r;
   return navegador.push<String>(MaterialPageRoute(
       builder: (_) =>
-          FotosItemPage(servicos: servicos, alvo: alvo, temProximo: temProximo, abrirCameraDoCelular: true)));
+          FotosItemPage(
+              servicos: servicos,
+              alvo: alvo,
+              temProximo: temProximo,
+              abrirCameraDoCelular: true,
+              aoDitar: ditar,
+              textoBase: textoAtual)));
 }
 
 /// Câmera em sequência do item: fica aberta, 1 toque = 1 foto, sem "Usar Foto".
