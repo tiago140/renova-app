@@ -186,6 +186,7 @@ class CofreFotos {
     final temporario = File('${destino.path}.parcial');
 
     dados ??= await origem!.readAsBytes();
+    if (dados.isEmpty) throw StateError('A foto veio vazia da câmera. Tire de novo.');
     // Miniatura pronta já vai para o disco junto com a foto.
     final gravandoMini = midia != 'video' && miniatura != null && miniatura.isNotEmpty
         ? _gravarMiniatura(destino.path, miniatura)
@@ -198,6 +199,14 @@ class CofreFotos {
       await raf.close();
     }
     final hash = hashPronto ?? sha256.convert(dados).toString();
+    // O arquivo gravado tem que ter o tamanho que saiu da câmera; senão (disco cheio, falha de gravação) grava de novo uma vez.
+    if (await temporario.length() != dados.length) {
+      await temporario.writeAsBytes(dados, flush: true);
+      if (await temporario.length() != dados.length) {
+        await temporario.delete();
+        throw StateError('O celular não gravou a foto inteira (espaço cheio?). Tire de novo.');
+      }
+    }
     await temporario.rename(destino.path);
     // Miniatura para as grades (falha aqui nunca impede guardar a foto).
     if (midia != 'video') {

@@ -124,3 +124,27 @@ Diferença conhecida: no Android o seletor de origem ("Ler laudo em PDF" / "Come
 - No iPhone a regra do GPS e do medidor está escrita em TypeScript, e não na ponte `tool/dominio_web.dart`, porque o ambiente de desenvolvimento não tinha Dart para recompilar `dominio.js`. Quando houver, mover para a ponte.
 - Imóvel sem coordenadas não trava (as duas plataformas).
 - Falta publicar: apk novo (Android) e portal (iPhone), cada um com aprovação do Tiago.
+
+### 19/12/2026: visita frustrada junto dos medidores e erros de foto
+
+Conferência de parâmetros: foto preta, vazia, tremida e repetida têm os mesmos limites nos dois apps (`foto_preta.dart` e `tremida.dart` contra `qualidade.ts`). O ditado enquanto fotografa existe nos dois e abre ligado nos próximos itens (no iPhone, ramo `iphone-ditado-sempre-na-camera`).
+
+| Mudança | Android | iPhone |
+| --- | --- | --- |
+| Visita frustrada junto dos medidores (aba Geral) e no topo dos Ambientes; o cartão só some quando a vistoria já começou por dentro. Foto de medidor ou de chaves não esconde mais o cartão (regra de 07/12) | Feito (`vistoria_geral.dart`, `vistoria_ambientes.dart`). Com foto de medidor, a vistoria vazia fica no celular (nunca perde foto) e o "desfazer" da frustrada a reaproveita | Já era assim; só o texto do cartão ("antes de começar a vistoria por dentro") |
+| Foto vazia recusada também pela "Câmera do iPhone" (12 MP) e pela galeria | Já recusava em todos os caminhos | Feito (`Camera.tsx`) |
+| Foto vazia no envio do iPhone ("No content provided": 4.414 tentativas em 31 vistorias, 07 a 18/12). Solução em camadas: (1) foto e miniatura guardadas como bytes no banco do aparelho, não como arquivo à parte; (2) na hora de tirar, grava e lê de volta conferindo o hash, até 3 vezes, senão pede para tirar de novo ainda no imóvel; (3) segunda cópia no Cache Storage até a foto subir; (4) antes de subir, confere o hash e, se estragou, volta da cópia; (5) sobe como bytes puros (não multipart) e confere o tamanho no servidor; (6) ao abrir o app e ao voltar à tela, confere as fotos pendentes e avisa qual estragou; (7) último recurso: miniatura, nunca repetir para sempre | Não aparece no Android (sem erro de foto nos últimos 14 dias; arquivos em disco, não no banco do navegador) | Feito (`banco.ts`, `comum.tsx`, `servidor.ts`, `App.tsx`) |
+
+Falta publicar: apk novo no Android e portal no iPhone, ambos com aprovação do Tiago. Não há Flutter neste ambiente: o Dart foi alterado sem compilar; o CI do apk compila.
+
+### 19/12/2026: Android com as mesmas proteções contra foto vazia
+
+O Android já conferia o envio por tamanho, hash e MD5 no servidor (`rv_app_fotos_conferir`), e em 14 dias o armazenamento não recebeu nenhuma foto vazia (0 de 76.851). Faltavam dois furos, fechados agora:
+
+| Mudança | Android | iPhone |
+| --- | --- | --- |
+| Gravação: foto vinda vazia da câmera é recusada; o arquivo gravado precisa ter o tamanho dos bytes (grava de novo uma vez; senão pede para tirar de novo) | Feito (`cofre_fotos.dart`) | Equivalente: grava, lê de volta e compara o hash (`comum.tsx`) |
+| Envio: arquivo existente com 0 byte não sobe mais como se fosse a foto; sobe a miniatura e avisa o painel, ou pede para tirar de novo | Feito (`sincronizacao.dart`) | Equivalente (`servidor.ts`) |
+
+Pendente no servidor (precisa de "pode aplicar"): `rv_app_fotos_conferir` ignora a conferência quando o MD5 não vem, que é o caso do iPhone; e não recusa `bytes = 0`.
+

@@ -3,7 +3,7 @@
 // Mesmo servidor e mesmo formato de dados do app Android.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { banco, pedirArmazenamentoPersistente, sha256, uuid, type Ambiente, type Foto, type Item, type Registro, type Vistoria } from './banco';
-import { aceitar, avisarInicioFora, conferirInicio, regrasInicio, agendarEnvio, baixarIndiceEntrada, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, enviarTudo, ouvirEnvio, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
+import { aceitar, avisarInicioFora, conferirInicio, regrasInicio, agendarEnvio, baixarIndiceEntrada, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, conferirFotosDoAparelho, enviarTudo, ouvirEnvio, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
 import { Camera } from './Camera';
 import { TextoCurto, BotaoMapa, esquecerMapa, mapaPreferido, nomeMapa, Entrada, Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
 import { TelaItem } from './Item';
@@ -31,10 +31,10 @@ export default function App() {
   const [email, setEmail] = useState<string | null | undefined>(undefined);
   const [tela, setTela] = useState<Tela>({ t: 'inicio' });
   useEffect(() => { emailAtual().then(setEmail); pedirArmazenamentoPersistente(); aplicarAparencia(); }, []);
-  useEffect(() => { if (!email) return; aquecerDominio(); baixarTrocas(); enviarAssinaturas(); enviarFrustradas(); limparAparelho().catch(() => {}); rastrear(); if (notificacoes() === 'granted') inscreverPush(); return () => pararRastreio(); }, [email]);
+  useEffect(() => { if (!email) return; aquecerDominio(); baixarTrocas(); enviarAssinaturas(); enviarFrustradas(); conferirFotosDoAparelho(true); limparAparelho().catch(() => {}); rastrear(); if (notificacoes() === 'granted') inscreverPush(); return () => pararRastreio(); }, [email]);
   useEffect(() => {
     if (!email) return;
-    const ir = () => { if (document.visibilityState === 'visible') enviarTudo().then(() => { enviarAssinaturas(); enviarFrustradas(); }); };
+    const ir = () => { if (document.visibilityState === 'visible') { conferirFotosDoAparelho(); enviarTudo().then(() => { enviarAssinaturas(); enviarFrustradas(); }); } };
     ir();
     const t = setInterval(ir, 120000);
     window.addEventListener('online', ir); document.addEventListener('visibilitychange', ir);
@@ -451,7 +451,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   // e o vistoriador fotografa antes de descobrir que não entra. Em equipe e em ajuste não aparece.
   const podeFrustrar = !!v.agenda_id && v.status === 'emAndamento' && !emAjuste && !eq && r.fotos.every((f) => !!f.oculta || /^(medidor|chaves):/.test(f.item_id)) && r.itens.every((i) => !(i.descricao ?? '').trim());
   const cartaoFrustrada = podeFrustrar ? <div className="cartao etapa"><h3><Icone n="info" cor="var(--laranja)" />Não conseguiu entrar no imóvel?</h3>
-    <p>Ninguém apareceu, chave não abre, imóvel impedido ou cancelada na hora. Registre a visita frustrada antes de começar os ambientes.</p>
+    <p>Ninguém apareceu, chave não abre, imóvel impedido ou cancelada na hora. Registre a visita frustrada antes de começar a vistoria por dentro.</p>
     <div className="chips"><button className="chip c-ruim" onClick={() => setFrustrar(true)}>Visita frustrada</button></div></div> : null;
   async function addAmbiente(tipo: string) {
     const nome = nomeNumerado(tipo, r!.ambientes.map((a) => a.nome));

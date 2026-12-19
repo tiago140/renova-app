@@ -1,6 +1,6 @@
 // Conversa com o servidor (o mesmo Supabase do app Android e do painel).
 import { createClient } from '@supabase/supabase-js';
-import { banco, caminhoNoServidor, hashTexto, pasta, snapshot, type Registro } from './banco';
+import { banco, caminhoNoServidor, copia, hashBytes, hashTexto, pasta, snapshot, type Foto, type Registro } from './banco';
 import { ehLider, lerEstado, prepararParte, sincronizarEquipe } from './equipe';
 import { ligarMedidor, anotar, VERSAO_APP, descricaoAparelho, resumoLocal } from './medidor';
 
@@ -172,10 +172,46 @@ function criarLote() {
     if (fila.length >= 10) void descarregar(); else { clearTimeout(t); t = setTimeout(() => { void descarregar(); }, 300); }
   }) };
 }
-/** O arquivo guardado, só se dá para ler (o iPhone às vezes devolve um arquivo vazio ou ilegível). */
-async function inteiro(b: Blob | undefined): Promise<Blob | null> {
+/** Fotos cujo arquivo no aparelho o servidor recebeu vazio ("No content provided"). Nas próximas rodadas sobe a miniatura no lugar
+ *  (ou a foto sai da vistoria), em vez de tentar de novo para sempre (4.414 tentativas em 31 vistorias entre 07 e 18/12/2026). */
+const arquivoRuim = new Set<string>();
+/** O arquivo guardado, só se dá para ler (o iPhone às vezes devolve um arquivo vazio ou ilegível).
+ *  `completo` (fotos): lê o arquivo inteiro e devolve uma cópia na memória. O iPhone às vezes guarda o arquivo no banco do aparelho com
+ *  o tamanho certo, mas sem o conteúdo; ler só o primeiro byte não pega isso e o envio chegava vazio ao servidor. */
+async function inteiro(b: Blob | undefined, completo = false): Promise<Blob | null> {
   if (!b || !b.size) return null;
-  try { return (await b.slice(0, 1).arrayBuffer()).byteLength === 1 ? b : null; } catch { return null; }
+  try {
+    if (!completo) return (await b.slice(0, 1).arrayBuffer()).byteLength === 1 ? b : null;
+    const buf = await b.arrayBuffer();
+    return buf.byteLength === b.size ? new Blob([buf], { type: b.type }) : null;
+  } catch { return null; }
+}
+const falhasFoto = new Map<string, number>();
+/** A foto lida do aparelho com o conteúdo conferido contra o hash de quando foi tirada. Estragada no arquivo principal: volta da
+ *  cópia de segurança e o arquivo principal é refeito. Nenhum dos dois serve: nulo. */
+async function fotoIntegra(f: Foto): Promise<ArrayBuffer | null> {
+  const bate = async (b: ArrayBuffer | null) => (b && b.byteLength > 0 && (!f.bytes || b.byteLength === f.bytes) && (!f.sha256 || (await hashBytes(b)) === f.sha256) ? b : null);
+  const principal = await bate(await banco.bytes(f.id).catch(() => null)); if (principal) return principal;
+  const reserva = await bate(await copia.ler(f.id)); if (!reserva) return null;
+  try { await banco.guardarBytes(f.id, reserva, 'image/jpeg'); } catch { /* sobe da cópia mesmo assim */ }
+  anotar('foto_curada_pela_copia');
+  return reserva;
+}
+/** Confere as fotos que ainda não subiram (até 60 por vez): enquanto o vistoriador está no imóvel, ele é avisado de qual foto
+ *  estragou no aparelho e pode tirar de novo, em vez de descobrir só no envio. Conserta sozinho o que tem cópia. */
+let ultimaConferencia = 0;
+export async function conferirFotosDoAparelho(forcar = false): Promise<string[]> {
+  if (!forcar && Date.now() - ultimaConferencia < 5 * 60000) return []; ultimaConferencia = Date.now();
+  const ruins: string[] = []; let vistas = 0;
+  try {
+    for (const r of await banco.listar()) for (const f of r.fotos) {
+      if (f.enviada_em || f.midia === 'video' || arquivoRuim.has(f.id)) continue; if (++vistas > 60) break;
+      if (!(await fotoIntegra(f))) { const mini = await inteiro(await banco.arquivo(`${f.id}.mini`), true); if (!mini) ruins.push(`${f.ambiente} · ${f.item}`); else anotar('foto_so_miniatura'); }
+      await new Promise((ok) => setTimeout(ok, 0));
+    }
+  } catch { /* conferir nunca atrapalha o app */ }
+  if (ruins.length) { anotar('foto_danificada', null, { n: ruins.length }); avisar({ erro: `${ruins.length} foto(s) estragaram no aparelho e não dá para recuperar: ${[...new Set(ruins)].join('; ')}. Tire de novo enquanto está no imóvel.` }); }
+  return ruins;
 }
 /** Cópia da foto com 1024 px no lado maior, JPEG 80 (mesmos números do Android). Falhou: segue sem ela. */
 async function versaoIa(b: Blob): Promise<Blob | null> {
@@ -256,31 +292,49 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
           if (n > 2 && fotografando) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
           const f = faltam[i++];
           try {
-          let blob = await inteiro(await banco.arquivo(f.id));
-          const mini = await inteiro(await banco.arquivo(`${f.id}.mini`));
-          if (!blob) {
-            // o arquivo sumiu ou ficou vazio no aparelho: sobe a miniatura no lugar; sem ela, a foto sai da vistoria (senão o envio nunca termina)
-            if (f.midia !== 'video' && mini) { blob = mini; reduzidas.push(`${f.ambiente} · ${f.item}`); }
-            else { await banco.mudar(vid, (r) => { r.fotos = r.fotos.filter((y) => y.id !== f.id); }); perdidas.push(`${f.ambiente} · ${f.item}`); continue; }
+          const ehVideo = f.midia === 'video';
+          // Fotos: lidas do aparelho com o hash conferido (se o arquivo principal estragou, volta da cópia de segurança).
+          // Vídeo: como antes. O corpo sobe como bytes puros (não como Blob/multipart, que no iPhone às vezes chegava vazio).
+          let corpo: ArrayBuffer | Blob | null = null; let tam = 0;
+          if (!arquivoRuim.has(f.id)) {
+            if (ehVideo) { const b = await inteiro(await banco.arquivo(f.id)); if (b) { corpo = b; tam = b.size; } }
+            else { const ok = await fotoIntegra(f); if (ok) { corpo = ok; tam = ok.byteLength; } }
+          }
+          const mini = await inteiro(await banco.arquivo(`${f.id}.mini`), true);
+          if (!corpo) {
+            // o arquivo sumiu ou ficou vazio no aparelho (e a cópia também): sobe a miniatura no lugar; sem ela, a foto sai da vistoria (senão o envio nunca termina)
+            if (!ehVideo && mini) { corpo = await mini.arrayBuffer(); tam = mini.size; reduzidas.push(`${f.ambiente} · ${f.item}`); anotar('foto_subiu_miniatura'); }
+            else { await banco.mudar(vid, (r) => { r.fotos = r.fotos.filter((y) => y.id !== f.id); }); perdidas.push(`${f.ambiente} · ${f.item}`); anotar('foto_perdida'); continue; }
           }
           const caminho = caminhoNoServidor(f, pasta(r0));
           // versão da IA (~1024 px, `{foto}.ia.jpg`), igual ao Android: a NOVA lê esta em vez de abrir a foto inteira no servidor
-          const ia = f.midia === 'video' ? null : await versaoIa(blob);
+          const ia = ehVideo ? null : await versaoIa(new Blob([corpo as ArrayBuffer], { type: 'image/jpeg' }));
+          const iaBytes = ia ? await ia.arrayBuffer() : null; const miniBytes = mini && !ehVideo ? await mini.arrayBuffer() : mini;
           const [up] = await Promise.all([
-            sb.storage.from('vistorias').upload(caminho, blob, { contentType: f.midia === 'video' ? 'video/mp4' : 'image/jpeg', upsert: true }),
-            ia ? sb.storage.from('vistorias').upload(caminho.replace(/\.jpg$/, '.ia.jpg'), ia, { contentType: 'image/jpeg', upsert: true }).then((x) => x, () => null) : null,
-            mini ? sb.storage.from('vistorias').upload(caminho.replace(/\.(jpg|mp4)$/, '.mini.jpg'), mini, { contentType: 'image/jpeg', upsert: true }) : null,
+            sb.storage.from('vistorias').upload(caminho, corpo, { contentType: ehVideo ? 'video/mp4' : 'image/jpeg', upsert: true }),
+            iaBytes ? sb.storage.from('vistorias').upload(caminho.replace(/\.jpg$/, '.ia.jpg'), iaBytes, { contentType: 'image/jpeg', upsert: true }).then((x) => x, () => null) : null,
+            miniBytes ? sb.storage.from('vistorias').upload(caminho.replace(/\.(jpg|mp4)$/, '.mini.jpg'), miniBytes, { contentType: 'image/jpeg', upsert: true }) : null,
           ]);
           if (up.error && !/exists/i.test(up.error.message)) throw up.error;
-          bytes += blob.size;
+          // o servidor guardou o tamanho que saiu daqui? (sem resposta do servidor sobre isso, segue)
+          const noServidor = await sb.storage.from('vistorias').info(caminho).then((x) => (x.data as { size?: number } | null)?.size, () => undefined);
+          if (typeof noServidor === 'number' && noServidor !== tam) throw new Error(`tamanho diferente no servidor (${noServidor} de ${tam} bytes)`);
+          bytes += tam;
           subiram++;
           const agora = new Date().toISOString();
           // só vira "enviada" depois que o servidor confirmou a gravação (em lote; se o lote falhar, foto a foto)
-          await lote.confirmar({ id: f.id, vistoria_id: vid, item_id: f.item_id, storage_path: caminho, sha256: f.sha256, bytes: blob.size,
+          await lote.confirmar({ id: f.id, vistoria_id: vid, item_id: f.item_id, storage_path: caminho, sha256: f.sha256, bytes: tam,
             midia: f.midia, marcacao: f.marcacao, origem: f.origem, capturada_em: f.capturada_em, confirmada: true, confirmada_em: agora });
           await banco.mudar(vid, (r) => { const x = r.fotos.find((y) => y.id === f.id); if (x) { x.enviada_em = agora; if (ia) x.ia = true; } });
+          if (!ehVideo) void copia.apagar(f.id); // já está no servidor: a cópia de segurança não é mais necessária
+          falhasFoto.delete(f.id);
           avisar({ pendentes: Math.max(0, estado.pendentes - 1), bytesSeg: Math.round(bytes / Math.max(1, (Date.now() - t0) / 1000)) });
-          } catch (e) { falhas++; falharam++; ultimoErro = (e as Error).message; anotar('foto_nao_subiu', null, { erro: ultimoErro.slice(0, 120) }); if (!navigator.onLine || falhas >= 6) throw e; }
+          } catch (e) {
+            // o servidor recebeu a foto vazia: na volta seguinte dela usa a miniatura (ou tira a foto da vistoria), sem contar como falha de rede
+            const msg = (e as Error).message; const n = (falhasFoto.get(f.id) ?? 0) + 1; falhasFoto.set(f.id, n);
+            if ((/No content provided/i.test(msg) || (/tamanho diferente/.test(msg) && n >= 3)) && !arquivoRuim.has(f.id)) { arquivoRuim.add(f.id); anotar('foto_arquivo_ruim', null, { midia: f.midia ?? 'foto', n }); faltam.push(f); continue; }
+            falhas++; falharam++; ultimoErro = (e as Error).message; anotar('foto_nao_subiu', null, { erro: ultimoErro.slice(0, 120) }); if (!navigator.onLine || falhas >= 6) throw e;
+          }
         }
       };
       // 7 envios ao mesmo tempo (vídeo pesa: com vídeo na fila, 4); 14/12/2026: eram 5 e 3

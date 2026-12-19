@@ -439,7 +439,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
       {cam && <Camera titulo={it.nome} contagem={fotos.length} aoFechar={() => setCam(false)}
         aoTirar={async (c) => { const f = await guardarFoto(id, it.id, it.nome, am.nome, c); if (!c.midia || c.midia === 'foto') f.marcacao = proximaMarcacao(conf, fotos.map((y) => y.marcacao)); await salvar((x) => { x.fotos.push(f); }); }}
         proximo={ti < todos.length - 1 ? () => { setCam(false); irPara(todos[ti + 1]); } : undefined}
-        ditado={!saida || it.situacao === 'alterado' || it.situacao === 'reprovado' ? { texto, aoMudar: (t) => { setTxt(t); muda({ descricao: t }); } } : undefined} />}
+        ditado={{ texto, aoMudar: (t) => { setTxt(t); muda({ descricao: t }); } }} />}
     </div>
   );
 }
