@@ -148,3 +148,12 @@ O Android já conferia o envio por tamanho, hash e MD5 no servidor (`rv_app_foto
 
 Servidor (aplicado em 19/12/2026, `renova-backend/supabase/sql/fotos_conferencia_vazia.sql`): `rv_app_fotos_conferir` agora recusa `bytes = 0` e arquivo vazio, e confere o tamanho também quando o MD5 não vem (caso do iPhone).
 
+
+## 19/12/2026: medidor não sobe a tela
+- Android: ao tocar em Energia, Água ou Gás, a tela vai direto ao cartão do medidor (antes subia ao topo e depois descia). Ao tocar no botão do medidor a tela fica travada, sem rolar; só pendência rola até o cartão. `lib/telas/vistoria_concluir.dart`, `_irAoMedidor`.
+- iPhone: não tem rolagem automática ao escolher o medidor (conferido em `iphone-ios/src`); nada a mudar.
+
+## 19/12/2026: trava de 2 s nas repetidas e zoom nas fotos da entrada
+- Repetidas: só é repetida a foto tirada a MENOS de 2 segundos da outra (antes, até 3 minutos). Com 2 s ou mais, nunca se agrupa nem se esconde. Android `lib/dominio/repetidas.dart` (+ teste); iPhone `iphone-ios/src/qualidade.ts`.
+- Zoom na comparação entrada × saída: botão de lupa (1× a 4×) e pinça. Android `lib/telas/comparar_fotos_page.dart`; iPhone `ImgZoom` em `iphone-ios/src/Item.tsx` (botões − 1× +, a foto rola dentro da área).
+- Fotos já agrupadas antes como repetidas continuam como estão; só valem para fotos novas.

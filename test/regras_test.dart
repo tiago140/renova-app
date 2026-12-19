@@ -299,12 +299,15 @@ void main() {
         AssinaturaFoto('f1', 0x0F0F0F0F0F0F0F0F, 50, t),
         AssinaturaFoto('f2', 0x7777777777777777, 80, t),
       ];
-      final nova = AssinaturaFoto('f3', 0x0F0F0F0F0F0F0F0E, 120, t.add(const Duration(seconds: 5)));
+      final nova = AssinaturaFoto('f3', 0x0F0F0F0F0F0F0F0E, 120, t.add(const Duration(seconds: 1)));
       final par = repetidaDe(nova, existentes)!;
       expect(par.id, 'f1');
       expect(representante([par, nova]).id, 'f3');
       final longe = AssinaturaFoto('f4', 0x0F0F0F0F0F0F0F0F, 10, t.add(const Duration(hours: 1)));
       expect(repetidaDe(longe, existentes), isNull, reason: 'fora da janela de tempo');
+      // Trava de 2 segundos: com 2 s ou mais entre as fotos, nunca é repetida.
+      final dois = AssinaturaFoto('f5', 0x0F0F0F0F0F0F0F0F, 90, t.add(const Duration(seconds: 2)));
+      expect(repetidaDe(dois, existentes), isNull, reason: '2 segundos entre uma foto e outra não é repetida');
     });
 
     test('teto de escondidas: no máximo metade das fotos do item; defeito nunca é agrupado', () {

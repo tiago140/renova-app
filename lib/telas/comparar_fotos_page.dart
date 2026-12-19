@@ -55,12 +55,7 @@ class _CompararFotosPageState extends State<CompararFotosPage> {
             controller: PageController(initialPage: atual),
             itemCount: fotos.length,
             onPageChanged: aoMudar,
-            itemBuilder: (_, i) => InteractiveViewer(
-              maxScale: 5,
-              child: Center(
-                child: ImagemFoto(fotos[i], fit: BoxFit.contain),
-              ),
-            ),
+            itemBuilder: (_, i) => _FotoComZoom(key: ValueKey(fotos[i].id), foto: fotos[i]),
           ),
         Positioned(
           left: 12,
@@ -77,4 +72,64 @@ class _CompararFotosPageState extends State<CompararFotosPage> {
       ]);
 
   String _legenda(FotoSalva f) => f.marcacao == null ? '' : ' · ${f.marcacao}';
+}
+
+/// Foto com zoom por pinça E por botão (Tiago, 19/12/2026): cada toque no botão da lupa aproxima mais; no máximo volta a 1×.
+class _FotoComZoom extends StatefulWidget {
+  final FotoSalva foto;
+  const _FotoComZoom({super.key, required this.foto});
+
+  @override
+  State<_FotoComZoom> createState() => _FotoComZoomState();
+}
+
+class _FotoComZoomState extends State<_FotoComZoom> {
+  final _c = TransformationController();
+  double _nivel = 1;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _aproximar() {
+    final tam = context.size;
+    if (tam == null) return;
+    final n = _nivel >= 4 ? 1.0 : _nivel + 1;
+    setState(() => _nivel = n);
+    // Zoom em torno do centro da área da foto.
+    _c.value = Matrix4.diagonal3Values(n, n, 1)..setTranslationRaw(tam.width / 2 * (1 - n), tam.height / 2 * (1 - n), 0);
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        Positioned.fill(
+          child: InteractiveViewer(
+            transformationController: _c,
+            maxScale: 5,
+            child: Center(child: ImagemFoto(widget.foto, fit: BoxFit.contain)),
+          ),
+        ),
+        Positioned(
+          right: 10,
+          bottom: 10,
+          child: Material(
+            color: Colors.black54,
+            shape: const StadiumBorder(),
+            child: InkWell(
+              customBorder: const StadiumBorder(),
+              onTap: _aproximar,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.zoom_in_rounded, color: Colors.white, size: 22),
+                  const SizedBox(width: 4),
+                  Text('${_nivel.toInt()}×', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ]);
 }
