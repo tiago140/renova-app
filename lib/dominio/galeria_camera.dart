@@ -50,8 +50,13 @@ bool ehDaCameraDoCelular({String? caminhoRelativo, String? caminhoCompleto, Stri
 }
 
 /// Folga antes da hora em que o vistoriador saiu do Renova: o relógio da foto (DATE_TAKEN do app de câmera)
-/// pode vir uns segundos antes do relógio do Renova.
-const folgaAntesDaSaida = Duration(minutes: 2);
+/// pode vir uns segundos antes do relógio do Renova. 1 minuto (Tiago, 20/12/2026: "quero a foto do minuto
+/// que foi tirado", "aceito 1 min por ambiente"). Foto tirada antes disso nunca entra na vistoria nem sai
+/// da galeria: assim uma foto pessoal tirada pouco antes de abrir a câmera fica onde está.
+const folgaAntesDaSaida = Duration(seconds: 60);
+
+/// Texto da folga para a telemetria ("folga=60s").
+String get folgaTelemetria => 'folga=${folgaAntesDaSaida.inSeconds}s';
 
 /// Maior janela que se olha para trás quando a hora de saída se perdeu (o celular fechou o Renova por trás e
 /// não deu para gravar): nunca mais de 12 h.

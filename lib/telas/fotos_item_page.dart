@@ -12,6 +12,7 @@ import '../dados/importador_galeria.dart';
 import '../dados/relatorio_erros.dart';
 import '../dados/retorno_camera.dart';
 import '../dominio/conferencia.dart';
+import '../dominio/galeria_camera.dart' show folgaTelemetria;
 import '../dominio/tremida.dart';
 import '../main.dart';
 import '../tema.dart';
@@ -326,7 +327,7 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
     GaleriaCamera.telaImportando(widget.alvo.itemId, false);
     // O que ainda ficou na galeria (desta e de vistorias antigas): tenta de novo agora.
     final r = await GaleriaCamera.varrer(widget.servicos.banco, podePedirConfirmacao: true);
-    GaleriaCamera.registrarTelemetria('volta_camera', 'listadas=$total ${r.resumo}');
+    GaleriaCamera.registrarTelemetria('volta_camera', 'listadas=$total $folgaTelemetria ${r.resumo}');
     if (r.sobraram > 0) {
       _avisar('As fotos já estão no Renova, mas ${r.sobraram} ainda ${r.sobraram == 1 ? 'ficou' : 'ficaram'} na galeria. '
           'Libere "Gerenciar mídia" em Preparar o celular para o Renova apagar sem perguntar; '

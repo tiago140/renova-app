@@ -135,7 +135,7 @@ class GaleriaCamera {
         if (passada == 0) await Future<void>.delayed(const Duration(seconds: 3));
       }
       await concluirSaida();
-      registrarTelemetria('recuperacao', 'importadas=$entraram');
+      registrarTelemetria('recuperacao', 'importadas=$entraram $folgaTelemetria');
       if (entraram > 0) {
         avisar?.call('$entraram ${entraram == 1 ? 'foto da câmera do celular entrou' : 'fotos da câmera do celular entraram'} '
             'em "${s.item}" (${s.ambiente}).');

@@ -28,12 +28,29 @@ void main() {
 
   group('inicioDaJanela', () {
     final agora = DateTime(2026, 12, 20, 10);
-    test('usa a hora de saída gravada, com 2 min de folga', () {
+    test('usa a hora de saída gravada, com 1 min de folga', () {
       final saida = DateTime(2026, 12, 20, 9, 50);
-      expect(inicioDaJanela(saida: saida, agora: agora), DateTime(2026, 12, 20, 9, 48));
+      expect(folgaAntesDaSaida, const Duration(seconds: 60));
+      expect(inicioDaJanela(saida: saida, agora: agora), DateTime(2026, 12, 20, 9, 49));
+    });
+    test('foto pessoal tirada mais de 1 min antes da saída não entra (nem sai da galeria)', () {
+      final saida = DateTime(2026, 12, 20, 9, 50);
+      final desde = inicioDaJanela(saida: saida, agora: agora);
+      MidiaGaleria m(String id, DateTime em) => MidiaGaleria(id: id, criadaEm: em, caminhoRelativo: 'DCIM/Camera/');
+      final r = midiasParaImportar([
+        m('pessoal_90s', saida.subtract(const Duration(seconds: 90))),
+        m('pessoal_61s', saida.subtract(const Duration(seconds: 61))),
+        m('relogio_60s', saida.subtract(const Duration(seconds: 60))),
+        m('relogio_10s', saida.subtract(const Duration(seconds: 10))),
+        m('vistoria', saida.add(const Duration(seconds: 30))),
+      ], desde: desde, jaImportadas: {});
+      expect(r.map((x) => x.id), ['relogio_60s', 'relogio_10s', 'vistoria']);
+    });
+    test('telemetria diz a folga em segundos', () {
+      expect(folgaTelemetria, 'folga=60s');
     });
     test('saída perdida (Xiaomi fechou o app): última importação', () {
-      expect(inicioDaJanela(ultimaImportacao: DateTime(2026, 12, 20, 9), agora: agora), DateTime(2026, 12, 20, 8, 58));
+      expect(inicioDaJanela(ultimaImportacao: DateTime(2026, 12, 20, 9), agora: agora), DateTime(2026, 12, 20, 8, 59));
     });
     test('nunca olha mais de 12 h para trás', () {
       expect(inicioDaJanela(saida: DateTime(2026, 12, 18), agora: agora), DateTime(2026, 12, 19, 22));
