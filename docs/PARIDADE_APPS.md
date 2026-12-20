@@ -184,3 +184,9 @@ Servidor (aplicado em 19/12/2026, `renova-backend/supabase/sql/fotos_conferencia
 | Banco do aparelho sem resposta: três tentativas com espera | Não se aplica | Feito (`banco.ts`) |
 | Câmera: NotAllowedError ao voltar do segundo plano tenta de novo antes de avisar | Equivalente: solta sem erro a câmera que não chegou a abrir (`releaseFlutterSurfaceTexture`) | Feito (`Camera.tsx`) |
 | Vídeo do app de câmera do celular | Não importado: o app não declara a permissão de vídeos do Android 13+ (pergunta pendente ao Tiago) | Não se aplica |
+| Envio da foto espera o app voltar para a frente; tentativa interrompida pelo iPhone (câmera de 12 MP, tela apagada) não conta como falha | Não se aplica (o Android envia em segundo plano) | Feito (`servidor.ts`, evento `foto_envio_interrompido`) |
+| Telemetria do microfone (religou na foto, parou por silêncio, reaberturas do reconhecimento) | Feito (`ditado_app.dart`, `app_erros` origem "telemetria") | Feito (`ditadoApp.ts`, `rv_app_desempenho`) |
+
+Observação sobre "No content provided" no iPhone (levantamento de 20/12/2026 em `rv_app_desempenho`, sem dado pessoal): as 4.414 ocorrências de 07 a 18/12 vieram de um único aparelho, com as mesmas fotos tentadas de novo a cada rodada (a versão anterior a 19/12 não marcava a foto como ruim). Depois da publicação de 19/12 não houve mais uso do iPhone até esta entrega, então a correção ainda não foi vista em campo. A prova vem pelos eventos `foto_nova_tentativa`, `foto_envio_interrompido`, `foto_arquivo_ruim` e `foto_subiu_miniatura` da versão v31.
+
+Falta publicar (20/12/2026): Android, APK/AAB novo para a loja a partir da branch `app-forca-maxima` (build do CI); iPhone, portal (`gestao/iphone/` gerado na branch `iphone-forca-maxima` do Painel-Renova_2027). Versão mínima não foi alterada.
