@@ -169,3 +169,18 @@ Servidor (aplicado em 19/12/2026, `renova-backend/supabase/sql/fotos_conferencia
 ## 19/12/2026: zoom e arrasto nas fotos da entrada × saída
 - Nos dois apps: zoom por pinça e pelos botões, e a foto ampliada se arrasta para qualquer lado (comparar ângulos). Só a foto se mexe; a tela do app continua travada.
 - iPhone: `ImgZoom` em `iphone-ios/src/Item.tsx` (gestos próprios, sem o zoom do navegador). Android: `lib/telas/comparar_fotos_page.dart` (com a foto ampliada, o deslizar entre fotos para e o dedo arrasta a foto).
+
+## 20/12/2026: fotos fora da galeria, microfone em qualquer tela, cartões simplificados e falhas de campo
+
+| Mudança | Android | iPhone |
+| --- | --- | --- |
+| Fotos da câmera do celular 100% fora da galeria (hora de saída no disco, três passadas na volta, só a pasta da câmera, foto preta/com mão guardada escondida fora do laudo, varredura ao abrir e ao voltar ao app, inclusive vistorias antigas, só com o SHA-256 do cofre conferido) | Feito (`lib/dados/galeria_camera.dart`, `lib/dominio/galeria_camera.dart` + teste, `importador_galeria.dart`, `MainActivity.midiasExistentes`) | Não cabe: o webapp não tem acesso para apagar fotos da Fototeca, e a câmera do app grava só dentro do app (não vai para a galeria). A "Câmera do iPhone" (12 MP) entrega a foto ao app pelo seletor do Safari; se o iPhone guardar uma cópia na Fototeca, só o vistoriador pode apagar |
+| Microfone do app inteiro: segue na troca de tela, para só com 5 s de silêncio e volta sozinho na próxima foto | Feito (`lib/dados/ditado_app.dart`, regra em `lib/dominio/regra_ditado.dart` + teste) | Feito (`iphone-ios/src/ditadoApp.ts`), com o reconhecimento do Safari religado em laço dentro dos 5 s |
+| Microfone com a câmera do celular na frente (plano B: o Renova grava o áudio e o reconhecedor do aparelho transcreve no celular) | Feito no Android 13+ (`DitadoNativo.kt` no serviço "Voltar ao Renova"); Android 12 ou anterior segue com o reconhecedor do Google | Não cabe: com a "Câmera do iPhone" (12 MP) aberta o iOS tira o microfone do Safari. O ditado desliga ao abrir essa câmera e liga sozinho quando a foto volta ao app |
+| Cartões de vistoria: horário grande sem caixa fixa (inclusive "Manhã"/"Tarde"), tipo na cor do tipo e imobiliária em destaque; endereço abaixo; Mapa e Iniciar à vista; o resto em "Ver mais" | Feito (Agenda, Início e cartão de aceite: `cartao_vistoria.dart`) | Feito (`CartaoAgenda` e `LinhaLocal` em `App.tsx`). Corrigido também: "Manhã"/"Tarde" sumiam do cartão e davam aviso falso de "mesmo horário" |
+| Envio em segundo plano com os plugins registrados | Feito (`sincronizacao.dart`) | Não se aplica (o iPhone só envia com o app aberto) |
+| Envio das fotos: 3 ao mesmo tempo, foto principal com nova tentativa (1 s e 3 s) e miniatura/versão da IA depois | Não se aplica (o Android já sobe em fila própria, com conferência no servidor) | Feito (`servidor.ts`): eram 12 ao mesmo tempo, com "No content provided", "Load failed" e "Too many connections" |
+| Medidas de campo guardadas no aparelho até subir (foto_perdida, foto_subiu_miniatura etc. não se perdem mais) | Equivalente: telemetria de galeria e ditado em `app_erros` (origem "telemetria"), agregada | Feito (`medidor.ts`, versão v31) |
+| Banco do aparelho sem resposta: três tentativas com espera | Não se aplica | Feito (`banco.ts`) |
+| Câmera: NotAllowedError ao voltar do segundo plano tenta de novo antes de avisar | Equivalente: solta sem erro a câmera que não chegou a abrir (`releaseFlutterSurfaceTexture`) | Feito (`Camera.tsx`) |
+| Vídeo do app de câmera do celular | Não importado: o app não declara a permissão de vídeos do Android 13+ (pergunta pendente ao Tiago) | Não se aplica |
