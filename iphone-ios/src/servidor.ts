@@ -191,16 +191,29 @@ const falhasFoto = new Map<string, number>();
 export const ENVIOS_SIMULTANEOS = (comVideo: boolean) => (comVideo ? 2 : 3);
 /** Erro passageiro (rede, servidor ocupado, pedido chegou vazio): vale tentar de novo na hora, com espera. */
 export const erroPassageiro = (msg: string) => /No content provided|Load failed|network|timed? ?out|Too many connections|Internal Server Error|schema cache|50[234]|fetch/i.test(msg);
+/** Espera o app voltar para a frente. Com o app escondido (câmera de 12 MP, outra tela, tela apagada) o iPhone congela a página
+ *  no meio do envio e, ao voltar, o pedido sai sem o corpo ("No content provided") ou cai ("Load failed"). */
+const esperarVisivel = () => new Promise<void>((ok) => {
+  if (typeof document === 'undefined' || document.visibilityState === 'visible') return ok();
+  const f = () => { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', f); ok(); } };
+  document.addEventListener('visibilitychange', f);
+});
 /** Sobe o arquivo principal com até 3 tentativas (1 s, 3 s) e uma cópia nova dos bytes a cada vez. */
 async function subirComNovaTentativa(caminho: string, corpo: ArrayBuffer | Blob, tipo: string) {
-  let ultimo: { data: unknown; error: { message: string } | null } = { data: null, error: null };
+  let ultimo: { data: unknown; error: { message: string } | null } = { data: null, error: null }; let interrompidas = 0;
   for (let vez = 0; vez < 3; vez++) {
+    await esperarVisivel();
+    let escondeu = false; const viu = () => { if (document.visibilityState !== 'visible') escondeu = true; };
+    document.addEventListener('visibilitychange', viu);
     const bytes = corpo instanceof Blob ? corpo : corpo.slice(0);
     if (!(bytes instanceof Blob) && bytes.byteLength === 0) return { data: null, error: { message: 'No content provided' } };
     try { ultimo = await sb.storage.from('vistorias').upload(caminho, bytes, { contentType: tipo, upsert: true }); }
     catch (e) { ultimo = { data: null, error: { message: String((e as Error)?.message ?? e) } }; }
+    finally { document.removeEventListener('visibilitychange', viu); }
+    // O app foi escondido durante o envio: a tentativa não conta (o iPhone congelou o pedido no meio).
+    if (ultimo.error && escondeu && erroPassageiro(ultimo.error.message) && interrompidas++ < 5) { anotar('foto_envio_interrompido', null, { erro: ultimo.error.message.slice(0, 80) }); vez--; continue; }
     if (!ultimo.error || /exists/i.test(ultimo.error.message) || !erroPassageiro(ultimo.error.message) || !navigator.onLine) return ultimo;
-    anotar('foto_nova_tentativa', null, { vez: vez + 1, erro: ultimo.error.message.slice(0, 80) });
+    anotar('foto_nova_tentativa', null, { vez: vez + 1, erro: ultimo.error.message.slice(0, 80), conexoes: ENVIOS_SIMULTANEOS(false) });
     await new Promise((ok) => setTimeout(ok, vez === 0 ? 1000 : 3000));
   }
   return ultimo;

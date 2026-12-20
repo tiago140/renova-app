@@ -3,6 +3,7 @@
 // sem fala. Parado pelo silêncio, volta sozinho na próxima foto. Só o toque no microfone desarma.
 // O reconhecimento do Safari encerra sozinho de tempos em tempos: aqui ele é religado em laço dentro dos 5 s.
 import { ditar, juntarDitado, temDitado } from './nova';
+import { anotar } from './medidor';
 
 /** Silêncio que desliga o microfone: 5 segundos. "Essa é a regra." */
 export const SILENCIO_MS = 5000;
@@ -28,6 +29,8 @@ class DitadoApp {
   aviso = '';
   reinicios = 0;
   paradasPorSilencio = 0;
+  /** Quantas vezes o reconhecimento do Safari encerrou sozinho e foi reaberto desde a última parada (telemetria). */
+  reaberturas = 0;
   private ultimaFala = 0;
   private destino: DestinoDitado | null = null;
   private parar: () => void = () => {};
@@ -65,7 +68,9 @@ class DitadoApp {
   fotoTirada() {
     if (!this.armado || this.pausadoVideo) return;
     if (this.ouvindo) { this.ultimaFala = Date.now(); return; }
-    this.reinicios++; this.ligar();
+    // Sem item aberto para receber o texto (câmera de medidor/chaves): não liga, para não perder o que for falado.
+    if (!this.destino) return;
+    this.reinicios++; anotar('ditado_religou_na_foto', null, { reinicios: this.reinicios }); this.ligar();
   }
 
   /** O vídeo e a câmera de 12 MP do iPhone tomam o microfone: o ditado pausa (continua armado). */
@@ -80,7 +85,7 @@ class DitadoApp {
     if (!temDitado()) { this.armado = false; this.aviso = 'Este iPhone não liberou o ditado no app. Use o microfone do teclado.'; this.avisar(); return; }
     this.ouvindo = true; this.ultimaFala = Date.now();
     if (!this.vigia) this.vigia = setInterval(() => {
-      if (deveParar(this.ouvindo, this.ultimaFala, Date.now())) { this.paradasPorSilencio++; this.desligar(); }
+      if (deveParar(this.ouvindo, this.ultimaFala, Date.now())) { this.paradasPorSilencio++; anotar('ditado_parou_silencio', null, { paradas: this.paradasPorSilencio, reaberturas: this.reaberturas }); this.reaberturas = 0; this.desligar(); }
     }, 500);
     this.abrir();
     this.avisar();
@@ -102,7 +107,7 @@ class DitadoApp {
       this.parcial = '';
       if (erro && /Ajustes|não liberou/.test(erro)) { this.armado = false; this.ouvindo = false; this.aviso = erro; this.avisar(); return; }
       // Encerrou sozinho (pausa, tempo, erro passageiro): religa se ainda está dentro dos 5 s.
-      if (this.ouvindo) setTimeout(() => { if (this.ouvindo) this.abrir(); }, 250);
+      if (this.ouvindo) { this.reaberturas++; setTimeout(() => { if (this.ouvindo) this.abrir(); }, 250); }
       this.avisar();
     });
   }
