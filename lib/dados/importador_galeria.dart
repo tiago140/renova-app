@@ -4,7 +4,6 @@ import 'package:android_intent_plus/android_intent.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:uuid/uuid.dart';
 
-import '../dominio/fechamento.dart';
 import '../dominio/galeria_camera.dart';
 import 'banco.dart';
 import 'cofre_fotos.dart';

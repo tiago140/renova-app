@@ -6,7 +6,7 @@ import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
-import 'package:photo_manager/photo_manager.dart' show PhotoManager, PermissionRequestOption;
+import 'package:photo_manager/photo_manager.dart';
 
 import '../dominio/galeria_camera.dart';
 import 'banco.dart';
