@@ -73,24 +73,33 @@ void main() {
   });
 
   group('captura', () {
-    test('captura no máximo 4K e grava no tamanho que o laudo usa', () {
-      // Teto em 4K: "max" (50 MP) só deixava o disparo e a compressão lentos.
-      expect(presetCaptura(Nivel.rapido), ResolutionPreset.ultraHigh);
+    test('captura sempre com o sensor inteiro (max, 4:3) em todo nível', () {
+      // Tiago, 20/12/2026 (Samsung A17): ultraHigh/veryHigh/high são 16:9 e cortavam o sensor 4:3.
       for (final n in Nivel.values) {
-        expect(presetCaptura(n), isNot(ResolutionPreset.max));
-        expect(ladoMenorDoPreset(presetCaptura(n)), lessThanOrEqualTo(2160));
+        expect(presetCaptura(n), ResolutionPreset.max);
       }
-      expect(presetCaptura(Nivel.medio), ResolutionPreset.veryHigh);
-      expect(presetCaptura(Nivel.lento), ResolutionPreset.veryHigh);
-      for (final n in Nivel.values) {
-        // A foto gravada não passa do que a câmera captura (nada de ampliar)...
-        expect(perfilFoto(n).ladoMenor, lessThanOrEqualTo(ladoMenorDoPreset(presetCaptura(n))));
-        // ...nem do que o laudo aproveita (1600 px, JPEG 84): acima disso só cresce o arquivo.
-        expect(perfilFoto(n).ladoMenor, lessThanOrEqualTo(1600));
-        expect(perfilFoto(n).qualidade, lessThanOrEqualTo(84));
-        // ...e não abaixo de 77 (05/12/2026: corte de ~15%, margem segura).
-        expect(perfilFoto(n).qualidade, greaterThanOrEqualTo(77));
-      }
+      expect(presetCaptura(), ResolutionPreset.max);
+      expect(ladoMenorDoPreset(presetCaptura()), greaterThanOrEqualTo(2160));
+    });
+
+    test('foto em pé e sem giro no EXIF fica como a câmera gravou; com giro, regrava sem reduzir', () {
+      expect(precisaRegravar(rotacao: 0, orientacaoExif: null), isFalse);
+      expect(precisaRegravar(rotacao: 0, orientacaoExif: 1), isFalse);
+      expect(precisaRegravar(rotacao: 360, orientacaoExif: 1), isFalse);
+      expect(precisaRegravar(rotacao: 90, orientacaoExif: 1), isTrue);
+      expect(precisaRegravar(rotacao: 0, orientacaoExif: 6), isTrue);
+      expect(precisaRegravar(rotacao: 0, orientacaoExif: 3), isTrue);
+      // Regravação: o compressor só reduz se a foto for maior que o "lado mínimo"; nenhum sensor chega lá.
+      expect(ladoSemReducao, greaterThan(16384));
+      expect(qualidadeFotoCheia, greaterThanOrEqualTo(95));
+    });
+
+    test('lê a orientação do EXIF sem decodificar a foto', () {
+      final semExif = Uint8List.fromList(img.encodeJpg(img.Image(width: 8, height: 6)));
+      expect(orientacaoExif(semExif), isNull);
+      final comGiro = img.Image(width: 8, height: 6)..exif.imageIfd.orientation = 6;
+      expect(orientacaoExif(Uint8List.fromList(img.encodeJpg(comGiro))), 6);
+      expect(orientacaoExif(Uint8List.fromList([1, 2, 3])), isNull);
     });
 
     test('estabilizador dispara no máximo em 1,2 s', () {

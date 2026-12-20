@@ -194,3 +194,20 @@ Servidor (aplicado em 19/12/2026, `renova-backend/supabase/sql/fotos_conferencia
 Observação sobre "No content provided" no iPhone (levantamento de 20/12/2026 em `rv_app_desempenho`, sem dado pessoal): as 4.414 ocorrências de 07 a 18/12 vieram de um único aparelho, com as mesmas fotos tentadas de novo a cada rodada (a versão anterior a 19/12 não marcava a foto como ruim). Depois da publicação de 19/12 não houve mais uso do iPhone até esta entrega, então a correção ainda não foi vista em campo. A prova vem pelos eventos `foto_nova_tentativa`, `foto_envio_interrompido`, `foto_arquivo_ruim` e `foto_subiu_miniatura` da versão v31.
 
 Falta publicar (20/12/2026): Android, APK/AAB novo para a loja a partir da branch `app-forca-maxima` (build do CI, número = execução + 300); iPhone, portal (`gestao/iphone/` gerado na branch `iphone-forca-maxima` do Painel-Renova_2027; gerar de novo a partir desta branch para levar o ícone e o nome novos). Nome da ficha na Google Play (Play Console, feito pelo Tiago): "Renova Vistoria app". Versão mínima não foi alterada.
+
+## 20/12/2026: câmera com o sensor inteiro, foto direta e aviso da 0,5 (pedido do Tiago, Samsung A17)
+
+"Quero que o app use 100% da qualidade e das configurações da câmera e fique foto direta sempre, sem perguntar se tá OK."
+
+| Função | Android | iPhone |
+| --- | --- | --- |
+| Captura com o sensor inteiro (4:3) na maior resolução, em todo nível de celular e em toda lente | `presetCaptura()` = `ResolutionPreset.max` (antes ultraHigh/veryHigh, 16:9, que cortava o sensor) | Já pedia 4032×3024 (4:3) ao navegador; sem mudança na captura |
+| Visor = enquadramento exato da foto (nada cortado; faixas pretas onde sobra tela) | `_previa()` com `AspectRatio` da prévia real (`lib/telas/visor_camera.dart`); foco descontando as faixas; estabilização da prévia desligada nas fotos | `.cam-video { object-fit: contain }` (antes `cover`) |
+| Foto guardada sem redução | `processarFoto`: arquivo da câmera como veio quando já está em pé; com giro, regravado no tamanho cheio em JPEG 95; falhou o giro, guarda o cru | Quadro inteiro (sem o corte para 1600 px), JPEG 0,95; foto da galeria em JPEG fica como veio |
+| Foto direta: nenhuma tela ou pergunta depois do disparo; preta/vazia/mão/tremida entram com aviso curto e sinal ao revisor (`rv_app_desempenho`, tipo `foto_alerta`) | Câmera do app e ponte da câmera do celular (`lib/dominio/alerta_foto.dart`); saíram os diálogos "Tirar de novo" e "Manter assim mesmo" | `Camera.tsx`: saiu o diálogo "Foto tremida de novo"; preta/vazia/tremida guardadas com aviso |
+| Aviso quando o aparelho não libera a 0,5 | "Este celular não libera a lente 0,5 para outros apps. Para grande-angular, use o botão Câmera do celular: as fotos entram sozinhas na vistoria." (uma vez por abertura do app; chip "Celular" no seletor de lentes) | "Este iPhone não libera a lente 0,5 para o app. Para grande-angular, use o modo 12 MP…" (iPhone sem ultra-angular, ex.: SE/XR) |
+| Telemetria de lentes por modelo (`camera_lentes`: zoom mínimo/máximo, câmeras traseiras, libera 0,5) | Novo: `lib/dados/telemetria.dart` envia para `rv_app_desempenho_registrar` (o Android não mandava nada para essa tabela) | Novo evento `camera_lentes` no medidor que já existia |
+
+Diferença que fica: a galeria do Android continua guardando a foto preta/com mão ESCONDIDA (regra de 20/12 da importação da galeria), porque ela não passa pela câmera do app.
+Vídeo segue em 720p 16:9 compactado nos dois (decisão de 30/10/2026, egress); o visor do vídeo mostra o quadro 16:9 inteiro.
+Falta: o painel mostrar o `foto_alerta` ao revisor (hoje só fica registrado em `rv_app_desempenho`). Publicar: APK novo (Android) e portal (iPhone), com o "pode publicar" do Tiago.

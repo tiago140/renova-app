@@ -84,6 +84,8 @@ Nivel nivelPorAparelho({required int memoriaBytes, required int nucleos}) {
 /// O mais lento dos dois.
 Nivel piorNivel(Nivel a, Nivel b) => a.index >= b.index ? a : b;
 
+/// DESDE 20/12/2026 NÃO É USADO NAS FOTOS: a foto é guardada em resolução cheia (ver processarFoto e presetCaptura,
+/// pedido do Tiago: "100% da qualidade da câmera"). Fica só como registro do padrão antigo.
 /// Lado menor da foto gravada e qualidade JPEG por nível. 1600 px (1600×2133 numa foto 4:3) sobra para o PDF A4
 /// (4 fotos por linha) e para ampliar no link do laudo; acima disso e com JPEG acima de 84 o arquivo cresce sem
 /// ganho visível. Médio e antigo: 1080 px, o que a câmera deles entrega em 1080p (nítido no laudo).

@@ -16,8 +16,9 @@ import '../dados/preferencias.dart';
 import '../dados/processador_foto.dart';
 import '../dados/relatorio_erros.dart';
 import '../dados/retorno_camera.dart';
+import '../dados/telemetria.dart';
+import '../dominio/alerta_foto.dart';
 import '../dominio/conferencia.dart';
-import '../dominio/mao_na_foto.dart' show RecusaFoto;
 import '../dominio/lentes.dart';
 import '../dominio/orientacao.dart';
 import '../dominio/tremida.dart';
@@ -25,6 +26,7 @@ import '../main.dart';
 import '../tema.dart';
 import 'fotos_item_page.dart';
 import 'marcacao_sheet.dart';
+import 'visor_camera.dart';
 import 'visualizador_fotos_page.dart';
 
 part 'camera_tela.dart';
@@ -363,6 +365,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         final primeira = lembradas.first;
         await _abrir(primeira.modo == ModoLente.cameraUltraWide ? _ultraWide! : _principal!, primeira);
         if (mounted) setState(() => _lente = primeira);
+        _talvezAvisarSemGrande();
         return;
       }
       await _abrir(_principal!, null);
@@ -385,6 +388,18 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       );
       final temGrande = _temGrande(_lentes);
       if (zoomConhecido) _lentesDaSessao[chaveLentes] = _lentes;
+      // Quais modelos liberam a 0,5 para outros apps (uma vez por abertura do app e combinação de lentes).
+      final previa = c.value.previewSize;
+      Telemetria.instancia.anotar('camera_lentes', vistoria: widget.alvo.vistoriaId, extra: {
+        'zoom_min': zoomMinimo,
+        'zoom_max': zoomMaximo,
+        'zoom_conhecido': zoomConhecido,
+        'traseiras': traseiras.length,
+        'ultra_separada': _ultraWide != null,
+        'libera_05': temGrande,
+        'grande_modo': _grande.modo.name,
+        if (previa != null) 'previa': '${previa.width.round()}x${previa.height.round()}',
+      });
       if (widget.pedirGrandeAngular && !temGrande && Platform.isAndroid) {
         // O aparelho disse que tinha, mas a câmera do app não alcança: daqui em
         // diante o 0,6× vai direto para a câmera do celular.
@@ -395,12 +410,23 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       }
       // Padrão da apostila: ângulo aberto → começa na grande-angular quando existir.
       await _trocarLente(_lentes.first);
+      _talvezAvisarSemGrande();
     } on CameraException catch (e) {
       // A lista guardada pode estar velha (câmera sumiu/trocou): consulta de novo na próxima.
       _camerasDaSessao.esquecer();
       _lentesDaSessao.clear();
       if (mounted) setState(() => _erro = e.description ?? e.code);
     }
+  }
+
+  /// O aviso da 0,5 aparece uma vez por abertura do app (não a cada item).
+  static bool _avisouSemGrande = false;
+
+  /// Celular que não libera a 0,5 para outros apps: aviso claro e curto, com o caminho que funciona.
+  void _talvezAvisarSemGrande() {
+    if (_avisouSemGrande || !_semGrande || _modoVideo) return;
+    _avisouSemGrande = true;
+    _avisar(avisoSemGrandeAngular, segundos: 7);
   }
 
   static bool _temGrande(List<OpcaoLente> lentes) =>
@@ -421,14 +447,17 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     final c = _modoVideo
         ? CameraController(desc, ResolutionPreset.high,
             enableAudio: true, videoBitrate: 1000000, audioBitrate: 96000, imageFormatGroup: ImageFormatGroup.jpeg)
-        // Resolução no tamanho que o laudo grava (ver presetCaptura): nem maior, nem menor.
-        : CameraController(desc, presetCaptura(Desempenho.instancia.nivel),
-            enableAudio: false, imageFormatGroup: ImageFormatGroup.jpeg);
+        // Foto: sensor inteiro na maior resolução, proporção nativa 4:3 (ver presetCaptura), em toda lente e nível.
+        : CameraController(desc, presetCaptura(), enableAudio: false, imageFormatGroup: ImageFormatGroup.jpeg);
     try {
       await c.initialize();
       // A captura fica sempre "em pé"; a rotação real vem do sensor (ver _disparar).
       await c.lockCaptureOrientation(DeviceOrientation.portraitUp);
       await c.setFlashMode(_flash.paraCamera(video: _modoVideo)).catchError((_) {});
+      // Estabilização da prévia recorta as bordas: desligada nas fotos (o enquadramento do visor = o da foto).
+      if (!_modoVideo) {
+        await c.setVideoStabilizationMode(VideoStabilizationMode.off, allowFallback: true).catchError((_) {});
+      }
       if (lente != null && lente.modo == ModoLente.zoom) await c.setZoomLevel(lente.zoom);
       _zoom = lente != null && lente.modo == ModoLente.zoom ? lente.zoom : 1;
       try {
@@ -541,7 +570,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       final arquivo = await c.takePicture();
       // Miniatura na hora, direto do arquivo cru (a definitiva chega da fila).
       if (mounted) setState(() => _ultimaCrua = arquivo.path);
-      // Processa (gira, reduz, assinatura) e grava em fila, fora do caminho do próximo disparo.
+      // Processa (gira em resolução cheia, miniatura, assinatura) e grava em fila, fora do caminho do próximo disparo.
       _fila = _fila.then((_) => _guardarFoto(arquivo.path, graus, marcacao, lente, quando, movimento));
     } on CameraException catch (e) {
       if (mounted) {
@@ -558,34 +587,33 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     }
   }
 
+  /// Foto direta (Tiago, 20/12/2026: "foto direta sempre, sem perguntar se tá OK"): toda foto tirada é guardada.
+  /// Não existe tela, diálogo nem etapa de aprovação depois do disparo. Foto que parece preta, vazia, com mão
+  /// na frente ou tremida entra assim mesmo, com um aviso curto que não trava a câmera, e fica sinalizada ao
+  /// revisor (rv_app_desempenho, tipo 'foto_alerta', com o id da foto e o motivo). Nunca perde uma foto.
   Future<void> _guardarFoto(String caminho, int graus, String? marcacao, String lente, DateTime quando,
       Future<MovimentoDisparo?> movimento) async {
+    final relogio = Stopwatch()..start();
+    var guardada = false;
     try {
       final proc = await processarFoto(caminho, rotacao: graus);
-      // Foto preta (câmera tapada, no bolso) ou com mão/joinha na frente: nunca entra; o vistoriador tira de novo.
-      final recusa = proc.recusa;
-      if (recusa != null) {
-        await _recusarFoto(caminho, marcacao, recusa);
-        return;
-      }
-      // Foto tremida (nitidez baixa + celular mexendo no disparo) não entra na
-      // vistoria nem na fila de envio: o vistoriador tira de novo.
       final itemId = widget.alvo.itemId;
       final medido = await movimento;
       final decisao =
           decidirTremida(nitidez: proc.nitidez, movimento: medido, recusadasSeguidas: tremidasSeguidas.de(itemId));
-      if (decisao == DecisaoTremida.refazer ||
-          (decisao == DecisaoTremida.perguntar && !await _perguntarSeMantem(proc))) {
+      final tremeu = decisao == DecisaoTremida.refazer || decisao == DecisaoTremida.perguntar;
+      final alerta = alertaDaFoto(recusa: proc.recusa, tremida: tremeu);
+      if (tremeu) {
         tremidasSeguidas.recusou(itemId);
-        await _recusarTremida(caminho, marcacao, perguntou: decisao == DecisaoTremida.perguntar);
-        return;
+      } else {
+        tremidasSeguidas.guardou(itemId);
       }
-      tremidasSeguidas.guardou(itemId);
+      final id = _uuid.v4();
       final foto = await widget.servicos.cofre.guardar(
         dados: proc.bytes,
         miniatura: proc.miniatura,
         hashPronto: proc.sha256,
-        id: _uuid.v4(),
+        id: id,
         vistoriaId: widget.alvo.vistoriaId,
         ambiente: widget.alvo.ambienteNome,
         item: widget.alvo.itemNome,
@@ -593,9 +621,11 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         lente: lente,
         capturadaEm: quando,
         marcacao: marcacao,
-        assinatura: proc.hash == 0 ? null : proc.hash,
+        // Preta/vazia não entra no agrupamento de repetidas (todas as pretas se pareceriam).
+        assinatura: proc.hash == 0 || proc.preta || proc.vazia ? null : proc.hash,
         nitidez: proc.nitidez,
       );
+      guardada = true;
       // A foto nova entra na lista da tela sem reler o banco.
       if (mounted) {
         setState(() {
@@ -604,14 +634,31 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         });
       }
       File(caminho).delete().ignore(); // temporário da câmera: se falhar, o sistema limpa
-      // Pouca nitidez sem certeza de que tremeu (mexeu um pouco): só avisa. Sem
-      // sensor, como antes, só no celular lento (parede lisa daria aviso sempre).
-      if (decisao == DecisaoTremida.avisar && (medido != null || Desempenho.instancia.nivel == Nivel.lento)) {
+      Telemetria.instancia.anotar('foto_gravada',
+          ms: relogio.elapsedMilliseconds,
+          vistoria: widget.alvo.vistoriaId,
+          extra: {'kb': proc.bytes.length ~/ 1024, 'lente': lente, if (alerta != null) 'alerta': alerta.codigo});
+      if (alerta != null) {
+        Telemetria.instancia.anotar('foto_alerta',
+            vistoria: widget.alvo.vistoriaId,
+            extra: {'foto': id, 'item': widget.alvo.itemId, 'motivo': alerta.codigo, 'nitidez': proc.nitidez});
+        if (tremeu && !_estabilizador && mounted) setState(() => _estabilizador = true);
+        HapticFeedback.mediumImpact();
+        _avisar(alerta.aviso, segundos: 4);
+      } else if (decisao == DecisaoTremida.avisar &&
+          (medido != null || Desempenho.instancia.nivel == Nivel.lento)) {
+        // Pouca nitidez sem certeza de que tremeu: só avisa (sem sensor, só no celular lento).
         _avisar('A foto pode ter saído tremida. Se quiser, tire outra.');
       }
       _agruparPorTras(foto);
-    } catch (e) {
-      _avisar('Falha ao salvar foto: $e');
+    } catch (e, pilha) {
+      // Última defesa (nunca perder foto): guarda o arquivo cru da câmera como veio.
+      // (Só se ela ainda não entrou: a falha pode ter sido depois de guardar.)
+      RelatorioErros.instancia.registrar(e, pilha, origem: 'camera');
+      if (!guardada) {
+        final guardou = await _guardarCrua(caminho, marcacao, lente, quando);
+        _avisar(guardou ? 'Foto guardada sem o tratamento (o celular falhou ao prepará-la).' : 'Falha ao salvar foto: $e');
+      }
       if (mounted && _ultimaCrua == caminho) setState(() => _ultimaCrua = null);
     } finally {
       if (mounted) setState(() => _naFila--);
@@ -619,108 +666,27 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     }
   }
 
-  /// Foto recusada (preta, mão na frente): some da tela e do celular; aviso que trava até "Tirar de novo".
-  Future<void> _recusarFoto(String caminho, String? marcacao, RecusaFoto recusa) async {
-    File(caminho).delete().ignore();
-    if (!mounted) {
-      _mensageiro
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-            content: Text('${recusa.mensagem} A última foto de ${widget.alvo.itemNome} não foi guardada.'),
-            duration: const Duration(seconds: 6)));
-      return;
+  /// Guarda o arquivo da câmera sem processar (falha no preparo). Verdadeiro = guardou.
+  Future<bool> _guardarCrua(String caminho, String? marcacao, String lente, DateTime quando) async {
+    try {
+      final arquivo = File(caminho);
+      if (!await arquivo.exists()) return false;
+      final foto = await widget.servicos.cofre.guardar(
+        origem: arquivo,
+        id: _uuid.v4(),
+        vistoriaId: widget.alvo.vistoriaId,
+        ambiente: widget.alvo.ambienteNome,
+        item: widget.alvo.itemNome,
+        itemId: widget.alvo.itemId,
+        lente: lente,
+        capturadaEm: quando,
+        marcacao: marcacao,
+      );
+      if (mounted) setState(() => _fotos = acrescentarFoto(_fotos, foto));
+      return true;
+    } catch (_) {
+      return false;
     }
-    setState(() {
-      _marcacoes.remove(marcacao);
-      if (marcacao != null) _marcacao = marcacao;
-      if (_ultimaCrua == caminho) _ultimaCrua = null;
-    });
-    HapticFeedback.heavyImpact();
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.no_photography_rounded, color: CoresRenova.laranja, size: 40),
-        title: Text(recusa.titulo),
-        content: Text('${recusa.mensagem}\n\nEsta foto não foi guardada.'),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tirar de novo'))],
-      ),
-    );
-  }
-
-  /// Foto tremida recusada: some da tela (contador, marcação) e do celular, e
-  /// o vistoriador vê o aviso que trava até tocar em "Tirar de novo". Com a
-  /// câmera já fechada, avisa na tela do item.
-  Future<void> _recusarTremida(String caminho, String? marcacao, {required bool perguntou}) async {
-    File(caminho).delete().ignore();
-    if (!mounted) {
-      _mensageiro
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-            content: Text('$mensagemFotoTremida A última foto de ${widget.alvo.itemNome} não foi guardada.'),
-            duration: const Duration(seconds: 6)));
-      return;
-    }
-    final ligouEstabilizador = !_estabilizador;
-    setState(() {
-      _marcacoes.remove(marcacao);
-      // A próxima foto volta a ser a recusada (ex.: o mesmo canto).
-      if (marcacao != null) _marcacao = marcacao;
-      if (_ultimaCrua == caminho) _ultimaCrua = null;
-      // Tremeu: daqui em diante a câmera espera o celular firmar para disparar.
-      _estabilizador = true;
-    });
-    HapticFeedback.heavyImpact();
-    // Na segunda vez o vistoriador já escolheu "Tirar de novo" no aviso.
-    if (perguntou) return;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.blur_on_rounded, color: CoresRenova.laranja, size: 40),
-        title: const Text(mensagemFotoTremida),
-        content: Text('Esta foto não foi guardada.'
-            '${ligouEstabilizador ? '\n\nO "Esperar firmar" foi ligado: a foto sai quando o celular parar.' : ''}'),
-        actions: [
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tirar de novo')),
-        ],
-      ),
-    );
-  }
-
-  /// Tremida de novo no mesmo item: pode ser uma superfície lisa de verdade
-  /// (parede, teto). Verdadeiro = manter a foto. Câmera fechada = não guarda.
-  Future<bool> _perguntarSeMantem(FotoProcessada proc) async {
-    if (!mounted) return false;
-    final miniatura = proc.miniatura;
-    final manter = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.blur_on_rounded, color: CoresRenova.laranja, size: 40),
-        title: const Text('Foto tremida de novo'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          // A foto em questão (miniatura já de pé), para o vistoriador julgar.
-          // Só a altura: o diálogo mede a largura pelo conteúdo.
-          if (miniatura != null) ...[
-            Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.memory(miniatura, height: 160, errorBuilder: (_, _, _) => const SizedBox.shrink()),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-          const Text('Tire de novo com o celular parado. Se for parede ou teto liso, sem detalhes, '
-              'pode manter assim mesmo.'),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Manter assim mesmo')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Tirar de novo')),
-        ],
-      ),
-    );
-    return manter == true;
   }
 
   /// Repetidas: o banco compara com as anteriores, então é uma por vez — mas
@@ -750,10 +716,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   void _focarEm(Offset local, Size area) {
     final c = _controle;
     if (c == null || !c.value.isInitialized || _modoVideo && _gravandoVideo) return;
-    final ponto = Offset(
-      (local.dx / area.width).clamp(0.0, 1.0),
-      (local.dy / area.height).clamp(0.0, 1.0),
-    );
+    final ponto = pontoNoVisor(local, area, proporcaoDoVisor(c.value.previewSize));
     if (c.value.focusPointSupported) unawaited(c.setFocusPoint(ponto).catchError((_) {}));
     if (c.value.exposurePointSupported) unawaited(c.setExposurePoint(ponto).catchError((_) {}));
     _fimFoco?.cancel();
@@ -971,11 +934,12 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     }
   }
 
-  void _avisar(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
+  void _avisar(String msg, {int segundos = 2}) {
+    // Câmera já fechada (a foto terminou de gravar depois): o aviso aparece na tela do item.
+    final m = mounted ? ScaffoldMessenger.of(context) : _mensageiro;
+    m
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg), duration: Duration(seconds: segundos)));
   }
 
   Future<void> _escolherMarcacao() async {
@@ -994,28 +958,31 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   int _ref = 0;
   bool _fantasma = true;
 
-  /// Prévia da câmera preenchendo a tela inteira (corta as bordas, como a câmera do celular). Na saída, com a foto
-  /// da ENTRADA do item por cima, meio transparente, para repetir o mesmo ângulo (toque: próxima; segurar: esconde).
+  /// Visor = exatamente o enquadramento da foto (Tiago, 20/12/2026, Samsung A17): a prévia aparece inteira, na
+  /// proporção real da câmera (4:3 nas fotos), com faixas pretas onde sobra tela. Nada de "cover", que cortava
+  /// em cima e embaixo e fazia o 1× parecer zoom. Na saída, a foto da ENTRADA do item vai por cima, meio
+  /// transparente, no mesmo quadro, para repetir o mesmo ângulo (toque: próxima; segurar: esconde).
   Widget? _previa() {
     final c = _controle;
     if (c == null || !c.value.isInitialized) return null;
-    final previa = FittedBox(
-      fit: BoxFit.cover,
-      child: SizedBox(
-        width: c.value.previewSize?.height ?? 1,
-        height: c.value.previewSize?.width ?? 1,
-        child: CameraPreview(c),
+    final refs = widget.alvo.referencias;
+    final i = refs.isEmpty ? 0 : _ref % refs.length;
+    final previa = Center(
+      child: AspectRatio(
+        aspectRatio: proporcaoDoVisor(c.value.previewSize),
+        child: CameraPreview(
+          c,
+          child: refs.isNotEmpty && _fantasma
+              ? IgnorePointer(
+                  child: Opacity(opacity: 0.38, child: Image.file(File(refs[i]), fit: BoxFit.cover, gaplessPlayback: true)),
+                )
+              : null,
+        ),
       ),
     );
-    final refs = widget.alvo.referencias;
     if (refs.isEmpty) return previa;
-    final i = _ref % refs.length;
     return Stack(fit: StackFit.expand, children: [
       previa,
-      if (_fantasma)
-        IgnorePointer(
-          child: Opacity(opacity: 0.38, child: Image.file(File(refs[i]), fit: BoxFit.cover, gaplessPlayback: true)),
-        ),
       Align(
         alignment: const Alignment(0, -0.62),
         child: GestureDetector(

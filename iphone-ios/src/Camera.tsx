@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ditadoApp } from './ditadoApp';
 import { avisarCamera } from './servidor';
 import { anotar } from './medidor';
-import { giroDaFoto, mensagemFotoVazia, nitidezMaximaFotoVazia } from './qualidade';
-import { decidirTremida, ligarSensores, medir, mensagemFotoPreta, mensagemFotoTremida } from './qualidade';
+import { giroDaFoto, nitidezMaximaFotoVazia } from './qualidade';
+import { decidirTremida, ligarSensores, medir } from './qualidade';
 
 export interface Capturada { blob: Blob; mini: Blob; lente: string; largura: number; altura: number; midia?: 'foto' | 'video'; nitidez?: number; hash?: string }
 type Modo = 'foto' | '12mp' | 'video';
@@ -26,13 +26,22 @@ function comPrazo<T>(p: Promise<T>, ms: number): Promise<T | null> { return Prom
 function soltarCamera() { clearTimeout(soltar); guardada?.s.getTracks().forEach((t) => t.stop()); guardada = null; }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') soltarCamera(); });
 
-/** Foto gravada: lado menor (px) e qualidade JPEG — os mesmos do app Android (perfilFoto). */
-const LADO_MENOR = 1600; const QUALIDADE = 0.8;
-/** Foto da galeria no mesmo padrão das tiradas no app (as do iPhone vêm com 3 a 6 MB). */
+/** Foto gravada em resolução cheia (Tiago, 20/12/2026: "100% da qualidade da câmera"), igual ao app Android:
+ *  nenhum pixel a menos que o quadro da câmera; JPEG 0,95 (o mesmo da regravação do Android). */
+const LADO_MENOR = Number.POSITIVE_INFINITY; const QUALIDADE = 0.95;
+/** Aviso e motivo da foto guardada com alerta (foto direta: nada é recusado, só sinalizado ao revisor). */
+const AVISO_ALERTA: Record<string, string> = {
+  preta: 'Foto guardada, mas saiu escura. Se quiser, tire outra.',
+  vazia: 'Foto guardada, mas saiu sem imagem. Se quiser, tire outra.',
+  tremida: 'Foto guardada, mas pode ter saído tremida. Se quiser, tire outra.',
+};
+const AVISO_SEM_05 = 'Este iPhone não libera a lente 0,5 para o app. Para grande-angular, use o modo 12 MP (câmera do iPhone): as fotos entram sozinhas na vistoria.';
+let avisouSem05 = false;
+/** Foto da galeria: JPEG fica como veio (sem recompressão); outro formato (HEIC) vira JPEG no tamanho cheio. */
 async function noPadrao(f: Blob): Promise<Blob> {
   try {
+    if (/jpe?g/i.test(f.type)) return f;
     const img = await createImageBitmap(f); const esc = Math.min(1, LADO_MENOR / Math.min(img.width, img.height));
-    if (esc === 1 && f.size < 900_000 && /jpe?g/i.test(f.type)) return f;
     const c = document.createElement('canvas'); c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
     const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height); img.close?.();
     const b = await new Promise<Blob | null>((ok) => c.toBlob((r) => ok(r), 'image/jpeg', QUALIDADE)); c.width = c.height = 0;
@@ -97,7 +106,6 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   const aoFim = useRef<(() => void) | null>(null);
   const recusas = useRef(0);
   const [aviso, setAviso] = useState('');
-  const [duvida, setDuvida] = useState<Capturada | null>(null);
   const avisar = (t: string) => { setAviso(t); setTimeout(() => setAviso((a) => (a === t ? '' : a)), 3500); };
 
   /** A câmera está mesmo mostrando imagem? (quadro chegando, câmera não muda e não todo preto) */
@@ -145,6 +153,9 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       setRes(st?.width ? `${st.width}×${st.height}` : '');
       const ls = await lentesTraseiras();
       setLentes(ls);
+      // Quais iPhones liberam a 0,5 para o app; sem ela, aviso claro (uma vez por abertura do app).
+      const tem05 = ls.some((l) => l.rotulo === '0,5');
+      if (!avisouSem05) { avisouSem05 = true; anotar('camera_lentes', null, { traseiras: ls.length, libera_05: tem05, rotulos: ls.map((l) => l.rotulo).join(' ') }); if (!tem05 && !comAudio) avisar(AVISO_SEM_05); }
       // A lente é a que o vistoriador escolheu (0,5 enquanto ele não escolher outra). O app nunca fica em outra por conta própria,
       // nem na câmera "automática" do iPhone, que troca de lente sozinha.
       const quer = localStorage.getItem('campo-lente-rotulo') ?? '0,5';
@@ -272,8 +283,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       if (!vw || !vh || t.readyState !== 'live') { avisar('A câmera não respondeu. Tente de novo.'); reabrir(); return; }
       // celular deitado com a tela travada em pé: gira pelo sensor para a foto ficar como foi tirada
       const pose = giroDaFoto(); const giro = pose && window.innerHeight >= window.innerWidth ? pose : 0; const lado = giro % 180 !== 0;
-      // Mesmo padrão do app Android: lado menor de 1600 px, JPEG 80. Sobra para o PDF e para ampliar no link,
-      // e a foto fica ~10 vezes mais leve que os 12 MP crus (grava e sobe muito mais rápido).
+      // Mesmo padrão do app Android (20/12/2026): o quadro inteiro da câmera, sem reduzir (LADO_MENOR infinito).
       const esc = Math.min(1, LADO_MENOR / Math.min(vw, vh)); const sw = Math.round(vw * esc), sh = Math.round(vh * esc);
       const c = document.createElement('canvas'); c.width = lado ? sh : sw; c.height = lado ? sw : sh;
       const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.translate(c.width / 2, c.height / 2); x.rotate((giro * Math.PI) / 180); x.drawImage(v, -sw / 2, -sh / 2, sw, sh);
@@ -292,13 +302,18 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
           const mn = mini ?? blob;
           const q = mini ? await comPrazo(medir(mini), 3000) : null;
           const cap: Capturada = { blob, mini: mn, lente: rot, largura, altura, nitidez: q?.nitidez, hash: q?.hash };
-          if (q?.preta) { navigator.vibrate?.([60, 60, 60]); avisar(mensagemFotoPreta); return; }
-          if (q && q.nitidez < nitidezMaximaFotoVazia) { navigator.vibrate?.([60, 60, 60]); anotar('foto_recusada_vazia', null, { nitidez: q.nitidez }); avisar(mensagemFotoVazia); return; }
+          // Foto direta (Tiago, 20/12/2026): preta, vazia ou tremida também é guardada, sem perguntar nada;
+          // o vistoriador vê um aviso curto e o revisor recebe o sinal (rv_app_desempenho 'foto_alerta').
           const dec = q ? decidirTremida(q.nitidez, disparo, recusas.current) : 'aceitar';
-          if (dec === 'refazer') { recusas.current++; navigator.vibrate?.([60, 60, 60]); avisar(mensagemFotoTremida); return; }
-          if (dec === 'perguntar') { setDuvida(cap); return; }
-          if (dec === 'avisar') avisar('A foto pode ter saído tremida. Confira e, se precisar, tire de novo.');
-          recusas.current = 0;
+          const alerta = q?.preta ? 'preta' : q && q.nitidez < nitidezMaximaFotoVazia ? 'vazia' : dec === 'refazer' || dec === 'perguntar' ? 'tremida' : null;
+          if (alerta) {
+            navigator.vibrate?.([60, 60, 60]); avisar(AVISO_ALERTA[alerta]);
+            anotar('foto_alerta', null, { motivo: alerta, nitidez: q?.nitidez, lente: rot });
+            if (alerta === 'tremida') recusas.current++;
+          } else {
+            if (dec === 'avisar') avisar('A foto pode ter saído tremida. Se quiser, tire outra.');
+            recusas.current = 0;
+          }
           // gravar não pode segurar a câmera para sempre: passou de 25 s, libera a câmera e avisa
           const fim = await Promise.race([aoTirar(cap).then(() => 'ok' as const), new Promise<'prazo'>((ok) => setTimeout(() => ok('prazo'), 25000))]);
           anotar(fim === 'prazo' ? 'foto_prazo' : 'foto_gravada', Date.now() - disparo, { jpeg_ms: tJpeg, kb: Math.round(blob.size / 1024), fila: fila.current, lente: rot });
@@ -317,9 +332,10 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       for (const f0 of Array.from(fs)) {
         const f = reduzir ? await noPadrao(f0) : f0;
         const img = await createImageBitmap(f); const mini = await miniatura(f); const q = await medir(mini).catch(() => null);
-        if (q?.preta) { avisar(mensagemFotoPreta); continue; }
-        if (q && q.nitidez < nitidezMaximaFotoVazia) { anotar('foto_recusada_vazia', null, { nitidez: q.nitidez, via: 'nativa' }); avisar(mensagemFotoVazia); continue; } // mesma regra do Android: vazia nunca entra, por qualquer caminho
-        if (q && q.nitidez > 0 && q.nitidez < 25) avisar('A foto pode ter saído tremida. Confira e, se precisar, tire de novo.');
+        // Foto direta (20/12/2026), mesma regra do Android: preta ou vazia também entra, com aviso e sinal ao revisor.
+        const alerta = q?.preta ? 'preta' : q && q.nitidez < nitidezMaximaFotoVazia ? 'vazia' : null;
+        if (alerta) { avisar(AVISO_ALERTA[alerta]); anotar('foto_alerta', null, { motivo: alerta, nitidez: q?.nitidez, via: 'nativa' }); }
+        else if (q && q.nitidez > 0 && q.nitidez < 25) avisar('A foto pode ter saído tremida. Se quiser, tire outra.');
         await aoTirar({ blob: f, mini, lente: 'iPhone', largura: img.width, altura: img.height, nitidez: q?.nitidez, hash: q?.hash });
         setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mini); });
       }
@@ -340,11 +356,6 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       {flash && <div className="cam-flash" />}
       {erro && <div className="cam-erro">{erro}</div>}
       {aviso && <div className="cam-erro aviso">{aviso}</div>}
-      {duvida && <div className="folha-fundo centro"><div className="dialogo">
-        <h2>Foto tremida de novo</h2><p>Se a superfície é lisa (parede, teto) e a foto está boa, pode manter.</p>
-        <div className="linha"><button className="bt-lar" onClick={() => { setDuvida(null); }}>Tirar de novo</button>
-          <button className="bt-lar" onClick={async () => { const c = duvida; setDuvida(null); recusas.current = 0; await aoTirar(c); }}>Manter assim mesmo</button></div>
-      </div></div>}
       <div className="cam-baixo">
         {lentes.length > 1 && <div className="cam-lentes">
           {lentes.map((l) => <button key={l.id} className={l.id === atual ? 'sel' : ''} onClick={() => trocar(l)}>{l.id === atual && l.rotulo === '1x' ? '1×' : l.rotulo}</button>)}
