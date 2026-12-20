@@ -70,7 +70,12 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
 
         // Bolha "Voltar ao Renova", dados do aparelho e tela "Preparar o celular".
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "br.com.renovavistoria/retorno_camera")
+        val canal = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "br.com.renovavistoria/retorno_camera")
+        // Eventos do serviço (ditado do plano B, foto nova da câmera do celular) chegam ao Dart por aqui.
+        RetornoCameraService.aoEvento = { evento, dados ->
+            try { canal.invokeMethod(evento, dados) } catch (e: Exception) { }
+        }
+        canal
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
@@ -93,6 +98,24 @@ class MainActivity : FlutterActivity() {
                             stopService(Intent(this, RetornoCameraService::class.java))
                             result.success(null)
                         }
+                        "ditadoNativoDisponivel" -> result.success(DitadoNativo.disponivel(this))
+                        "ditadoNativoArmar" -> {
+                            val ouvir = call.argument<Boolean>("ouvir") ?: true
+                            val servico = RetornoCameraService.instancia
+                            if (servico != null) {
+                                result.success(servico.armarDitado(ouvir))
+                            } else {
+                                RetornoCameraService.ouvirAoIniciar = ouvir
+                                // O serviço ainda está subindo: arma assim que subir.
+                                RetornoCameraService.armarAoIniciar = DitadoNativo.disponivel(this)
+                                result.success(RetornoCameraService.armarAoIniciar)
+                            }
+                        }
+                        "ditadoNativoDesarmar" -> {
+                            RetornoCameraService.armarAoIniciar = false
+                            RetornoCameraService.instancia?.desarmarDitado()
+                            result.success(null)
+                        }
                         "infoAparelho" -> result.success(infoAparelho())
                         "camerasTraseiras" -> result.success(camerasTraseiras())
                         "estadoLiberacoes" -> result.success(estadoLiberacoes())
@@ -109,6 +132,20 @@ class MainActivity : FlutterActivity() {
                             Thread {
                                 val feitas = try { apagarMidias(ids) } catch (e: Exception) { emptyList() }
                                 runOnUiThread { result.success(feitas) }
+                            }.start()
+                        }
+                        "midiasExistentes" -> {
+                            val ids = call.argument<List<String>>("ids") ?: emptyList()
+                            Thread {
+                                val existem = try { midiasExistentes(ids) } catch (e: Exception) { emptyList() }
+                                runOnUiThread { result.success(existem) }
+                            }.start()
+                        }
+                        "fichasDaGaleria" -> {
+                            val ids = call.argument<List<String>>("ids") ?: emptyList()
+                            Thread {
+                                val fichas = try { fichasDaGaleria(ids) } catch (e: Exception) { emptyList() }
+                                runOnUiThread { result.success(fichas) }
                             }.start()
                         }
                         "quadroDoVideo" -> {
@@ -434,19 +471,121 @@ class MainActivity : FlutterActivity() {
             detalhesDoApp()
         ) else false
 
-    /** Apaga da galeria os ids pedidos (id do MediaStore). Devolve os que saíram; os demais o Dart tenta pelo outro caminho. */
+    /** Apaga da galeria os ids pedidos (id do MediaStore, foto ou vídeo). Devolve os que saíram; os demais o Dart tenta pelo outro caminho. */
     private fun apagarMidias(ids: List<String>): List<String> {
         val feitos = ArrayList<String>()
+        val tabelas = listOf(
+            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
         for (id in ids) {
-            try {
-                val uri = android.content.ContentUris.withAppendedId(
-                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id.toLong())
-                if (contentResolver.delete(uri, null, null) > 0) feitos.add(id)
-            } catch (e: Exception) {
-                // Sem a liberação ou sem permissão sobre este arquivo: fica para o caminho com confirmação.
+            val numero = id.toLongOrNull() ?: continue
+            for (tabela in tabelas) {
+                try {
+                    val uri = android.content.ContentUris.withAppendedId(tabela, numero)
+                    if (contentResolver.delete(uri, null, null) > 0) {
+                        feitos.add(id)
+                        break
+                    }
+                } catch (e: Exception) {
+                    // Sem a liberação ou sem permissão sobre este arquivo: fica para o caminho com confirmação.
+                }
             }
         }
         return feitos
+    }
+
+    /** Dos ids pedidos, os que ainda existem na galeria (foto ou vídeo, inclusive ainda sendo gravados). */
+    private fun midiasExistentes(ids: List<String>): List<String> {
+        val numeros = ids.mapNotNull { it.toLongOrNull() }
+        if (numeros.isEmpty()) return emptyList()
+        val achados = HashSet<String>()
+        val tabelas = listOf(
+            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+        val selecao = "${android.provider.MediaStore.MediaColumns._ID} IN (${numeros.joinToString(",") { "?" }})"
+        val args = numeros.map { it.toString() }.toTypedArray()
+        for (tabela in tabelas) {
+            try {
+                val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val extras = Bundle()
+                    extras.putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, selecao)
+                    extras.putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args)
+                    extras.putInt(android.provider.MediaStore.QUERY_ARG_MATCH_PENDING, android.provider.MediaStore.MATCH_INCLUDE)
+                    contentResolver.query(tabela, arrayOf(android.provider.MediaStore.MediaColumns._ID), extras, null)
+                } else {
+                    contentResolver.query(tabela, arrayOf(android.provider.MediaStore.MediaColumns._ID), selecao, args, null)
+                }
+                cursor?.use { c ->
+                    while (c.moveToNext()) achados.add(c.getLong(0).toString())
+                }
+            } catch (e: Exception) {
+                // Sem permissão de leitura: não informa (a varredura não apaga às cegas).
+            }
+        }
+        return ids.filter { achados.contains(it) }
+    }
+
+    /**
+     * Ficha de cada id pedido que está na galeria: tamanho, datas, nome e pasta. A varredura confere a ficha
+     * com a gravada na importação antes de apagar (se o Android reconstruir o catálogo, um id antigo pode
+     * apontar para outra foto). Id que não está na galeria não vem.
+     */
+    private fun fichasDaGaleria(ids: List<String>): List<Map<String, Any?>> {
+        val numeros = ids.mapNotNull { it.toLongOrNull() }
+        if (numeros.isEmpty()) return emptyList()
+        val saida = ArrayList<Map<String, Any?>>()
+        val vistos = HashSet<String>()
+        val tabelas = listOf(
+            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+        val colunas = ArrayList(listOf("_id", "_size", "date_added", "datetaken", "_display_name", "_data", "bucket_display_name"))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) colunas.add("relative_path")
+        val projecao = colunas.toTypedArray()
+        val selecao = "_id IN (${numeros.joinToString(",") { "?" }})"
+        val args = numeros.map { it.toString() }.toTypedArray()
+        for (tabela in tabelas) {
+            try {
+                val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val extras = Bundle()
+                    extras.putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, selecao)
+                    extras.putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args)
+                    extras.putInt(android.provider.MediaStore.QUERY_ARG_MATCH_PENDING, android.provider.MediaStore.MATCH_INCLUDE)
+                    contentResolver.query(tabela, projecao, extras, null)
+                } else {
+                    contentResolver.query(tabela, projecao, selecao, args, null)
+                }
+                cursor?.use { c ->
+                    fun texto(nome: String): String? {
+                        val i = c.getColumnIndex(nome)
+                        return if (i < 0 || c.isNull(i)) null else c.getString(i)
+                    }
+                    fun numero(nome: String): Long? {
+                        val i = c.getColumnIndex(nome)
+                        return if (i < 0 || c.isNull(i)) null else c.getLong(i)
+                    }
+                    while (c.moveToNext()) {
+                        val id = numero("_id")?.toString() ?: continue
+                        if (!vistos.add(id)) continue
+                        val adicionada = numero("date_added")
+                        val tomada = numero("datetaken")
+                        saida.add(mapOf(
+                            "id" to id,
+                            "bytes" to numero("_size"),
+                            // DATE_ADDED vem em segundos; DATE_TAKEN, em milissegundos.
+                            "criadaEmMs" to adicionada?.let { it * 1000L },
+                            "tomadaEmMs" to tomada?.takeIf { it > 0 },
+                            "nome" to texto("_display_name"),
+                            "caminhoRelativo" to texto("relative_path"),
+                            "caminhoCompleto" to texto("_data"),
+                            "pasta" to texto("bucket_display_name")
+                        ))
+                    }
+                }
+            } catch (e: Exception) {
+                // Sem permissão de leitura: não informa (a varredura não apaga às cegas).
+            }
+        }
+        return saida
     }
 
     private fun abrirSobreposicao(): Boolean = tentarAbrir(

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../dados/aceite_agenda.dart';
 import '../dados/agenda_remota.dart';
 import '../tema.dart';
+import 'cartao_vistoria.dart';
 import 'ui.dart';
 
 /// "Novas vistorias para aceitar": cartões com Aceitar / Recusar no topo da Agenda.
@@ -54,7 +55,6 @@ class CartaoAceite extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = item;
     final cor = a.tipo.cor;
-    final quando = [rotuloDia(a.dia), a.horario].where((s) => s.isNotEmpty).join(' · ');
     return Container(
       decoration: BoxDecoration(
         color: CoresRenova.painel,
@@ -70,20 +70,16 @@ class CartaoAceite extends StatelessWidget {
           if (a.codigo.isNotEmpty) SeloCodigo(a.codigo),
         ]),
         const SizedBox(height: 10),
-        Row(children: [
-          Selo(a.tipo.rotulo.toUpperCase(), cor: cor),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(quando, style: TextStyle(fontWeight: FontWeight.w800, color: cor, fontSize: 16)),
-          ),
-        ]),
-        const SizedBox(height: 8),
-        Text(a.endereco, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-        if (a.local.isNotEmpty) Text(a.local, style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
-        if (a.imobiliaria.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(a.imobiliaria, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-        ],
+        // Mesmo topo dos outros cartões: horário grande, tipo e imobiliária em destaque, endereço abaixo.
+        TopoCartaoVistoria(
+          horario: a.horario,
+          dia: rotuloDia(a.dia),
+          tipo: a.tipo.rotulo,
+          cor: cor,
+          imobiliaria: a.imobiliaria,
+          endereco: a.endereco,
+          local: a.local,
+        ),
         if (a.resumoPorte != null) ...[
           const SizedBox(height: 4),
           Text(a.resumoPorte!, style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),

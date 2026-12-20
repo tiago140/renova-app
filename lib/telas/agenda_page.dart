@@ -25,6 +25,7 @@ import '../dominio/revisao.dart';
 import '../main.dart';
 import '../tema.dart';
 import 'agenda_painel_view.dart';
+import 'cartao_vistoria.dart';
 import 'equipe_page.dart';
 import 'login_page.dart';
 import 'meu_dia_page.dart';
@@ -810,94 +811,62 @@ class _AgendaPageState extends State<AgendaPage> {
     };
   }
 
+  /// Cartões com o "Ver mais" aberto.
+  final Set<String> _abertos = {};
+
+  /// Cartão da lista (Tiago, 20/12/2026): horário grande, tipo e imobiliária em destaque, endereço logo
+  /// abaixo; sem caixa de largura fixa (as horas não são mais cortadas com letras grandes). Situação à vista;
+  /// o código fica no "Ver mais".
   Widget _card(Vistoria v) {
     final cor = corDoTipo(v.tipo);
     final situacao = _situacoes[v.id];
     final codigo = codigoParaMostrar(v, situacao);
     final seloSituacao = concluidaNoApp(v) ? _seloSituacao(situacao) : null;
-    // Cartão tingido pela cor do tipo (Entrada verde, Saída vermelho, Constatação azul, Revistoria laranja).
+    final aberto = _abertos.contains(v.id);
+    final hoje = DateTime.now();
+    final ehHoje = v.agendadaPara.year == hoje.year && v.agendadaPara.month == hoje.month && v.agendadaPara.day == hoje.day;
     return Cartao(
       aoTocar: () => _abrir(v),
       cor: Color.alphaBlend(cor.withValues(alpha: 0.07), CoresRenova.painel),
-      padding: EdgeInsets.zero,
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: TopoCartaoVistoria(
+              horario: formatarHora(v.agendadaPara),
+              dia: ehHoje ? null : formatarData(v.agendadaPara).substring(0, 5),
+              tipo: rotuloTipo(v.tipo),
+              cor: cor,
+              imobiliaria: v.solicitante,
+              endereco: v.endereco,
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
+        ]),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
           children: [
-            Container(
-              width: 6,
-              decoration: BoxDecoration(
-                color: cor,
-                borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 14, 10, 14),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 56,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: cor.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            formatarHora(v.agendadaPara),
-                            style: TextStyle(fontWeight: FontWeight.w700, color: cor, fontSize: 15),
-                          ),
-                          Text(
-                            formatarData(v.agendadaPara).substring(0, 5),
-                            style: TextStyle(fontSize: 11, color: CoresRenova.apagado),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (codigo != null) ...[
-                            SeloCodigo(codigo),
-                            const SizedBox(height: 4),
-                          ],
-                          Text(
-                            v.endereco,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: [
-                              Selo(rotuloTipo(v.tipo).toUpperCase(), cor: cor),
-                              ?_seloRefazer(v),
-                              // Com situação do painel, o status local ("aguardando envio") só confundiria.
-                              seloSituacao ?? Selo(rotuloStatus(v.status), cor: CoresRenova.apagado),
-                              if (v.status != StatusVistoria.agendada) SeloNuvem(v.id),
-                            ],
-                          ),
-                          if (_mudanca(v) case final m?) ...[
-                            const SizedBox(height: 6),
-                            Selo(m.texto, cor: CoresRenova.aviso, icone: Icons.campaign_rounded, quebra: true),
-                          ],
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
-                  ],
-                ),
-              ),
-            ),
+            ?_seloRefazer(v),
+            // Com situação do painel, o status local ("aguardando envio") só confundiria.
+            seloSituacao ?? Selo(rotuloStatus(v.status), cor: CoresRenova.apagado),
+            if (v.status != StatusVistoria.agendada) SeloNuvem(v.id),
           ],
         ),
-      ),
+        if (_mudanca(v) case final m?) ...[
+          const SizedBox(height: 6),
+          Selo(m.texto, cor: CoresRenova.aviso, icone: Icons.campaign_rounded, quebra: true),
+        ],
+        if (codigo != null)
+          VerMaisCartao(
+            aberto: aberto,
+            aoTocar: () => setState(() => aberto ? _abertos.remove(v.id) : _abertos.add(v.id)),
+            filhos: [SeloCodigo(codigo)],
+          )
+        else
+          const SizedBox(height: 8),
+      ]),
     );
   }
 }

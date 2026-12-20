@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../dominio/galeria_camera.dart';
 import '../dominio/lentes.dart';
 import 'trava_app.dart';
 
@@ -24,6 +25,39 @@ Future<T?> _invocar<T>(String metodo, [Map<String, Object?>? args]) async {
     // Engine sem o canal (ex.: testes).
     return null;
   }
+}
+
+/// Eventos que o Android manda ao Dart (ditado do plano B, foto nova da câmera do celular) e os pedidos do
+/// ditado do plano B.
+class PonteNativa {
+  PonteNativa._();
+
+  static final _ouvintes = <void Function(String evento, Map<String, Object?> dados)>[];
+  static bool _ligada = false;
+
+  static void ouvir(void Function(String evento, Map<String, Object?> dados) f) {
+    _ouvintes.add(f);
+    if (_ligada || !_android) return;
+    _ligada = true;
+    _canal.setMethodCallHandler((chamada) async {
+      final a = chamada.arguments;
+      final dados = a is Map ? {for (final e in a.entries) '${e.key}': e.value as Object?} : <String, Object?>{};
+      for (final o in List.of(_ouvintes)) {
+        try {
+          o(chamada.method, dados);
+        } catch (_) {}
+      }
+      return null;
+    });
+  }
+
+  static Future<bool> ditadoNativoDisponivel() async => await _invocar<bool>('ditadoNativoDisponivel') ?? false;
+
+  /// [ouvir]: o microfone já estava aberto e continua; falso = arma e espera a próxima foto.
+  static Future<bool> armarDitadoNativo({bool ouvir = true}) async =>
+      await _invocar<bool>('ditadoNativoArmar', {'ouvir': ouvir}) ?? false;
+
+  static Future<void> desarmarDitadoNativo() => _invocar<void>('ditadoNativoDesarmar');
 }
 
 /// Bolha "Voltar ao Renova" sobre a câmera do celular (só Android).
@@ -99,6 +133,38 @@ class Aparelho {
   static Future<List<String>> apagarMidias(List<String> ids) async {
     final r = await _invocar<List<Object?>>('apagarMidias', {'ids': ids});
     return [for (final x in r ?? const []) '$x'];
+  }
+
+  /// Dos ids pedidos, os que ainda estão na galeria (foto ou vídeo). Fora do Android ou sem resposta: nenhum
+  /// (a varredura só não faz nada; nunca apaga às cegas).
+  static Future<List<String>> midiasExistentes(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final saida = <String>[];
+    // Em lotes (limite de parâmetros da consulta do Android).
+    for (var i = 0; i < ids.length; i += 400) {
+      final lote = ids.sublist(i, i + 400 > ids.length ? ids.length : i + 400);
+      final r = await _invocar<List<Object?>>('midiasExistentes', {'ids': lote});
+      saida.addAll([for (final x in r ?? const []) '$x']);
+    }
+    return saida;
+  }
+
+  /// Fichas da galeria (tamanho, datas, nome, pasta) dos ids pedidos que ainda estão lá. Fora do Android ou
+  /// sem resposta: nenhuma (a varredura só não faz nada; nunca apaga às cegas).
+  static Future<List<FichaGaleria>> fichasDaGaleria(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final saida = <FichaGaleria>[];
+    for (var i = 0; i < ids.length; i += 400) {
+      final lote = ids.sublist(i, i + 400 > ids.length ? ids.length : i + 400);
+      final r = await _invocar<List<Object?>>('fichasDaGaleria', {'ids': lote});
+      for (final x in r ?? const []) {
+        if (x is Map) {
+          final f = FichaGaleria.deMapa(x);
+          if (f != null) saida.add(f);
+        }
+      }
+    }
+    return saida;
   }
 
   /// Pede uma liberação. Resposta: 'liberada', 'negada', 'bloqueada'

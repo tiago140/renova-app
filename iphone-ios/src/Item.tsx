@@ -12,7 +12,8 @@ import { donoDe, ehLider, podeEditar } from './equipe';
 import { Visualizador } from './Fotos';
 import { Icone } from './Icone';
 import { CLASSIFICACOES, REPAROS, nomeNumerado } from './modelos';
-import { comFatos, compararNova, ditar, juntarDitado, pedirNova, temDitado, type Alteracao, type RespostaComparacao, type RespostaNova } from './nova';
+import { comFatos, compararNova, juntarDitado, pedirNova, temDitado, type Alteracao, type RespostaComparacao, type RespostaNova } from './nova';
+import { ditadoApp } from './ditadoApp';
 import { gruposRepetidas, representante, palavraDePreenchimento } from './qualidade';
 import { sb } from './servidor';
 import { ambienteNovoSemReparo, itemDaEntrada } from './estruturaEntrada';
@@ -135,14 +136,21 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   const [menu, setMenu] = useState(false);
   const [folha, setFolha] = useState<null | 'favoritas' | 'renomear' | 'reordenar-sub' | 'reordenar' | 'excluir' | 'entrada' | 'pecas' | 'repetidas' | 'copiar'>(null);
   const [favs, setFavs] = useState<string[]>([]);
-  const [ouvindo, setOuvindo] = useState(false); const [parcial, setParcial] = useState(''); const parar = useRef<() => void>(() => {});
+  // Ditado do app inteiro (ditadoApp, 20/12/2026): o microfone segue na troca de tela e para só com 5 s de silêncio.
+  const [, redesenharDitado] = useState(0);
+  const refTexto = useRef(''); const refMuda = useRef<(p: Partial<Item>) => void>(() => {});
   const [nova, setNova] = useState<{ carregando?: string; erro?: string; res?: RespostaNova; cmp?: RespostaComparacao; modo?: 'descrever' | 'corrigir'; aceitas?: Alteracao[]; marc?: number[] } | null>(null);
   const [sugCl, setSugCl] = useState<{ classificacao: string | null; estrutura: boolean; avaliarFissura?: boolean; reparoLocador: string | null; reparo: string } | null>(null);
   const [pecas, setPecas] = useState<{ entrada: Componente[]; apontamentos: string[]; atuais: { presentes: number; queimadas: number; estado: string; marca: string }[] } | null>(null);
   const [nomeNovo, setNomeNovo] = useState(''); const [subNovo, setSubNovo] = useState(false);
   const [grande, setGrande] = useState(false);
   const toque = useRef<{ x: number; y: number; h: number } | null>(null);
-  useEffect(() => () => parar.current(), [itemId]);
+  useEffect(() => ditadoApp.assinar(() => { redesenharDitado((n) => n + 1); if (ditadoApp.aviso) { setNova({ erro: ditadoApp.aviso }); ditadoApp.aviso = ''; } }), []);
+  useEffect(() => {
+    ditadoApp.definirDestino({ chave: itemId, texto: () => refTexto.current, aplicar: (t) => { refTexto.current = t; setTxt(t); refMuda.current({ descricao: t }); } });
+    return () => ditadoApp.liberar(itemId);
+  }, [itemId]);
+  const ouvindo = ditadoApp.ouvindoPara(itemId); const parcial = ouvindo ? ditadoApp.parcial : '';
   useEffect(() => { setTxt(null); setVm(null); setSugCl(null); }, [itemId]);
   const it = r?.itens.find((i) => i.id === itemId);
   const am = r?.ambientes.find((a) => a.id === it?.ambiente_id);
@@ -195,6 +203,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
     const novo = await dominio<FichaVM>('ficha', { item: it!.nome, ambiente: am!.nome, ficha: vm?.ficha ?? it!.ficha, saida, garantia: v.garantia, subitem: !!it!.pai_id, itemJson: it, definir: { id: campo, valor } });
     await aplicarFicha(novo, eraAuto);
   }
+  refTexto.current = texto; refMuda.current = muda;
   async function mudarComponentes(lista: Componente[]) {
     const eraAuto = auto || texto.trim() === '';
     const c = await dominio<{ ficha: string; texto: string | null }>('componentes', { ficha: vm?.ficha ?? it!.ficha, lista, texto });
@@ -211,10 +220,8 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
     ir({ t: 'item', id, item: novo.id });
   }
   function alternarDitado() {
-    if (ouvindo) { parar.current(); return; }
-    let base = texto; setOuvindo(true);
-    parar.current = ditar((f) => { base = juntarDitado(base, f); setTxt(base); setParcial(''); }, setParcial,
-      (erro) => { setOuvindo(false); setParcial(''); if (erro) setNova({ erro }); muda({ descricao: base }); });
+    ditadoApp.definirDestino({ chave: itemId, texto: () => refTexto.current, aplicar: (t) => { refTexto.current = t; setTxt(t); refMuda.current({ descricao: t }); } });
+    ditadoApp.tocar();
   }
   async function chamarNova(modo: 'descrever' | 'corrigir') {
     await salvarTexto(); setNova({ carregando: modo === 'descrever' ? 'A Nova está olhando as fotos…' : 'A Nova está revisando o texto…', modo });

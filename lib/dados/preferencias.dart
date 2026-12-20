@@ -46,6 +46,23 @@ class Preferencias {
 
   void gravarLista(String chave, List<String> valor) => _gravar(chave, valor);
 
+  /// Grava e espera o arquivo chegar ao disco (para o que não pode se perder se o celular fechar o app logo
+  /// em seguida, como a hora de saída para a câmera do celular).
+  Future<void> gravarAgora(String chave, Object valor) async {
+    _valores[chave] = valor;
+    try {
+      await _arquivo?.writeAsString(jsonEncode(_valores), flush: true);
+    } catch (_) {}
+  }
+
+  /// Tira a chave (e espera gravar).
+  Future<void> remover(String chave) async {
+    if (_valores.remove(chave) == null) return;
+    try {
+      await _arquivo?.writeAsString(jsonEncode(_valores), flush: true);
+    } catch (_) {}
+  }
+
   void _gravar(String chave, Object valor) {
     _valores[chave] = valor;
     _arquivo?.writeAsString(jsonEncode(_valores)).ignore();

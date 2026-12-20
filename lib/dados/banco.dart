@@ -5,6 +5,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../dominio/catalogo.dart';
+import '../dominio/galeria_camera.dart';
 import '../dominio/modelos.dart';
 import '../dominio/modelos_painel.dart';
 import '../dominio/nome_digitado.dart';
@@ -27,7 +28,7 @@ class Banco implements RegistroFotos {
     caminho ??= p.join(await getDatabasesPath(), 'renova_vistoria.db');
     final db = await openDatabase(
       caminho,
-      version: 15,
+      version: 16,
       onCreate: (db, _) async {
         await _criarV1(db);
         await _migrarV2(db);
@@ -44,6 +45,7 @@ class Banco implements RegistroFotos {
         await _migrarV13(db);
         await _migrarV14(db);
         await _migrarV15(db);
+        await _migrarV16(db);
       },
       onUpgrade: (db, de, _) async {
         if (de < 2) await _migrarV2(db);
@@ -60,6 +62,7 @@ class Banco implements RegistroFotos {
         if (de < 13) await _migrarV13(db);
         if (de < 14) await _migrarV14(db);
         if (de < 15) await _migrarV15(db);
+        if (de < 16) await _migrarV16(db);
       },
     );
     return Banco._(db);
@@ -340,6 +343,23 @@ class Banco implements RegistroFotos {
     if (colunas.isNotEmpty && !colunas.contains('extra')) {
       await db.execute('ALTER TABLE ambiente ADD COLUMN extra INTEGER NOT NULL DEFAULT 0');
     }
+  }
+
+  /// Ficha da galeria de cada foto importada (tamanho, datas, nome e pasta no catálogo do Android), para a
+  /// varredura conferir que o id ainda aponta para a mesma foto antes de apagar. Só aditiva.
+  static Future<void> _migrarV16(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS galeria_ficha (
+        foto_id TEXT PRIMARY KEY,
+        origem_id TEXT NOT NULL,
+        bytes INTEGER,
+        criada_ms INTEGER,
+        tomada_ms INTEGER,
+        nome TEXT,
+        caminho_relativo TEXT,
+        caminho_completo TEXT,
+        pasta TEXT
+      )''');
   }
 
   /// Garantia da locação (agenda ou escolha do vistoriador).
@@ -886,6 +906,15 @@ class Banco implements RegistroFotos {
     return t == null ? null : (jsonDecode(t) as Map).cast<String, Object?>();
   }
 
+  /// Descrição atual de um item (nulo = não é item de ambiente, ex.: medidor ou chaves).
+  Future<String?> descricaoDoItem(String id) async =>
+      (await db.query('item', columns: ['descricao'], where: 'id = ?', whereArgs: [id])).firstOrNull?['descricao']
+          as String?;
+
+  /// Grava só a descrição do item (ditado sem a tela do item aberta).
+  Future<void> gravarDescricao(String id, String texto) =>
+      db.update('item', {'descricao': texto}, where: 'id = ?', whereArgs: [id]);
+
   Future<void> salvarItem(Item i) async {
     // Item da entrada mantém o nome; item de ambiente novo não leva reparo nem classificação.
     final travado = await itemDaEntrada(i.id);
@@ -1327,6 +1356,56 @@ class Banco implements RegistroFotos {
     final linhas = await db.query('foto',
         columns: ['origem_id'], where: "vistoria_id = ? AND origem = 'galeria' AND origem_id IS NOT NULL", whereArgs: [vistoriaId]);
     return {for (final l in linhas) l['origem_id'] as String};
+  }
+
+  /// Ids da galeria já importados em QUALQUER vistoria (uma foto da câmera nunca entra duas vezes).
+  Future<Set<String>> todasOrigensImportadas() async {
+    final linhas = await db.query('foto',
+        columns: ['origem_id'], where: "origem = 'galeria' AND origem_id IS NOT NULL");
+    return {for (final l in linhas) l['origem_id'] as String};
+  }
+
+  /// Fotos e vídeos que vieram da galeria (inclusive os escondidos), para a varredura que tira da galeria o
+  /// que já está guardado no app.
+  Future<List<FotoSalva>> fotosImportadasDaGaleria() async {
+    final linhas = await db.query('foto',
+        where: "origem = 'galeria' AND origem_id IS NOT NULL", orderBy: 'capturada_em DESC');
+    return linhas.map(_foto).toList();
+  }
+
+  /// Grava a ficha da galeria de uma foto recém-importada.
+  Future<void> registrarFichaGaleria(String fotoId, FichaGaleria f) => db.insert(
+        'galeria_ficha',
+        {
+          'foto_id': fotoId,
+          'origem_id': f.id,
+          'bytes': f.bytes,
+          'criada_ms': f.criadaEmMs,
+          'tomada_ms': f.tomadaEmMs,
+          'nome': f.nome,
+          'caminho_relativo': f.caminhoRelativo,
+          'caminho_completo': f.caminhoCompleto,
+          'pasta': f.pasta,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+
+  /// Fichas da galeria gravadas na importação, por id da foto. Foto antiga (antes da ficha) não aparece.
+  Future<Map<String, FichaGaleria>> fichasGaleriaRegistradas() async {
+    final linhas = await db.query('galeria_ficha');
+    return {
+      for (final l in linhas)
+        l['foto_id'] as String: FichaGaleria(
+          id: l['origem_id'] as String,
+          bytes: l['bytes'] as int?,
+          criadaEmMs: l['criada_ms'] as int?,
+          tomadaEmMs: l['tomada_ms'] as int?,
+          nome: l['nome'] as String?,
+          caminhoRelativo: l['caminho_relativo'] as String?,
+          caminhoCompleto: l['caminho_completo'] as String?,
+          pasta: l['pasta'] as String?,
+        ),
+    };
   }
 
   FotoSalva _foto(Map<String, Object?> l) => FotoSalva(

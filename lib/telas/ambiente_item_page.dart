@@ -8,7 +8,7 @@ import '../dados/agenda_remota.dart';
 import '../dados/cofre_fotos.dart';
 import '../dados/copiloto_regras.dart';
 import '../dados/desfazer.dart';
-import '../dados/ditado.dart';
+import '../dados/ditado_app.dart';
 import '../dados/ia_remota.dart';
 import '../dados/preferencias.dart';
 import '../dados/registro_copiloto.dart';
@@ -102,11 +102,51 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   bool _auto = true;
   bool _mudandoTexto = false;
 
-  final _ditado = Ditado();
-  bool _ouvindo = false;
+  /// Ditado do app inteiro (DitadoApp, 20/12/2026): o microfone segue na troca de tela e só para com 5 s de
+  /// silêncio. Aqui só se diz para qual item vai o texto.
+  bool get _ouvindo => DitadoApp.instancia.ouvindoPara(_item?.id ?? '');
 
-  /// Ditado em andamento: texto de antes + trechos falados (nada é sobrescrito).
-  SessaoDitado? _sessaoDitado;
+  void _aoMudarDitado() {
+    if (!mounted) return;
+    final aviso = DitadoApp.instancia.aviso;
+    if (aviso != null && ModalRoute.of(context)?.isCurrent == true) {
+      DitadoApp.instancia.aviso = null;
+      _avisar(aviso);
+    }
+    setState(() {});
+  }
+
+  /// Este item passa a receber o ditado (o que for falado entra no texto dele e é gravado).
+  void _destinoDitado() {
+    final item = _item;
+    if (item == null) return;
+    final id = item.id;
+    final banco = widget.servicos.banco;
+    bool aqui() => mounted && _item?.id == id;
+    DitadoApp.instancia.destino(DestinoDitado(
+      chave: id,
+      texto: () => aqui() ? _descricao.text : item.descricao,
+      cursor: () {
+        if (!aqui()) return item.descricao.length;
+        final sel = _descricao.selection;
+        return _focoDescricao.hasFocus && sel.isValid ? sel.end : _descricao.text.length;
+      },
+      aplicar: (texto, cursor) {
+        if (!aqui()) {
+          // Saiu do item com o microfone aberto: o que ainda foi falado vai direto para o item certo.
+          unawaited(banco.gravarDescricao(id, texto));
+          return;
+        }
+        _auto = false;
+        if (_descricao.text == texto) return;
+        _mudandoTexto = true;
+        _descricao.value =
+            TextEditingValue(text: texto, selection: TextSelection.collapsed(offset: cursor.clamp(0, texto.length)));
+        _mudandoTexto = false;
+        _salvarEmInstantes();
+      },
+    ));
+  }
   final _focoDescricao = FocusNode();
   /// Item em que a Nova está trabalhando: o botão gira só nele, e a resposta volta só para ele.
   String? _iaItemId;
@@ -192,14 +232,15 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
       _sugerirEstrutura();
       if (!_mudandoTexto) _salvarEmInstantes();
       // Digitou enquanto dita: o que digitou fica, e o ditado segue dali.
-      final sessao = _sessaoDitado;
-      if (sessao != null && !_mudandoTexto && _descricao.text != sessao.texto) {
+      if (!_mudandoTexto) {
         final sel = _descricao.selection;
-        sessao.recomecar(_descricao.text, sel.isValid ? sel.end : _descricao.text.length);
+        DitadoApp.instancia
+            .textoMudouPorFora(_item?.id, _descricao.text, sel.isValid ? sel.end : _descricao.text.length);
       }
       setState(() {});
     });
     WidgetsBinding.instance.addObserver(this);
+    DitadoApp.instancia.addListener(_aoMudarDitado);
     _prefs.carregar().then((_) {
       if (mounted) setState(() {});
     });
@@ -211,8 +252,8 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     WidgetsBinding.instance.removeObserver(this);
     _gravacao?.cancel();
     _versao.dispose();
-    _sessaoDitado = null;
-    _ditado.parar();
+    // O microfone não para ao sair (regra do Tiago); o que ainda for falado grava direto neste item.
+    DitadoApp.instancia.removeListener(_aoMudarDitado);
     _focoDescricao.dispose();
     _descricao.dispose();
     super.dispose();
@@ -265,6 +306,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   Future<void> _preencher() async {
     final item = _item;
     if (item == null) return;
+    _destinoDitado();
     _quantidade = item.quantidade;
     _material = item.material;
     _pintura = item.pintura;
@@ -363,7 +405,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     _descricao.text = t;
     _mudandoTexto = false;
     // Trocado pelo app (IA, refazer frase) durante o ditado: o ditado continua no fim.
-    _sessaoDitado?.recomecar(t, t.length);
+    DitadoApp.instancia.textoMudouPorFora(_item?.id, t, t.length);
   }
 
   Item _doFormulario() {
@@ -835,52 +877,16 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   // ---------- Voz ----------
 
   Future<void> _alternarDitado() async {
-    if (_ouvindo) {
-      await _pararDitado();
-      return;
-    }
-    // Entra onde o cursor está (se a pessoa está no campo); senão, no fim. Nada é apagado.
-    final sel = _descricao.selection;
-    final cursor = _focoDescricao.hasFocus && sel.isValid ? sel.end : _descricao.text.length;
-    _sessaoDitado = SessaoDitado(_descricao.text, cursor);
-    _auto = false;
-    setState(() => _ouvindo = true);
-    final ok = await _ditado.iniciar(
-      aoResultado: (trecho, palavras) {
-        final sessao = _sessaoDitado;
-        if (!mounted || sessao == null) return;
-        sessao.resultado(trecho, palavras);
-        _aplicarDitado(sessao);
-      },
-      aoParar: () {
-        _sessaoDitado = null;
-        if (mounted) setState(() => _ouvindo = false);
-      },
-    );
-    if (!ok) {
-      _sessaoDitado = null;
-      if (mounted) setState(() => _ouvindo = false);
-      _avisar('Reconhecimento de voz indisponível. Permita o microfone ou use o microfone do teclado.');
-    }
+    _destinoDitado();
+    if (!_ouvindo) _auto = false;
+    await DitadoApp.instancia.tocar();
   }
 
-  void _aplicarDitado(SessaoDitado sessao) {
-    if (_descricao.text == sessao.texto) return;
-    _mudandoTexto = true;
-    _descricao.value = TextEditingValue(
-      text: sessao.texto,
-      selection: TextSelection.collapsed(offset: sessao.cursor),
-    );
-    _mudandoTexto = false;
-  }
-
-  /// Desliga o microfone: o que já apareceu no texto fica (inclusive o último pedaço).
+  /// Trocou de item, de ambiente ou saiu: o que já foi falado fica neste item; o microfone continua (só para
+  /// com 5 s de silêncio) e o próximo item passa a receber o ditado.
   Future<void> _pararDitado() async {
-    if (!_ouvindo && _sessaoDitado == null) return;
-    _sessaoDitado = null;
-    // Já para de contar como ditado (troca de item e correção não esperam o microfone).
-    if (mounted) setState(() => _ouvindo = false);
-    await _ditado.parar();
+    DitadoApp.instancia.liberar(_item?.id);
+    if (mounted) setState(() {});
   }
 
   /// Saída e revistoria usam a tela de comparação (antes × agora).

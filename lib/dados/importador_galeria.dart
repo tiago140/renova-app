@@ -4,7 +4,7 @@ import 'package:android_intent_plus/android_intent.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:uuid/uuid.dart';
 
-import '../dominio/fechamento.dart';
+import '../dominio/galeria_camera.dart';
 import 'banco.dart';
 import 'cofre_fotos.dart';
 import 'desempenho.dart';
@@ -35,13 +35,20 @@ class ImportadorGaleria {
   static final _emAndamento = <String>{};
 
   /// Pede acesso às fotos. Falso = sem permissão (abre as configurações).
+  /// Android 14 com "Permitir só algumas fotos": o app não enxerga as fotos novas da câmera, então também
+  /// conta como sem acesso (o vistoriador escolhe "Permitir todas" nas configurações).
   Future<bool> pedirAcesso() async {
     final estado = await PhotoManager.requestPermissionExtend();
-    if (estado.hasAccess) return true;
+    if (estado == PermissionState.authorized) return true;
+    if (estado.hasAccess && estado != PermissionState.limited) return true;
     TravaApp.instancia.saindoParaOutroApp();
     await PhotoManager.openSetting();
     return false;
   }
+
+  /// Acesso parcial (Android 14: "só algumas fotos").
+  static Future<bool> acessoParcial() async =>
+      await PhotoManager.getPermissionState(requestOption: const PermissionRequestOption()) == PermissionState.limited;
 
   /// Abre o app de câmera do celular no modo foto (várias fotos seguidas), com a
   /// bolha (se liberada) e a notificação "Voltar ao Renova".
@@ -53,13 +60,18 @@ class ImportadorGaleria {
 
   /// Apaga da galeria as fotos que já foram guardadas na pasta do app. Devolve quantas saíram.
   /// Só mexe nas que o app importou (ids em [ids]); nunca em outras fotos do celular.
-  Future<int> apagarDaGaleria(Iterable<String> ids) async {
-    final lista = ids.toList();
+  /// [pedirConfirmacao] falso: só o caminho sem confirmação (varredura silenciosa).
+  Future<int> apagarDaGaleria(Iterable<String> ids, {bool pedirConfirmacao = true}) =>
+      apagar(ids, pedirConfirmacao: pedirConfirmacao);
+
+  static Future<int> apagar(Iterable<String> ids, {bool pedirConfirmacao = true}) async {
+    final lista = ids.toSet().toList();
     if (lista.isEmpty) return 0;
     // 1) Sem confirmação, se o "Gerenciar mídia" estiver liberado (Preparar o celular).
     final feitas = (await Aparelho.apagarMidias(lista)).toSet();
     final restantes = [for (final i in lista) if (!feitas.contains(i)) i];
-    if (restantes.isEmpty) return feitas.length;
+    if (restantes.isEmpty || !pedirConfirmacao) return feitas.length;
+    TravaApp.instancia.saindoParaOutroApp();
     // 2) O que sobrou: pelo caminho com a confirmação do sistema.
     try {
       final apagadas = await PhotoManager.editor.deleteWithIds(restantes);
@@ -69,11 +81,13 @@ class ImportadorGaleria {
     }
   }
 
-  /// Só lista as fotos novas desde [desde] ainda não importadas (rápido).
+  /// Só lista as fotos novas da CÂMERA desde [desde] ainda não importadas em nenhuma vistoria (rápido).
+  /// Print, WhatsApp e downloads ficam fora (Tiago, 20/12/2026). Vídeo do app de câmera não entra: o app não
+  /// tem a permissão de vídeos do Android 13+ (ver docs/PARIDADE_APPS.md).
   Future<List<AssetEntity>> fotosNovasDesde(DateTime desde, {required String vistoriaId}) async {
     final filtro = FilterOptionGroup(
       createTimeCond: DateTimeCond(
-        min: desde.subtract(const Duration(seconds: 5)),
+        min: desde,
         max: DateTime.now().add(const Duration(minutes: 1)),
       ),
       orders: const [OrderOption(type: OrderOptionType.createDate, asc: true)],
@@ -82,14 +96,16 @@ class ImportadorGaleria {
     if (pastas.isEmpty) return const [];
     final total = await pastas.first.assetCountAsync;
     if (total == 0) return const [];
-    final fotos = await pastas.first.getAssetListRange(start: 0, end: total);
-    return selecionarParaImportar(
-      fotos,
-      desde: desde,
-      criadaEm: (a) => a.createDateTime,
-      id: (a) => a.id,
-      jaImportadas: {...await banco.origensImportadas(vistoriaId), ..._emAndamento},
-    );
+    final todas = await pastas.first.getAssetListRange(start: 0, end: total);
+    final porId = {for (final a in todas) a.id: a};
+    final vistas = [
+      for (final a in todas)
+        if (a.type == AssetType.image)
+          MidiaGaleria(id: a.id, criadaEm: a.createDateTime, caminhoRelativo: a.relativePath),
+    ];
+    final escolhidas = midiasParaImportar(vistas,
+        desde: desde, jaImportadas: {...await banco.todasOrigensImportadas(), ..._emAndamento});
+    return [for (final m in escolhidas) porId[m.id]!];
   }
 
   /// Prepara e guarda as [novas] em segundo plano. Cada foto pronta sai no
@@ -116,13 +132,22 @@ class ImportadorGaleria {
         final a = novas[proxima++];
         try {
           final arquivo = await a.originFile;
-          if (arquivo == null) continue;
+          if (arquivo == null) throw StateError('A foto ainda não estava pronta na galeria.');
+          // Ficha da galeria (tamanho, datas, nome, pasta): a varredura só apaga se o id ainda apontar para
+          // esta mesma foto. Sem ficha, a foto entra normalmente e só não sai da galeria sozinha.
+          FichaGaleria? ficha;
+          try {
+            final fichas = await Aparelho.fichasDaGaleria([a.id]);
+            ficha = fichas.isEmpty ? null : fichas.first;
+          } catch (_) {
+            ficha = null;
+          }
           // Mesmo tratamento das fotos do app, numa passada: de pé, leve,
           // miniatura e assinatura juntas.
           final proc = await processarFoto(arquivo.path);
-          // Foto preta ou com mão na frente: não entra (avisa como erro desta foto; as outras seguem).
+          // Foto preta ou com mão na frente: entra ESCONDIDA (guardada no cofre, fora do laudo) para poder
+          // sair da galeria; nunca se perde uma foto (Tiago, 20/12/2026: 100% fora da galeria).
           final recusa = proc.recusa;
-          if (recusa != null) throw StateError('${recusa.titulo}: não foi incluída.');
           final foto = await cofre.guardar(
             dados: proc.bytes,
             miniatura: proc.miniatura,
@@ -136,11 +161,22 @@ class ImportadorGaleria {
             capturadaEm: a.createDateTime,
             origemFoto: 'galeria',
             origemId: a.id,
-            assinatura: proc.hash == 0 ? null : proc.hash,
+            assinatura: recusa != null || proc.hash == 0 ? null : proc.hash,
             nitidez: proc.nitidez,
+            oculta: recusa != null,
+            marcacao: recusa == null ? null : 'Recusada: ${recusa.titulo}',
           );
+          if (ficha != null) {
+            try {
+              await banco.registrarFichaGaleria(foto.id, ficha);
+            } catch (_) {
+              // Sem ficha gravada a foto continua guardada; só não sai da galeria sozinha.
+            }
+          }
           if (!saida.isClosed) saida.add(foto);
-          agrupamento = agrupamento.then((_) => banco.agruparRepetida(foto)).then((_) {}, onError: (_) {});
+          if (!foto.oculta) {
+            agrupamento = agrupamento.then((_) => banco.agruparRepetida(foto)).then((_) {}, onError: (_) {});
+          }
         } catch (e, pilha) {
           if (!saida.isClosed) saida.addError(e, pilha);
         } finally {

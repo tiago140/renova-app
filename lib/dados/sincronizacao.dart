@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' show max;
+import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -1449,6 +1450,10 @@ FotoSalva fotoDeLinha(Map<String, Object?> l) => FotoSalva(
 /// Ponto de entrada da tarefa de segundo plano (WorkManager do Android).
 @pragma('vm:entry-point')
 void despachanteNuvem() {
+  // Tarefa de segundo plano roda num isolate novo: sem isto os plugins (shared_preferences, path_provider,
+  // sqflite...) não estão registrados e o envio falhava com "MissingPluginException" (app_erros).
+  WidgetsFlutterBinding.ensureInitialized();
+  DartPluginRegistrant.ensureInitialized();
   Workmanager().executeTask((tarefa, dados) async {
     try {
       if (tarefa == _nomeAgenda) {

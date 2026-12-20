@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone do app: logo da Renova branco sobre azul-marinho #0F1F36 (Tiago, 20/12/2026). O logo inteiro
+     fica dentro do círculo seguro de 66 dp, então nenhum formato de ícone do celular corta o logo.
+     monochrome: ícone temático do Android 13+ (o sistema pinta o logo na cor do tema). -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@drawable/ic_fundo_degrade"/>
+    <background android:drawable="@color/ic_icone_fundo"/>
     <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+    <monochrome android:drawable="@mipmap/ic_launcher_foreground"/>
 </adaptive-icon>

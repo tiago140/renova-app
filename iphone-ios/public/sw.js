@@ -1,6 +1,6 @@
 // Renova Campo: guarda o app no aparelho para abrir sem internet. Só arquivos do próprio app (/iphone/);
 // chamadas ao servidor (Supabase) nunca passam pelo cache.
-const CACHE = 'renova-campo-v30';
+const CACHE = 'renova-campo-v31';
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/iphone/', '/iphone/modelos_painel.json', '/iphone/dominio.js', '/iphone/fichas_itens.json', '/iphone/marcas.json', '/iphone/logo_renova_branco.png', '/iphone/icon-192.png', '/iphone/icon-180.png']))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {
@@ -32,5 +32,5 @@ self.addEventListener('notificationclick', (e) => {
 // Aviso enviado pelo servidor (push), quando existir: mostra mesmo com o app fechado.
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = { corpo: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Renova App', { body: d.corpo || '', icon: '/iphone/icon-192.png', badge: '/iphone/icon-192.png', tag: d.tag || undefined }));
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Renova Vistoria', { body: d.corpo || '', icon: '/iphone/icon-192.png', badge: '/iphone/icon-192.png', tag: d.tag || undefined }));
 });

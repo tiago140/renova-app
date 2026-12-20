@@ -1,12 +1,19 @@
 // Medidor de desempenho do app de campo: anota quanto cada coisa demorou (gravar foto, banco do aparelho, câmera, envio)
 // e os tropeços (tela travada, câmera preta, banco sem resposta), e manda ao servidor de minuto em minuto.
 // Só números e nomes técnicos: nenhum texto de vistoria, endereço ou foto sai por aqui.
-export const VERSAO_APP = 'v30';
+export const VERSAO_APP = 'v31';
 
 interface Medida { em: string; tipo: string; ms: number | null; vistoria: string | null; extra: Record<string, unknown> | null }
 type Enviar = (lote: Medida[], aparelho: string, versao: string) => Promise<boolean>;
 
-const fila: Medida[] = [];
+// 20/12/2026: a fila fica guardada no aparelho. Antes ficava só na memória e se perdia quando o iPhone fechava o app (por isso
+// "foto_perdida", "foto_subiu_miniatura" e "foto_arquivo_ruim" nunca chegavam ao servidor).
+const CHAVE_FILA = 'campo-medidas';
+const fila: Medida[] = (() => { try { const f = JSON.parse(localStorage.getItem(CHAVE_FILA) ?? '[]'); return Array.isArray(f) ? f.slice(-400) : []; } catch { return []; } })();
+let gravarFila: ReturnType<typeof setTimeout> | undefined;
+const guardarFila = () => { clearTimeout(gravarFila); gravarFila = setTimeout(() => { try { localStorage.setItem(CHAVE_FILA, JSON.stringify(fila.slice(-400))); } catch { /* sem espaço */ } }, 500); };
+/** Acontecimentos que não podem esperar o próximo minuto (o app pode ser fechado antes). */
+const URGENTES = new Set(['foto_perdida', 'foto_subiu_miniatura', 'foto_arquivo_ruim', 'foto_danificada', 'erro_js', 'banco_falhou']);
 let enviar: Enviar | null = null;
 let vistoriaAtual: string | null = null;
 let estadoExtra: () => Promise<Record<string, unknown>> = async () => ({});
@@ -47,7 +54,10 @@ export function anotar(tipo: string, ms: number | null = null, extra: Record<str
   contar(tipo, ms, extra);
   try {
     fila.push({ em: new Date().toISOString(), tipo, ms: ms == null ? null : Math.round(ms), vistoria: vistoriaAtual, extra });
-    if (fila.length > 400) fila.splice(0, fila.length - 400); // sem internet: guarda só as 400 mais novas
+    // Sem internet: guarda as 400 mais novas, mas os acontecimentos de foto nunca saem por causa das rotineiras.
+    if (fila.length > 400) { const k = fila.findIndex((m) => !URGENTES.has(m.tipo)); fila.splice(k >= 0 ? k : 0, 1); }
+    guardarFila();
+    if (URGENTES.has(tipo)) setTimeout(() => { void despachar(); }, 1500);
   } catch { /* medir nunca pode atrapalhar o app */ }
 }
 /** Mede quanto uma tarefa demora; só anota se passar de `minimo` ms (ou se falhar). */
@@ -63,7 +73,7 @@ async function despachar() {
   if (mandando || !enviar || !fila.length || !navigator.onLine) return;
   mandando = true;
   const lote = fila.splice(0, 100);
-  try { if (!(await enviar(lote, descricaoAparelho(), VERSAO_APP))) fila.unshift(...lote); } catch { fila.unshift(...lote); } finally { mandando = false; }
+  try { if (!(await enviar(lote, descricaoAparelho(), VERSAO_APP))) fila.unshift(...lote); } catch { fila.unshift(...lote); } finally { mandando = false; guardarFila(); }
 }
 
 /** Liga o medidor: como enviar e o que anotar no retrato periódico do aparelho. */

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fundo do ícone do app: azul-marinho da Renova (Tiago, 20/12/2026). A tela de abertura segue com
+         ic_launcher_background. -->
+    <color name="ic_icone_fundo">#0F1F36</color>
+</resources>
