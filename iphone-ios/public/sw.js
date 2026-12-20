@@ -32,5 +32,5 @@ self.addEventListener('notificationclick', (e) => {
 // Aviso enviado pelo servidor (push), quando existir: mostra mesmo com o app fechado.
 self.addEventListener('push', (e) => {
   let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = { corpo: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.titulo || 'Renova App', { body: d.corpo || '', icon: '/iphone/icon-192.png', badge: '/iphone/icon-192.png', tag: d.tag || undefined }));
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Renova Vistoria', { body: d.corpo || '', icon: '/iphone/icon-192.png', badge: '/iphone/icon-192.png', tag: d.tag || undefined }));
 });
