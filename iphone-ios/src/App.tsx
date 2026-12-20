@@ -1,7 +1,7 @@
 // App de campo Renova para iPhone (webapp instalado na Tela de Início).
 // Visual copiado do app Android (prints de test_prints/prints_test.dart): mesmas cores, fonte Poppins, telas e textos.
 // Mesmo servidor e mesmo formato de dados do app Android.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { banco, pedirArmazenamentoPersistente, sha256, uuid, type Ambiente, type Foto, type Item, type Registro, type Vistoria } from './banco';
 import { aceitar, avisarInicioFora, conferirInicio, regrasInicio, agendarEnvio, baixarIndiceEntrada, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, conferirFotosDoAparelho, enviarTudo, ouvirEnvio, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
 import { Camera } from './Camera';
@@ -62,6 +62,8 @@ const tipoDe = (t: string): Vistoria['tipo'] => (/SA[IÍ]DA/i.test(t) ? 'saida' 
 
 const hojeIso = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const hhmm = (s: string) => { const m = s.match(/(\d{1,2}):(\d{2})/); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : ''; };
+/** Horário do cartão: "09:00" ou o texto do painel quando não é hora ("Manhã", "Tarde"); antes, "Manhã" sumia. */
+export const horarioDe = (s: string) => hhmm(s) || (/[a-zà-ú]/i.test(s) && !/^\d{4}-\d{2}-\d{2}/.test(s.trim()) ? s.trim() : '');
 const ddmm = (iso: string) => iso.slice(0, 10).split('-').reverse().slice(0, 2).join('/');
 function useEnvio() { const [e, setE] = useState<EstadoEnvio | null>(null); useEffect(() => ouvirEnvio(setE), []); return e; }
 
@@ -242,48 +244,70 @@ function Hero({ r, abrir }: { r: Registro; abrir: () => void }) {
     </div>
   );
 }
-function LinhaLocal({ r, abrir, sit }: { r: Registro; abrir: () => void; sit?: Situacao }) {
+/** Topo dos cartões (Tiago, 20/12/2026): horário grande (sem caixa fixa, nunca cortado), tipo na cor do tipo
+ * e imobiliária em destaque; endereço logo abaixo. Com letras grandes, horário e tipo descem de linha. */
+function TopoCartao({ horario, dia, tipo, imobiliaria, endereco, local, extra }: { horario: string; dia?: string; tipo: Vistoria['tipo']; imobiliaria: string; endereco: string; local?: string; extra?: ReactNode }) {
+  return (<>
+    <span className="topo-v"><b className={`hora-g c-${tipo}`}>{horario || 'Sem horário'}</b>{dia && <small className="dia-g">{dia}</small>}<Tipo t={tipo} />{extra}</span>
+    {imobiliaria && <span className="imob-g"><Icone n="predio" t={18} />{imobiliaria}</span>}
+    <b className="end-g">{endereco}</b>
+    {local && <span className="apagado local-g">{local}</span>}
+  </>);
+}
+export function LinhaLocal({ r, abrir, sit }: { r: Registro; abrir: () => void; sit?: Situacao }) {
   const falta = r.fotos.filter((f) => !f.enviada_em).length;
-  const quando = r.vistoria.inicio;
+  const quando = r.vistoria.agendada_para || r.vistoria.inicio;
+  const [mais, setMais] = useState(false);
+  const hora = quando ? new Date(quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const dia = quando && quando.slice(0, 10) !== hojeIso() ? ddmm(quando) : undefined;
   return (
-    <button className={`cartao linha-vist b-${r.vistoria.tipo}`} onClick={abrir}>
-      <span className={`hora h-${r.vistoria.tipo}`}><b>{new Date(quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</b><small>{ddmm(quando)}</small></span>
-      <span className="meio"><b>{r.vistoria.endereco}</b>
-        <span className="selos"><Tipo t={r.vistoria.tipo} /><span className="selo cinza">{r.vistoria.status === 'emAndamento' ? 'EM ANDAMENTO' : 'CONCLUÍDA'}</span>
-          {falta > 0 ? <span className="selo cinza"><Icone n="nuvem" t={13} />{falta} para enviar</span> : <span className="selo verde">ENVIADA</span>}
-          {sit?.codigo_rv && <span className="codigo">{sit.codigo_rv}</span>}
-          {sit?.situacao && <span className={`selo ${sit.situacao === 'liberada' || sit.situacao === 'encerrada' ? 'verde' : 'cinza'}`}>{{ emRevisao: 'EM REVISÃO', liberada: 'LIBERADA', emContestacao: 'EM CONTESTAÇÃO', encerrada: 'ENCERRADA' }[sit.situacao] ?? sit.situacao.toUpperCase()}</span>}
-          {(sit?.refazer_pendentes ?? 0) > 0 && <span className="selo vermelho-s">REFAZER · {sit!.refazer_pendentes}</span>}</span></span>
-      <Icone n="dir" />
-    </button>
+    <div className={`cartao linha-vist2 b-${r.vistoria.tipo}`} role="button" tabIndex={0} onClick={abrir}>
+      <span className="linha-topo"><span className="col"><TopoCartao horario={hora} dia={dia} tipo={r.vistoria.tipo} imobiliaria={r.vistoria.solicitante} endereco={r.vistoria.endereco} /></span><Icone n="dir" /></span>
+      <span className="selos"><span className="selo cinza">{r.vistoria.status === 'emAndamento' ? 'EM ANDAMENTO' : 'CONCLUÍDA'}</span>
+        {falta > 0 ? <span className="selo cinza"><Icone n="nuvem" t={13} />{falta} para enviar</span> : <span className="selo verde">ENVIADA</span>}
+        {sit?.situacao && <span className={`selo ${sit.situacao === 'liberada' || sit.situacao === 'encerrada' ? 'verde' : 'cinza'}`}>{{ emRevisao: 'EM REVISÃO', liberada: 'LIBERADA', emContestacao: 'EM CONTESTAÇÃO', encerrada: 'ENCERRADA' }[sit.situacao] ?? sit.situacao.toUpperCase()}</span>}
+        {(sit?.refazer_pendentes ?? 0) > 0 && <span className="selo vermelho-s">REFAZER · {sit!.refazer_pendentes}</span>}</span>
+      {sit?.codigo_rv && <button className="ver-mais-c" onClick={(e) => { e.stopPropagation(); setMais(!mais); }}>{mais ? 'Ver menos ▴' : 'Ver mais ▾'}</button>}
+      {mais && sit?.codigo_rv && <span className="codigo">{sit.codigo_rv}</span>}
+    </div>
   );
 }
-function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, novo }: { a: AgendaItem; local?: Registro; iniciar: () => Promise<void>; aceitou: () => void; frustrada?: boolean; outras?: AgendaItem[]; novo?: boolean }) {
+export function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, novo }: { a: AgendaItem; local?: Registro; iniciar: () => Promise<void>; aceitou: () => void; frustrada?: boolean; outras?: AgendaItem[]; novo?: boolean }) {
   const t = tipoDe(a.tipo);
   const [ocupado, setOcupado] = useState(false);
+  const [mais, setMais] = useState(false);
   const grande = (a.m2 ?? 0) >= 200;
   const [folha, setFolha] = useState<null | 'frustrada' | 'recusar' | 'historico'>(null);
   const [motivo, setMotivo] = useState(''); const [hist, setHist] = useState<Record<string, unknown>[] | null>(null); const [erro, setErro] = useState('');
-  const conflito = (outras ?? []).find((o) => o.id !== a.id && hhmm(o.inicio) === hhmm(a.inicio));
+  // Só compara horas de verdade (antes "Manhã" e "Tarde" viravam vazio e davam falso aviso de mesmo horário).
+  const conflito = hhmm(a.inicio) ? (outras ?? []).find((o) => o.id !== a.id && hhmm(o.inicio) === hhmm(a.inicio)) : undefined;
+  const pendente = a.aceite === 'pendente';
   return (
-    <div className={`cartao agenda f-${t}`}>
-      <div className="linha"><span className="selos"><Tipo t={t} /><b className={`hora-t c-${t}`}>{hhmm(a.inicio)}</b></span>{a.codigo && <span className="codigo">{a.codigo}</span>}</div>
-      {a.imobiliaria && <span className="imob">{a.imobiliaria}</span>}
-      <b className="end">{a.endereco}</b>
-      <span className="apagado">{[a.bairro, a.cidade].filter(Boolean).join(' · ')}</span>
-      {grande ? <span className="faixa laranja-s">Imóvel grande: {a.m2} m²{a.mobiliado ? ' · mobiliado' : ''} — reserve mais tempo</span>
-        : (a.m2 || a.mobiliado) ? <span className="apagado">{a.m2 ? `${a.m2} m² · ` : ''}{a.mobiliado ? 'mobiliado' : 'sem móveis'}</span> : null}
-      {a.obs && <div className="obs">{a.obs}</div>}
-      {novo && <span className="selo laranja-s" style={{ alignSelf: 'flex-start' }}>NOVO</span>}
-      {a.equipe && <span className="faixa azul-s"><Icone n="grupo" t={16} />Vistoria em equipe · {a.equipe.membros.length} vistoriadores</span>}
+    <div className={`cartao agenda agenda2 f-${t}`}>
+      <TopoCartao horario={horarioDe(a.inicio)} tipo={t} imobiliaria={a.imobiliaria} endereco={a.endereco} local={[a.bairro, a.cidade].filter(Boolean).join(' · ')}
+        extra={novo ? <span className="selo laranja-s">NOVO</span> : undefined} />
       {conflito && <span className="faixa aviso">Mesmo horário de outra vistoria ({conflito.endereco}). Avise o escritório.</span>}
       {frustrada && <span className="faixa ruim">Visita frustrada registrada. Sobe quando houver internet.</span>}
       {erro && <span className="faixa ruim">{erro}</span>}
-      <div className="duas-pq">
-        {!local && a.aceite !== 'pendente' && <button className="pilula-pq" onClick={() => setFolha('frustrada')}>Visita frustrada</button>}
-        {a.aceite === 'pendente' && <button className="pilula-pq ruim" onClick={() => setFolha('recusar')}>Recusar</button>}
-        <button className="pilula-pq" onClick={async () => { setFolha('historico'); setHist(null); try { setHist(await historicoImovel(a.endereco)); } catch { setHist([]); } }}>Histórico do imóvel</button>
+      <div className="dois-bt">
+        <BotaoMapa className="bt-cl" lat={a.lat} lng={a.lng} endereco={[a.endereco, a.bairro, a.cidade].filter(Boolean).join(', ')} />
+        {pendente
+          ? <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); try { await aceitar(a.id); aceitou(); } finally { setOcupado(false); } }}><Icone n="ok" />Aceitar</button>
+          : <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); try { await iniciar(); } finally { setOcupado(false); } }}><Icone n="play" />{local ? 'Continuar' : ocupado ? 'Preparando…' : 'Iniciar vistoria'}</button>}
       </div>
+      {pendente && <button className="pilula-pq ruim" onClick={() => setFolha('recusar')}>Recusar</button>}
+      <button className="ver-mais-c" onClick={() => setMais(!mais)}>{mais ? 'Ver menos ▴' : 'Ver mais ▾'}</button>
+      {mais && <div className="mais-c">
+        {a.codigo && <span className="codigo">{a.codigo}</span>}
+        {grande ? <span className="faixa laranja-s">Imóvel grande: {a.m2} m²{a.mobiliado ? ' · mobiliado' : ''}, reserve mais tempo</span>
+          : (a.m2 || a.mobiliado) ? <span className="apagado">{a.m2 ? `${a.m2} m² · ` : ''}{a.mobiliado ? 'mobiliado' : 'sem móveis'}</span> : null}
+        {a.obs && <div className="obs">{a.obs}</div>}
+        {a.equipe && <span className="faixa azul-s"><Icone n="grupo" t={16} />Vistoria em equipe · {a.equipe.membros.length} vistoriadores</span>}
+        <div className="duas-pq">
+          {!local && !pendente && <button className="pilula-pq" onClick={() => setFolha('frustrada')}>Visita frustrada</button>}
+          <button className="pilula-pq" onClick={async () => { setFolha('historico'); setHist(null); try { setHist(await historicoImovel(a.endereco)); } catch { setHist([]); } }}>Histórico do imóvel</button>
+        </div>
+      </div>}
       {folha === 'frustrada' && <FolhaFrustrada agendaId={a.id} endereco={a.endereco} aoFechar={() => setFolha(null)} aoRegistrar={() => { setFolha(null); aceitou(); }} />}
       {folha === 'recusar' && <div className="folha-fundo centro" onClick={() => setFolha(null)}><div className="dialogo" onClick={(e) => e.stopPropagation()}>
         <h2>Recusar esta vistoria?</h2><p>O escritório é avisado e passa para outro vistoriador.</p><input autoFocus placeholder="Motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
@@ -296,12 +320,6 @@ function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, novo }: {
         {(hist ?? []).map((h, k) => <div key={k} className="comp-l"><b>{String(h.tipo ?? '').toUpperCase()} · {h.data ? new Date(String(h.data)).toLocaleDateString('pt-BR') : ''}<br /><span className="txt">{String(h.codigo ?? h.codigo_rv ?? '')} {String(h.endereco ?? '')}</span></b></div>)}
         <button className="grande marinho" onClick={() => setFolha(null)}>Fechar</button>
       </div></div>}
-      <div className="dois-bt">
-        <BotaoMapa className="bt-cl" lat={a.lat} lng={a.lng} endereco={[a.endereco, a.bairro, a.cidade].filter(Boolean).join(', ')} />
-        {a.aceite === 'pendente'
-          ? <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); try { await aceitar(a.id); aceitou(); } finally { setOcupado(false); } }}><Icone n="ok" />Aceitar</button>
-          : <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); try { await iniciar(); } finally { setOcupado(false); } }}><Icone n="play" />{local ? 'Continuar' : ocupado ? 'Preparando…' : 'Iniciar vistoria'}</button>}
-      </div>
     </div>
   );
 }
