@@ -886,6 +886,15 @@ class Banco implements RegistroFotos {
     return t == null ? null : (jsonDecode(t) as Map).cast<String, Object?>();
   }
 
+  /// Descrição atual de um item (nulo = não é item de ambiente, ex.: medidor ou chaves).
+  Future<String?> descricaoDoItem(String id) async =>
+      (await db.query('item', columns: ['descricao'], where: 'id = ?', whereArgs: [id])).firstOrNull?['descricao']
+          as String?;
+
+  /// Grava só a descrição do item (ditado sem a tela do item aberta).
+  Future<void> gravarDescricao(String id, String texto) =>
+      db.update('item', {'descricao': texto}, where: 'id = ?', whereArgs: [id]);
+
   Future<void> salvarItem(Item i) async {
     // Item da entrada mantém o nome; item de ambiente novo não leva reparo nem classificação.
     final travado = await itemDaEntrada(i.id);
@@ -1327,6 +1336,21 @@ class Banco implements RegistroFotos {
     final linhas = await db.query('foto',
         columns: ['origem_id'], where: "vistoria_id = ? AND origem = 'galeria' AND origem_id IS NOT NULL", whereArgs: [vistoriaId]);
     return {for (final l in linhas) l['origem_id'] as String};
+  }
+
+  /// Ids da galeria já importados em QUALQUER vistoria (uma foto da câmera nunca entra duas vezes).
+  Future<Set<String>> todasOrigensImportadas() async {
+    final linhas = await db.query('foto',
+        columns: ['origem_id'], where: "origem = 'galeria' AND origem_id IS NOT NULL");
+    return {for (final l in linhas) l['origem_id'] as String};
+  }
+
+  /// Fotos e vídeos que vieram da galeria (inclusive os escondidos), para a varredura que tira da galeria o
+  /// que já está guardado no app.
+  Future<List<FotoSalva>> fotosImportadasDaGaleria() async {
+    final linhas = await db.query('foto',
+        where: "origem = 'galeria' AND origem_id IS NOT NULL", orderBy: 'capturada_em DESC');
+    return linhas.map(_foto).toList();
   }
 
   FotoSalva _foto(Map<String, Object?> l) => FotoSalva(

@@ -1,0 +1,146 @@
+/// Regras da importação e da exclusão das fotos da câmera do celular (Tiago, 20/12/2026).
+///
+/// Regra do dono: foto de vistoria não fica na galeria do celular. Tudo o que a câmera do celular gravou
+/// enquanto o vistoriador estava fora do Renova entra na vistoria e sai da galeria; print, WhatsApp e
+/// downloads nunca entram nem saem. Uma foto só sai da galeria depois de guardada no cofre do app com a
+/// impressão digital (SHA-256) conferida: nunca perder uma foto.
+///
+/// Puro (sem plugin), para dar para testar.
+library;
+
+/// Pastas que NÃO são da câmera, mesmo dentro de DCIM (o Xiaomi grava os prints em DCIM/Screenshots).
+const _foraDaCamera = [
+  'screenshot',
+  'screen',
+  'captura',
+  'whatsapp',
+  'telegram',
+  'instagram',
+  'facebook',
+  'messenger',
+  'download',
+  'snapseed',
+  'editad',
+  'edited',
+  'collage',
+  'restored',
+  'bluetooth',
+  'recorder',
+  'gravador',
+];
+
+/// A mídia está na pasta da câmera do celular? [caminhoRelativo] é o RELATIVE_PATH do MediaStore
+/// (ex.: "DCIM/Camera/"); [caminhoCompleto] é o caminho do arquivo, usado em Android antigo, sem
+/// RELATIVE_PATH; [pasta] é o nome do álbum (BUCKET_DISPLAY_NAME).
+///
+/// Vale: DCIM/Camera (Xiaomi, Samsung, Motorola, Google), DCIM/100ANDRO, DCIM/100MEDIA, DCIM/OpenCamera e
+/// álbum "Camera"/"Câmera". Fica fora tudo o que for print, mensageiro, download ou edição.
+bool ehDaCameraDoCelular({String? caminhoRelativo, String? caminhoCompleto, String? pasta}) {
+  String norm(String? s) => (s ?? '').replaceAll('\\', '/').toLowerCase();
+  final rel = norm(caminhoRelativo);
+  final completo = norm(caminhoCompleto);
+  final album = norm(pasta);
+  final todos = '$rel|$completo|$album';
+  if (_foraDaCamera.any(todos.contains)) return false;
+  if (album == 'camera' || album == 'câmera' || album == 'camara' || album == 'câmara') return true;
+  // RELATIVE_PATH começa em "DCIM/"; o caminho completo tem "/DCIM/" no meio.
+  if (rel.startsWith('dcim/')) return true;
+  if (rel.isEmpty && completo.contains('/dcim/')) return true;
+  return false;
+}
+
+/// Folga antes da hora em que o vistoriador saiu do Renova: o relógio da foto (DATE_TAKEN do app de câmera)
+/// pode vir uns segundos antes do relógio do Renova.
+const folgaAntesDaSaida = Duration(minutes: 2);
+
+/// Maior janela que se olha para trás quando a hora de saída se perdeu (o celular fechou o Renova por trás e
+/// não deu para gravar): nunca mais de 12 h.
+const janelaMaximaSemSaida = Duration(hours: 12);
+
+/// Desde quando procurar fotos novas da câmera. Usa a hora de saída (gravada no disco antes de abrir a
+/// câmera do celular); sem ela, a última importação; sem nenhuma das duas, as últimas [janelaMaximaSemSaida].
+/// Sempre com a [folgaAntesDaSaida] e nunca antes de [agora] - [janelaMaximaSemSaida].
+DateTime inicioDaJanela({DateTime? saida, DateTime? ultimaImportacao, required DateTime agora}) {
+  final piso = agora.subtract(janelaMaximaSemSaida);
+  final base = saida ?? ultimaImportacao ?? piso;
+  final inicio = base.subtract(folgaAntesDaSaida);
+  return inicio.isBefore(piso) ? piso : inicio;
+}
+
+/// Uma mídia vista na galeria.
+class MidiaGaleria {
+  final String id;
+  final DateTime criadaEm;
+  final String? caminhoRelativo;
+  final String? caminhoCompleto;
+  final String? pasta;
+  final bool video;
+
+  const MidiaGaleria({
+    required this.id,
+    required this.criadaEm,
+    this.caminhoRelativo,
+    this.caminhoCompleto,
+    this.pasta,
+    this.video = false,
+  });
+
+  bool get daCamera =>
+      ehDaCameraDoCelular(caminhoRelativo: caminhoRelativo, caminhoCompleto: caminhoCompleto, pasta: pasta);
+}
+
+/// O que importar: só da câmera, dentro da janela, ainda não importado (em NENHUMA vistoria), em ordem de
+/// captura.
+List<MidiaGaleria> midiasParaImportar(Iterable<MidiaGaleria> vistas,
+    {required DateTime desde, required Set<String> jaImportadas}) {
+  final lista = vistas
+      .where((m) => m.daCamera && !m.criadaEm.isBefore(desde) && !jaImportadas.contains(m.id))
+      .toList()
+    ..sort((a, b) => a.criadaEm.compareTo(b.criadaEm));
+  return lista;
+}
+
+/// Uma foto importada da galeria, como está no cofre do app.
+class FotoImportada {
+  final String fotoId;
+  final String origemId;
+
+  /// SHA-256 gravado quando a foto foi guardada.
+  final String hashRegistrado;
+
+  /// SHA-256 do arquivo que está agora no cofre (nulo = arquivo não existe ou não deu para ler).
+  final String? hashDoArquivo;
+
+  const FotoImportada(
+      {required this.fotoId, required this.origemId, required this.hashRegistrado, required this.hashDoArquivo});
+}
+
+/// Pode apagar da galeria? Só se o arquivo do cofre existe e a impressão digital bate com a registrada.
+bool podeApagarDaGaleria(FotoImportada f) =>
+    f.origemId.isNotEmpty &&
+    f.hashRegistrado.isNotEmpty &&
+    f.hashDoArquivo != null &&
+    f.hashDoArquivo!.toLowerCase() == f.hashRegistrado.toLowerCase();
+
+/// Resultado de uma varredura (vai na telemetria, sem dado pessoal).
+class ResultadoVarredura {
+  /// Saíram da galeria nesta varredura.
+  final int apagadas;
+
+  /// Continuam na galeria (o vistoriador recusou a confirmação, ou o celular não deixou).
+  final int sobraram;
+
+  /// Ainda na galeria, mas o cofre não conferiu a foto (não apaga: nunca perder foto).
+  final int naoConferidas;
+
+  const ResultadoVarredura({this.apagadas = 0, this.sobraram = 0, this.naoConferidas = 0});
+
+  bool get vazio => apagadas == 0 && sobraram == 0 && naoConferidas == 0;
+
+  String get resumo => 'apagadas=$apagadas sobraram=$sobraram nao_conferidas=$naoConferidas';
+}
+
+/// Em que ordem tentar de novo uma foto que ficou na galeria: a cada abertura do app, a cada volta da câmera
+/// e a cada envio concluído. Depois de [maxTentativasSemPedir] tentativas silenciosas sem sucesso, a próxima
+/// usa a confirmação do sistema (Android 11+), uma vez por abertura do app.
+const maxTentativasSemPedir = 2;

@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dados/banco.dart';
 import 'dados/cofre_fotos.dart';
 import 'dados/desempenho.dart';
+import 'dados/galeria_camera.dart';
 import 'dados/limpeza_local.dart';
 import 'dados/preferencias.dart';
 import 'dados/reenvio_painel.dart';
@@ -71,6 +72,13 @@ Future<void> main() async {
   // Trava com a digital/PIN do celular (e exige bloqueio de tela, que liga a criptografia do Android).
   await TravaApp.instancia.iniciar();
   runApp(RenovaApp(servicos: Servicos(banco, cofre, modelos, fichas)));
+  // Fotos da câmera do celular: recupera a importação que o celular interrompeu e tira da galeria o que já
+  // está guardado no app (inclusive de vistorias antigas). Tenta de novo a cada volta ao app.
+  GaleriaCamera.iniciar(banco: banco, cofre: cofre, avisar: (aviso) {
+    final ctx = navegadorRenova.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(SnackBar(content: Text(aviso)));
+  });
 }
 
 /// Navegador do app: a abertura fica acima dele e usa esta chave para abrir o login.

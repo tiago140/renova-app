@@ -182,7 +182,10 @@ extension _ItemWidgets on _AmbienteItemPageState {
   /// [camera] = "Fotografar": abre a câmera direto e volta para o item.
   /// Sem [camera] (toque nas miniaturas): abre a grade para ver, editar e marcar.
   Future<void> _abrirFotos({bool camera = false}) async {
-    await _pararDitado();
+    // O ditado continua aberto na câmera (mesmo item): só grava o que já está no texto.
+    // Teclado fechado antes de cobrir a tela: o campo focado por baixo da câmera tentava se mostrar na tela
+    // ("Null check" em getOffsetToReveal, app_erros).
+    FocusManager.instance.primaryFocus?.unfocus();
     await _salvar();
     if (!mounted) return;
     final item = _item!;
@@ -207,13 +210,6 @@ extension _ItemWidgets on _AmbienteItemPageState {
             // Fotos que ainda estavam sendo gravadas quando a câmera fechou: atualiza as miniaturas.
             aoGuardarPendentes: () {
               if (mounted) _preencher();
-            },
-            // Ditado na câmera: o texto do item é atualizado a cada pedaço falado e gravado como o digitado.
-            aoDitar: (texto) {
-              if (!mounted || _item?.id != item.id) return;
-              _auto = false;
-              _trocarTexto(texto);
-              _salvarEmInstantes();
             })
         : await Navigator.push<String>(context,
             MaterialPageRoute(builder: (_) => FotosItemPage(servicos: widget.servicos, temProximo: temProximo, alvo: alvo)));

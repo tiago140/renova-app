@@ -43,7 +43,38 @@ class RetornoCameraService : Service() {
     companion object {
         private const val CANAL = "retorno_camera"
         private const val NOTIFICACAO_ID = 4711
+
+        /** Serviço no ar (para o Dart armar o ditado do plano B). */
+        @Volatile var instancia: RetornoCameraService? = null
+            private set
+
+        /** Ponte para o Dart (MainActivity liga): eventos do ditado e "foto nova". */
+        @Volatile var aoEvento: ((String, Map<String, Any?>) -> Unit)? = null
+
+        /** O Dart pediu o ditado antes de o serviço subir: arma assim que subir. */
+        @Volatile var armarAoIniciar = false
+        @Volatile var ouvirAoIniciar = true
     }
+
+    private var ditado: DitadoNativo? = null
+
+    private fun emitir(evento: String, dados: Map<String, Any?>) {
+        handler.post {
+            try { aoEvento?.invoke(evento, dados) } catch (e: Exception) { }
+        }
+    }
+
+    /** Liga o ditado do plano B (Android 13+). Falso = não dá neste aparelho. */
+    fun armarDitado(ouvirAgora: Boolean): Boolean {
+        val d = ditado ?: DitadoNativo(this) { e, m -> emitir(e, m) }.also { ditado = it }
+        return d.armar(ouvirAgora)
+    }
+
+    fun desarmarDitado() {
+        ditado?.desarmar()
+    }
+
+    fun ditadoOuvindo(): Boolean = ditado?.ouvindo == true
 
     private val handler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
@@ -67,10 +98,16 @@ class RetornoCameraService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // startForeground precisa vir logo, senão o Android derruba o app.
         iniciarPrimeiroPlano()
+        instancia = this
         if (!ativo) {
             ativo = true
             inicioSegundos = System.currentTimeMillis() / 1000L
             fotos = 0
+            if (armarAoIniciar) {
+                armarAoIniciar = false
+                val ouvir = ouvirAoIniciar
+                handler.post { if (!armarDitado(ouvir)) emitir("ditadoNativoIndisponivel", emptyMap()) }
+            }
             // Sem permissão de sobreposição fica só a notificação com "Voltar ao Renova".
             if (podeSobrepor()) mostrarBolha()
             observarGaleria()
@@ -79,6 +116,9 @@ class RetornoCameraService : Service() {
     }
 
     override fun onDestroy() {
+        ditado?.desarmar()
+        ditado = null
+        if (instancia === this) instancia = null
         handler.removeCallbacks(dicaNotificacao)
         observador?.let {
             try {
@@ -358,12 +398,20 @@ class RetornoCameraService : Service() {
         }
     }
 
+    /** Só as fotos da câmera (DCIM, sem prints): print e WhatsApp não contam nem religam o ditado. */
     private fun contarFotosNovas(): Int {
         return try {
+            val soCamera = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+            val selecao = if (soCamera) {
+                "${MediaStore.Images.Media.DATE_ADDED} >= ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} LIKE 'DCIM/%' " +
+                    "AND ${MediaStore.MediaColumns.RELATIVE_PATH} NOT LIKE '%creenshot%'"
+            } else {
+                "${MediaStore.Images.Media.DATE_ADDED} >= ?"
+            }
             contentResolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 arrayOf(MediaStore.Images.Media._ID),
-                "${MediaStore.Images.Media.DATE_ADDED} >= ?",
+                selecao,
                 arrayOf(inicioSegundos.toString()),
                 null
             )?.use { it.count } ?: 0
@@ -377,7 +425,13 @@ class RetornoCameraService : Service() {
         if (!ativo) return
         val n = contarFotosNovas()
         if (n == fotos) return
+        val novas = n > fotos
         fotos = n
+        if (novas) {
+            // Foto nova da câmera do celular: o ditado parado pelo silêncio volta sozinho (regra do Tiago).
+            ditado?.fotoNova()
+            emitir("fotoNova", mapOf("total" to n))
+        }
         atualizarContador()
         atualizarNotificacao()
     }

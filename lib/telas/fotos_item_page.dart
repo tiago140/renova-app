@@ -6,9 +6,10 @@ import 'package:photo_manager/photo_manager.dart' show AssetEntity;
 
 import '../dados/cofre_fotos.dart';
 import '../dados/desfazer.dart';
-import '../dados/ditado.dart';
+import '../dados/ditado_app.dart';
+import '../dados/galeria_camera.dart';
 import '../dados/importador_galeria.dart';
-import '../dados/preferencias.dart';
+import '../dados/relatorio_erros.dart';
 import '../dados/retorno_camera.dart';
 import '../dominio/conferencia.dart';
 import '../dominio/tremida.dart';
@@ -67,20 +68,13 @@ class FotosItemPage extends StatefulWidget {
   /// 'celular' em [abrirCameraDireto]); na volta, importa as fotos aqui.
   final bool abrirCameraDoCelular;
 
-  /// Ditado também na câmera do celular (0,6×): recebe o texto inteiro do item a cada pedaço falado;
-  /// [textoBase] é o texto do item neste momento (nulo = o do [alvo]).
-  final void Function(String texto)? aoDitar;
-  final String? textoBase;
-
   const FotosItemPage(
       {super.key,
       required this.servicos,
       required this.alvo,
       this.temProximo = false,
       this.diretoNaCamera = false,
-      this.abrirCameraDoCelular = false,
-      this.aoDitar,
-      this.textoBase});
+      this.abrirCameraDoCelular = false});
 
   @override
   State<FotosItemPage> createState() => _FotosItemPageState();
@@ -117,6 +111,8 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _carregar();
+    // Ditado do app inteiro: sem a tela do item por baixo, grava direto no item.
+    unawaited(DitadoApp.garantirDestino(widget.servicos.banco, widget.alvo.itemId));
     // Já deixa pronta a resposta "este celular libera a grande-angular?".
     Aparelho.grandeAngular();
     if (widget.diretoNaCamera) {
@@ -135,20 +131,21 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    // A importação segue em segundo plano; só para de avisar esta tela.
-    for (final s in _importacoes) {
-      s.cancel();
-    }
-    _sessaoCelular = null;
-    unawaited(_ditadoCelular.parar().catchError((_) {}));
+    // A importação segue em segundo plano e termina sozinha (inclusive tirando da galeria); as chamadas de
+    // tela dela conferem "mounted".
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
-    if (estado == AppLifecycleState.resumed && _saidaParaCamera != null) {
-      unawaited(_pararDitadoCelular());
+    if (estado != AppLifecycleState.resumed) return;
+    // A saída fica no disco: mesmo que a memória da tela tenha se perdido, as fotos entram neste item.
+    final pendente = GaleriaCamera.saidaPendente;
+    if (_saidaParaCamera == null && pendente?.itemId == widget.alvo.itemId) _saidaParaCamera = pendente!.em;
+    if (_saidaParaCamera != null) {
       RetornoCamera.parar();
+      // O plano B do ditado (Renova gravando com a câmera do celular na frente) passa o microfone de volta.
+      unawaited(DitadoApp.instancia.voltouDaCameraDoCelular());
       _importar();
     }
   }
@@ -286,82 +283,96 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
       _semBolhaAceito = true;
     }
     _saidaParaCamera = DateTime.now();
-    await _ligarDitadoCelular();
+    // Grava a saída no disco antes de abrir a câmera: se o celular fechar o Renova por trás, a próxima
+    // abertura ainda importa as fotos para este item e tira da galeria.
+    await GaleriaCamera.marcarSaida(SaidaParaCamera(
+        em: _saidaParaCamera!,
+        vistoriaId: widget.alvo.vistoriaId,
+        ambiente: widget.alvo.ambienteNome,
+        itemId: widget.alvo.itemId,
+        item: widget.alvo.itemNome));
+    GaleriaCamera.telaImportando(widget.alvo.itemId, true);
     try {
       await _importador.abrirCameraDoCelular();
+      // Microfone com a câmera do celular na frente: o Renova grava e transcreve no celular (Android 13+).
+      unawaited(DitadoApp.instancia.entrandoNaCameraDoCelular());
     } catch (_) {
       _saidaParaCamera = null;
-      await _pararDitadoCelular();
+      await GaleriaCamera.concluirSaida();
+      GaleriaCamera.telaImportando(widget.alvo.itemId, false);
+      await DitadoApp.instancia.voltouDaCameraDoCelular();
       await RetornoCamera.parar();
       _avisar('Não foi possível abrir a câmera do celular.');
     }
   }
 
-  // ---------- Ditado com a câmera do celular na frente (Tiago, 19/12/2026) ----------
-  // O microfone fica com o Renova (serviço da bolha, tipo microfone): o que for falado entra no fim do texto do
-  // item, como na câmera do app. Para quando o Renova volta para a frente.
-  final _ditadoCelular = Ditado(silencioMaximo: const Duration(minutes: 10));
-  SessaoDitado? _sessaoCelular;
-  late String _textoCelular = widget.textoBase ?? widget.alvo.texto;
-
-  Future<void> _ligarDitadoCelular() async {
-    final aoDitar = widget.aoDitar;
-    if (aoDitar == null || !Preferencias.instancia.lerBool('camera.ditar')) return;
-    if ((await Aparelho.estadoLiberacoes())['microfone'] != true) return;
-    final sessao = _sessaoCelular = SessaoDitado(_textoCelular, _textoCelular.length);
-    try {
-      await _ditadoCelular.iniciar(
-        aoResultado: (trecho, palavras) {
-          if (_sessaoCelular != sessao) return;
-          sessao.resultado(trecho, palavras);
-          if (sessao.texto == _textoCelular) return;
-          _textoCelular = sessao.texto;
-          aoDitar(sessao.texto);
-        },
-        aoParar: () {
-          if (_sessaoCelular == sessao) _sessaoCelular = null;
-        },
-      );
-    } catch (_) {
-      _sessaoCelular = null;
+  /// Na volta da câmera do celular: a tela já está aqui; as fotos chegam aos poucos.
+  /// Três passadas (na volta, 3 s e 10 s depois): a foto que o app de câmera ainda estava gravando
+  /// (IS_PENDING) na primeira passada entra na seguinte. Só depois da última a saída sai do disco.
+  Future<void> _importar() async {
+    final saida = _saidaParaCamera!;
+    _saidaParaCamera = null;
+    final desde = GaleriaCamera.janelaDe(GaleriaCamera.saidaPendente ??
+        SaidaParaCamera(em: saida, vistoriaId: widget.alvo.vistoriaId, ambiente: '', itemId: '', item: ''));
+    var total = await _passadaImportacao(desde, primeira: true);
+    for (final espera in const [Duration(seconds: 3), Duration(seconds: 7)]) {
+      await Future<void>.delayed(espera);
+      if (_saidaParaCamera != null) return; // saiu de novo para a câmera: a próxima volta continua
+      total += await _passadaImportacao(desde, primeira: false);
+    }
+    if (total == 0) _avisar('Nenhuma foto nova da câmera do celular.');
+    await _esperarImportacoes();
+    await GaleriaCamera.concluirSaida();
+    GaleriaCamera.telaImportando(widget.alvo.itemId, false);
+    // O que ainda ficou na galeria (desta e de vistorias antigas): tenta de novo agora.
+    final r = await GaleriaCamera.varrer(widget.servicos.banco, podePedirConfirmacao: true);
+    GaleriaCamera.registrarTelemetria('volta_camera', 'listadas=$total ${r.resumo}');
+    if (r.sobraram > 0) {
+      _avisar('As fotos já estão no Renova, mas ${r.sobraram} ainda ${r.sobraram == 1 ? 'ficou' : 'ficaram'} na galeria. '
+          'Libere "Gerenciar mídia" em Preparar o celular para o Renova apagar sem perguntar; '
+          'o app tenta de novo sozinho a cada abertura.');
     }
   }
 
-  Future<void> _pararDitadoCelular() async {
-    _sessaoCelular = null;
-    try {
-      await _ditadoCelular.parar();
-    } catch (_) {}
+  Future<void> _esperarImportacoes() async {
+    final limite = DateTime.now().add(const Duration(minutes: 3));
+    while (_importacoesEmCurso > 0 && DateTime.now().isBefore(limite)) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
   }
 
-  /// Na volta da câmera do celular: a tela já está aqui; as fotos chegam aos poucos.
-  Future<void> _importar() async {
-    final desde = _saidaParaCamera!;
-    _saidaParaCamera = null;
-    setState(() => _procurando = true);
+  int _importacoesEmCurso = 0;
+
+  /// Uma passada: lista o que é novo e importa. Devolve quantas mídias achou.
+  Future<int> _passadaImportacao(DateTime desde, {required bool primeira}) async {
+    if (primeira && mounted) setState(() => _procurando = true);
     final List<AssetEntity> novas;
     try {
       novas = await _importador.fotosNovasDesde(desde, vistoriaId: widget.alvo.vistoriaId);
     } catch (e) {
       if (mounted) setState(() => _procurando = false);
-      _avisar('Falha ao ler a galeria: $e');
-      return;
+      if (primeira) _avisar('Falha ao ler a galeria: $e');
+      return 0;
     }
-    if (!mounted) return;
+    if (mounted && primeira) setState(() => _procurando = false);
     if (novas.isEmpty) {
-      setState(() => _procurando = false);
-      _avisar('Nenhuma foto nova na galeria.');
-      return;
+      if (primeira && await ImportadorGaleria.acessoParcial()) {
+        _avisar('O Renova só pode ver algumas fotos. Em Configurações > Fotos, escolha "Permitir todas" '
+            'para as fotos da câmera entrarem e saírem da galeria.');
+      }
+      return 0;
     }
-    setState(() {
-      _procurando = false;
-      if (_aImportar == 0) _loteTotal = 0;
-      _aImportar += novas.length;
-      _loteTotal += novas.length;
-    });
+    if (mounted) {
+      setState(() {
+        if (_aImportar == 0) _loteTotal = 0;
+        _aImportar += novas.length;
+        _loteTotal += novas.length;
+      });
+    }
+    _importacoesEmCurso++;
     var prontas = 0;
     var falhas = 0;
-    final importadasIds = <String>[];
+    var escondidas = 0;
     // Fotos da câmera do celular: sem o movimento do disparo (o Renova estava
     // por trás), pouca nitidez pode ser parede lisa. Não recusa: avisa no fim.
     var talvezTremidas = 0;
@@ -374,9 +385,14 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
             itemId: widget.alvo.itemId)
         .listen(
       (foto) {
+        if (foto.oculta) {
+          // Preta ou com mão: guardada escondida (fora do laudo) só para sair da galeria.
+          escondidas++;
+          if (mounted) setState(() => _aImportar--);
+          return;
+        }
         prontas++;
-        if (foto.origemId != null) importadasIds.add(foto.origemId!);
-        if (fotoTalvezTremida(foto.nitidez ?? 0)) talvezTremidas++;
+        if (!foto.ehVideo && fotoTalvezTremida(foto.nitidez ?? 0)) talvezTremidas++;
         if (!mounted) return;
         // Entra na grade na hora, sem reler o banco; os grupos de repetidas
         // chegam no fim (onDone relê uma vez).
@@ -385,32 +401,37 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
           _fotos = acrescentarFoto(_fotos, foto);
         });
       },
-      onError: (Object _) {
+      onError: (Object e, StackTrace p) {
         falhas++;
+        RelatorioErros.instancia.registrar(e, p, origem: 'galeria');
         if (mounted) setState(() => _aImportar--);
       },
       onDone: () async {
         _importacoes.remove(inscricao);
-        // Foto de vistoria não fica na galeria: já está na pasta do app, então tira a cópia de lá.
-        final tiradas = await _importador.apagarDaGaleria(importadasIds);
+        // Foto de vistoria não fica na galeria: já está na pasta do app (SHA-256 conferido), então tira de lá.
+        await GaleriaCamera.varrer(widget.servicos.banco);
+        _importacoesEmCurso--;
+        GaleriaCamera.registrarTelemetria(
+            'importacao', 'prontas=$prontas escondidas=$escondidas falhas=$falhas');
         if (!mounted) return;
         _carregar();
-        if (tiradas < importadasIds.length) {
-          _avisar('As fotos já estão no Renova, mas ${importadasIds.length - tiradas} ficou na galeria. Para sumir de lá, apague na galeria ou permita a exclusão quando o celular pedir.');
-          return;
-        }
         final tremidas = talvezTremidas == 0
             ? ''
             : ' ${talvezTremidas == 1 ? '1 pode ter saído tremida' : '$talvezTremidas podem ter saído tremidas'}: '
                 'confira e, se precisar, tire de novo com o celular parado.';
+        final recusadas = escondidas == 0
+            ? ''
+            : ' ${escondidas == 1 ? '1 saiu preta ou com a mão na frente e ficou guardada fora do laudo' : '$escondidas saíram pretas ou com a mão na frente e ficaram guardadas fora do laudo'}.';
+        final base = '$prontas ${prontas == 1 ? 'foto importada' : 'fotos importadas'}';
         _avisar(falhas > 0
-            ? '$prontas ${prontas == 1 ? 'foto importada' : 'fotos importadas'}; $falhas não deu para importar.$tremidas'
-            : tremidas.isNotEmpty
-                ? '$prontas ${prontas == 1 ? 'foto importada' : 'fotos importadas'}.$tremidas'
-                : '$prontas ${prontas == 1 ? 'foto importada' : 'fotos importadas'}. Toque e segure para marcar o que cada uma mostra.');
+            ? '$base; $falhas não deu para importar agora (o app tenta de novo).$recusadas$tremidas'
+            : (tremidas.isNotEmpty || recusadas.isNotEmpty)
+                ? '$base.$recusadas$tremidas'
+                : '$base. Toque e segure para marcar o que cada uma mostra.');
       },
     );
     _importacoes.add(inscricao);
+    return novas.length;
   }
 
   Future<void> _opcoesFoto(FotoSalva foto) async {

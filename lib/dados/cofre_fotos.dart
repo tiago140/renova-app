@@ -178,6 +178,7 @@ class CofreFotos {
     bool apagarOrigem = true,
     Uint8List? miniatura,
     String? hashPronto,
+    bool oculta = false,
   }) async {
     assert(origem != null || dados != null);
     final pasta = Directory(p.join(raiz.path, 'vistorias', vistoriaId, 'fotos'));
@@ -231,6 +232,7 @@ class CofreFotos {
       duracaoMs: duracaoMs,
       assinatura: assinatura,
       nitidez: nitidez,
+      oculta: oculta,
     );
     await registro.inserir(foto);
     try {

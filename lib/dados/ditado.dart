@@ -92,6 +92,9 @@ class Ditado {
     }
   }
 
+  /// Falhas seguidas do reconhecedor (sobe a espera antes de reabrir).
+  int get falhasSeguidas => _falhasSeguidas;
+
   void _aoStatus(String s) {
     if (s == SpeechToText.doneStatus || s == SpeechToText.notListeningStatus) _voltarAOuvir();
   }
@@ -110,12 +113,10 @@ class Ditado {
       parar();
       return;
     }
-    // Silêncio e "não entendi" são normais no meio do ditado: só volta a ouvir.
+    // Silêncio e "não entendi" são normais no meio do ditado: só volta a ouvir. Outras falhas (reconhecedor
+    // ocupado, áudio) também não desligam (Tiago, 20/12/2026: só a regra do silêncio desliga); só esperam um
+    // pouco mais a cada falha seguida.
     if (msg != 'error_no_match' && msg != 'error_speech_timeout') _falhasSeguidas++;
-    if (_falhasSeguidas > 6) {
-      parar();
-      return;
-    }
     _voltarAOuvir();
   }
 
@@ -128,7 +129,8 @@ class Ditado {
   /// O celular encerrou o trecho sozinho: abre outro, sem apagar o que já foi dito.
   void _voltarAOuvir() {
     if (!_ativo || (_reabrir?.isActive ?? false)) return;
-    _reabrir = Timer(const Duration(milliseconds: 350), () {
+    final espera = Duration(milliseconds: (350 + 250 * _falhasSeguidas).clamp(350, 2000));
+    _reabrir = Timer(espera, () {
       if (_ativo && !_voz.isListening) _ouvir();
     });
   }
