@@ -170,32 +170,59 @@ class GaleriaCamera {
       for (final f in fotos) {
         porOrigem.putIfAbsent(f.origemId!, () => f);
       }
-      final existentes = await Aparelho.midiasExistentes(porOrigem.keys.toList());
-      if (existentes.isEmpty) return const ResultadoVarredura();
+      // O id sozinho não basta: a ficha de agora (tamanho, datas, nome, pasta) tem que bater com a gravada na
+      // importação, e a foto tem que estar na pasta da câmera (mesmo filtro da importação).
+      final atuais = await Aparelho.fichasDaGaleria(porOrigem.keys.toList());
+      if (atuais.isEmpty) return const ResultadoVarredura();
+      final registradas = await banco.fichasGaleriaRegistradas();
       final conferidas = <String>[];
-      var naoConferidas = 0;
+      var fichaDiferente = 0, cofreNaoConferiu = 0, semConferencia = 0, foraDaCamera = 0;
       // Até 300 por vez (cada uma lê o arquivo do cofre para conferir o SHA-256).
-      for (final id in existentes.take(300)) {
-        final f = porOrigem[id]!;
-        final hash = await hashDoArquivo(f.caminho);
-        if (podeApagarDaGaleria(
-            FotoImportada(fotoId: f.id, origemId: id, hashRegistrado: f.sha256, hashDoArquivo: hash))) {
-          conferidas.add(id);
-        } else {
-          naoConferidas++;
+      for (final atual in atuais.take(300)) {
+        final f = porOrigem[atual.id];
+        if (f == null) continue;
+        final registrada = registradas[f.id];
+        // O SHA-256 só é lido quando o resto já conferiu (ler o arquivo custa).
+        final previa = decidirVarredura(
+            foto: FotoImportada(fotoId: f.id, origemId: atual.id, hashRegistrado: f.sha256, hashDoArquivo: f.sha256),
+            registrada: registrada,
+            atual: atual);
+        var decisao = previa;
+        if (previa == DecisaoVarredura.apagar) {
+          final hash = await hashDoArquivo(f.caminho);
+          decisao = decidirVarredura(
+              foto: FotoImportada(fotoId: f.id, origemId: atual.id, hashRegistrado: f.sha256, hashDoArquivo: hash),
+              registrada: registrada,
+              atual: atual);
+        }
+        switch (decisao) {
+          case DecisaoVarredura.apagar:
+            conferidas.add(atual.id);
+          case DecisaoVarredura.foraDaCamera:
+            foraDaCamera++;
+          case DecisaoVarredura.semConferencia:
+            semConferencia++;
+          case DecisaoVarredura.fichaDiferente:
+            fichaDiferente++;
+          case DecisaoVarredura.cofreNaoConferiu:
+            cofreNaoConferiu++;
         }
       }
-      if (conferidas.isEmpty) {
-        final r = ResultadoVarredura(naoConferidas: naoConferidas);
-        registrarTelemetria('varredura', r.resumo);
-        return r;
+      var apagadas = 0;
+      if (conferidas.isNotEmpty) {
+        final pedir = podePedir && !_pediuNestaAbertura;
+        if (pedir) _pediuNestaAbertura = true;
+        apagadas = await ImportadorGaleria.apagar(conferidas, pedirConfirmacao: pedir);
       }
-      final pedir = podePedir && !_pediuNestaAbertura;
-      if (pedir) _pediuNestaAbertura = true;
-      final apagadas = await ImportadorGaleria.apagar(conferidas, pedirConfirmacao: pedir);
       final r = ResultadoVarredura(
-          apagadas: apagadas, sobraram: conferidas.length - apagadas, naoConferidas: naoConferidas);
-      registrarTelemetria('varredura', r.resumo);
+        apagadas: apagadas,
+        sobraram: conferidas.length - apagadas,
+        naoConferidas: fichaDiferente + cofreNaoConferiu,
+        fichaDiferente: fichaDiferente,
+        semConferencia: semConferencia,
+        foraDaCamera: foraDaCamera,
+      );
+      if (!r.vazio) registrarTelemetria('varredura', r.resumo);
       return r;
     } catch (e, p) {
       RelatorioErros.instancia.registrar(e, p, origem: 'galeria');

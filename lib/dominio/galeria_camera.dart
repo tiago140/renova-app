@@ -122,22 +122,161 @@ bool podeApagarDaGaleria(FotoImportada f) =>
     f.hashDoArquivo != null &&
     f.hashDoArquivo!.toLowerCase() == f.hashRegistrado.toLowerCase();
 
+/// Ficha de uma mídia na galeria, lida do catálogo do Android (MediaStore). Gravada no app quando a foto é
+/// importada e lida de novo na varredura: o id do catálogo sozinho não basta, porque se o Android reconstruir
+/// o catálogo um id antigo pode passar a apontar para OUTRA foto (conferente, 20/12/2026).
+class FichaGaleria {
+  final String id;
+
+  /// Tamanho do arquivo na galeria, em bytes (SIZE).
+  final int? bytes;
+
+  /// DATE_ADDED, em milissegundos.
+  final int? criadaEmMs;
+
+  /// DATE_TAKEN, em milissegundos (nem todo celular preenche).
+  final int? tomadaEmMs;
+
+  /// Nome do arquivo (DISPLAY_NAME).
+  final String? nome;
+  final String? caminhoRelativo;
+  final String? caminhoCompleto;
+  final String? pasta;
+
+  const FichaGaleria({
+    required this.id,
+    this.bytes,
+    this.criadaEmMs,
+    this.tomadaEmMs,
+    this.nome,
+    this.caminhoRelativo,
+    this.caminhoCompleto,
+    this.pasta,
+  });
+
+  /// Mesmo filtro da importação: só a pasta da câmera (DCIM e álbum Camera); print e mensageiro nunca.
+  bool get daCamera =>
+      ehDaCameraDoCelular(caminhoRelativo: caminhoRelativo, caminhoCompleto: caminhoCompleto, pasta: pasta);
+
+  static int? _int(Object? v) => v is int ? v : (v is num ? v.toInt() : (v is String ? int.tryParse(v) : null));
+  static String? _texto(Object? v) => v == null || '$v'.isEmpty ? null : '$v';
+
+  /// Lê o mapa que vem do Android (ou do banco do app). Sem id: nulo.
+  static FichaGaleria? deMapa(Map<Object?, Object?> m) {
+    final id = _texto(m['id']);
+    if (id == null) return null;
+    return FichaGaleria(
+      id: id,
+      bytes: _int(m['bytes']),
+      criadaEmMs: _int(m['criadaEmMs']),
+      tomadaEmMs: _int(m['tomadaEmMs']),
+      nome: _texto(m['nome']),
+      caminhoRelativo: _texto(m['caminhoRelativo']),
+      caminhoCompleto: _texto(m['caminhoCompleto']),
+      pasta: _texto(m['pasta']),
+    );
+  }
+
+  Map<String, Object?> paraMapa() => {
+        'id': id,
+        'bytes': bytes,
+        'criadaEmMs': criadaEmMs,
+        'tomadaEmMs': tomadaEmMs,
+        'nome': nome,
+        'caminhoRelativo': caminhoRelativo,
+        'caminhoCompleto': caminhoCompleto,
+        'pasta': pasta,
+      };
+}
+
+/// O item que está hoje na galeria com aquele id é a MESMA foto que o app importou? Exige: mesmo id, mesmo
+/// tamanho em bytes, a mesma data (criação e, se gravada, a de tomada; pelo menos uma das duas) e, quando os
+/// dois lados têm nome, o mesmo nome. Faltou dado na ficha gravada: não dá para conferir (falso).
+bool mesmaMidiaDaGaleria(FichaGaleria registrada, FichaGaleria atual) {
+  if (registrada.id.isEmpty || registrada.id != atual.id) return false;
+  final b = registrada.bytes;
+  if (b == null || b <= 0 || atual.bytes != b) return false;
+  var datas = 0;
+  if (registrada.criadaEmMs != null) {
+    if (atual.criadaEmMs != registrada.criadaEmMs) return false;
+    datas++;
+  }
+  if (registrada.tomadaEmMs != null) {
+    if (atual.tomadaEmMs != registrada.tomadaEmMs) return false;
+    datas++;
+  }
+  if (datas == 0) return false;
+  final n1 = registrada.nome, n2 = atual.nome;
+  if (n1 != null && n2 != null && n1 != n2) return false;
+  return true;
+}
+
+/// O que a varredura faz com uma foto importada que ainda está na galeria.
+enum DecisaoVarredura {
+  /// Conferida (pasta da câmera, mesma ficha e SHA-256 do cofre): sai da galeria.
+  apagar,
+
+  /// Não está na pasta da câmera (print, mensageiro, download): nunca sai da galeria.
+  foraDaCamera,
+
+  /// Foto antiga, importada antes de o app gravar a ficha da galeria: não dá para conferir, fica.
+  semConferencia,
+
+  /// A ficha não bate (o id pode ter sido reaproveitado para outra foto): fica.
+  fichaDiferente,
+
+  /// O cofre não conferiu a impressão digital: fica.
+  cofreNaoConferiu,
+}
+
+/// Decide uma foto da varredura. [registrada]: ficha gravada na importação (nula nas fotos antigas);
+/// [atual]: ficha lida agora do catálogo. A ordem garante que print e mensageiro nunca saem, mesmo
+/// conferidos.
+DecisaoVarredura decidirVarredura(
+    {required FotoImportada foto, required FichaGaleria? registrada, required FichaGaleria atual}) {
+  if (!atual.daCamera) return DecisaoVarredura.foraDaCamera;
+  if (registrada == null) return DecisaoVarredura.semConferencia;
+  if (!registrada.daCamera) return DecisaoVarredura.foraDaCamera;
+  if (!mesmaMidiaDaGaleria(registrada, atual)) return DecisaoVarredura.fichaDiferente;
+  if (!podeApagarDaGaleria(foto)) return DecisaoVarredura.cofreNaoConferiu;
+  return DecisaoVarredura.apagar;
+}
+
 /// Resultado de uma varredura (vai na telemetria, sem dado pessoal).
 class ResultadoVarredura {
   /// Saíram da galeria nesta varredura.
   final int apagadas;
 
-  /// Continuam na galeria (o vistoriador recusou a confirmação, ou o celular não deixou).
+  /// Conferidas, mas continuam na galeria (o vistoriador recusou a confirmação, ou o celular não deixou).
   final int sobraram;
 
-  /// Ainda na galeria, mas o cofre não conferiu a foto (não apaga: nunca perder foto).
+  /// Ainda na galeria e não conferidas: a ficha da galeria não bate com a gravada (id reaproveitado?) ou o
+  /// cofre não conferiu a impressão digital. Não apaga: nunca perder foto.
   final int naoConferidas;
 
-  const ResultadoVarredura({this.apagadas = 0, this.sobraram = 0, this.naoConferidas = 0});
+  /// Dessas, quantas pela ficha da galeria diferente.
+  final int fichaDiferente;
 
-  bool get vazio => apagadas == 0 && sobraram == 0 && naoConferidas == 0;
+  /// Sobraram sem conferência: fotos antigas, importadas antes de o app gravar a ficha da galeria.
+  final int semConferencia;
 
-  String get resumo => 'apagadas=$apagadas sobraram=$sobraram nao_conferidas=$naoConferidas';
+  /// Fora da pasta da câmera (print, mensageiro): ficam na galeria.
+  final int foraDaCamera;
+
+  const ResultadoVarredura({
+    this.apagadas = 0,
+    this.sobraram = 0,
+    this.naoConferidas = 0,
+    this.fichaDiferente = 0,
+    this.semConferencia = 0,
+    this.foraDaCamera = 0,
+  });
+
+  bool get vazio =>
+      apagadas == 0 && sobraram == 0 && naoConferidas == 0 && semConferencia == 0 && foraDaCamera == 0;
+
+  String get resumo => 'apagadas=$apagadas sobraram=$sobraram nao_conferidas=$naoConferidas '
+      'ficha_diferente=$fichaDiferente sem_conferencia=$semConferencia fora_da_camera=$foraDaCamera';
 }
 
 /// Em que ordem tentar de novo uma foto que ficou na galeria: a cada abertura do app, a cada volta da câmera

@@ -133,6 +133,15 @@ class ImportadorGaleria {
         try {
           final arquivo = await a.originFile;
           if (arquivo == null) throw StateError('A foto ainda não estava pronta na galeria.');
+          // Ficha da galeria (tamanho, datas, nome, pasta): a varredura só apaga se o id ainda apontar para
+          // esta mesma foto. Sem ficha, a foto entra normalmente e só não sai da galeria sozinha.
+          FichaGaleria? ficha;
+          try {
+            final fichas = await Aparelho.fichasDaGaleria([a.id]);
+            ficha = fichas.isEmpty ? null : fichas.first;
+          } catch (_) {
+            ficha = null;
+          }
           // Mesmo tratamento das fotos do app, numa passada: de pé, leve,
           // miniatura e assinatura juntas.
           final proc = await processarFoto(arquivo.path);
@@ -157,6 +166,13 @@ class ImportadorGaleria {
             oculta: recusa != null,
             marcacao: recusa == null ? null : 'Recusada: ${recusa.titulo}',
           );
+          if (ficha != null) {
+            try {
+              await banco.registrarFichaGaleria(foto.id, ficha);
+            } catch (_) {
+              // Sem ficha gravada a foto continua guardada; só não sai da galeria sozinha.
+            }
+          }
           if (!saida.isClosed) saida.add(foto);
           if (!foto.oculta) {
             agrupamento = agrupamento.then((_) => banco.agruparRepetida(foto)).then((_) {}, onError: (_) {});

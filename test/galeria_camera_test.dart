@@ -73,6 +73,104 @@ void main() {
     });
   });
 
+  group('varredura retroativa: ficha da galeria e filtro da câmera', () {
+    const conferida = FotoImportada(fotoId: 'f1', origemId: '77', hashRegistrado: 'abc', hashDoArquivo: 'abc');
+    const registrada = FichaGaleria(
+        id: '77',
+        bytes: 3456789,
+        criadaEmMs: 1766200000000,
+        tomadaEmMs: 1766199998123,
+        nome: 'IMG_20261220_093000.jpg',
+        caminhoRelativo: 'DCIM/Camera/',
+        pasta: 'Camera');
+
+    test('foto da câmera conferida (mesmo id, tamanho, datas e nome) sai da galeria', () {
+      const atual = FichaGaleria(
+          id: '77',
+          bytes: 3456789,
+          criadaEmMs: 1766200000000,
+          tomadaEmMs: 1766199998123,
+          nome: 'IMG_20261220_093000.jpg',
+          caminhoRelativo: 'DCIM/Camera/',
+          pasta: 'Camera');
+      expect(mesmaMidiaDaGaleria(registrada, atual), isTrue);
+      expect(decidirVarredura(foto: conferida, registrada: registrada, atual: atual), DecisaoVarredura.apagar);
+    });
+
+    test('id reaproveitado pelo Android com data ou tamanho diferentes NÃO apaga', () {
+      const outraData = FichaGaleria(
+          id: '77',
+          bytes: 3456789,
+          criadaEmMs: 1766300000000,
+          tomadaEmMs: 1766299990000,
+          nome: 'IMG_20261220_093000.jpg',
+          caminhoRelativo: 'DCIM/Camera/');
+      const outroTamanho = FichaGaleria(
+          id: '77',
+          bytes: 2100000,
+          criadaEmMs: 1766200000000,
+          tomadaEmMs: 1766199998123,
+          nome: 'IMG_20261220_093000.jpg',
+          caminhoRelativo: 'DCIM/Camera/');
+      const outroNome = FichaGaleria(
+          id: '77',
+          bytes: 3456789,
+          criadaEmMs: 1766200000000,
+          tomadaEmMs: 1766199998123,
+          nome: 'IMG_20261221_101500.jpg',
+          caminhoRelativo: 'DCIM/Camera/');
+      for (final atual in [outraData, outroTamanho, outroNome]) {
+        expect(mesmaMidiaDaGaleria(registrada, atual), isFalse);
+        expect(decidirVarredura(foto: conferida, registrada: registrada, atual: atual),
+            DecisaoVarredura.fichaDiferente);
+      }
+    });
+
+    test('print antigo importado não sai da galeria (mesmo com ficha e cofre conferidos)', () {
+      const captura = FichaGaleria(
+          id: '90',
+          bytes: 800000,
+          criadaEmMs: 1766000000000,
+          nome: 'Screenshot_2026-12-18.png',
+          caminhoRelativo: 'DCIM/Screenshots/',
+          pasta: 'Screenshots');
+      const fotoPrint = FotoImportada(fotoId: 'p1', origemId: '90', hashRegistrado: 'x', hashDoArquivo: 'x');
+      expect(decidirVarredura(foto: fotoPrint, registrada: captura, atual: captura), DecisaoVarredura.foraDaCamera);
+      // Importado por versão antiga (sem ficha gravada): também fica.
+      expect(decidirVarredura(foto: fotoPrint, registrada: null, atual: captura), DecisaoVarredura.foraDaCamera);
+      const zap = FichaGaleria(
+          id: '91', bytes: 1, criadaEmMs: 1, caminhoRelativo: 'Android/media/com.whatsapp/WhatsApp/Media/');
+      expect(decidirVarredura(foto: fotoPrint, registrada: zap, atual: zap), DecisaoVarredura.foraDaCamera);
+    });
+
+    test('foto antiga sem ficha gravada fica (sobrou sem conferência)', () {
+      const atual = FichaGaleria(id: '77', bytes: 3456789, criadaEmMs: 1766200000000, caminhoRelativo: 'DCIM/Camera/');
+      expect(decidirVarredura(foto: conferida, registrada: null, atual: atual), DecisaoVarredura.semConferencia);
+      // Ficha gravada sem tamanho ou sem data também não confere.
+      const semTamanho = FichaGaleria(id: '77', criadaEmMs: 1766200000000, caminhoRelativo: 'DCIM/Camera/');
+      const semData = FichaGaleria(id: '77', bytes: 3456789, caminhoRelativo: 'DCIM/Camera/');
+      expect(mesmaMidiaDaGaleria(semTamanho, atual), isFalse);
+      expect(mesmaMidiaDaGaleria(semData, atual), isFalse);
+    });
+
+    test('ficha conferida mas cofre sem o arquivo: não apaga', () {
+      const semArquivo = FotoImportada(fotoId: 'f1', origemId: '77', hashRegistrado: 'abc', hashDoArquivo: null);
+      expect(decidirVarredura(foto: semArquivo, registrada: registrada, atual: registrada),
+          DecisaoVarredura.cofreNaoConferiu);
+    });
+
+    test('ficha vinda do Android (mapa) e telemetria', () {
+      final f = FichaGaleria.deMapa(
+          {'id': '5', 'bytes': 10, 'criadaEmMs': 1000, 'tomadaEmMs': null, 'nome': '', 'caminhoRelativo': 'DCIM/Camera/'});
+      expect(f!.id, '5');
+      expect(f.nome, isNull);
+      expect(f.daCamera, isTrue);
+      expect(FichaGaleria.deMapa({'bytes': 1}), isNull);
+      expect(const ResultadoVarredura(naoConferidas: 1, fichaDiferente: 1, semConferencia: 2).resumo,
+          contains('nao_conferidas=1'));
+    });
+  });
+
   group('ControleDitado (regra dos 5 s)', () {
     final t0 = DateTime(2026, 12, 20, 10);
     test('para depois de 5 s sem fala, e não antes', () {

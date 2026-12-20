@@ -141,6 +141,13 @@ class MainActivity : FlutterActivity() {
                                 runOnUiThread { result.success(existem) }
                             }.start()
                         }
+                        "fichasDaGaleria" -> {
+                            val ids = call.argument<List<String>>("ids") ?: emptyList()
+                            Thread {
+                                val fichas = try { fichasDaGaleria(ids) } catch (e: Exception) { emptyList() }
+                                runOnUiThread { result.success(fichas) }
+                            }.start()
+                        }
                         "quadroDoVideo" -> {
                             // Fora da thread principal: abrir o vídeo e decodificar um quadro leva ~100–300 ms.
                             val caminho = call.argument<String>("caminho") ?: ""
@@ -516,6 +523,69 @@ class MainActivity : FlutterActivity() {
             }
         }
         return ids.filter { achados.contains(it) }
+    }
+
+    /**
+     * Ficha de cada id pedido que está na galeria: tamanho, datas, nome e pasta. A varredura confere a ficha
+     * com a gravada na importação antes de apagar (se o Android reconstruir o catálogo, um id antigo pode
+     * apontar para outra foto). Id que não está na galeria não vem.
+     */
+    private fun fichasDaGaleria(ids: List<String>): List<Map<String, Any?>> {
+        val numeros = ids.mapNotNull { it.toLongOrNull() }
+        if (numeros.isEmpty()) return emptyList()
+        val saida = ArrayList<Map<String, Any?>>()
+        val vistos = HashSet<String>()
+        val tabelas = listOf(
+            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+        val colunas = ArrayList(listOf("_id", "_size", "date_added", "datetaken", "_display_name", "_data", "bucket_display_name"))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) colunas.add("relative_path")
+        val projecao = colunas.toTypedArray()
+        val selecao = "_id IN (${numeros.joinToString(",") { "?" }})"
+        val args = numeros.map { it.toString() }.toTypedArray()
+        for (tabela in tabelas) {
+            try {
+                val cursor = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val extras = Bundle()
+                    extras.putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, selecao)
+                    extras.putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args)
+                    extras.putInt(android.provider.MediaStore.QUERY_ARG_MATCH_PENDING, android.provider.MediaStore.MATCH_INCLUDE)
+                    contentResolver.query(tabela, projecao, extras, null)
+                } else {
+                    contentResolver.query(tabela, projecao, selecao, args, null)
+                }
+                cursor?.use { c ->
+                    fun texto(nome: String): String? {
+                        val i = c.getColumnIndex(nome)
+                        return if (i < 0 || c.isNull(i)) null else c.getString(i)
+                    }
+                    fun numero(nome: String): Long? {
+                        val i = c.getColumnIndex(nome)
+                        return if (i < 0 || c.isNull(i)) null else c.getLong(i)
+                    }
+                    while (c.moveToNext()) {
+                        val id = numero("_id")?.toString() ?: continue
+                        if (!vistos.add(id)) continue
+                        val adicionada = numero("date_added")
+                        val tomada = numero("datetaken")
+                        saida.add(mapOf(
+                            "id" to id,
+                            "bytes" to numero("_size"),
+                            // DATE_ADDED vem em segundos; DATE_TAKEN, em milissegundos.
+                            "criadaEmMs" to adicionada?.let { it * 1000L },
+                            "tomadaEmMs" to tomada?.takeIf { it > 0 },
+                            "nome" to texto("_display_name"),
+                            "caminhoRelativo" to texto("relative_path"),
+                            "caminhoCompleto" to texto("_data"),
+                            "pasta" to texto("bucket_display_name")
+                        ))
+                    }
+                }
+            } catch (e: Exception) {
+                // Sem permissão de leitura: não informa (a varredura não apaga às cegas).
+            }
+        }
+        return saida
     }
 
     private fun abrirSobreposicao(): Boolean = tentarAbrir(

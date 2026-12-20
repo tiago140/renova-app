@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../dominio/galeria_camera.dart';
 import '../dominio/lentes.dart';
 import 'trava_app.dart';
 
@@ -144,6 +145,24 @@ class Aparelho {
       final lote = ids.sublist(i, i + 400 > ids.length ? ids.length : i + 400);
       final r = await _invocar<List<Object?>>('midiasExistentes', {'ids': lote});
       saida.addAll([for (final x in r ?? const []) '$x']);
+    }
+    return saida;
+  }
+
+  /// Fichas da galeria (tamanho, datas, nome, pasta) dos ids pedidos que ainda estão lá. Fora do Android ou
+  /// sem resposta: nenhuma (a varredura só não faz nada; nunca apaga às cegas).
+  static Future<List<FichaGaleria>> fichasDaGaleria(List<String> ids) async {
+    if (ids.isEmpty) return const [];
+    final saida = <FichaGaleria>[];
+    for (var i = 0; i < ids.length; i += 400) {
+      final lote = ids.sublist(i, i + 400 > ids.length ? ids.length : i + 400);
+      final r = await _invocar<List<Object?>>('fichasDaGaleria', {'ids': lote});
+      for (final x in r ?? const []) {
+        if (x is Map) {
+          final f = FichaGaleria.deMapa(x);
+          if (f != null) saida.add(f);
+        }
+      }
     }
     return saida;
   }
