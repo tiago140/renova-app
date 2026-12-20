@@ -82,9 +82,11 @@ async function operar<T>(fazer: (db: IDBDatabase, guardar: (t: IDBTransaction) =
       const perdeu = er instanceof SemResposta || /InvalidStateError|UnknownError|TransactionInactiveError/.test(er?.name ?? '') || /connection|database server/i.test(er?.message ?? '');
       if (!perdeu) throw e;
       try { (t as IDBTransaction | null)?.abort(); } catch { /* já acabou */ }
-      anotar(vez >= 1 ? 'banco_falhou' : 'banco_sem_resposta', performance.now() - t0, { erro: er instanceof SemResposta ? 'prazo' : String(er?.name || er?.message).slice(0, 80) });
+      anotar(vez >= 2 ? 'banco_falhou' : 'banco_sem_resposta', performance.now() - t0, { erro: er instanceof SemResposta ? 'prazo' : String(er?.name || er?.message).slice(0, 80) });
       religar();
-      if (vez >= 1) throw new Error('o aparelho não respondeu ao gravar. Feche o app e abra de novo.');
+      // 20/12/2026: três tentativas com espera crescente (antes era uma só e a foto ficava sem gravar).
+      if (vez >= 2) throw new Error('o aparelho não respondeu ao gravar. Feche o app e abra de novo.');
+      await new Promise((ok) => setTimeout(ok, vez === 0 ? 300 : 1200));
     } finally { clearTimeout(timer); }
   }
 }

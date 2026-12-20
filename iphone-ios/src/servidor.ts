@@ -187,6 +187,24 @@ async function inteiro(b: Blob | undefined, completo = false): Promise<Blob | nu
   } catch { return null; }
 }
 const falhasFoto = new Map<string, number>();
+/** Quantos envios de foto ao mesmo tempo. */
+export const ENVIOS_SIMULTANEOS = (comVideo: boolean) => (comVideo ? 2 : 3);
+/** Erro passageiro (rede, servidor ocupado, pedido chegou vazio): vale tentar de novo na hora, com espera. */
+export const erroPassageiro = (msg: string) => /No content provided|Load failed|network|timed? ?out|Too many connections|Internal Server Error|schema cache|50[234]|fetch/i.test(msg);
+/** Sobe o arquivo principal com até 3 tentativas (1 s, 3 s) e uma cópia nova dos bytes a cada vez. */
+async function subirComNovaTentativa(caminho: string, corpo: ArrayBuffer | Blob, tipo: string) {
+  let ultimo: { data: unknown; error: { message: string } | null } = { data: null, error: null };
+  for (let vez = 0; vez < 3; vez++) {
+    const bytes = corpo instanceof Blob ? corpo : corpo.slice(0);
+    if (!(bytes instanceof Blob) && bytes.byteLength === 0) return { data: null, error: { message: 'No content provided' } };
+    try { ultimo = await sb.storage.from('vistorias').upload(caminho, bytes, { contentType: tipo, upsert: true }); }
+    catch (e) { ultimo = { data: null, error: { message: String((e as Error)?.message ?? e) } }; }
+    if (!ultimo.error || /exists/i.test(ultimo.error.message) || !erroPassageiro(ultimo.error.message) || !navigator.onLine) return ultimo;
+    anotar('foto_nova_tentativa', null, { vez: vez + 1, erro: ultimo.error.message.slice(0, 80) });
+    await new Promise((ok) => setTimeout(ok, vez === 0 ? 1000 : 3000));
+  }
+  return ultimo;
+}
 /** A foto lida do aparelho com o conteúdo conferido contra o hash de quando foi tirada. Estragada no arquivo principal: volta da
  *  cópia de segurança e o arquivo principal é refeito. Nenhum dos dois serve: nulo. */
 async function fotoIntegra(f: Foto): Promise<ArrayBuffer | null> {
@@ -289,7 +307,7 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
       let i = 0;
       const trabalhador = async (n: number) => {
         while (i < faltam.length) {
-          if (n > 2 && fotografando) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
+          if (n > 0 && fotografando) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
           const f = faltam[i++];
           try {
           const ehVideo = f.midia === 'video';
@@ -310,11 +328,12 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
           // versão da IA (~1024 px, `{foto}.ia.jpg`), igual ao Android: a NOVA lê esta em vez de abrir a foto inteira no servidor
           const ia = ehVideo ? null : await versaoIa(new Blob([corpo as ArrayBuffer], { type: 'image/jpeg' }));
           const iaBytes = ia ? await ia.arrayBuffer() : null; const miniBytes = mini && !ehVideo ? await mini.arrayBuffer() : mini;
-          const [up] = await Promise.all([
-            sb.storage.from('vistorias').upload(caminho, corpo, { contentType: ehVideo ? 'video/mp4' : 'image/jpeg', upsert: true }),
-            iaBytes ? sb.storage.from('vistorias').upload(caminho.replace(/\.jpg$/, '.ia.jpg'), iaBytes, { contentType: 'image/jpeg', upsert: true }).then((x) => x, () => null) : null,
-            miniBytes ? sb.storage.from('vistorias').upload(caminho.replace(/\.(jpg|mp4)$/, '.mini.jpg'), miniBytes, { contentType: 'image/jpeg', upsert: true }) : null,
-          ]);
+          // 20/12/2026: a foto principal sobe sozinha e com nova tentativa (cópia nova dos bytes a cada vez); a miniatura e a versão
+          // da IA vão depois. Antes eram 12 fotos x 3 envios ao mesmo tempo: o iPhone mandava pedidos vazios ("No content provided"),
+          // caía a conexão ("Load failed") e o banco recusava ("Too many connections").
+          const up = await subirComNovaTentativa(caminho, corpo, ehVideo ? 'video/mp4' : 'image/jpeg');
+          if (miniBytes) await sb.storage.from('vistorias').upload(caminho.replace(/\.(jpg|mp4)$/, '.mini.jpg'), miniBytes, { contentType: 'image/jpeg', upsert: true }).catch(() => null);
+          if (iaBytes) await sb.storage.from('vistorias').upload(caminho.replace(/\.jpg$/, '.ia.jpg'), iaBytes, { contentType: 'image/jpeg', upsert: true }).catch(() => null);
           if (up.error && !/exists/i.test(up.error.message)) throw up.error;
           // o servidor guardou o tamanho que saiu daqui? (sem resposta do servidor sobre isso, segue)
           const noServidor = await sb.storage.from('vistorias').info(caminho).then((x) => (x.data as { size?: number } | null)?.size, () => undefined);
@@ -337,8 +356,8 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
           }
         }
       };
-      // 7 envios ao mesmo tempo (vídeo pesa: com vídeo na fila, 4); 14/12/2026: eram 5 e 3
-      await Promise.all(Array.from({ length: faltam.some((f) => f.midia === 'video') ? 4 : 12 }, (_, n) => trabalhador(n)));
+      // 20/12/2026: 3 envios ao mesmo tempo (com vídeo na fila, 2). Com 12 o iPhone perdia o corpo dos pedidos e o banco recusava conexões.
+      await Promise.all(Array.from({ length: ENVIOS_SIMULTANEOS(faltam.some((f) => f.midia === 'video')) }, (_, n) => trabalhador(n)));
       if (falhas) { rodadaFalhou = true; avisar({ erro: `${falhas} foto(s) não subiram agora (${ultimoErro}). Tento de novo sozinho.` }); tentarDeNovo(); }
       if (perdidas.length) avisos.push(`${perdidas.length} foto(s) ficaram vazias no aparelho e saíram da vistoria: ${[...new Set(perdidas)].join('; ')}. Tire de novo se precisar.`);
       if (reduzidas.length) avisos.push(`${reduzidas.length} foto(s) subiram em tamanho menor (o original se perdeu no aparelho): ${[...new Set(reduzidas)].join('; ')}.`);
