@@ -18,6 +18,7 @@ import '../dominio/modelos.dart';
 import '../main.dart';
 import '../tema.dart';
 import 'aceite_widgets.dart';
+import 'cartao_vistoria.dart';
 import 'equipe_ambientes.dart';
 import 'frustrada_sheet.dart';
 import 'login_page.dart';
@@ -463,26 +464,26 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     );
   }
 
+  /// Cartões com o "Ver mais" aberto.
+  final Set<String> _abertos = {};
+
+  void _alternarVerMais(String id) => setState(() => _abertos.contains(id) ? _abertos.remove(id) : _abertos.add(id));
+
   /// Vistoria de outro vistoriador na agenda geral: só para ver (sem iniciar, sem frustrada).
   Widget _cartaoConsulta(AgendaItem a) {
     final cor = a.tipo.cor;
     return Cartao(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Selo(a.tipo.rotulo.toUpperCase(), cor: cor),
-          const SizedBox(width: 8),
-          Text(a.horario, style: TextStyle(fontWeight: FontWeight.w800, color: cor, fontSize: 16)),
-          const Spacer(),
-          Icon(Icons.visibility_rounded, size: 16, color: CoresRenova.apagado),
-        ]),
-        const SizedBox(height: 8),
-        if (a.codigo.isNotEmpty) ...[
-          SeloCodigo(a.codigo),
-          const SizedBox(height: 4),
-        ],
-        Text(a.endereco, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-        if (a.local.isNotEmpty) Text(a.local, style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
+        TopoCartaoVistoria(
+          horario: a.horario,
+          tipo: a.tipo.rotulo,
+          cor: cor,
+          imobiliaria: a.imobiliaria,
+          endereco: a.endereco,
+          local: a.local,
+          selos: [Icon(Icons.visibility_rounded, size: 18, color: CoresRenova.apagado)],
+        ),
         const SizedBox(height: 6),
         Row(children: [
           Icon(Icons.person_rounded, size: 16, color: CoresRenova.apagado),
@@ -491,108 +492,96 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
             child: Text(a.vistoriador.isEmpty ? 'Sem vistoriador' : a.vistoriador,
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: a.vistoriador.isEmpty ? CoresRenova.pendente : null)),
           ),
-          if (a.imobiliaria.isNotEmpty)
-            Flexible(
-              child: Text(a.imobiliaria,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
-            ),
         ]),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
+        Row(children: [
+          TextButton.icon(
             onPressed: () => _mapa(a),
             icon: const Icon(Icons.map_rounded, size: 18),
             label: const Text('Mapa'),
           ),
-        ),
+          const Spacer(),
+          if (a.codigo.isNotEmpty) SeloCodigo(a.codigo),
+        ]),
       ]),
     );
   }
 
+  /// Cartão da vistoria (Tiago, 20/12/2026): horário grande, tipo e imobiliária em destaque, endereço logo
+  /// abaixo e os botões principais sempre à vista. O resto fica no "Ver mais".
   Widget _cartao(AgendaItem a) {
     if (!a.minha) return _cartaoConsulta(a);
     final cor = a.tipo.cor;
+    final aberto = _abertos.contains(a.id);
+    final mudanca = avisosSobreposicao.value[a.id];
     return Cartao(
       cor: Color.alphaBlend(cor.withValues(alpha: 0.06), CoresRenova.painel),
-      raio: 28,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      raio: 24,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Selo(a.tipo.rotulo.toUpperCase(), cor: cor),
-          if (_novos.contains(a.id)) ...[
-            const SizedBox(width: 6),
-            Selo('NOVO', cor: Colors.white, fundo: CoresRenova.laranja, icone: Icons.fiber_new_rounded),
+        TopoCartaoVistoria(
+          horario: a.horario,
+          tipo: a.tipo.rotulo,
+          cor: cor,
+          imobiliaria: a.imobiliaria,
+          endereco: a.endereco,
+          local: a.local,
+          selos: [
+            if (_novos.contains(a.id))
+              Selo('NOVO', cor: Colors.white, fundo: CoresRenova.laranja, icone: Icons.fiber_new_rounded),
           ],
-          const SizedBox(width: 8),
-          Text(a.horario, style: TextStyle(fontWeight: FontWeight.w800, color: cor, fontSize: 16)),
-        ]),
-        // Imobiliária em linha própria, com o nome inteiro (no canto era cortado).
-        if (a.imobiliaria.isNotEmpty) ...[
+        ),
+        // Mudança feita pelo escritório: alerta, fica à vista.
+        if (mudanca != null) ...[
           const SizedBox(height: 8),
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.apartment_rounded, size: 18, color: CoresRenova.apagado),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(a.imobiliaria,
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-            ),
-          ]),
+          Selo(mudanca.texto, cor: CoresRenova.aviso, icone: Icons.campaign_rounded, quebra: true),
         ],
-        const SizedBox(height: 8),
-        if (a.codigo.isNotEmpty) ...[
-          SeloCodigo(a.codigo),
-          const SizedBox(height: 4),
-        ],
-        if (a.equipe != null) ...[
-          SeloEquipeAgenda(a.equipe!, eu: Sessao.email),
-          const SizedBox(height: 4),
-        ],
-        Text(a.endereco, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-        if (a.local.isNotEmpty) Text(a.local, style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
-        // Mudança feita pelo escritório (sobreposição do sistema).
-        if (avisosSobreposicao.value[a.id] case final m?) ...[
-          const SizedBox(height: 8),
-          Selo(m.texto, cor: CoresRenova.aviso, icone: Icons.campaign_rounded, quebra: true),
-        ],
-        if (a.avisoPorte != null) ...[
-          const SizedBox(height: 8),
-          Selo(a.avisoPorte!, cor: CoresRenova.laranjaEscuro, icone: Icons.straighten_rounded, quebra: true),
-        ] else if (a.resumoPorte != null) ...[
-          const SizedBox(height: 6),
-          Text(a.resumoPorte!, style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
-        ],
-        if (a.obs.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: CoresRenova.fundo, borderRadius: BorderRadius.circular(12)),
-            child: Text(a.obs, style: const TextStyle(fontSize: 13)),
-          ),
-        ],
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Row(children: [
           OutlinedButton.icon(
             onPressed: () => _mapa(a),
-            icon: const Icon(Icons.map_rounded, size: 18),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+            icon: const Icon(Icons.map_rounded, size: 20),
             label: const Text('Mapa'),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: FilledButton.icon(
               onPressed: () => _iniciar(a),
+              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
               icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Iniciar vistoria'),
+              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Iniciar vistoria', maxLines: 1)),
             ),
           ),
         ]),
-        const SizedBox(height: 6),
-        // Duas pílulas pequenas lado a lado (o rótulo encolhe um pouco em vez de cortar ou quebrar a linha).
-        Row(children: [
-          Expanded(child: _pilulaAcao(Icons.report_gmailerrorred_rounded, 'Visita frustrada', CoresRenova.tinta, () => _frustrada(a))),
-          const SizedBox(width: 8),
-          Expanded(child: _pilulaAcao(Icons.event_busy_rounded, 'Cancelar vistoria', CoresRenova.pendente, () => _cancelar(a))),
-        ]),
+        VerMaisCartao(
+          aberto: aberto,
+          aoTocar: () => _alternarVerMais(a.id),
+          filhos: [
+            if (a.codigo.isNotEmpty) SeloCodigo(a.codigo),
+            if (a.equipe != null) SeloEquipeAgenda(a.equipe!, eu: Sessao.email),
+            if (a.avisoPorte != null)
+              Selo(a.avisoPorte!, cor: CoresRenova.laranjaEscuro, icone: Icons.straighten_rounded, quebra: true)
+            else if (a.resumoPorte != null)
+              Text(a.resumoPorte!, style: TextStyle(fontSize: 13, color: CoresRenova.apagado)),
+            if (a.obs.isNotEmpty)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: CoresRenova.fundo, borderRadius: BorderRadius.circular(12)),
+                child: Text(a.obs, style: const TextStyle(fontSize: 14)),
+              ),
+            // Duas pílulas lado a lado (o rótulo encolhe um pouco em vez de cortar ou quebrar a linha).
+            Row(children: [
+              Expanded(
+                  child: _pilulaAcao(
+                      Icons.report_gmailerrorred_rounded, 'Visita frustrada', CoresRenova.tinta, () => _frustrada(a))),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: _pilulaAcao(
+                      Icons.event_busy_rounded, 'Cancelar vistoria', CoresRenova.pendente, () => _cancelar(a))),
+            ]),
+          ],
+        ),
       ]),
     );
   }
