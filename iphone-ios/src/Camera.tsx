@@ -3,7 +3,7 @@
 // Foto: o maior quadro que o iPhone entrega pela câmera do navegador (normalmente 4032×3024 ou 3840×2160).
 // "Câmera do iPhone" abre a câmera nativa (12 MP cheios, com a 0,5), um clique a mais por foto.
 import { useEffect, useRef, useState } from 'react';
-import { ditar, juntarDitado, temDitado } from './nova';
+import { ditadoApp } from './ditadoApp';
 import { avisarCamera } from './servidor';
 import { anotar } from './medidor';
 import { giroDaFoto, mensagemFotoVazia, nitidezMaximaFotoVazia } from './qualidade';
@@ -69,19 +69,14 @@ export async function miniatura(b: Blob, lado = 360): Promise<Blob> {
 export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }: { titulo: string; aoTirar: (c: Capturada) => Promise<void>; aoFechar: () => void; contagem: number; proximo?: () => void;
   /** Ditar enquanto fotografa: texto atual do item e onde gravar o texto novo. Sem isto, o botão do microfone não aparece. */
   ditado?: { texto: string; aoMudar: (t: string) => void } }) {
-  const [ouvindo, setOuvindo] = useState(false); const [falado, setFalado] = useState(ditado?.texto ?? ''); const [parcial, setParcial] = useState(''); const pararDitado = useRef<() => void>(() => {});
-  useEffect(() => () => pararDitado.current(), []);
-  useEffect(() => { if (ditado && temDitado() && localStorage.getItem('campo-ditado') === '1') { const t = setTimeout(() => alternarDitado(false), 400); return () => clearTimeout(t); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Ditado do app inteiro (ditadoApp, 20/12/2026): não para ao fechar a câmera; para com 5 s de silêncio e volta na próxima foto.
+  const [, redesenhar] = useState(0);
+  useEffect(() => ditadoApp.assinar(() => { redesenhar((n) => n + 1); if (ditadoApp.aviso) { avisar(ditadoApp.aviso); ditadoApp.aviso = ''; } setTimeout(() => video.current?.play().catch(() => {}), 600); }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const ouvindo = ditadoApp.ouvindo; const parcial = ditadoApp.parcial; const falado = ditado?.texto ?? '';
+  useEffect(() => { if (ditado) { const t = setTimeout(() => ditadoApp.armarSeLembrado(), 400); return () => clearTimeout(t); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => ditadoApp.cancelarPausa(), []);
   useEffect(() => { navigator.storage?.estimate?.().then((e) => { const livre = (e.quota ?? 0) - (e.usage ?? 0); if (e.quota && livre < 200 * 1048576) avisar(`Pouco espaço no iPhone para o app (${Math.round(livre / 1048576)} MB). Deixe o app aberto com internet para enviar as fotos e libere espaço no Perfil.`); }).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // Ditado lembrado (como no Android): ligou uma vez, já abre ouvindo nos próximos itens. Desligar pelo botão apaga a lembrança.
-  const lembrar = (v: boolean) => { try { if (v) localStorage.setItem('campo-ditado', '1'); else localStorage.removeItem('campo-ditado'); } catch { /* sem espaço */ } };
-  function alternarDitado(manual = true) {
-    if (ouvindo) { if (manual) lembrar(false); pararDitado.current(); return; }
-    if (manual) lembrar(true);
-    let base = falado; setOuvindo(true);
-    pararDitado.current = ditar((f) => { base = juntarDitado(base, f); setFalado(base); setParcial(''); ditado?.aoMudar(base); }, setParcial, (e) => { setOuvindo(false); setParcial(''); if (e) avisar(e); video.current?.play().catch(() => {}); });
-    setTimeout(() => video.current?.play().catch(() => {}), 600);
-  }
+  function alternarDitado(manual = true) { ditadoApp.tocar(manual); }
   const [ultima, setUltima] = useState('');
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -160,6 +155,15 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       if (st?.deviceId) { setLente(st.deviceId); localStorage.setItem('campo-lente', st.deviceId); }
     } catch (e) {
       anotar('camera_erro', performance.now() - t0, { erro: (e as Error).name, id: !!id });
+      // NotAllowedError no iPhone (20/12/2026): aparece ao voltar do segundo plano ou logo depois do microfone do ditado trocar;
+      // não é recusa do vistoriador. Espera a tela voltar (ou um instante) e tenta de novo antes de mostrar o aviso.
+      if ((e as Error).name === 'NotAllowedError' && quedas.current < 2) {
+        quedas.current++;
+        if (document.visibilityState !== 'visible') {
+          await new Promise<void>((ok) => { const f = () => { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', f); ok(); } }; document.addEventListener('visibilitychange', f); });
+        } else await new Promise((ok) => setTimeout(ok, 800));
+        return abrir(id, comAudio, true);
+      }
       if (++quedas.current <= 4) {
         if (comAudio) return abrir(id, false, true);
         if (id) { localStorage.removeItem('campo-lente'); return abrir('', false, true); }
@@ -175,7 +179,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
 
   async function mudarModo(m: Modo) {
     if (gravando) return;
-    if (m === 'video' && ouvindo) pararDitado.current(); // o vídeo usa o microfone: o ditado para (a lembrança fica)
+    if (m === 'video') ditadoApp.pausar(); else ditadoApp.retomar(); // o vídeo usa o microfone: o ditado pausa e volta na foto
     setModo(m); localStorage.setItem('campo-modo', m);
     if ((m === 'video') !== (modo === 'video')) await abrir(lente, m === 'video');
   }
@@ -227,8 +231,9 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   }
 
   async function disparar() {
-    if (modo === '12mp') { if (ouvindo) pararDitado.current(); nativa.current?.click(); return; } // a câmera do iPhone toma o microfone
+    if (modo === '12mp') { ditadoApp.soltarMicrofone(); nativa.current?.click(); return; } // a câmera do iPhone toma o microfone; volta com a foto
     if (modo === 'video') return video_();
+    ditadoApp.fotoTirada(); // foto tirada: o ditado parado pelo silêncio volta sozinho
     return tirar();
   }
 
@@ -306,6 +311,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
 
   async function daNativa(fs: FileList | null, reduzir = false) {
     if (!fs?.length) return;
+    if (!reduzir) ditadoApp.fotoTirada(); // voltou da câmera do iPhone com foto: o ditado liga de novo
     setOcupado(true);
     try {
       for (const f0 of Array.from(fs)) {
