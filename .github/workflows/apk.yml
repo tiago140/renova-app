@@ -39,6 +39,18 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      # Prints dos cartões de vistoria (Início e Agenda) em celular pequeno, letras normais e extra grandes.
+      # Não segura o APK: se falhar, o APK sai igual e o artefato fica sem os prints.
+      - name: Prints dos cartões
+        continue-on-error: true
+        run: flutter test test_prints/cards_prints_test.dart --dart-define=PRINTS=$GITHUB_WORKSPACE/build/prints-cartoes
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: renova-prints-cartoes
+          path: build/prints-cartoes
+          retention-days: 30
+          if-no-files-found: ignore
       # Servidor da IA: função "descrever-item" no Supabase do Painel Gestão. A chave
       # anon é pública (feita para ir no app); a chave da Anthropic fica só no Supabase.
       - run: >-
