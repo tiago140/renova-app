@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Login do vistoriador no Supabase do painel (Painel Gestão), sem senha:
@@ -39,6 +40,16 @@ class Sessao {
   static Future<void> iniciar() async {
     if (_iniciada) return;
     WidgetsFlutterBinding.ensureInitialized();
+    // Android 16 (app_erros, "No instance with no name has been registered"): logo na abertura o
+    // armazenamento do celular às vezes ainda não respondeu. Espera e tenta de novo antes de abrir o login.
+    for (var tentativa = 0; tentativa < 3; tentativa++) {
+      try {
+        await SharedPreferences.getInstance();
+        break;
+      } catch (_) {
+        await Future<void>.delayed(Duration(milliseconds: 300 * (tentativa + 1)));
+      }
+    }
     try {
       await Supabase.initialize(
         url: url,
