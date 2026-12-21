@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:http/http.dart' as http;
 import 'package:sqflite/sqflite.dart';
 
@@ -313,6 +314,26 @@ class FilaEnvio {
 // igual com o app aberto e na tarefa de segundo plano.
 // ---------------------------------------------------------------------------
 
+/// O que o servidor devolveu sobre a linha da vistoria (conferência do envio).
+@immutable
+class ConferenciaVistoria {
+  final String id;
+  final String? snapshotHash;
+  final int totalFotos;
+
+  const ConferenciaVistoria({required this.id, required this.snapshotHash, required this.totalFotos});
+}
+
+/// Puro (testável): o que está no servidor bate com o que este celular mandou?
+/// Confere o id, o retrato (hash) e a contagem de fotos. [conferencia] nulo =
+/// o servidor não tem a vistoria (sumiu): nunca pode contar como enviada.
+bool vistoriaConfere(ConferenciaVistoria? conferencia,
+        {required String id, required String hash, required int totalFotos}) =>
+    conferencia != null &&
+    conferencia.id == id &&
+    conferencia.snapshotHash == hash &&
+    conferencia.totalFotos == totalFotos;
+
 /// Falha de envio já traduzida para o vistoriador.
 class ErroEnvio implements Exception {
   final String mensagem;
@@ -441,6 +462,30 @@ class ServidorNuvem {
             body: jsonEncode(linhas))
         .timeout(_curto);
     if (r.statusCode < 200 || r.statusCode >= 300) throw erroDeResposta(r.statusCode, r.body, oQue: 'os dados');
+  }
+
+  /// Lê de volta a linha da vistoria no servidor para CONFERIR que ela chegou
+  /// mesmo (21/12/2026: vistoria que sumiu em silêncio com as fotos no ar).
+  /// Nulo = o servidor não tem essa vistoria. Nunca confie só no "200 OK" do
+  /// gravar: a resposta pode vir boa sem a linha ficar lá.
+  Future<ConferenciaVistoria?> conferirVistoria(String id) async {
+    final r = await cliente
+        .get(
+            Uri.parse('$url/rest/v1/app_vistorias?id=eq.$id'
+                '&select=id,snapshot_hash,total_fotos'),
+            headers: await cabecalhos({'Accept': 'application/json'}))
+        .timeout(_curto);
+    if (r.statusCode < 200 || r.statusCode >= 300) {
+      throw erroDeResposta(r.statusCode, r.body, oQue: 'a conferência da vistoria');
+    }
+    final j = jsonDecode(r.body);
+    if (j is! List || j.isEmpty) return null;
+    final l = (j.first as Map).cast<String, Object?>();
+    return ConferenciaVistoria(
+      id: '${l['id'] ?? ''}',
+      snapshotHash: l['snapshot_hash'] as String?,
+      totalFotos: (l['total_fotos'] as num?)?.toInt() ?? 0,
+    );
   }
 
   /// Chama uma função do servidor (RPC).

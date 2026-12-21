@@ -304,3 +304,35 @@ entrega.
 Próximo passo recomendado (não feito nesta entrega, por exigir código nativo novo e teste em aparelho): usar
 o **seletor de fotos do Android** (`ACTION_PICK_IMAGES`), que funciona sem permissão nenhuma, como rede de
 segurança quando o acesso está negado — hoje, em `negado`, só resta o caminho das configurações.
+## 21/12/2026: a vistoria só é "enviada" depois que o servidor confirma (REVIST-2026-00461)
+
+Falha achada em produção em 21/12/2026: no agendamento `rv-17f1678d474dde706fc00869` (REVIST-2026-00461, 17/12), as
+83 fotos subiram e ficaram em `app_fotos`, mas a linha da vistoria **nunca foi criada** em `app_vistorias`. Não há
+chave estrangeira em `app_fotos`, então as fotos existiram sem a vistoria. No celular do vistoriador o cartão
+mostrava "FINALIZADO AGUARDANDO ENVIO · Na nuvem 83/83": o app dava tudo por enviado. A vistoria sumiu da operação
+em silêncio. Tiago: "Isso não pode acontecer. O sistema tem que ser à prova disso."
+
+Causa, no código: o contador do selo contava **só fotos** (`resumirFila` somava apenas `TipoFila.foto` em
+`total`/`confirmadas`) e o texto do selo (`_textoSelo`) dizia "Na nuvem X/Y" sempre que as fotos batiam, sem olhar
+se a vistoria tinha subido; e o envio dos dados dava o item por confirmado **só porque o `POST` devolveu 200**, sem
+nunca ler de volta a linha no servidor.
+
+| Função | Android | iPhone |
+| --- | --- | --- |
+| Depois de gravar os dados, LER DE VOLTA a linha no servidor e conferir id, `snapshot_hash` e nº de fotos antes de dar a vistoria por enviada. Não bateu → erro comum (não permanente): a fila tenta de novo sozinha, para sempre | Feito: `ServidorNuvem.conferirVistoria` + `vistoriaConfere` (`lib/dados/fila_envio.dart`) e a conferência no fim de `_enviarDados` (`lib/dados/sincronizacao.dart`) | Feito: `vistoriaConfere()` em `iphone-ios/src/servidor.ts`, chamada no fim de `enviarDados` antes de gravar `enviado_hash` |
+| "Na nuvem" só com a VISTORIA confirmada, nunca só com as fotos. Estado novo `dadosConfirmados`; `completo` passa a exigir os dados; selo mostra "Falta a vistoria! 83/83 fotos" em laranja e o painel de envio mostra "As fotos subiram; a VISTORIA ainda não" | Feito: `EstadoNuvem.dadosConfirmados` / `soFotosNaNuvem` e `resumirFila` (`lib/dados/sincronizacao.dart`); `_textoSelo`, `_visual` e `ProgressoEnvio` (`lib/telas/nuvem_widgets.dart`) | Não cabe igual: o iPhone não tem o selo "Na nuvem X/Y" contado por fotos; o que decide lá já era `enviado_hash` junto com as fotos confirmadas (`extras.ts`), e agora o `enviado_hash` só é gravado depois da conferência |
+| Vistoria marcada como enviada por uma versão ANTIGA e que não está no servidor volta sozinha para a fila (uma vez por sessão, por vistoria; melhor esforço, sem internet tenta depois) | Feito: `MotorEnvio.reconferirEnviadas`, chamada no início de `processar` | Feito: `reconferirEnviadas()` em `servidor.ts`, chamada no início de `enviarTudo` (limpa o `enviado_hash`) |
+| Cópia baixada de outro celular (`vistoria_remota`) não sobe de novo — MENOS quando tem foto tirada neste aparelho (fora de `foto_remota`): aí a vistoria está sendo trabalhada aqui e precisa subir | Feito: filtro de `enfileirarDados` (`lib/dados/sincronizacao.dart`) | Não se aplica: o iPhone não tem a tabela `vistoria_remota` (a cópia baixada vira registro próprio) |
+| Dados da vistoria saírem da fila porque a vistoria não está mais no celular nunca acontece em silêncio: registra em `app_erros` | Feito (`_enviarDados`) | Não se aplica: o iPhone não remove item de fila por vistoria ausente |
+
+Fica de fora desta entrega (dito ao Tiago): a vistoria **em equipe** sobe pela parte (`rv_equipe_enviar_parte`) e
+continua confirmando pelo retorno da função, sem a leitura de volta; a junção das partes é do servidor. Conferir a
+parte no servidor depois de enviar é o próximo passo nos dois apps.
+
+Rede de segurança no servidor: o alerta "FOTOS SEM VISTORIA" (`rv_alerta_fotos_sem_vistoria`, a cada 30 min) **já
+existia e já funcionou** nesta falha — avisou a equipe em 17, 18, 19 e 20/12. Falta no servidor só o caso sem
+nenhuma foto: check-in de conclusão sem vistoria no servidor (proposta em `renova-backend`, não aplicada).
+
+Falta publicar (21/12/2026): Android, APK novo (CI, Release de teste) **depois do teste em aparelho**
+(`docs/TESTE_APARELHO.md`); iPhone, gerar `gestao/iphone/` no Painel-Renova_2027 e publicar o portal. Os dois
+dependem do "pode publicar" do Tiago. Versão mínima não foi alterada.

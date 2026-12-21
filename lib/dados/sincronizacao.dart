@@ -75,6 +75,11 @@ class EstadoNuvem {
   final int enviando;
   final int erros;
 
+  /// O servidor confirmou a VISTORIA (retrato: textos, ambientes, itens), e não
+  /// só as fotos. Falso = a vistoria ainda não está no servidor, mesmo que todas
+  /// as fotos estejam (21/12/2026). Nenhuma tela pode dizer "na nuvem" sem isto.
+  final bool dadosConfirmados;
+
   /// Frase pronta para mostrar ("Enviando… 38 de 40", "Tudo na nuvem"…).
   final String mensagem;
 
@@ -89,14 +94,19 @@ class EstadoNuvem {
     this.pendentes = 0,
     this.enviando = 0,
     this.erros = 0,
+    this.dadosConfirmados = false,
     this.mensagem = '',
     this.motivos = const [],
   });
 
   static const vazio = EstadoNuvem();
 
-  /// Tudo confirmado no servidor.
-  bool get completo => registrada && pendentes == 0;
+  /// Tudo confirmado no servidor: as fotos E a vistoria (21/12/2026).
+  bool get completo => registrada && pendentes == 0 && dadosConfirmados;
+
+  /// Só as fotos estão no servidor; a vistoria, não. É o caso que fazia a
+  /// vistoria sumir em silêncio: o cartão precisa mostrar isto.
+  bool get soFotosNaNuvem => registrada && !dadosConfirmados && total > 0 && confirmadas == total;
 
   /// 0 a 1 (fotos confirmadas).
   double get fracao => total == 0 ? (completo ? 1 : 0) : confirmadas / total;
@@ -111,15 +121,17 @@ class EstadoNuvem {
       other.pendentes == pendentes &&
       other.enviando == enviando &&
       other.erros == erros &&
+      other.dadosConfirmados == dadosConfirmados &&
       other.mensagem == mensagem &&
       listEquals(other.motivos, motivos);
 
   @override
-  int get hashCode => Object.hash(logado, registrada, total, confirmadas, pendentes, enviando, erros, mensagem,
-      Object.hashAll(motivos));
+  int get hashCode => Object.hash(logado, registrada, total, confirmadas, pendentes, enviando, erros, dadosConfirmados,
+      mensagem, Object.hashAll(motivos));
 
   @override
-  String toString() => 'EstadoNuvem($confirmadas/$total, pendentes $pendentes, erros $erros, "$mensagem")';
+  String toString() =>
+      'EstadoNuvem($confirmadas/$total, pendentes $pendentes, erros $erros, dados ${dadosConfirmados ? 'ok' : 'faltando'}, "$mensagem")';
 }
 
 /// Puro (testável): resume a fila por vistoria. [contagens] = linhas
@@ -150,27 +162,41 @@ Map<String, EstadoNuvem> resumirFila(
   }
   EstadoNuvem montar(String chave, List<Map<String, Object?>> linhas) {
     var total = 0, confirmadas = 0, pendentes = 0, enviando = 0, nErros = 0, pendFotos = 0;
+    // A vistoria (retrato) só conta como no servidor quando existe um item
+    // 'dados' CONFIRMADO; sem item nenhum ela nunca subiu (21/12/2026).
+    var temDados = false, dadosFaltando = 0;
     for (final l in linhas) {
       final n = (l['n'] as num).toInt();
       final estado = l['estado'];
       final foto = l['tipo'] == TipoFila.foto;
+      final dados = l['tipo'] == TipoFila.dados;
       if (foto) total += n;
+      if (dados) {
+        temDados = true;
+        if (estado != EstadoFila.confirmado) dadosFaltando += n;
+      }
       if (estado == EstadoFila.confirmado) {
         if (foto) confirmadas += n;
       } else {
         pendentes += n;
-        if (l['tipo'] != TipoFila.dados) pendFotos += n;
+        if (!dados) pendFotos += n;
       }
       if (estado == EstadoFila.enviando) enviando += n;
       if (estado == EstadoFila.erro) nErros += n;
     }
+    final dadosConfirmados = temDados && dadosFaltando == 0;
     final motivos = motivosPor[chave] ?? const <String>[];
     final avisos = avisosPor[chave] ?? const <String>[];
     final String mensagem;
     if (!logado) {
       mensagem = 'Entre para enviar';
-    } else if (pendentes == 0) {
+    } else if (pendentes == 0 && dadosConfirmados) {
       mensagem = total > 0 ? 'Tudo na nuvem' : 'Dados na nuvem';
+    } else if (pendentes == 0 && !dadosConfirmados) {
+      // Fotos no servidor e a vistoria não: o pior caso, e o que ficava escondido.
+      mensagem = total > 0
+          ? 'Fotos enviadas, mas a VISTORIA ainda não subiu. Toque em Sincronizar e avise o escritório.'
+          : 'A vistoria ainda não subiu. Toque em Sincronizar e avise o escritório.';
     } else if (enviando > 0) {
       mensagem = progresso ?? 'Enviando… $confirmadas de $total';
     } else if (nErros > 0 && motivos.isNotEmpty) {
@@ -190,6 +216,7 @@ Map<String, EstadoNuvem> resumirFila(
       pendentes: pendentes,
       enviando: enviando,
       erros: nErros,
+      dadosConfirmados: dadosConfirmados,
       mensagem: mensagem,
       motivos: List.unmodifiable(motivos),
     );
@@ -357,6 +384,44 @@ class MotorEnvio {
   /// Pedido de reenvio do painel: confere a vistoria de novo na próxima varredura.
   void esquecerConferencia(String vistoriaId) => _versaoConferida.remove(vistoriaId);
 
+  /// Vistorias cuja presença no servidor já foi reconferida nesta sessão do app.
+  final _reconferidas = <String>{};
+
+  @visibleForTesting
+  void debugEsquecerReconferencia() => _reconferidas.clear();
+
+  /// Reconfere no servidor as vistorias que a fila dá por ENVIADAS (21/12/2026).
+  ///
+  /// Versões antigas confirmavam o envio só pelo "200 OK", então pode haver
+  /// vistoria marcada como enviada que nunca chegou (REVIST-2026-00461: 83 fotos
+  /// no servidor, vistoria nenhuma). Uma vez por sessão, por vistoria: se o
+  /// servidor não tem a vistoria, o item volta para a fila e sobe de novo.
+  /// Melhor esforço: sem internet ou com erro, não mexe em nada e tenta depois.
+  Future<void> reconferirEnviadas() async {
+    final confirmados = await banco.db.rawQuery(
+        'SELECT f.ref_id FROM fila_envio f JOIN vistoria v ON v.id = f.ref_id '
+        'WHERE f.tipo = ? AND f.estado = ? AND v.id NOT IN (SELECT vistoria_id FROM vistoria_remota)',
+        [TipoFila.dados, EstadoFila.confirmado]);
+    for (final l in confirmados) {
+      final id = l['ref_id'] as String;
+      if (!_reconferidas.add(id)) continue;
+      try {
+        final c = await servidor.conferirVistoria(id);
+        if (c != null && c.id == id) continue; // está lá: nada a fazer
+        RelatorioErros.instancia.registrar(
+            StateError('Vistoria $id estava marcada como enviada e NÃO está no servidor: voltou para a fila'),
+            StackTrace.current,
+            origem: 'nuvem');
+        _versaoConferida.remove(id);
+        await fila.reabrir(idFila(TipoFila.dados, id), agora: DateTime.now());
+      } catch (_) {
+        // Sem internet / servidor ocupado: tenta na próxima sessão.
+        _reconferidas.remove(id);
+        return;
+      }
+    }
+  }
+
   /// Quanto falta da pausa de rede (nulo = sem pausa). Para os testes.
   @visibleForTesting
   Duration? get debugPausaRede => _pausaRedeAte?.difference(DateTime.now());
@@ -400,9 +465,14 @@ class MotorEnvio {
     final db = banco.db;
     final agora = DateTime.now();
     final seco = imediato ?? !juntarDados;
+    // Cópia baixada de outro celular (vistoria_remota) não sobe de novo — MENOS quando
+    // tem foto tirada AQUI (fora de foto_remota): aí ela está sendo trabalhada neste
+    // celular e precisa subir, senão as fotos sobem e a vistoria nunca (21/12/2026).
     final vistorias = await db.rawQuery('SELECT v.id, v.status, COALESCE(x.versao, 0) AS versao FROM vistoria v '
         'LEFT JOIN vistoria_versao x ON x.vistoria_id = v.id WHERE v.inicio IS NOT NULL '
-        'AND v.id NOT IN (SELECT vistoria_id FROM vistoria_remota)');
+        'AND (v.id NOT IN (SELECT vistoria_id FROM vistoria_remota) '
+        '     OR EXISTS (SELECT 1 FROM foto f WHERE f.vistoria_id = v.id '
+        '                AND f.id NOT IN (SELECT foto_id FROM foto_remota)))');
     for (final v in vistorias) {
       final id = v['id'] as String;
       final versao = v['versao'] as int;
@@ -464,6 +534,10 @@ class MotorEnvio {
     bool podeSeguir() => !_semLogin && !emPausaDeRede && DateTime.now().isBefore(fim);
     medida.abrirRodada();
     try {
+      // Antes de tudo: vistoria dada por enviada que não está no servidor volta para a fila.
+      try {
+        await reconferirEnviadas();
+      } catch (_) {}
       while (podeSeguir()) {
         // Vistoria alterada enquanto as fotos subiam entra na fila (e sobe depois da espera de juntar).
         try {
@@ -589,7 +663,15 @@ class MotorEnvio {
 
   Future<void> _enviarDados(ItemFila it) async {
     final existe = await banco.db.query('vistoria', columns: ['id'], where: 'id = ?', whereArgs: [it.refId]);
-    if (existe.isEmpty) return fila.remover(it.id);
+    if (existe.isEmpty) {
+      // A vistoria não está mais neste celular: não dá para enviar. Nunca em silêncio
+      // (21/12/2026): avisa o painel, porque pode haver foto dela já no servidor.
+      RelatorioErros.instancia.registrar(
+          StateError('Dados da vistoria ${it.refId} saíram da fila: a vistoria não está mais neste celular'),
+          StackTrace.current,
+          origem: 'nuvem');
+      return fila.remover(it.id);
+    }
     final snap = await exportarVistoria(banco, it.refId);
     final hash = hashSnapshot(snap);
     // Vistoria em equipe: sobe a PARTE deste membro; o servidor junta as partes.
@@ -602,6 +684,7 @@ class MotorEnvio {
     if (v['status'] == StatusVistoria.finalizadaAguardandoEnvio.name && RevisaoPadrao.retida(it.refId)) {
       return fila.falhar(it.id, DateTime.now(), 'Aguardando a Revisão padrão da Nova.', contar: false);
     }
+    final totalFotos = (snap['fotos'] as List).length;
     await servidor.gravar('app_vistorias', [
       {
         'id': it.refId,
@@ -612,10 +695,26 @@ class MotorEnvio {
         'entrada_id': v['entrada_id'],
         'snapshot': snap,
         'snapshot_hash': hash,
-        'total_fotos': (snap['fotos'] as List).length,
+        'total_fotos': totalFotos,
         'atualizado_em': DateTime.now().toUtc().toIso8601String(),
       }
     ]);
+    // CONFERE no servidor antes de dar a vistoria por enviada (21/12/2026, vistoria
+    // REVIST-2026-00461: as 83 fotos subiram, a vistoria não, e o app mostrou "Na
+    // nuvem 83/83"). O "200 OK" do gravar não é prova: só a linha lida de volta é.
+    // Não bateu → a fila tenta de novo sozinha, para sempre, e o cartão mostra a pendência.
+    final conferencia = await servidor.conferirVistoria(it.refId);
+    if (!vistoriaConfere(conferencia, id: it.refId, hash: hash, totalFotos: totalFotos)) {
+      final noServidor = conferencia == null
+          ? 'sem a vistoria'
+          : 'hash ${conferencia.snapshotHash}, ${conferencia.totalFotos} fotos';
+      RelatorioErros.instancia.registrar(
+          StateError('Vistoria ${it.refId} não confere no servidor depois de enviar '
+              '(servidor: $noServidor; celular: hash $hash, $totalFotos fotos)'),
+          StackTrace.current,
+          origem: 'nuvem');
+      throw const ErroEnvio('O servidor não confirmou a vistoria; enviando de novo.');
+    }
     await fila.confirmar(it.id, DateTime.now(), hash: hash);
     unawaited(Assinatura.enviarPendentes());   // a vistoria subiu: a assinatura do vistoriador pode subir
   }

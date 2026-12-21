@@ -274,6 +274,17 @@ async function completarVersoesIa() {
     }
   } catch { /* */ }
 }
+/**
+ * Lê de volta a linha da vistoria no servidor e confere que é a mesma que subiu
+ * (id, retrato e nº de fotos). Falso = o servidor não tem a vistoria, ou tem outra
+ * coisa: nunca pode contar como enviada (21/12/2026). Mesma regra do Android.
+ */
+async function vistoriaConfere(vid: string, hash: string, totalFotos: number) {
+  const { data, error } = await sb.from('app_vistorias').select('id,snapshot_hash,total_fotos').eq('id', vid).maybeSingle();
+  if (error) throw error;
+  return !!data && data.id === vid && data.snapshot_hash === hash && data.total_fotos === totalFotos;
+}
+
 /** Envia os dados da vistoria (sem as fotos), se mudaram desde o último envio. */
 async function enviarDados(vid: string) {
   const r = await banco.ler(vid); if (!r) return;
@@ -290,9 +301,42 @@ async function enviarDados(vid: string) {
     const g = await sb.from('app_vistorias').upsert({ id: vid, tipo: r.vistoria.tipo, status: r.vistoria.status, endereco: r.vistoria.endereco, agenda_id: r.vistoria.agenda_id,
       entrada_id: r.vistoria.entrada_id, snapshot: snap, snapshot_hash: hash, total_fotos: snap.fotos.length, atualizado_em: new Date().toISOString() });
     if (g.error) throw g.error;
+    // CONFERE no servidor antes de dar a vistoria por enviada (21/12/2026, REVIST-2026-00461:
+    // as fotos subiram, a vistoria não, e o app mostrou "na nuvem"). O "sem erro" do upsert
+    // não é prova: só a linha lida de volta é. Não bateu → erro, e o envio tenta de novo sozinho.
+    if (!(await vistoriaConfere(vid, hash, snap.fotos.length))) {
+      throw new Error('O servidor não confirmou a vistoria; enviando de novo.');
+    }
   }
   await banco.mudar(vid, (x) => { x.enviado_hash = hash; x.enviado_em = new Date().toISOString(); });
 }
+/** Vistorias já reconferidas nesta sessão (não repete a pergunta ao servidor). */
+const reconferidas = new Set<string>();
+
+/**
+ * Reconfere no servidor as vistorias que este aparelho dá por ENVIADAS (21/12/2026).
+ * Versões antigas marcavam enviada só porque o upsert não deu erro, então pode haver
+ * vistoria marcada como enviada que nunca chegou. Sem a vistoria no servidor, limpa o
+ * `enviado_hash`: o próprio ciclo de envio manda de novo. Melhor esforço: erro aqui
+ * não atrapalha o envio e tenta de novo na próxima sessão. Mesma regra do Android.
+ */
+async function reconferirEnviadas() {
+  for (const r of await banco.listar()) {
+    const vid = r.vistoria.id;
+    if (!r.enviado_hash || r.equipe || reconferidas.has(vid)) continue;
+    reconferidas.add(vid);
+    try {
+      const { data, error } = await sb.from('app_vistorias').select('id').eq('id', vid).maybeSingle();
+      if (error) throw error;
+      if (data?.id === vid) continue;        // está lá: nada a fazer
+      await banco.mudar(vid, (x) => { x.enviado_hash = null; });   // some do servidor → volta para a fila
+    } catch {
+      reconferidas.delete(vid);
+      return;                                // sem internet: tenta na próxima
+    }
+  }
+}
+
 let rodando = false;
 let wake: { release: () => Promise<void> } | null = null;
 /** Envia tudo o que falta (fotos primeiro, depois os dados de cada vistoria). Só com o app aberto (limite do iPhone). */
@@ -308,6 +352,8 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
   let bytes = 0; const t0 = Date.now(); const avisos: string[] = [];
   let subiram = 0; let falharam = 0;
   try { wake = await (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<typeof wake> } }).wakeLock?.request('screen') ?? null; } catch { wake = null; }
+  // Antes de tudo: vistoria dada por enviada que não está no servidor volta para a fila.
+  try { await reconferirEnviadas(); } catch { /* melhor esforço */ }
   try {
     // a vistoria mexida por último sobe primeiro
     for (const r0 of (await banco.listar()).sort((a, b) => (b.atualizado_em ?? '').localeCompare(a.atualizado_em ?? ''))) {
