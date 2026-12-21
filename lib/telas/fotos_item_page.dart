@@ -11,6 +11,7 @@ import '../dados/galeria_camera.dart';
 import '../dados/importador_galeria.dart';
 import '../dados/relatorio_erros.dart';
 import '../dados/retorno_camera.dart';
+import '../dominio/acesso_fotos.dart';
 import '../dominio/conferencia.dart';
 import '../dominio/galeria_camera.dart' show folgaTelemetria;
 import '../dominio/tremida.dart';
@@ -256,10 +257,12 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
   /// app) não serve: no Xiaomi ela não tem a grande-angular.
   Future<void> _abrirCameraDoCelular() async {
     if (!Platform.isAndroid) return;
-    if (!await _importador.pedirAcesso()) {
-      _avisar('Permita o acesso às fotos para importar da câmera do celular.');
-      return;
-    }
+    // Só não abre quando se SABE que falta a permissão das fotos. Se não deu para conferir, abre assim
+    // mesmo (nunca travar o vistoriador nem entrar em laço de configurações).
+    final acesso = await _importador.pedirAcesso();
+    final avisoAcesso = avisoAcessoFotos(acesso);
+    if (avisoAcesso != null) _avisar(avisoAcesso);
+    if (!abreCameraDoCelular(acesso)) return;
     // Liberar a bolha "Voltar ao Renova" por cima da câmera (sem ela, vale a notificação).
     if (!_semBolhaAceito && !await RetornoCamera.temPermissao() && mounted) {
       final liberar = await showDialog<bool>(
@@ -358,7 +361,7 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
     if (mounted && primeira) setState(() => _procurando = false);
     if (novas.isEmpty) {
       if (primeira && await ImportadorGaleria.acessoParcial()) {
-        _avisar('O Renova só pode ver algumas fotos. Em Configurações > Fotos, escolha "Permitir todas" '
+        _avisar('O Renova só pode ver algumas fotos. Escolha "Permitir todas" em Fotos e vídeos '
             'para as fotos da câmera entrarem e saírem da galeria.');
       }
       return 0;

@@ -211,3 +211,16 @@ Falta publicar (20/12/2026): Android, APK/AAB novo para a loja a partir da branc
 Diferença que fica: a galeria do Android continua guardando a foto preta/com mão ESCONDIDA (regra de 20/12 da importação da galeria), porque ela não passa pela câmera do app.
 Vídeo segue em 720p 16:9 compactado nos dois (decisão de 30/10/2026, egress); o visor do vídeo mostra o quadro 16:9 inteiro.
 Falta: o painel mostrar o `foto_alerta` ao revisor (hoje só fica registrado em `rv_app_desempenho`). Publicar: APK novo (Android) e portal (iPhone), com o "pode publicar" do Tiago.
+
+## 20/12/2026 (22h): câmera do celular (0,6×) não abria e pedia a permissão das fotos sem parar
+Defeito em produção nas versões 331 e 336 (Xiaomi do Tiago): ao tocar no 0,6× o app abria as configurações pedindo a permissão das fotos, com tudo já permitido.
+Causa: o app pedia fotos E vídeos ao plugin da galeria (o padrão dele), mas o manifesto só declara a permissão de fotos (os vídeos ficam como estão, decisão do Tiago). Sem a de vídeo, o plugin nunca responde "autorizado": no Android 14+ responde "limitado" e no Android 13 "negado". Desde a 331, "limitado" conta como sem acesso, então o app mandava às configurações toda vez.
+
+| Função | Android | iPhone |
+| --- | --- | --- |
+| Acesso às fotos para a câmera do celular: pede e consulta só IMAGENS; a permissão das fotos concedida no Android é a fonte da verdade e a câmera do celular abre sempre que ela estiver concedida | Feito (`lib/dominio/acesso_fotos.dart` + teste, `importador_galeria.dart`, `galeria_camera.dart`, `fotos_item_page.dart`). `READ_MEDIA_VIDEO` segue fora do manifesto | Não cabe: o iPhone não usa a câmera do sistema como desvio nem lê a Fototeca (a câmera do app já dá o 0,6×) |
+| "Só algumas fotos" de verdade (Android 14+) segue sem acesso total, com o aviso 'Escolha "Permitir todas" em Fotos e vídeos' | Feito | Não cabe |
+| Se a conferência da permissão falhar, a câmera do celular abre mesmo assim, com aviso de que as fotos podem precisar ser importadas depois (sem laço de configurações) | Feito | Não cabe |
+| Recuperação das fotos depois de o celular fechar o Renova: também consulta só imagens (no Android 13 nunca rodava) | Feito (`GaleriaCamera.recuperarPendente`) | Não cabe |
+
+Falta: publicar o APK novo (Android), com o "pode publicar" do Tiago. Nada a publicar no portal.

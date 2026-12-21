@@ -4,6 +4,7 @@ import 'package:android_intent_plus/android_intent.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:uuid/uuid.dart';
 
+import '../dominio/acesso_fotos.dart';
 import '../dominio/galeria_camera.dart';
 import 'banco.dart';
 import 'cofre_fotos.dart';
@@ -34,21 +35,50 @@ class ImportadorGaleria {
   /// vistoriador sair de novo para a câmera antes de terminar).
   static final _emAndamento = <String>{};
 
-  /// Pede acesso às fotos. Falso = sem permissão (abre as configurações).
-  /// Android 14 com "Permitir só algumas fotos": o app não enxerga as fotos novas da câmera, então também
-  /// conta como sem acesso (o vistoriador escolhe "Permitir todas" nas configurações).
-  Future<bool> pedirAcesso() async {
-    final estado = await PhotoManager.requestPermissionExtend();
-    if (estado == PermissionState.authorized) return true;
-    if (estado.hasAccess && estado != PermissionState.limited) return true;
-    TravaApp.instancia.saindoParaOutroApp();
-    await PhotoManager.openSetting();
-    return false;
+  /// Pedido ao plugin: SÓ imagens. O padrão do plugin pede imagens E vídeos, e o manifesto não declara
+  /// READ_MEDIA_VIDEO (os vídeos ficam como estão): com o padrão, o plugin nunca responde "autorizado"
+  /// (Android 14+: "limitado"; Android 13: "negado"), mesmo com as fotos liberadas.
+  static const pedidoSoImagens = PermissionRequestOption(
+    androidPermission: AndroidPermission(type: RequestType.image, mediaLocation: false),
+  );
+
+  static EstadoGaleria _doPlugin(PermissionState estado) => switch (estado) {
+        PermissionState.authorized => EstadoGaleria.autorizado,
+        PermissionState.limited => EstadoGaleria.limitado,
+        _ => EstadoGaleria.negado,
+      };
+
+  /// A permissão das fotos no Android (READ_MEDIA_IMAGES; READ_EXTERNAL_STORAGE até o Android 12), lida
+  /// direto do sistema pelo `MainActivity`. Nulo = não deu para ler.
+  static Future<bool?> _permissaoNativa() async => (await Aparelho.estadoLiberacoes())['fotos'];
+
+  /// Confere (e pede, se ainda couber) o acesso às fotos. Nunca lança erro. Com acesso parcial ou negado,
+  /// abre as configurações do app; se não deu para conferir, devolve [AcessoFotos.desconhecido] e NÃO abre
+  /// as configurações (a tela abre a câmera do celular mesmo assim). Regra em `dominio/acesso_fotos.dart`.
+  Future<AcessoFotos> pedirAcesso() async {
+    final acesso = await conferirAcessoFotos(
+      nativa: _permissaoNativa,
+      pedir: () async => _doPlugin(await PhotoManager.requestPermissionExtend(requestOption: pedidoSoImagens)),
+    );
+    if (mandaParaConfiguracoes(acesso)) {
+      try {
+        TravaApp.instancia.saindoParaOutroApp();
+        await PhotoManager.openSetting();
+      } catch (_) {
+        // Sem a tela de configurações, fica o aviso da tela.
+      }
+    }
+    return acesso;
   }
 
-  /// Acesso parcial (Android 14: "só algumas fotos").
-  static Future<bool> acessoParcial() async =>
-      await PhotoManager.getPermissionState(requestOption: const PermissionRequestOption()) == PermissionState.limited;
+  /// Acesso parcial (Android 14: "só algumas fotos"). Falso se não deu para conferir.
+  static Future<bool> acessoParcial() async {
+    final acesso = await conferirAcessoFotos(
+      nativa: _permissaoNativa,
+      pedir: () async => _doPlugin(await PhotoManager.getPermissionState(requestOption: pedidoSoImagens)),
+    );
+    return acesso == AcessoFotos.parcial;
+  }
 
   /// Abre o app de câmera do celular no modo foto (várias fotos seguidas), com a
   /// bolha (se liberada) e a notificação "Voltar ao Renova".
