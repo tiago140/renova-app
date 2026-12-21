@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'dados/banco.dart';
 import 'dados/cofre_fotos.dart';
 import 'dados/desempenho.dart';
+import 'dados/fila_fotos.dart';
 import 'dados/galeria_camera.dart';
 import 'dados/limpeza_local.dart';
 import 'dados/preferencias.dart';
@@ -37,7 +38,12 @@ class Servicos {
   final ModelosPainel modelos;
   final Fichas fichas;
 
-  const Servicos(this.banco, this.cofre, this.modelos, this.fichas);
+  /// Fila de preparo das fotos da câmera (rajada): o disparo só entrega o
+  /// arquivo cru e segue; o resto acontece aqui atrás (ver [FilaFotos]).
+  final FilaFotos fila;
+
+  Servicos(this.banco, this.cofre, this.modelos, this.fichas, {FilaFotos? fila})
+      : fila = fila ?? FilaFotos.doCofre(cofre, banco);
 }
 
 Future<void> main() async {
@@ -71,7 +77,18 @@ Future<void> main() async {
   Rastreio.instancia.iniciar(banco);
   // Trava com a digital/PIN do celular (e exige bloqueio de tela, que liga a criptografia do Android).
   await TravaApp.instancia.iniciar();
-  runApp(RenovaApp(servicos: Servicos(banco, cofre, modelos, fichas)));
+  final servicos = Servicos(banco, cofre, modelos, fichas);
+  // Avisos das fotos que terminam de ser preparadas com a câmera já fechada
+  // (a câmera, enquanto aberta, mostra o aviso nela mesma).
+  servicos.fila.aoAvisar = (aviso) {
+    final ctx = navegadorRenova.currentContext;
+    if (ctx == null || !ctx.mounted) return;
+    ScaffoldMessenger.maybeOf(ctx)?.showSnackBar(SnackBar(content: Text(aviso)));
+  };
+  runApp(RenovaApp(servicos: servicos));
+  // Fotos que ficaram sem terminar o preparo (app fechado no meio, bateria
+  // acabou): voltam para a fila agora. Nunca perder foto.
+  unawaited(servicos.fila.retomar());
   // Fotos da câmera do celular: recupera a importação que o celular interrompeu e tira da galeria o que já
   // está guardado no app (inclusive de vistorias antigas). Tenta de novo a cada volta ao app.
   GaleriaCamera.iniciar(banco: banco, cofre: cofre, avisar: (aviso) {

@@ -304,3 +304,44 @@ entrega.
 Próximo passo recomendado (não feito nesta entrega, por exigir código nativo novo e teste em aparelho): usar
 o **seletor de fotos do Android** (`ACTION_PICK_IMAGES`), que funciona sem permissão nenhuma, como rede de
 segurança quando o acesso está negado — hoje, em `negado`, só resta o caminho das configurações.
+
+## 21/12/2026 (10:25): rajada na câmera do app — "um clique atrás do outro sem parar"
+Pedido do Tiago, palavras dele: *"Eu quero uma customização do app. Na foto principal tem ser rápido igual a
+externa, um clique atrás do outro sem parar, é possível?"* Ou seja: a câmera DE DENTRO do app tem de disparar
+como a câmera do celular.
+
+O que segurava a câmera entre uma foto e outra, conferido no código:
+1. **O estabilizador esperava a cada foto.** `_tocarDisparador` armava e esperava o celular firmar (até 1,2 s,
+   `esperaMaximaEstabilizador`) em TODA foto — e, pior, um segundo toque enquanto esperava era simplesmente
+   ignorado (`if (_armadoEm != null) return`).
+2. **Um só toque ficava guardado** durante a captura (`bool _disparoPendente`): cinco toques rápidos viravam
+   duas fotos.
+3. **O preparo custava memória demais.** Conferido no código do plugin que está no `pubspec.lock`
+   (`flutter_image_compress_common` 1.1.1, `CommonHandler.handleFile`/`compress`): o compressor decodifica com
+   `inPreferredConfig = ARGB_8888` e `inSampleSize` vindo do Dart (padrão **1** = foto do sensor inteira na
+   memória), e ainda aloca um SEGUNDO bitmap em `createScaledBitmap`. O app pedia DUAS compressões ao mesmo
+   tempo (foto + miniatura, as duas a partir do arquivo cru) e, junto, o ML Kit da detecção de mão. Numa
+   câmera de 50 MP isso é ~200 MB de bitmap × 2; numa de 12 MP, ~48 MB × 2. É o que fazia o sistema engasgar
+   (e às vezes matar o app).
+
+Conferido também, porque valia a pena saber se bastava capturar menor: em `camera_android_camerax` **0.7.6**
+(a versão do `pubspec.lock`), `_getResolutionSelectorFromPreset` fixa `AspectRatio.ratio16To9` em `high`,
+`veryHigh` e `ultraHigh` — todas cortam o sensor 4:3, que é justamente o que o Tiago mandou parar de fazer em
+20/12. `medium` é 720×480 e `low` é 240p. Só `max` usa `highestAvailableStrategy` sem regra de proporção.
+**Não existe resolução 4:3 menor que entregue lado menor ≥ 1600 px**, então a captura continua em `max` e a
+economia veio toda do preparo.
+
+| Função | Android | iPhone |
+| --- | --- | --- |
+| **Disparo livre:** a espera do estabilizador vale só para a PRIMEIRA foto; dentro de 2,5 s depois de uma foto (`janelaRajada`) o toque vira foto na hora. Um segundo toque enquanto a tela espera firmar também dispara na hora — nenhum toque é ignorado | Feito (`lib/dominio/rajada.dart`: `esperarFirmar`; `_tocarDisparador` em `lib/telas/camera_sequencia_page.dart`) | Não cabe do mesmo jeito: a câmera do navegador não tem estabilizador de disparo (o quadro é copiado do vídeo na hora, já sem espera). A regra está em `iphone-ios/src/dominio/rajada.ts` com os mesmos números, para não divergir |
+| **Nenhum toque se perde:** os toques durante a captura viram uma fila de até 8 (`maximoDisparosGuardados`), não mais um só | Feito (`cabeMaisUmDisparo`; `int _disparosGuardados` no lugar do `bool _disparoPendente`) | Feito (`iphone-ios/src/Camera.tsx`: com a fila cheia o toque passa a ser GUARDADO em vez de recusado — antes aparecia "Gravando as fotos anteriores… Um instante." e a foto não saía) |
+| **O disparo não espera o preparo:** o botão devolve o controle assim que a câmera entrega o arquivo cru. Girar, reduzir, miniatura, preta/vazia/mão, cofre e repetidas foram para uma fila em segundo plano, com no máximo 2 fotos por vez em celular rápido e 1 nos outros (`fotosEmPreparo`) | Feito (`lib/dados/fila_fotos.dart`, nova; saiu de dentro da tela da câmera) | Já era assim (fila de 2 desde 20/12); agora usa `fotosEmPreparo` para o número ser o mesmo dos dois |
+| **Nunca perder foto:** o arquivo cru vai para `<app>/fotos_pendentes` com um bilhete `.json` ao lado ANTES de qualquer preparo, e só sai depois que a versão final está no cofre com o **SHA-256 conferido no disco** (`CofreFotos.integra`). App fechado no meio: `FilaFotos.retomar()` acha os bilhetes na próxima abertura e termina o serviço. Preparo que falha guarda a foto CRUA no cofre, com aviso ao vistoriador e sinal ao revisor (`foto_alerta`, motivo `crua`). A limpeza automática não mexe nessa pasta (`LimpezaLocal` só apaga dentro de `vistorias`) | Feito (`lib/dados/fila_fotos.dart` + `test/rajada_test.dart`) | Não cabe igual: no iPhone o app é uma página web e não tem pasta própria nem SHA-256 do arquivo; o que existe é a fila em memória com prazo de 25 s e aviso na tela. Fica registrado como diferença conhecida |
+| **Custo de memória do preparo:** a foto do sensor é decodificada JÁ REDUZIDA (`inSampleSize` calculado por `amostragemPara`, sem deixar a foto abaixo de 1600 px), a miniatura das grades sai da foto já reduzida (some uma decodificação do sensor inteiro por foto) e o ML Kit só roda em paralelo em celular rápido | Feito (`lib/dados/processador_foto.dart`: `ladosDoJpeg`, `amostragemPara`, `amostragemDoArquivo`) | Não cabe: no iPhone o `drawImage` do canvas já reduz na própria cópia do quadro, sem abrir a foto inteira |
+| **Telemetria:** `foto_gravada` passa a ter `ms_livre` (toque → botão livre, meta de 300 ms, `metaBotaoLivre`) SEPARADO de `ms` (preparo inteiro), além do `kb` que já tinha. Novos: `fotos_retomadas` e `fotos_orfas` | Feito | Feito (`ms_livre` no `anotar('foto_gravada', …)`) |
+| A foto guardada continua igual: sensor inteiro 4:3, sem corte, lado menor 1600 px, JPEG 80 (`perfilFoto`). Nada de etapa de aprovação na câmera | Feito (nada mudou nisso) | Feito (nada mudou nisso) |
+
+Falta: **TESTE EM APARELHO** (`docs/TESTE_APARELHO.md`, passos 4a e 4b — a rajada de 10 fotos e a rajada
+interrompida) e publicar o APK novo (Android), com o "pode publicar" do Tiago. O iPhone tem mudança de código
+(`Camera.tsx` e `dominio/rajada.ts`), então quando o Tiago liberar é preciso gerar `gestao/iphone/` e publicar
+no portal — nesta entrega **não foi publicado**. Versão mínima (`app_versao_minima`) não muda.

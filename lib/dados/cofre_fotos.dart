@@ -181,9 +181,8 @@ class CofreFotos {
     bool oculta = false,
   }) async {
     assert(origem != null || dados != null);
-    final pasta = Directory(p.join(raiz.path, 'vistorias', vistoriaId, 'fotos'));
-    await pasta.create(recursive: true);
-    final destino = File(p.join(pasta.path, '$id.${midia == 'video' ? 'mp4' : 'jpg'}'));
+    final destino = arquivoDe(vistoriaId: vistoriaId, id: id, midia: midia);
+    await destino.parent.create(recursive: true);
     final temporario = File('${destino.path}.parcial');
 
     dados ??= await origem!.readAsBytes();
@@ -250,6 +249,11 @@ class CofreFotos {
     }
     return foto;
   }
+
+  /// Onde a foto (ou o vídeo) de [id] fica dentro do cofre. Serve também para
+  /// saber se uma foto já entrou numa tentativa anterior (ver [FilaFotos]).
+  File arquivoDe({required String vistoriaId, required String id, String midia = 'foto'}) =>
+      File(p.join(raiz.path, 'vistorias', vistoriaId, 'fotos', '$id.${midia == 'video' ? 'mp4' : 'jpg'}'));
 
   /// Exclui a foto do celular e do registro (só fotos ainda não enviadas).
   Future<void> excluir(FotoSalva foto) async {
