@@ -169,7 +169,7 @@ class _PonteCameraPageState extends State<PonteCameraPage> {
 
   Future<void> _guardar(String caminho, String? marcacao, DateTime quando) async {
     try {
-      // De pé pelo EXIF, em resolução cheia como as do app, miniatura e assinatura juntas.
+      // De pé pelo EXIF, em 1600 px sem corte como as do app, miniatura e assinatura juntas.
       final proc = await processarFoto(caminho, medir: false);
       // Foto direta (20/12/2026): preta ou com mão na frente também é guardada; só avisa e sinaliza ao revisor.
       final alerta = alertaDaFoto(recusa: proc.recusa);

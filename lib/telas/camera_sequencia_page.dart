@@ -570,7 +570,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       final arquivo = await c.takePicture();
       // Miniatura na hora, direto do arquivo cru (a definitiva chega da fila).
       if (mounted) setState(() => _ultimaCrua = arquivo.path);
-      // Processa (gira em resolução cheia, miniatura, assinatura) e grava em fila, fora do caminho do próximo disparo.
+      // Processa (gira, reduz para 1600 px sem cortar, miniatura, assinatura) e grava em fila, fora do caminho do próximo disparo.
       _fila = _fila.then((_) => _guardarFoto(arquivo.path, graus, marcacao, lente, quando, movimento));
     } on CameraException catch (e) {
       if (mounted) {

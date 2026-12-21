@@ -1,6 +1,6 @@
 // Telemetria do app Android em rv_app_desempenho (a mesma tabela que o app do iPhone já usa, pela função
 // rv_app_desempenho_registrar). Criada em 20/12/2026 para saber, por modelo de celular, se a câmera libera a
-// lente 0,5 (zoom mínimo e câmeras traseiras), o tamanho das fotos em resolução cheia e as fotos guardadas com
+// lente 0,5 (zoom mínimo e câmeras traseiras), o tamanho das fotos e as fotos guardadas com
 // alerta para o revisor (escura, vazia, mão, tremida). Nunca trava nada: sem internet ou sem login, guarda até
 // [maximoPendentes] medidas na memória e tenta de novo na próxima.
 import 'dart:async';

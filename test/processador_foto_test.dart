@@ -82,24 +82,12 @@ void main() {
       expect(ladoMenorDoPreset(presetCaptura()), greaterThanOrEqualTo(2160));
     });
 
-    test('foto em pé e sem giro no EXIF fica como a câmera gravou; com giro, regrava sem reduzir', () {
-      expect(precisaRegravar(rotacao: 0, orientacaoExif: null), isFalse);
-      expect(precisaRegravar(rotacao: 0, orientacaoExif: 1), isFalse);
-      expect(precisaRegravar(rotacao: 360, orientacaoExif: 1), isFalse);
-      expect(precisaRegravar(rotacao: 90, orientacaoExif: 1), isTrue);
-      expect(precisaRegravar(rotacao: 0, orientacaoExif: 6), isTrue);
-      expect(precisaRegravar(rotacao: 0, orientacaoExif: 3), isTrue);
-      // Regravação: o compressor só reduz se a foto for maior que o "lado mínimo"; nenhum sensor chega lá.
-      expect(ladoSemReducao, greaterThan(16384));
-      expect(qualidadeFotoCheia, greaterThanOrEqualTo(95));
-    });
-
-    test('lê a orientação do EXIF sem decodificar a foto', () {
-      final semExif = Uint8List.fromList(img.encodeJpg(img.Image(width: 8, height: 6)));
-      expect(orientacaoExif(semExif), isNull);
-      final comGiro = img.Image(width: 8, height: 6)..exif.imageIfd.orientation = 6;
-      expect(orientacaoExif(Uint8List.fromList(img.encodeJpg(comGiro))), 6);
-      expect(orientacaoExif(Uint8List.fromList([1, 2, 3])), isNull);
+    test('foto guardada: 1600 px de lado menor e JPEG 80 em todo nível, sem passar do que a câmera captura', () {
+      // Tiago, 20/12/2026: "como estava antes mas sem cortar a foto. Leve o suficiente sem perder qualidade".
+      for (final n in Nivel.values) {
+        expect(perfilFoto(n), (ladoMenor: 1600, qualidade: 80));
+        expect(perfilFoto(n).ladoMenor, lessThanOrEqualTo(ladoMenorDoPreset(presetCaptura(n))));
+      }
     });
 
     test('estabilizador dispara no máximo em 1,2 s', () {

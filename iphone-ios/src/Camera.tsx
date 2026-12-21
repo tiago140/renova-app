@@ -26,9 +26,10 @@ function comPrazo<T>(p: Promise<T>, ms: number): Promise<T | null> { return Prom
 function soltarCamera() { clearTimeout(soltar); guardada?.s.getTracks().forEach((t) => t.stop()); guardada = null; }
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') soltarCamera(); });
 
-/** Foto gravada em resolução cheia (Tiago, 20/12/2026: "100% da qualidade da câmera"), igual ao app Android:
- *  nenhum pixel a menos que o quadro da câmera; JPEG 0,95 (o mesmo da regravação do Android). */
-const LADO_MENOR = Number.POSITIVE_INFINITY; const QUALIDADE = 0.95;
+/** Foto gravada: lado menor (px) e qualidade JPEG, os mesmos do app Android (perfilFoto). Tiago, 20/12/2026:
+ *  "como estava antes mas sem cortar a foto. Leve o suficiente sem perder qualidade". O quadro inteiro da câmera (4:3)
+ *  é reduzido na mesma proporção, sem corte: cerca de 350 a 450 KB por foto. */
+const LADO_MENOR = 1600; const QUALIDADE = 0.8;
 /** Aviso e motivo da foto guardada com alerta (foto direta: nada é recusado, só sinalizado ao revisor). */
 const AVISO_ALERTA: Record<string, string> = {
   preta: 'Foto guardada, mas saiu escura. Se quiser, tire outra.',
@@ -37,11 +38,11 @@ const AVISO_ALERTA: Record<string, string> = {
 };
 const AVISO_SEM_05 = 'Este iPhone não libera a lente 0,5 para o app. Para grande-angular, use o modo 12 MP (câmera do iPhone): as fotos entram sozinhas na vistoria.';
 let avisouSem05 = false;
-/** Foto da galeria: JPEG fica como veio (sem recompressão); outro formato (HEIC) vira JPEG no tamanho cheio. */
+/** Foto da galeria no mesmo padrão das tiradas no app (as do iPhone vêm com 3 a 6 MB): reduz sem cortar. */
 async function noPadrao(f: Blob): Promise<Blob> {
   try {
-    if (/jpe?g/i.test(f.type)) return f;
     const img = await createImageBitmap(f); const esc = Math.min(1, LADO_MENOR / Math.min(img.width, img.height));
+    if (esc === 1 && f.size < 900_000 && /jpe?g/i.test(f.type)) return f;
     const c = document.createElement('canvas'); c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
     const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height); img.close?.();
     const b = await new Promise<Blob | null>((ok) => c.toBlob((r) => ok(r), 'image/jpeg', QUALIDADE)); c.width = c.height = 0;
@@ -283,7 +284,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       if (!vw || !vh || t.readyState !== 'live') { avisar('A câmera não respondeu. Tente de novo.'); reabrir(); return; }
       // celular deitado com a tela travada em pé: gira pelo sensor para a foto ficar como foi tirada
       const pose = giroDaFoto(); const giro = pose && window.innerHeight >= window.innerWidth ? pose : 0; const lado = giro % 180 !== 0;
-      // Mesmo padrão do app Android (20/12/2026): o quadro inteiro da câmera, sem reduzir (LADO_MENOR infinito).
+      // Mesmo padrão do app Android (20/12/2026): o quadro inteiro da câmera, sem corte, reduzido para o lado menor de 1600 px, JPEG 80.
       const esc = Math.min(1, LADO_MENOR / Math.min(vw, vh)); const sw = Math.round(vw * esc), sh = Math.round(vh * esc);
       const c = document.createElement('canvas'); c.width = lado ? sh : sw; c.height = lado ? sw : sh;
       const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.translate(c.width / 2, c.height / 2); x.rotate((giro * Math.PI) / 180); x.drawImage(v, -sw / 2, -sh / 2, sw, sh);
