@@ -1,0 +1,49 @@
+# Teste em aparelho antes de liberar (Android)
+
+Criado em 20/12/2026, depois de o botão 0,6× travar na versão 331. Rode num celular de verdade, com a
+versão instalada pelo teste interno, antes de liberar para a equipe. Leva uns 10 minutos. Se qualquer
+passo falhar, pare e avise: a versão não é liberada.
+
+Anote no começo: modelo do celular, versão do Android e número da versão do app.
+
+1. Abra o app e faça o login.
+2. Abra uma vistoria de teste e entre em um item.
+3. Toque em Câmera e tire uma foto em 1×. Ela aparece no item, inteira (sem corte).
+4. Troque para 2× e tire outra foto. Ela também aparece no item.
+5. Toque no 0,6× (ou "Celular"). A câmera do celular abre SEM pedir a permissão das fotos de novo e sem
+   abrir as configurações ("Informações do app"). Se aparecer a pergunta da bolha "Voltar rápido da
+   câmera": toque em "Liberar", ligue "Mostrar sobre outros apps" e volte — a câmera do celular tem de
+   abrir SOZINHA, sem você tocar no 0,6× de novo. Em Xiaomi/Redmi/POCO essa pergunta não deve aparecer.
+6. Na câmera do celular, tire 3 fotos.
+7. Volte ao Renova (bolha ou notificação "Voltar ao Renova").
+8. Confira que as 3 fotos entraram no item.
+9. Abra a galeria do celular e confira que essas 3 fotos saíram de lá.
+9a. Modo "Selecionar fotos" do Android 14+ (defeito de 21/12/2026, Xiaomi do Tiago). Em Configurações ›
+   Apps › Renova Vistoria › Permissões › Fotos e vídeos, escolha "Selecionar fotos" (ou "Permitir acesso
+   limitado") e escolha UMA foto qualquer. Volte ao app e:
+   - toque no 0,6×: a câmera do celular TEM de abrir assim mesmo, sem passar por configurações;
+   - tire 2 fotos e volte: como o Android esconde as fotos novas do app, aparece o aviso FIXO no item
+     ("O Android está em 'Selecionar fotos'…") com "Abrir permissões" e "Importar da galeria";
+   - a folha do sistema para escolher fotos TEM de abrir sozinha nessa volta (sem você tocar em nada):
+     escolha as 2 fotos e confira que elas entram no item e somem do aviso;
+   - saindo e voltando à câmera de novo, toque em "Importar da galeria" e confira que a folha abre igual;
+   - toque em "Abrir permissões", escolha "Permitir tudo", volte e repita os passos 5 a 9: tudo normal,
+     sem nenhum aviso.
+9b. Migração de quem está em "Selecionar fotos" (versão 341 em diante). Deixe o aparelho em Configurações ›
+   Apps › Renova Vistoria › Permissões › Fotos e vídeos → "Selecionar fotos" (com uma foto escolhida),
+   FECHE o app de vez (lista de apps recentes) e abra de novo:
+   - depois do logo e do login aparece a tela curta "Liberar todas as fotos" com a frase "O Renova precisa
+     ver todas as fotos para trazer as da câmera do celular para a vistoria.";
+   - toque em "Permitir": na pergunta do Android escolha "Permitir tudo" e confira a mensagem "Pronto: o
+     Renova já enxerga as fotos da câmera do celular.";
+   - repita os passos 5 a 9 (agora tem de entrar tudo sozinho, sem aviso nenhum);
+   - volte a "Selecionar fotos", feche e abra o app: a tela curta NÃO aparece de novo nesta mesma versão
+     (pergunta uma vez por versão) — o aviso no item e a folha do sistema na volta da câmera continuam;
+   - se, ao tocar em "Permitir", o Android não mostrar pergunta nenhuma, o app tem de abrir a tela
+     "Liberar nas configurações" com o caminho escrito `Permissões → Fotos e vídeos → "Permitir tudo"`.
+10. Ligue o ditado e fale uma frase. Troque de tela com o ditado ligado: ele continua funcionando.
+11. Fique 5 segundos em silêncio e fale de novo: o texto das duas falas aparece no item certo.
+12. Volte à agenda e confira o cartão da vistoria (dados certos, nada cortado).
+13. Envie as fotos e espere terminar, sem erro.
+14. No painel, abra a mesma vistoria e confira que todas as fotos chegaram, nítidas e sem corte.
+15. Diga "funcionou" ou conte em qual passo parou e o que apareceu na tela.

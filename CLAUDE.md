@@ -9,6 +9,11 @@ Tudo o que for feito em um app precisa ser feito no outro.
 - Atualize `docs/PARIDADE_APPS.md` na mesma entrega e diga ao Tiago o que entrou em cada app e o que falta publicar.
 - Publicação separada e com aprovação dele: portal para o iPhone, APK novo para o Android.
 
+## Teste em aparelho antes de liberar (regra criada em 20/12/2026, depois de travar o botão 0,6× na versão 331)
+- Nenhuma versão do Android vai para a equipe, nem vira versão mínima, sem alguém instalar pelo teste interno e rodar `docs/TESTE_APARELHO.md` num aparelho de verdade e dizer "funcionou".
+- Mudança em permissão, câmera, galeria, microfone ou envio: diga no relatório o que o Android e o plugin devolvem DE VERDADE (lido no código do plugin, na versão do `pubspec.lock`), nunca o que se supõe. Teste de computador não responde por permissão de aparelho.
+- A versão mínima (`rv_ajustes 'app_versao_minima'`) só sobe depois de pelo menos um dia de uso real da versão nova sem erro novo em `app_erros`, salvo ordem expressa do Tiago.
+
 ## Outras regras
 - Não remova nem altere chaves, secrets ou variáveis de ambiente.
 - Não reintroduza etapa de aprovação na câmera.

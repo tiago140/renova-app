@@ -6,9 +6,11 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../dados/preferencias.dart';
 import '../dados/retorno_camera.dart';
 import '../tema.dart';
 import 'abertura.dart';
+import 'acesso_fotos_migracao.dart';
 import 'ui.dart';
 
 /// Tela "Preparar o celular": tudo o que o Renova precisa liberado, em
@@ -191,8 +193,12 @@ class _PreparoNaPrimeiraVezState extends State<PreparoNaPrimeiraVez> {
     // Primeiro o logo Renova e o login; só depois as permissões do celular.
     await Abertura.concluida;
     await PreparoCelular.carregar();
-    if (PreparoCelular.visto || !mounted) return;
-    await abrirPrepararCelular(context);
+    if (!mounted) return;
+    if (!PreparoCelular.visto) await abrirPrepararCelular(context);
+    if (!mounted) return;
+    // Aparelho em "Selecionar fotos" (Android 14+): a câmera do celular abre, mas o app não enxerga as
+    // fotos novas. Pede a permissão de novo UMA vez por versão (ver telas/acesso_fotos_migracao.dart).
+    await pedirTodasAsFotosSePreciso(context);
   }
 
   @override
@@ -286,6 +292,10 @@ class _PrepararCelularPageState extends State<PrepararCelularPage> {
   Future<bool> _liberar(Liberacao l, {bool emSequencia = false}) async {
     final info = infosLiberacao[l]!;
     setState(() => _atual = l);
+    // Pediu a bolha aqui: desfaz a recusa guardada (a tela do item volta a oferecer quando precisar).
+    if (l == Liberacao.sobreposicao) {
+      await Preferencias.instancia.remover(RetornoCamera.chaveBolhaRecusada);
+    }
     try {
       if (_bloqueadas.contains(l)) return await _abrirConfiguracoesDoApp(l);
       if (info.telaDoSistema) {

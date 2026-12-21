@@ -116,8 +116,12 @@ class GaleriaCamera {
     // A tela de fotos ainda está aberta e vai importar ela mesma.
     if (_telaImportando.contains(s.itemId)) return;
     try {
-      final estado = await PhotoManager.getPermissionState(requestOption: const PermissionRequestOption());
-      if (!estado.hasAccess) return;
+      // Só imagens (o padrão do plugin inclui vídeo, que o app não declara: no Android 13 dava "negado"
+      // com as fotos liberadas e a recuperação nunca rodava). Se a consulta falhar, tenta importar assim mesmo.
+      try {
+        final estado = await PhotoManager.getPermissionState(requestOption: ImportadorGaleria.pedidoSoImagens);
+        if (!estado.hasAccess) return;
+      } catch (_) {}
       final imp = ImportadorGaleria(banco, cofre);
       var entraram = 0;
       // Duas passadas: a segunda pega a foto que ainda estava sendo gravada (IS_PENDING) na primeira.
