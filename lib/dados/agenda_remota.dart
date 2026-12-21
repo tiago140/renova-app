@@ -316,8 +316,9 @@ class AgendaRemota {
 
   /// Agenda geral (todas as vistorias do período, só para consulta): só gestor, sem cache.
   static Future<List<AgendaItem>> buscarGeral({http.Client? cliente}) async {
-    final token = await Sessao.tokenValido();
-    if (token == null) throw const ErroAgenda('Sem conexão com o servidor.');
+    final acesso = await Sessao.tokenOuMotivo();
+    final token = acesso.token;
+    if (token == null) throw ErroAgenda(mensagemSemToken(acesso.motivo ?? MotivoSemToken.semSessao));
     final c = cliente ?? http.Client();
     try {
       final resp = await c
@@ -349,8 +350,17 @@ class AgendaRemota {
       throw const ErroAgenda('Entre com seu e-mail para ver a sua agenda.', precisaLogin: true);
     }
 
-    final token = await Sessao.tokenValido();
-    if (token == null) return _doCacheOuErro(email, 'Sem conexão com o servidor.');
+    final acesso = await Sessao.tokenOuMotivo();
+    final token = acesso.token;
+    if (token == null) {
+      final motivo = acesso.motivo ?? MotivoSemToken.semSessao;
+      // Rede: a agenda salva continua valendo e a tela diz que está tentando de novo.
+      // Só a recusa do servidor (ou nenhuma sessão) leva à tela de entrar de novo.
+      if (precisaEntrarDeNovo(motivo) || motivo == MotivoSemToken.semSessao) {
+        throw ErroAgenda(mensagemSemToken(motivo), precisaLogin: true);
+      }
+      return _doCacheOuErro(email, mensagemSemToken(motivo));
+    }
 
     final http.Response resp;
     final c = cliente ?? http.Client();

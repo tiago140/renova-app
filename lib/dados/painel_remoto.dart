@@ -202,8 +202,11 @@ class PainelRemoto {
   static Future<Object?> _rpc(String nome, Map<String, Object?> parametros) async {
     final teste = rpcDeTeste;
     if (teste != null) return teste(nome, parametros);
-    final token = await Sessao.tokenValido();
-    if (token == null) throw const ErroPainel('Sem login.');
+    final acesso = await Sessao.tokenOuMotivo();
+    final token = acesso.token;
+    // Falta de rede na renovação do token NÃO é perda de acesso (Tiago, 21/12/2026):
+    // vira erro temporário, como os outros daqui, e a resposta fica na fila do aparelho.
+    if (token == null) throw erroSemToken(acesso.motivo ?? MotivoSemToken.semSessao);
     final c = http.Client();
     try {
       final r = await c
@@ -296,6 +299,11 @@ bool medidorObrigatorio() => Preferencias.instancia.lerBool(chaveMedidorObrigato
 
 /// Este vistoriador só inicia a até 150 m do endereço?
 bool gpsNoInicio() => Preferencias.instancia.lerBool(chaveGpsNoInicio);
+
+/// Puro (testável): o erro do painel para cada motivo de ficar sem token.
+/// Só a recusa do servidor manda entrar de novo; rede é temporário.
+ErroPainel erroSemToken(MotivoSemToken motivo) =>
+    ErroPainel(mensagemSemToken(motivo), temporario: semTokenEhTemporario(motivo));
 
 /// Puro (testável): só cria vistoria pelo app quem está logado e é master.
 bool podeCriarVistoria({required bool logado, PerfilApp? perfil}) => logado && (perfil?.podeCriarVistoria ?? false);

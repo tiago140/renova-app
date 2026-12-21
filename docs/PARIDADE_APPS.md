@@ -336,3 +336,33 @@ nenhuma foto: check-in de conclusão sem vistoria no servidor (proposta em `reno
 Falta publicar (21/12/2026): Android, APK novo (CI, Release de teste) **depois do teste em aparelho**
 (`docs/TESTE_APARELHO.md`); iPhone, gerar `gestao/iphone/` no Painel-Renova_2027 e publicar o portal. Os dois
 dependem do "pode publicar" do Tiago. Versão mínima não foi alterada.
+
+## 21/12/2026: falta de rede ao renovar o acesso não é mais "Sem login."
+
+Falha achada em produção em 21/12/2026: o vistoriador Victor viu **"Sem login."** na Agenda, com 3 vistorias para
+aceitar, de manhã. No servidor a sessão dele estava viva (refresh token renovado às 09:44, conta sem banimento e sem
+exclusão) e a agenda local era de 09:48. O Eduardo (apk-234) registrou o mesmo "Sem login." em `app_erros` às 18:47
+do dia 20.
+
+Causa, no código: `Sessao.tokenValido()` (`lib/dados/sessao.dart`) chamava `auth.refreshSession()` quando o token
+tinha vencido e devolvia `null` para **qualquer** exceção — rede, tempo esgotado, servidor fora ou recusa do
+servidor, tudo igual. Em `lib/dados/painel_remoto.dart`, token nulo virava `ErroPainel('Sem login.')`, sem
+`temporario`. Como o token de acesso dura 1 hora, bastava uma hora de rede ruim em campo para a tela dizer ao
+vistoriador que ele tinha perdido o acesso — e, por não ser erro temporário, a resposta de aceite **saía da fila**
+em vez de esperar sinal.
+
+| Função | Android | iPhone |
+| --- | --- | --- |
+| A renovação do token distingue três casos: rede/tempo esgotado, recusa do servidor (refresh token inválido, revogado ou já usado) e nenhuma sessão salva | Feito: `MotivoSemToken` e as regras puras em `lib/dominio/sessao_motivo.dart`; `Sessao.tokenOuMotivo()` e `motivoDoErroDeRefresh()` em `lib/dados/sessao.dart` (`AuthRetryableFetchException` é testado ANTES de `AuthException`, porque é um subtipo dele) | Feito: porte em `iphone-ios/src/dominio/sessaoMotivo.ts` (mesmos textos e mesmos números) + `sessaoValida()` / `sessaoOuErro()` em `src/servidor.ts` |
+| Mensagens: "Sem internet para renovar o acesso. Tentando de novo." (rede, marcada como temporária), "Sua sessão expirou. Entre de novo com seu usuário e senha." (só com recusa do servidor) e "Sem login." só sem nenhuma sessão salva | Feito: `erroSemToken()` em `lib/dados/painel_remoto.dart` e o motivo em `AgendaRemota.buscar`/`buscarGeral` | Feito: classe `SemAcesso` (com `temporario` e `precisaLogin`) e a mensagem no cartão da agenda (`App.tsx`) |
+| Retentativa: 3 tentativas com espera crescente (1 s e 3 s) quando falta rede; recusa do servidor não repete (é inútil e só atrasa) | Feito: laço de `tokenOuMotivo` com `tentativasDoRefresh`, `esperaDoRefresh` e `vaiTentarDeNovo` | Feito: mesmo laço em `sessaoValida()` |
+| Nada guardado no celular é apagado e ninguém é deslogado por falha de rede | Conferido: só o "Sair" do Perfil (`agenda_page.dart`) chama `Sessao.sair()`/`limparCache()`; `LimpezaLocal.limpar` sem resposta do servidor não apaga nada; a tela de "Entrar" só aparece com recusa do servidor ou sem sessão | Conferido: só o "Sair" do Início chama `sair()`; `limparAparelho()` sem RPC devolve 0 e não apaga nada |
+| O caso vai para medição com o motivo (`rede` / `recusado` / `sem sessão`), no máximo uma vez a cada 10 min por motivo, sem token, senha ou dado de cliente | Feito: `Sessao._anotar` → `RelatorioErros` → `app_erros` (origem `sessao`). O envio do próprio relatório chama `tokenValido(anotarFalha: false)` para não gerar erro atrás de erro | Equivalente, com diferença de forma: o iPhone não tem canal para `app_erros`; vai para `rv_app_desempenho` por `anotar('sem_token', { motivo })` |
+| Dar "Sincronizar" tenta de novo sem fechar o app | Conferido: o botão remonta a Agenda do painel, que manda `AceiteAgenda.enviarPendentes()` antes de baixar; com o erro de rede agora temporário, o aceite fica na fila e sobe nessa tentativa (antes era descartado) | Conferido: o cartão limpa o aviso e refaz a chamada; a agenda salva continua à vista |
+
+Testes das regras puras: `test/sessao_motivo_test.dart` (qual motivo gera qual mensagem, o que é temporário, e a
+retentativa só no caso de rede).
+
+Falta publicar (21/12/2026): Android, APK novo **depois do teste em aparelho** (`docs/TESTE_APARELHO.md`, com o
+celular em modo avião no meio de uma sincronização); iPhone, gerar `gestao/iphone/` no Painel-Renova_2027 e publicar
+o portal. Os dois dependem do "pode publicar" do Tiago. Versão mínima não foi alterada.
