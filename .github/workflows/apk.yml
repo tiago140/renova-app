@@ -1,6 +1,7 @@
 # Gera o APK do app Android (raiz de renova-app) na nuvem do GitHub: analisa, testa e compila (16/12/2026).
-# Não publica Release: publicar o APK segue dependendo da aprovação do Tiago.
-# O APK fica em Actions → execução → "Artifacts" → renova-vistoria-apk.
+# O APK fica em Actions → execução → "Artifacts" → renova-vistoria-apk e também como arquivo solto num
+# Release de teste (pré-lançamento), para o Tiago baixar direto no celular (pedido dele em 20/12/2026).
+# O Release é só entrega do arquivo: subir na Play Store segue dependendo da aprovação dele.
 name: APK Android
 
 on:
@@ -12,6 +13,8 @@ on:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -91,3 +94,14 @@ jobs:
           name: renova-vistoria-aab
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 30
+      # Link direto do .apk para o Tiago baixar no celular (sem zip). Pré-lançamento: não é publicação na loja.
+      - name: Release de teste com o APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "renova-vistoria-$NUMERO.apk"
+          gh release create "apk-$NUMERO" "renova-vistoria-$NUMERO.apk" \
+            --title "Renova Vistoria $NUMERO (teste)" \
+            --notes "APK de teste assinado com a chave da loja: instala por cima do app da Play Store. Rode docs/TESTE_APARELHO.md antes de liberar para a equipe. Ramo: ${{ github.ref_name }} · commit ${{ github.sha }}" \
+            --prerelease --target "${{ github.sha }}"
+          echo "::notice::APK: $(gh release view "apk-$NUMERO" --json assets --jq '.assets[0].url')"
