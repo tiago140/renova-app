@@ -9,6 +9,8 @@ import '../dados/camera_sistema.dart';
 import '../dados/cofre_fotos.dart';
 import '../dados/escolha_camera.dart';
 import '../dados/processador_foto.dart';
+import '../dados/telemetria.dart';
+import '../dominio/alerta_foto.dart';
 import '../dominio/conferencia.dart';
 import '../dominio/tremida.dart';
 import '../main.dart';
@@ -167,20 +169,16 @@ class _PonteCameraPageState extends State<PonteCameraPage> {
 
   Future<void> _guardar(String caminho, String? marcacao, DateTime quando) async {
     try {
-      // De pé pelo EXIF, reduzida como as do app, miniatura e assinatura juntas.
+      // De pé pelo EXIF, em 1600 px sem corte como as do app, miniatura e assinatura juntas.
       final proc = await processarFoto(caminho, medir: false);
-      final recusa = proc.recusa;
-      if (recusa != null) {
-        // Foto preta ou com mão na frente: não guarda; avisa para tirar de novo.
-        File(caminho).delete().ignore();
-        if (mounted) setState(() { _marcacoes.remove(marcacao); _avisoFoto = recusa.mensagem; });
-        return;
-      }
+      // Foto direta (20/12/2026): preta ou com mão na frente também é guardada; só avisa e sinaliza ao revisor.
+      final alerta = alertaDaFoto(recusa: proc.recusa);
+      final id = _uuid.v4();
       final foto = await widget.servicos.cofre.guardar(
         dados: proc.bytes,
         miniatura: proc.miniatura,
         hashPronto: proc.sha256,
-        id: _uuid.v4(),
+        id: id,
         vistoriaId: widget.alvo.vistoriaId,
         ambiente: widget.alvo.ambienteNome,
         item: widget.alvo.itemNome,
@@ -189,7 +187,7 @@ class _PonteCameraPageState extends State<PonteCameraPage> {
         capturadaEm: quando,
         origemFoto: 'celular',
         marcacao: marcacao,
-        assinatura: proc.hash == 0 ? null : proc.hash,
+        assinatura: proc.hash == 0 || proc.preta || proc.vazia ? null : proc.hash,
         nitidez: proc.nitidez,
       );
       // O temporário da câmera (pasta privada do app) só sai depois de guardado.
@@ -197,12 +195,21 @@ class _PonteCameraPageState extends State<PonteCameraPage> {
       // Foto tremida: aqui só avisa. Quem dispara é o app de câmera do celular,
       // com o Renova por trás, e o Android não manda giroscópio/acelerômetro a
       // app em segundo plano: sem o movimento do disparo, pouca nitidez pode ser
-      // só uma parede lisa. A recusa fica na câmera do app, que mede o movimento.
+      // só uma parede lisa. O alerta de tremida fica na câmera do app, que mede o movimento.
       final decisao = decidirTremida(nitidez: proc.nitidez);
+      if (alerta != null) {
+        Telemetria.instancia.anotar('foto_alerta',
+            vistoria: widget.alvo.vistoriaId,
+            extra: {'foto': id, 'item': widget.alvo.itemId, 'motivo': alerta.codigo, 'via': 'celular'});
+      }
       if (mounted) {
         setState(() {
           _fotos = acrescentarFoto(_fotos, foto);
-          if (decisao == DecisaoTremida.avisar) _avisoFoto = 'A última foto pode ter saído tremida. Se quiser, tire outra.';
+          if (alerta != null) {
+            _avisoFoto = alerta.aviso;
+          } else if (decisao == DecisaoTremida.avisar) {
+            _avisoFoto = 'A última foto pode ter saído tremida. Se quiser, tire outra.';
+          }
         });
       }
       _agrupamento = _agrupamento

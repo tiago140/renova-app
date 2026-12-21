@@ -552,7 +552,8 @@ class TelaCamera extends StatelessWidget {
         decoration: BoxDecoration(color: _vidro, borderRadius: BorderRadius.circular(999)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           if (grandePeloCelular)
-            _chipLente('0,6', selecionada: false, aoTocar: gravandoVideo ? null : aoGrandePeloCelular, externa: true),
+            // Celular que não libera a 0,5 para o app: abre a câmera do próprio celular (fotos voltam sozinhas).
+            _chipLente('Celular', selecionada: false, aoTocar: gravandoVideo ? null : aoGrandePeloCelular, externa: true),
           for (final l in lentes)
             _chipLente(l.rotulo, selecionada: l == lente, aoTocar: () => aoLente(l)),
         ]),
@@ -578,7 +579,7 @@ class TelaCamera extends StatelessWidget {
                 style: TextStyle(
                     color: selecionada ? const Color(0xFFFFD60A) : Colors.white,
                     fontWeight: FontWeight.w800,
-                    fontSize: selecionada ? 15 : 13.5))),
+                    fontSize: selecionada ? 15 : (externa ? 10.5 : 13.5)))),
           ),
         ),
       );

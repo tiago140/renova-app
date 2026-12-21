@@ -143,3 +143,9 @@ GrandeAngular avaliarGrandeAngular(List<CameraTraseira> traseiras) {
   }
   return GrandeAngular(ModoGrande.nenhuma, idPrincipal: principal.id);
 }
+
+/// Aviso quando o celular não libera a grande-angular para a câmera do app (Tiago, 20/12/2026). O botão da
+/// câmera do celular (chip 0,6 no seletor de lentes) abre a câmera do próprio aparelho e as fotos voltam
+/// sozinhas para o item.
+const avisoSemGrandeAngular = 'Este celular não libera a lente 0,5 para outros apps. Para grande-angular, use o botão '
+    'Câmera do celular: as fotos entram sozinhas na vistoria.';

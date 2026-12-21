@@ -54,20 +54,20 @@ class FotoProcessada {
           : null;
 }
 
-/// Prepara a foto (câmera do app ou galeria) para guardar, numa passada só:
-/// - grava os pixels já na posição em que o celular estava (sem depender de
-///   EXIF, que cada visualizador interpreta de um jeito);
-/// - reduz conforme o celular (lado menor 1600/1080/1080 px, JPEG 84/84/80 —
-///   ver [perfilFoto]): nítido no laudo A4 e leve na nuvem e no celular;
-/// - a foto e a miniatura das grades saem do mesmo arquivo cru, em paralelo no
-///   compressor nativo (que decodifica já reduzido); a miniatura serve também
-///   para a impressão digital (repetidas) e a nitidez;
-/// - a análise da miniatura e o SHA-256 rodam num isolate: a tela não trava e
-///   a foto grande nunca é decodificada no Dart.
+/// Prepara a foto (câmera do app ou galeria) para guardar, numa passada só.
 ///
-/// [medir] falso: não entra na medida de velocidade do celular (fotos da
-/// câmera do celular são bem maiores que as da câmera do app e fariam um
-/// celular bom parecer lento).
+/// Tiago, 20/12/2026 (21:02): "como estava antes mas sem cortar a foto. Leve o suficiente sem perder qualidade".
+/// - a câmera captura o sensor inteiro em 4:3 (ver [presetCaptura]) e NADA é cortado aqui: a foto guardada tem
+///   a mesma proporção e o mesmo campo do visor;
+/// - a foto é reduzida para o lado menor de [perfilFoto] (1600 px, JPEG 80, cerca de 350 a 450 KB em 4:3), igual
+///   em TODOS os níveis de celular: nítida no laudo A4 e leve na nuvem e no celular;
+/// - grava os pixels já na posição em que o celular estava (sem depender de EXIF);
+/// - a foto e a miniatura das grades saem do mesmo arquivo cru, em paralelo no compressor nativo (que decodifica
+///   já reduzido: a foto grande do sensor nunca é aberta inteira na memória do Dart);
+/// - a análise da miniatura e o SHA-256 rodam num isolate: a tela não trava.
+///
+/// [medir] falso: não entra na medida de velocidade do celular (fotos da câmera do celular são maiores e
+/// fariam um celular bom parecer lento).
 Future<FotoProcessada> processarFoto(String caminho, {int rotacao = 0, bool medir = true}) async {
   final relogio = Stopwatch()..start();
   // Mão/joinha: o reconhecedor do celular olha o arquivo original enquanto a foto é reduzida.
@@ -92,7 +92,7 @@ Future<FotoProcessada> processarFoto(String caminho, {int rotacao = 0, bool medi
     keepExif: false,
   ).then<Uint8List?>((m) => m, onError: (_) => null);
   final bytes = await grande;
-  if (bytes == null) throw StateError('Não foi possível processar a foto');
+  if (bytes == null || bytes.isEmpty) throw StateError('Não foi possível processar a foto');
   var mini = await pequena;
   if (mini == null || mini.isEmpty) {
     // Reserva: miniatura a partir da foto já reduzida.
@@ -165,16 +165,12 @@ const qualidadeMiniatura = 72;
 
 // ---------------------------------------------------------------- captura
 
-/// Resolução da câmera para fotos, no máximo 4K (lado menor 2160 px) mesmo
-/// no celular rápido: o laudo grava no máximo [perfilFoto] (1600/1080/1080 px),
-/// então "max" (sensores de 50 MP+) só deixava o disparo, a compressão e a
-/// memória mais pesados sem ganho no laudo. Médio e lento 1080p. Nunca abaixo
-/// do que o perfil grava (o perfil só reduz).
-ResolutionPreset presetCaptura(Nivel nivel) => switch (nivel) {
-      Nivel.rapido => ResolutionPreset.ultraHigh,
-      Nivel.medio => ResolutionPreset.veryHigh,
-      Nivel.lento => ResolutionPreset.veryHigh,
-    };
+/// Resolução da câmera para fotos: SEMPRE o sensor inteiro (Tiago, 20/12/2026, Samsung A17).
+/// As predefinições ultraHigh/veryHigh/high do plugin são 16:9 e o sensor é 4:3: a foto e o visor saíam cortados em
+/// cima e embaixo (o 1× parecia zoom). "max" é a única predefinição na proporção nativa (4:3, campo inteiro), em
+/// todos os níveis e em todas as lentes. A foto guardada é reduzida depois para 1600 px ([perfilFoto]) pelo
+/// compressor nativo, que decodifica já reduzido: a captura grande não estoura a memória.
+ResolutionPreset presetCaptura([Nivel? nivel]) => ResolutionPreset.max;
 
 /// Lado menor (px) que cada predefinição entrega.
 int ladoMenorDoPreset(ResolutionPreset p) => switch (p) {

@@ -73,23 +73,20 @@ void main() {
   });
 
   group('captura', () {
-    test('captura no máximo 4K e grava no tamanho que o laudo usa', () {
-      // Teto em 4K: "max" (50 MP) só deixava o disparo e a compressão lentos.
-      expect(presetCaptura(Nivel.rapido), ResolutionPreset.ultraHigh);
+    test('captura sempre com o sensor inteiro (max, 4:3) em todo nível', () {
+      // Tiago, 20/12/2026 (Samsung A17): ultraHigh/veryHigh/high são 16:9 e cortavam o sensor 4:3.
       for (final n in Nivel.values) {
-        expect(presetCaptura(n), isNot(ResolutionPreset.max));
-        expect(ladoMenorDoPreset(presetCaptura(n)), lessThanOrEqualTo(2160));
+        expect(presetCaptura(n), ResolutionPreset.max);
       }
-      expect(presetCaptura(Nivel.medio), ResolutionPreset.veryHigh);
-      expect(presetCaptura(Nivel.lento), ResolutionPreset.veryHigh);
+      expect(presetCaptura(), ResolutionPreset.max);
+      expect(ladoMenorDoPreset(presetCaptura()), greaterThanOrEqualTo(2160));
+    });
+
+    test('foto guardada: 1600 px de lado menor e JPEG 80 em todo nível, sem passar do que a câmera captura', () {
+      // Tiago, 20/12/2026: "como estava antes mas sem cortar a foto. Leve o suficiente sem perder qualidade".
       for (final n in Nivel.values) {
-        // A foto gravada não passa do que a câmera captura (nada de ampliar)...
+        expect(perfilFoto(n), (ladoMenor: 1600, qualidade: 80));
         expect(perfilFoto(n).ladoMenor, lessThanOrEqualTo(ladoMenorDoPreset(presetCaptura(n))));
-        // ...nem do que o laudo aproveita (1600 px, JPEG 84): acima disso só cresce o arquivo.
-        expect(perfilFoto(n).ladoMenor, lessThanOrEqualTo(1600));
-        expect(perfilFoto(n).qualidade, lessThanOrEqualTo(84));
-        // ...e não abaixo de 77 (05/12/2026: corte de ~15%, margem segura).
-        expect(perfilFoto(n).qualidade, greaterThanOrEqualTo(77));
       }
     });
 
