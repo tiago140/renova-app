@@ -617,6 +617,7 @@ void main() {
       final envios = <String, int>{};
       final ordem = <String>[];
       final objetos = <String, List<int>>{};
+      Map<String, Object?>? dadosGravados;
       final cliente = MockClient((r) async {
         final p = r.url.path;
         if (r.method == 'POST' && p.startsWith('/storage/v1/object/vistorias/')) {
@@ -632,9 +633,18 @@ void main() {
           objetos[nome] = r.bodyBytes;
           return http.Response('{"Key":"ok"}', 200);
         }
+        // A conferência da vistoria (GET em app_vistorias) é esperada; perguntar o
+        // TAMANHO do arquivo no envio simples de primeira, não.
+        if (r.method == 'GET' && p == '/rest/v1/app_vistorias') {
+          return http.Response(jsonEncode(dadosGravados == null ? [] : [dadosGravados]), 200);
+        }
         if (r.method == 'GET') fail('não deveria perguntar o tamanho no envio simples de primeira');
         if (r.method == 'POST' && p.startsWith('/rest/v1/')) {
-          if (p.endsWith('app_vistorias')) ordem.add('dados');
+          if (p.endsWith('app_vistorias')) {
+            ordem.add('dados');
+            final l = (jsonDecode(r.body) as List).first as Map<String, Object?>;
+            dadosGravados = {'id': l['id'], 'snapshot_hash': l['snapshot_hash'], 'total_fotos': l['total_fotos']};
+          }
           return http.Response('', 201);
         }
         return http.Response('não esperado', 400);
@@ -659,8 +669,20 @@ void main() {
         await guardar('r$i');
       }
       var pedidos = 0;
+      Map<String, Object?>? dadosGravados;
       final cliente = MockClient((r) async {
-        if (r.url.path.startsWith('/rest/v1/')) return http.Response('', 201);
+        // Conferência da vistoria: devolve o que acabou de ser gravado (o servidor está de pé;
+        // o que cai aqui é só o envio dos arquivos).
+        if (r.method == 'GET' && r.url.path == '/rest/v1/app_vistorias') {
+          return http.Response(jsonEncode(dadosGravados == null ? [] : [dadosGravados]), 200);
+        }
+        if (r.url.path.startsWith('/rest/v1/')) {
+          if (r.url.path.endsWith('app_vistorias')) {
+            final l = (jsonDecode(r.body) as List).first as Map<String, Object?>;
+            dadosGravados = {'id': l['id'], 'snapshot_hash': l['snapshot_hash'], 'total_fotos': l['total_fotos']};
+          }
+          return http.Response('', 201);
+        }
         if (!r.url.path.endsWith('.mini.jpg')) pedidos++; // a miniatura sobe junto e também cai (conforto)
         await Future<void>.delayed(const Duration(milliseconds: 10));
         throw const SocketException('sem rede');
