@@ -18,6 +18,22 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 ServidorNuvem _servidor(MockClient c) =>
     ServidorNuvem(cliente: c, url: 'https://x.supabase.co', chaveAnon: 'a', token: () async => 't');
 
+/// Conferência da vistoria no servidor (21/12/2026): guarda o que foi gravado em
+/// `app_vistorias` e responde o GET da leitura de volta. Devolve nulo quando o
+/// pedido não é dessa conferência (o mock segue o fluxo dele).
+Map<String, Object?>? _vistoriaGravada;
+http.Response? _conferirVistoria(http.Request r) {
+  final p = r.url.path;
+  if (r.method == 'GET' && p == '/rest/v1/app_vistorias') {
+    return http.Response(jsonEncode(_vistoriaGravada == null ? [] : [_vistoriaGravada]), 200);
+  }
+  if (r.method == 'POST' && p.endsWith('app_vistorias')) {
+    final l = (jsonDecode(r.body) as List).first as Map<String, Object?>;
+    _vistoriaGravada = {'id': l['id'], 'snapshot_hash': l['snapshot_hash'], 'total_fotos': l['total_fotos']};
+  }
+  return null;
+}
+
 void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
@@ -196,6 +212,7 @@ void main() {
       final v = await banco.criarVistoria(endereco: 'Rua C', tipo: TipoVistoria.entrada, agendadaPara: DateTime.utc(2026));
       await banco.iniciar(v.id);
       vid = v.id;
+      _vistoriaGravada = null;
     });
     tearDown(() async {
       CofreFotos.aoGuardar = null;
@@ -215,6 +232,8 @@ void main() {
       final pedidosFotos = <int>[];
       final objetos = <String>[];
       final cliente = MockClient((r) async {
+        final conf = _conferirVistoria(r);
+        if (conf != null) return conf;
         final p = r.url.path;
         if (r.method == 'POST' && p.startsWith('/storage/v1/object/vistorias/')) {
           objetos.add(p.split('/').last);
@@ -246,6 +265,8 @@ void main() {
         await guardar('d$i');
       }
       final cliente = MockClient((r) async {
+        final conf = _conferirVistoria(r);
+        if (conf != null) return conf;
         final p = r.url.path;
         if (r.method == 'POST' && p.startsWith('/storage/v1/object/vistorias/')) return http.Response('{}', 200);
         if (r.method == 'POST' && p.endsWith('app_fotos')) {
@@ -274,6 +295,8 @@ void main() {
     test('miniatura que falha na subida junto não impede a foto e continua na fila', () async {
       await guardar('m1');
       final cliente = MockClient((r) async {
+        final conf = _conferirVistoria(r);
+        if (conf != null) return conf;
         final p = r.url.path;
         if (r.method == 'POST' && p.endsWith('.mini.jpg') && !p.contains('retry')) {
           return http.Response('{"statusCode":"500"}', 500);
@@ -292,7 +315,7 @@ void main() {
     });
 
     test('dados: mudança espera para juntar; finalizada e Sincronizar sobem já', () async {
-      final cliente = MockClient((r) async => http.Response('', 201));
+      final cliente = MockClient((r) async => _conferirVistoria(r) ?? http.Response('', 201));
       final motor = MotorEnvio(
           banco: banco, fila: fila, servidor: _servidor(cliente), medida: MedidaEnvio(), juntarDados: true);
       await motor.enfileirarDados();
@@ -329,7 +352,7 @@ void main() {
     });
 
     test('sem juntarDados (segundo plano e padrão) a mudança sobe na hora', () async {
-      final cliente = MockClient((r) async => http.Response('', 201));
+      final cliente = MockClient((r) async => _conferirVistoria(r) ?? http.Response('', 201));
       final motor = MotorEnvio(banco: banco, fila: fila, servidor: _servidor(cliente), medida: MedidaEnvio());
       await motor.enfileirarDados();
       await motor.processar(incluirArquivos: false);

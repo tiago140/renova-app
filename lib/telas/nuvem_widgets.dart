@@ -14,13 +14,19 @@ import 'desempenho_envio.dart';
 ({Color cor, IconData icone}) _visual(EstadoNuvem e) {
   if (!e.logado) return (cor: CoresRenova.apagado, icone: Icons.cloud_off_outlined);
   if (e.completo) return (cor: CoresRenova.ok, icone: Icons.cloud_done_outlined);
+  // Fotos no servidor e vistoria não: laranja de aviso, nunca verde (21/12/2026).
+  if (e.soFotosNaNuvem) return (cor: CoresRenova.laranja, icone: Icons.cloud_off_outlined);
   if (e.erros > 0) return (cor: CoresRenova.laranja, icone: Icons.cloud_off_outlined);
   return (cor: CoresRenova.azul, icone: Icons.cloud_upload_outlined);
 }
 
 String _textoSelo(EstadoNuvem e) {
   if (!e.logado) return 'Entre para enviar';
+  // "Na nuvem" só quando a VISTORIA está confirmada no servidor, não só as fotos
+  // (21/12/2026): era isto que mostrava "Na nuvem 83/83" com a vistoria perdida.
+  if (e.soFotosNaNuvem) return 'Falta a vistoria! ${e.confirmadas}/${e.total} fotos';
   if (e.total == 0) return e.completo ? 'Na nuvem' : 'Enviando…';
+  if (!e.dadosConfirmados) return 'Enviando… ${e.confirmadas}/${e.total}';
   return 'Na nuvem ${e.confirmadas}/${e.total}';
 }
 
@@ -37,16 +43,22 @@ class ProgressoEnvio extends StatelessWidget {
         builder: (context, e, _) {
           if (!e.logado || !e.registrada) return const SizedBox.shrink();
           final v = _visual(e);
+          // Fotos no servidor e a vistoria não: aviso claro, nunca "Tudo enviado" (21/12/2026).
           final titulo = e.completo
               ? 'Tudo enviado'
-              : e.erros > 0
-                  ? 'Envio com falha, tentando de novo'
-                  : 'Enviando ${e.confirmadas} de ${e.total} fotos';
+              : e.soFotosNaNuvem
+                  ? 'As fotos subiram; a VISTORIA ainda não'
+                  : e.erros > 0
+                      ? 'Envio com falha, tentando de novo'
+                      : 'Enviando ${e.confirmadas} de ${e.total} fotos';
           final apoio = e.completo
               ? 'A vistoria já está com a Renova.'
-              : e.erros > 0
-                  ? 'Nada foi perdido: as fotos ficam guardadas e sobem sozinhas quando a conexão voltar.'
-                  : 'Pode continuar usando o app. As fotos que faltam sobem sozinhas.';
+              : e.soFotosNaNuvem
+                  ? 'Não apague nada e não desinstale o app. Toque em Sincronizar e avise o escritório: '
+                      'o app continua tentando sozinho até a vistoria chegar.'
+                  : e.erros > 0
+                      ? 'Nada foi perdido: as fotos ficam guardadas e sobem sozinhas quando a conexão voltar.'
+                      : 'Pode continuar usando o app. As fotos que faltam sobem sozinhas.';
           return Container(
             margin: const EdgeInsets.only(top: 12),
             padding: const EdgeInsets.all(12),
