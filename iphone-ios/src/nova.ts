@@ -1,7 +1,7 @@
 // Nova (IA) e ditado por voz — os mesmos serviços do app Android.
 // descrever-item: modo 'descrever' (texto a partir das fotos) ou 'corrigir' (revisa o texto escrito/ditado).
 import { banco, type Foto } from './banco';
-import { sb, URL } from './servidor';
+import { sb, sessaoOuErro, URL } from './servidor';
 
 export interface Alteracao { de: string; para: string; motivo: string; tipo: string }
 export interface RespostaNova { texto: string; alteracoes: Alteracao[]; avisos: string[] }
@@ -24,8 +24,7 @@ export async function pedirNova(p: {
   fichaId?: string; camposEsperados?: string[]; ficha?: Record<string, unknown>;
 }, tentativa = 0): Promise<RespostaNova> {
   if (!navigator.onLine) throw new Error('Sem internet. A Nova precisa de conexão.');
-  const s = (await sb.auth.getSession()).data.session;
-  if (!s) throw new Error('Entre de novo para usar a Nova.');
+  const s = await sessaoOuErro();
   const max = p.modo === 'descrever' ? 4 : 3;
   const fotos: string[] = []; const legendas: string[] = [];
   for (const f of p.fotos.filter((x) => x.midia === 'foto' && !x.oculta).slice(-max)) {
@@ -112,7 +111,7 @@ export interface PendenciaIa { descricao: string; reparo: string; classificacao:
 export interface RespostaComparacao { texto: string; pendencias: PendenciaIa[]; avisos: string[] }
 export async function compararNova(p: { ambiente: string; item: string; textoEntrada: string; textoSaida: string; situacao: string; fotosSaida: Foto[]; fotosEntrada?: Blob[] }): Promise<RespostaComparacao> {
   if (!navigator.onLine) throw new Error('Sem internet. A Nova precisa de conexão.');
-  const s = (await sb.auth.getSession()).data.session; if (!s) throw new Error('Entre de novo para usar a Nova.');
+  const s = await sessaoOuErro();
   const fs: string[] = []; for (const f of p.fotosSaida.filter((x) => x.midia === 'foto' && !x.oculta).slice(-4)) { const b = await banco.arquivo(f.id); if (b) fs.push(await reduzir(b)); }
   const fe: string[] = []; for (const b of (p.fotosEntrada ?? []).slice(0, 4)) fe.push(await reduzir(b));
   const corpo: Record<string, unknown> = { modo: 'comparar', ambiente: p.ambiente.trim(), item: p.item.trim(), fotosEntrada: fe, fotosSaida: fs };

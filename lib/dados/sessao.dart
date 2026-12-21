@@ -2,8 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../dominio/sessao_motivo.dart';
+import 'relatorio_erros.dart';
+
+export '../dominio/sessao_motivo.dart';
 
 /// Login do vistoriador no Supabase do painel (Painel Gestão), sem senha:
 /// e-mail → código de 6 dígitos por e-mail → sessão salva no aparelho.
@@ -84,19 +90,67 @@ class Sessao {
   /// Avisa quando entra/sai/renova o token (para a tela inicial se redesenhar).
   static Stream<AuthState> get mudancas => _cliente?.auth.onAuthStateChange ?? const Stream.empty();
 
-  /// Token para chamar as Edge Functions. Renova se estiver vencido; offline
-  /// devolve null (quem chama usa o cache).
-  static Future<String?> tokenValido() async {
+  /// Token para chamar as Edge Functions. Renova se estiver vencido; sem token
+  /// devolve null (quem chama usa o cache). Quem precisa saber POR QUE ficou sem
+  /// token usa [tokenOuMotivo]: falta de rede não é perda de acesso.
+  ///
+  /// [anotarFalha] falso só para o próprio relatório de erros, que chama isto
+  /// para enviar: anotar ali geraria erro atrás de erro.
+  static Future<String?> tokenValido({bool anotarFalha = true}) async =>
+      (await tokenOuMotivo(anotarFalha: anotarFalha)).token;
+
+  /// Token de acesso ou o motivo de não ter (sem sessão, rede ou recusa do servidor).
+  ///
+  /// Nada do que está guardado no celular é apagado aqui, em nenhum dos casos:
+  /// a sessão salva continua no aparelho mesmo quando o servidor recusa, e quem
+  /// sai da conta é o vistoriador, pelo menu (nunca a falta de rede).
+  static Future<({String? token, MotivoSemToken? motivo})> tokenOuMotivo({bool anotarFalha = true}) async {
     final auth = _cliente?.auth;
     final sessao = auth?.currentSession;
-    if (auth == null || sessao == null) return null;
-    if (!sessao.isExpired) return sessao.accessToken;
+    if (auth == null || sessao == null) {
+      if (anotarFalha) _anotar(MotivoSemToken.semSessao);
+      return (token: null, motivo: MotivoSemToken.semSessao);
+    }
+    if (!sessao.isExpired) return (token: sessao.accessToken, motivo: null);
+    var motivo = MotivoSemToken.rede;
+    for (var tentativa = 0; tentativa < tentativasDoRefresh; tentativa++) {
+      if (tentativa > 0) await Future<void>.delayed(esperaDoRefresh(tentativa));
+      try {
+        final r = await auth.refreshSession().timeout(_timeout);
+        final token = r.session?.accessToken;
+        if (token != null && token.isNotEmpty) return (token: token, motivo: null);
+        // Sem sessão de volta e sem erro: trata como rede (vale tentar de novo).
+        motivo = MotivoSemToken.rede;
+      } catch (e) {
+        motivo = motivoDoErroDeRefresh(e);
+        debugPrint('Sessao.tokenOuMotivo (${motivoParaRegistro(motivo)}): $e');
+        if (!vaiTentarDeNovo(motivo)) break;
+      }
+    }
+    if (anotarFalha) _anotar(motivo);
+    return (token: null, motivo: motivo);
+  }
+
+  /// Quando cada motivo foi anotado pela última vez (para não encher `app_erros`:
+  /// sem login, `tokenValido` é chamado por várias telas seguidas).
+  static final Map<MotivoSemToken, DateTime> _anotados = {};
+  static const _intervaloAnotacao = Duration(minutes: 10);
+
+  /// Manda o caso para `app_erros` (só o motivo e a origem: nunca token, senha
+  /// ou dado de cliente), para a equipe medir quantas vezes isto acontece.
+  static void _anotar(MotivoSemToken motivo) {
+    final ultima = _anotados[motivo];
+    final agora = DateTime.now();
+    if (ultima != null && agora.difference(ultima) < _intervaloAnotacao) return;
+    _anotados[motivo] = agora;
     try {
-      final r = await auth.refreshSession().timeout(_timeout);
-      return r.session?.accessToken;
+      RelatorioErros.instancia.registrar(
+        ErroSessao('Sem token de acesso (motivo: ${motivoParaRegistro(motivo)}).'),
+        null,
+        origem: 'sessao',
+      );
     } catch (e) {
-      debugPrint('Sessao.tokenValido: $e');
-      return null;
+      debugPrint('Sessao._anotar: $e');
     }
   }
 
@@ -212,6 +266,26 @@ String nomeDoEmail(String email) {
   final local = email.split('@').first.replaceAll(RegExp(r'\d+'), ' ');
   final partes = local.split(RegExp(r'[._\-+\s]+')).where((p) => p.isNotEmpty);
   return partes.map((p) => p[0].toUpperCase() + p.substring(1).toLowerCase()).join(' ');
+}
+
+/// Puro (testável): por que a renovação do token falhou.
+///
+/// Rede ou tempo esgotado ([SocketException], [TimeoutException],
+/// `http.ClientException` e o equivalente do pacote supabase,
+/// [AuthRetryableFetchException]) é uma coisa; recusa do servidor
+/// ([AuthException]: refresh token inválido, revogado ou já usado) é outra.
+///
+/// A ordem importa: [AuthRetryableFetchException] É um [AuthException], e por isso
+/// vem antes. Erro desconhecido conta como rede de propósito: é melhor tentar de
+/// novo do que mandar o vistoriador entrar de novo sem precisar.
+@visibleForTesting
+MotivoSemToken motivoDoErroDeRefresh(Object erro) {
+  if (erro is TimeoutException || erro is SocketException || erro is http.ClientException) {
+    return MotivoSemToken.rede;
+  }
+  if (erro is AuthRetryableFetchException) return MotivoSemToken.rede;
+  if (erro is AuthException) return MotivoSemToken.recusado;
+  return MotivoSemToken.rede;
 }
 
 /// Traduz erros do Supabase/rede para mensagens claras ao vistoriador.

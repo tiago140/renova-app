@@ -46,4 +46,14 @@ Anote no começo: modelo do celular, versão do Android e número da versão do 
 12. Volte à agenda e confira o cartão da vistoria (dados certos, nada cortado).
 13. Envie as fotos e espere terminar, sem erro.
 14. No painel, abra a mesma vistoria e confira que todas as fotos chegaram, nítidas e sem corte.
+14a. Renovar o acesso sem internet (conserto de 21/12/2026, "Sem login." do Victor). Com o login feito e o
+   app aberto há mais de 1 hora (o token de acesso vence em 1 h), ligue o modo avião e, na aba Agenda:
+   - toque em "Sincronizar": a tela TEM de dizer "Sem internet para renovar o acesso. Tentando de novo."
+     (ou "Sem internet." com a hora da agenda salva) e NUNCA "Sem login." nem "Sua sessão expirou.";
+   - a agenda salva continua à vista e a vistoria em andamento continua no celular, com as fotos;
+   - toque em "Aceitar" numa vistoria pendente: o aviso TEM de ser o de ficar guardado no aparelho, e não
+     um erro de acesso;
+   - tire o modo avião e toque em "Sincronizar" de novo, sem fechar o app: o aceite sobe e a agenda baixa;
+   - confira no painel, em `app_erros`, a linha de origem `sessao` com `motivo: rede` (e nenhuma com
+     `motivo: recusado`).
 15. Diga "funcionou" ou conte em qual passo parou e o que apareceu na tela.
