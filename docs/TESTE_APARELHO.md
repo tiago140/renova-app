@@ -10,6 +10,18 @@ Anote no começo: modelo do celular, versão do Android e número da versão do 
 2. Abra uma vistoria de teste e entre em um item.
 3. Toque em Câmera e tire uma foto em 1×. Ela aparece no item, inteira (sem corte).
 4. Troque para 2× e tire outra foto. Ela também aparece no item.
+4a. RAJADA (21/12/2026, pedido do Tiago: "um clique atrás do outro sem parar"). Ainda na câmera do app, toque
+   no disparador **10 vezes seguidas, o mais rápido que conseguir** (sem esperar nada entre um toque e outro).
+   Confira, nesta ordem:
+   - o botão responde a TODOS os toques: nenhum é engolido e a câmera não fica "presa" depois de uma foto;
+   - o contador de fotos do topo sobe a cada toque, na hora;
+   - a câmera não congela nem fecha sozinha, e o app não é fechado pelo sistema;
+   - espere o "preparando…" sumir e confira que **as 10 fotos entraram no item**, nítidas, inteiras (sem corte)
+     e na ordem em que foram tiradas;
+   - repita a rajada com o celular ANTIGO/fraco da equipe, se houver um à mão.
+4b. Rajada interrompida (nunca perder foto). Faça outra rajada de 5 fotos e, com o "preparando…" ainda na
+   tela, FECHE o app de vez (lista de apps recentes). Abra o app de novo, volte ao mesmo item e confira que
+   **as 5 fotos estão lá** (as que faltavam terminam de ser preparadas sozinhas ao abrir).
 5. Toque no 0,6× (ou "Celular"). A câmera do celular abre SEM pedir a permissão das fotos de novo e sem
    abrir as configurações ("Informações do app"). Se aparecer a pergunta da bolha "Voltar rápido da
    câmera": toque em "Liberar", ligue "Mostrar sobre outros apps" e volte — a câmera do celular tem de

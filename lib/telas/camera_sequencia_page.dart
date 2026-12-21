@@ -12,15 +12,16 @@ import '../dados/cofre_fotos.dart';
 import '../dados/desempenho.dart';
 import '../dados/ditado_app.dart';
 import '../dados/faststart.dart';
+import '../dados/fila_fotos.dart';
 import '../dados/preferencias.dart';
 import '../dados/processador_foto.dart';
 import '../dados/relatorio_erros.dart';
 import '../dados/retorno_camera.dart';
 import '../dados/telemetria.dart';
-import '../dominio/alerta_foto.dart';
 import '../dominio/conferencia.dart';
 import '../dominio/lentes.dart';
 import '../dominio/orientacao.dart';
+import '../dominio/rajada.dart';
 import '../dominio/tremida.dart';
 import '../main.dart';
 import '../tema.dart';
@@ -159,16 +160,26 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   final List<String?> _marcacoes = [];
   String? _marcacao;
 
-  /// Fotos tiradas e ainda sendo processadas/gravadas (fila em segundo plano).
+  /// Fila de preparo em segundo plano (gira, reduz, miniatura, cofre, repetidas).
+  /// Vive fora desta tela: fotos que ainda estão sendo preparadas terminam
+  /// mesmo com a câmera fechada e retomam na próxima abertura do app.
+  FilaFotos get _fila => widget.servicos.fila;
+
+  /// Fotos tiradas AQUI e ainda sem a versão final na grade (contador do visor).
   int _naFila = 0;
-  Future<void> _fila = Future.value();
 
-  /// Agrupamento de repetidas: por trás, uma por vez, sem segurar a fila.
-  Future<void> _agrupamento = Future.value();
-  int _agrupando = 0;
+  /// Toques no disparador guardados enquanto a câmera devolve a foto anterior
+  /// (rajada): cada um vira uma foto, nenhum se perde (ver [cabeMaisUmDisparo]).
+  int _disparosGuardados = 0;
 
-  /// Toque no disparador durante uma captura: tira a próxima assim que ela acabar.
-  bool _disparoPendente = false;
+  /// Quando saiu a última foto: dentro de [janelaRajada] o disparo é imediato.
+  DateTime? _ultimoDisparo;
+
+  /// O que a fila avisava antes de esta tela abrir (devolvido no dispose, e só
+  /// se ninguém tiver assumido no lugar desta tela enquanto isso).
+  void Function(String aviso)? _avisoDeAntes;
+  void Function(PedidoFoto pedido, FotoSalva? foto, FimDaFoto fim)? _terminoDeAntes;
+  void Function()? _mudancaDeAntes;
 
   /// Arquivo cru da última foto, mostrado na hora até a miniatura ficar pronta.
   String? _ultimaCrua;
@@ -218,6 +229,14 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     _carregarFotos(sugerir: true);
     _iniciarCamera();
     _ligarSensores();
+    // Enquanto a câmera está aberta, os avisos e as fotos prontas da fila
+    // aparecem aqui; ao fechar, voltam para quem cuidava antes (o app).
+    _avisoDeAntes = _fila.aoAvisar;
+    _terminoDeAntes = _fila.aoTerminar;
+    _mudancaDeAntes = _fila.aoMudar;
+    _fila.aoAvisar = _avisoDaFila;
+    _fila.aoTerminar = _aoTerminarFoto;
+    _fila.aoMudar = _redesenharPelaFila;
     DitadoApp.instancia.addListener(_aoMudarDitado);
     // Sem a tela do item por baixo (grade de fotos, medidor): o ditado grava direto no item.
     unawaited(DitadoApp.garantirDestino(widget.servicos.banco, widget.alvo.itemId));
@@ -256,9 +275,14 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     } else {
       _limiteVideo?.cancel();
     }
-    // Fotos ainda sendo gravadas seguem por trás; avisa quem abriu quando acabarem.
+    // Devolve os avisos da fila a quem cuidava antes (o app mostra na tela do
+    // item). Se outra câmera já assumiu, não mexe no que é dela.
+    if (_fila.aoAvisar == _avisoDaFila) _fila.aoAvisar = _avisoDeAntes;
+    if (_fila.aoTerminar == _aoTerminarFoto) _fila.aoTerminar = _terminoDeAntes;
+    if (_fila.aoMudar == _redesenharPelaFila) _fila.aoMudar = _mudancaDeAntes;
+    // Fotos ainda sendo preparadas seguem por trás; avisa quem abriu quando acabarem.
     final aviso = widget.aoGuardarPendentes;
-    if (_naFila > 0 && aviso != null) unawaited(_fila.whenComplete(aviso));
+    if (_fila.ocupada && aviso != null) unawaited(_fila.aoEsvaziar().then((_) => aviso()));
     super.dispose();
   }
 
@@ -507,28 +531,68 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
 
   // ---------- Foto ----------
 
-  /// Toque no disparador: com estabilizador, arma e espera o celular firmar
-  /// (no máximo [esperaMaximaEstabilizador]); sem estabilizador, dispara na hora.
+  /// Toque no disparador.
+  ///
+  /// RAJADA (Tiago, 21/12/2026: "um clique atrás do outro sem parar"): a espera
+  /// do estabilizador vale só para a PRIMEIRA foto. Dentro de [janelaRajada]
+  /// depois de uma foto, o toque vira foto na hora — como na câmera do celular.
+  /// Um segundo toque enquanto a tela espera firmar também dispara na hora:
+  /// quem tocou duas vezes tem pressa, e nenhum toque é ignorado.
   void _tocarDisparador() {
     if (_modoVideo) {
       _gravandoVideo ? _pararVideo() : _gravarVideo();
       return;
     }
-    if (!_estabilizador) {
+    final emRajada = !esperarFirmar(
+        estabilizador: _estabilizador,
+        desdeUltimaFoto: _ultimoDisparo == null ? null : DateTime.now().difference(_ultimoDisparo!));
+    if (emRajada || _armadoEm != null) {
+      _espera?.cancel();
+      if (_armadoEm != null) setState(() => _armadoEm = null);
       _disparar();
       return;
     }
-    if (_armadoEm != null) return;
     HapticFeedback.selectionClick();
     setState(() => _armadoEm = DateTime.now());
     _espera = Timer.periodic(const Duration(milliseconds: 40), (t) {
       final agora = DateTime.now();
-      if (deveDisparar(estavel: _detector.estavel(agora), esperando: agora.difference(_armadoEm!))) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      final armado = _armadoEm;
+      if (armado == null) {
+        t.cancel();
+        return;
+      }
+      if (deveDisparar(estavel: _detector.estavel(agora), esperando: agora.difference(armado))) {
         t.cancel();
         setState(() => _armadoEm = null);
         _disparar();
       }
     });
+  }
+
+  /// Aviso da fila enquanto esta tela está aberta (snack-bar da própria câmera).
+  void _avisoDaFila(String aviso) => _avisar(aviso, segundos: 4);
+
+  /// A fila mudou de tamanho: redesenha o contador "preparando…".
+  void _redesenharPelaFila() {
+    if (mounted) setState(() {});
+  }
+
+  /// Uma foto terminou o preparo (ou entrou crua): sai do contador e entra na
+  /// grade. Chamado uma vez por foto. Fotos de OUTRO item (a câmera ficou
+  /// aberta num item novo enquanto as anteriores terminavam) não mexem aqui.
+  void _aoTerminarFoto(PedidoFoto pedido, FotoSalva? foto, FimDaFoto fim) {
+    if (!mounted || pedido.itemId != widget.alvo.itemId) return;
+    setState(() {
+      if (_naFila > 0) _naFila--;
+      if (foto != null) _fotos = acrescentarFoto(_fotos, foto);
+      // A miniatura crua só sai quando a última foto da rajada chega pronta.
+      if (_naFila == 0) _ultimaCrua = null;
+    });
+    if (_naFila == 0) _carregarFotos();
   }
 
   /// Clarão branco curto + contador já somado: o vistoriador vê que tirou,
@@ -541,14 +605,20 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     });
   }
 
+  /// Disparo livre (rajada): grava o arquivo cru e devolve o controle na hora.
+  /// Tudo o que custa caro — girar, reduzir, miniatura, olhar se saiu
+  /// preta/vazia/com mão, gravar no cofre, agrupar repetidas — vai para a
+  /// [FilaFotos], que trabalha atrás sem segurar o visor.
   Future<void> _disparar() async {
     final c = _controle;
     if (c == null || !c.value.isInitialized) return;
     if (c.value.isTakingPicture) {
-      // Toque no meio de uma captura não se perde: sai logo em seguida.
-      _disparoPendente = true;
+      // Toque enquanto a câmera devolve a foto anterior: guarda e vira foto
+      // assim que ela devolver. Nenhum toque da rajada se perde.
+      if (cabeMaisUmDisparo(_disparosGuardados)) _disparosGuardados++;
       return;
     }
+    final toque = Stopwatch()..start();
     HapticFeedback.lightImpact();
     // Foto tirada: o ditado parado pelo silêncio volta sozinho (regra do Tiago, 20/12/2026).
     DitadoApp.instancia.fotoTirada();
@@ -556,6 +626,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     final lente = _lente?.rotulo ?? '1';
     final graus = _graus;
     final quando = DateTime.now();
+    _ultimoDisparo = quando;
     // Movimento em volta do disparo, medido logo depois dele (não espera a fila).
     final movimento = Future<MovimentoDisparo?>.delayed(depoisDoDisparo, () => _movimento.noDisparo(quando));
     _piscar();
@@ -568,149 +639,78 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     });
     try {
       final arquivo = await c.takePicture();
+      // Aqui o botão já está livre: a câmera aceita o próximo disparo.
+      final msLivre = toque.elapsedMilliseconds;
       // Miniatura na hora, direto do arquivo cru (a definitiva chega da fila).
       if (mounted) setState(() => _ultimaCrua = arquivo.path);
-      // Processa (gira, reduz para 1600 px sem cortar, miniatura, assinatura) e grava em fila, fora do caminho do próximo disparo.
-      _fila = _fila.then((_) => _guardarFoto(arquivo.path, graus, marcacao, lente, quando, movimento));
+      unawaited(_enfileirar(
+          caminhoDaCamera: arquivo.path,
+          graus: graus,
+          marcacao: marcacao,
+          lente: lente,
+          quando: quando,
+          movimento: movimento,
+          msLivre: msLivre));
     } on CameraException catch (e) {
       if (mounted) {
         setState(() {
           _marcacoes.removeLast();
-          _naFila--;
+          if (_naFila > 0) _naFila--;
         });
       }
       _avisar('Foto não tirada: ${e.description ?? e.code}');
     }
-    if (_disparoPendente && mounted) {
-      _disparoPendente = false;
+    if (_disparosGuardados > 0 && mounted) {
+      _disparosGuardados--;
       unawaited(_disparar());
     }
   }
 
-  /// Foto direta (Tiago, 20/12/2026: "foto direta sempre, sem perguntar se tá OK"): toda foto tirada é guardada.
-  /// Não existe tela, diálogo nem etapa de aprovação depois do disparo. Foto que parece preta, vazia, com mão
-  /// na frente ou tremida entra assim mesmo, com um aviso curto que não trava a câmera, e fica sinalizada ao
-  /// revisor (rv_app_desempenho, tipo 'foto_alerta', com o id da foto e o motivo). Nunca perde uma foto.
-  Future<void> _guardarFoto(String caminho, int graus, String? marcacao, String lente, DateTime quando,
-      Future<MovimentoDisparo?> movimento) async {
-    final relogio = Stopwatch()..start();
-    var guardada = false;
+  /// Põe o arquivo cru na fila (um `rename` para a pasta do app + o bilhete).
+  /// Nunca lança: se nem o cru der para guardar, avisa e registra.
+  Future<void> _enfileirar({
+    required String caminhoDaCamera,
+    required int graus,
+    required String? marcacao,
+    required String lente,
+    required DateTime quando,
+    required Future<MovimentoDisparo?> movimento,
+    required int msLivre,
+  }) async {
     try {
-      final proc = await processarFoto(caminho, rotacao: graus);
-      final itemId = widget.alvo.itemId;
-      final medido = await movimento;
-      final decisao =
-          decidirTremida(nitidez: proc.nitidez, movimento: medido, recusadasSeguidas: tremidasSeguidas.de(itemId));
-      final tremeu = decisao == DecisaoTremida.refazer || decisao == DecisaoTremida.perguntar;
-      final alerta = alertaDaFoto(recusa: proc.recusa, tremida: tremeu);
-      if (tremeu) {
-        tremidasSeguidas.recusou(itemId);
-      } else {
-        tremidasSeguidas.guardou(itemId);
-      }
-      final id = _uuid.v4();
-      final foto = await widget.servicos.cofre.guardar(
-        dados: proc.bytes,
-        miniatura: proc.miniatura,
-        hashPronto: proc.sha256,
-        id: id,
+      final pedido = await _fila.entrar(
+        caminhoDaCamera: caminhoDaCamera,
         vistoriaId: widget.alvo.vistoriaId,
         ambiente: widget.alvo.ambienteNome,
         item: widget.alvo.itemNome,
         itemId: widget.alvo.itemId,
         lente: lente,
+        graus: graus,
         capturadaEm: quando,
         marcacao: marcacao,
-        // Preta/vazia não entra no agrupamento de repetidas (todas as pretas se pareceriam).
-        assinatura: proc.hash == 0 || proc.preta || proc.vazia ? null : proc.hash,
-        nitidez: proc.nitidez,
+        movimento: movimento,
+        msLivre: msLivre,
       );
-      guardada = true;
-      // A foto nova entra na lista da tela sem reler o banco.
+      // O cru mudou de pasta (fica guardado até a foto final estar conferida no
+      // cofre): a miniatura instantânea passa a apontar para lá.
+      if (mounted && _ultimaCrua == caminhoDaCamera) setState(() => _ultimaCrua = pedido.caminho);
+    } catch (e, pilha) {
+      RelatorioErros.instancia.registrar(e, pilha, origem: 'camera');
+      _avisar('O celular não conseguiu guardar esta foto. Tire de novo.');
       if (mounted) {
         setState(() {
-          _fotos = acrescentarFoto(_fotos, foto);
-          if (_ultimaCrua == caminho) _ultimaCrua = null;
+          if (_naFila > 0) _naFila--;
+          if (_ultimaCrua == caminhoDaCamera) _ultimaCrua = null;
         });
       }
-      File(caminho).delete().ignore(); // temporário da câmera: se falhar, o sistema limpa
-      Telemetria.instancia.anotar('foto_gravada',
-          ms: relogio.elapsedMilliseconds,
-          vistoria: widget.alvo.vistoriaId,
-          extra: {'kb': proc.bytes.length ~/ 1024, 'lente': lente, if (alerta != null) 'alerta': alerta.codigo});
-      if (alerta != null) {
-        Telemetria.instancia.anotar('foto_alerta',
-            vistoria: widget.alvo.vistoriaId,
-            extra: {'foto': id, 'item': widget.alvo.itemId, 'motivo': alerta.codigo, 'nitidez': proc.nitidez});
-        if (tremeu && !_estabilizador && mounted) setState(() => _estabilizador = true);
-        HapticFeedback.mediumImpact();
-        _avisar(alerta.aviso, segundos: 4);
-      } else if (decisao == DecisaoTremida.avisar &&
-          (medido != null || Desempenho.instancia.nivel == Nivel.lento)) {
-        // Pouca nitidez sem certeza de que tremeu: só avisa (sem sensor, só no celular lento).
-        _avisar('A foto pode ter saído tremida. Se quiser, tire outra.');
-      }
-      _agruparPorTras(foto);
-    } catch (e, pilha) {
-      // Última defesa (nunca perder foto): guarda o arquivo cru da câmera como veio.
-      // (Só se ela ainda não entrou: a falha pode ter sido depois de guardar.)
-      RelatorioErros.instancia.registrar(e, pilha, origem: 'camera');
-      if (!guardada) {
-        final guardou = await _guardarCrua(caminho, marcacao, lente, quando);
-        _avisar(guardou ? 'Foto guardada sem o tratamento (o celular falhou ao prepará-la).' : 'Falha ao salvar foto: $e');
-      }
-      if (mounted && _ultimaCrua == caminho) setState(() => _ultimaCrua = null);
-    } finally {
-      if (mounted) setState(() => _naFila--);
-      _talvezRecarregar();
     }
   }
 
-  /// Guarda o arquivo da câmera sem processar (falha no preparo). Verdadeiro = guardou.
-  Future<bool> _guardarCrua(String caminho, String? marcacao, String lente, DateTime quando) async {
-    try {
-      final arquivo = File(caminho);
-      if (!await arquivo.exists()) return false;
-      final foto = await widget.servicos.cofre.guardar(
-        origem: arquivo,
-        id: _uuid.v4(),
-        vistoriaId: widget.alvo.vistoriaId,
-        ambiente: widget.alvo.ambienteNome,
-        item: widget.alvo.itemNome,
-        itemId: widget.alvo.itemId,
-        lente: lente,
-        capturadaEm: quando,
-        marcacao: marcacao,
-      );
-      if (mounted) setState(() => _fotos = acrescentarFoto(_fotos, foto));
-      return true;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /// Repetidas: o banco compara com as anteriores, então é uma por vez — mas
-  /// numa fila própria, sem atrasar a gravação da próxima foto.
-  void _agruparPorTras(FotoSalva foto) {
-    _agrupando++;
-    _agrupamento = _agrupamento.then((_) async {
-      try {
-        final grupo = await widget.servicos.banco.agruparRepetida(foto);
-        if (grupo > 1) _avisar('Foto repetida: juntei com as iguais (grupo de $grupo). O laudo usa a mais nítida.');
-      } catch (_) {
-        // Sem agrupar, a foto continua guardada; o agrupamento não é essencial.
-      } finally {
-        _agrupando--;
-        _talvezRecarregar();
-      }
-    });
-  }
-
-  /// Relê do banco uma vez só, quando a fila e o agrupamento esvaziam
-  /// (atualiza os grupos de repetidas na lista).
-  void _talvezRecarregar() {
-    if (_naFila == 0 && _agrupando == 0 && mounted) _carregarFotos();
-  }
+  // Foto direta (Tiago, 20/12/2026: "foto direta sempre, sem perguntar se tá OK"): toda foto tirada é guardada.
+  // Não existe tela, diálogo nem etapa de aprovação depois do disparo. Foto que parece preta, vazia, com mão na
+  // frente ou tremida entra assim mesmo, com um aviso curto que não trava a câmera, e fica sinalizada ao revisor
+  // (rv_app_desempenho, tipo 'foto_alerta'). Nunca perde uma foto. Quem faz isso é a FilaFotos
+  // (lib/dados/fila_fotos.dart), fora desta tela, para o disparo não esperar nada.
 
   /// Toque no visor: foco e exposição naquele ponto, sem esperar a câmera.
   void _focarEm(Offset local, Size area) {

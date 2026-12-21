@@ -8,6 +8,7 @@ import { avisarCamera } from './servidor';
 import { anotar } from './medidor';
 import { giroDaFoto, nitidezMaximaFotoVazia } from './qualidade';
 import { decidirTremida, ligarSensores, medir } from './qualidade';
+import { cabeMaisUmDisparo, fotosEmPreparo } from './dominio/rajada';
 
 export interface Capturada { blob: Blob; mini: Blob; lente: string; largura: number; altura: number; midia?: 'foto' | 'video'; nitidez?: number; hash?: string }
 type Modo = 'foto' | '12mp' | 'video';
@@ -269,13 +270,20 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   }, [lente]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Disparo rápido: o quadro é copiado na hora (já na posição certa) e a câmera fica livre para a próxima foto;
-  // gravar, medir nitidez e guardar acontecem em segundo plano (até 2 fotos na fila).
+  // gravar, medir nitidez e guardar acontecem em segundo plano (até fotosEmPreparo() fotos na fila).
+  // Rajada (21/12/2026, paridade com o Android): com a fila cheia o toque NÃO é mais recusado — fica guardado
+  // e vira foto assim que uma vaga abrir. O vistoriador pode tocar um clique atrás do outro sem parar.
   const fila = useRef(0); const [naFila, setNaFila] = useState(0); const sensores = useRef(false);
+  const guardados = useRef(0); const tirarRef = useRef<() => void>(() => {});
   const paraBlob = (c: HTMLCanvasElement, q: number) => new Promise<Blob | null>((ok) => c.toBlob((b) => ok(b), 'image/jpeg', q));
   async function tirar() {
     const v = video.current; const t = stream.current?.getVideoTracks()[0];
     if (!v || !t || ocupado) return;
-    if (fila.current >= 2) { anotar('camera_fila_cheia'); avisar('Gravando as fotos anteriores… Um instante.'); return; }
+    if (fila.current >= fotosEmPreparo(true)) {
+      if (cabeMaisUmDisparo(guardados.current)) { guardados.current++; navigator.vibrate?.(15); }
+      else { anotar('camera_fila_cheia'); avisar('Gravando as fotos anteriores… Um instante.'); }
+      return;
+    }
     setOcupado(true); setFlash(true); setTimeout(() => setFlash(false), 120);
     const disparo = Date.now();
     try {
@@ -293,6 +301,8 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       const rot = lentes.find((l) => l.id === t.getSettings().deviceId)?.rotulo ?? '1x';
       const largura = c.width, altura = c.height;
       navigator.vibrate?.(30);
+      // Daqui em diante nada mais segura o disparador: é o "botão livre" que o Tiago sente.
+      const msLivre = Date.now() - disparo;
       fila.current++; setNaFila(fila.current);
       (async () => {
         try {
@@ -317,13 +327,19 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
           }
           // gravar não pode segurar a câmera para sempre: passou de 25 s, libera a câmera e avisa
           const fim = await Promise.race([aoTirar(cap).then(() => 'ok' as const), new Promise<'prazo'>((ok) => setTimeout(() => ok('prazo'), 25000))]);
-          anotar(fim === 'prazo' ? 'foto_prazo' : 'foto_gravada', Date.now() - disparo, { jpeg_ms: tJpeg, kb: Math.round(blob.size / 1024), fila: fila.current, lente: rot });
+          // `ms` é o serviço inteiro (roda atrás); `ms_livre` é só até o botão ficar livre (meta: META_BOTAO_LIVRE).
+          anotar(fim === 'prazo' ? 'foto_prazo' : 'foto_gravada', Date.now() - disparo, { jpeg_ms: tJpeg, ms_livre: msLivre, kb: Math.round(blob.size / 1024), fila: fila.current, lente: rot });
           if (fim === 'prazo') { setErro('O aparelho demorou para gravar a última foto. Confira se ela entrou; se não, tire de novo.'); return; }
           setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mn); });
-        } catch (e) { setErro(`Não gravei a foto: ${(e as Error).message}`); } finally { fila.current--; setNaFila(fila.current); }
+        } catch (e) { setErro(`Não gravei a foto: ${(e as Error).message}`); } finally {
+          fila.current--; setNaFila(fila.current);
+          // Abriu vaga: o toque que ficou guardado vira foto agora (nenhum se perde).
+          if (guardados.current > 0) { guardados.current--; setTimeout(() => tirarRef.current(), 0); }
+        }
       })();
     } catch (e) { setErro(`Não gravei a foto: ${(e as Error).message}`); } finally { setOcupado(false); }
   }
+  tirarRef.current = () => { void tirar(); };
 
   async function daNativa(fs: FileList | null, reduzir = false) {
     if (!fs?.length) return;
