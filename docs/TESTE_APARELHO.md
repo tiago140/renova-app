@@ -24,10 +24,23 @@ Anote no começo: modelo do celular, versão do Android e número da versão do 
    - toque no 0,6×: a câmera do celular TEM de abrir assim mesmo, sem passar por configurações;
    - tire 2 fotos e volte: como o Android esconde as fotos novas do app, aparece o aviso FIXO no item
      ("O Android está em 'Selecionar fotos'…") com "Abrir permissões" e "Importar da galeria";
-   - toque em "Importar da galeria", escolha as 2 fotos na folha do sistema e confira que elas entram no
-     item e somem do aviso;
-   - toque em "Abrir permissões", escolha "Permitir todas", volte e repita os passos 5 a 9: tudo normal,
+   - a folha do sistema para escolher fotos TEM de abrir sozinha nessa volta (sem você tocar em nada):
+     escolha as 2 fotos e confira que elas entram no item e somem do aviso;
+   - saindo e voltando à câmera de novo, toque em "Importar da galeria" e confira que a folha abre igual;
+   - toque em "Abrir permissões", escolha "Permitir tudo", volte e repita os passos 5 a 9: tudo normal,
      sem nenhum aviso.
+9b. Migração de quem está em "Selecionar fotos" (versão 341 em diante). Deixe o aparelho em Configurações ›
+   Apps › Renova Vistoria › Permissões › Fotos e vídeos → "Selecionar fotos" (com uma foto escolhida),
+   FECHE o app de vez (lista de apps recentes) e abra de novo:
+   - depois do logo e do login aparece a tela curta "Liberar todas as fotos" com a frase "O Renova precisa
+     ver todas as fotos para trazer as da câmera do celular para a vistoria.";
+   - toque em "Permitir": na pergunta do Android escolha "Permitir tudo" e confira a mensagem "Pronto: o
+     Renova já enxerga as fotos da câmera do celular.";
+   - repita os passos 5 a 9 (agora tem de entrar tudo sozinho, sem aviso nenhum);
+   - volte a "Selecionar fotos", feche e abra o app: a tela curta NÃO aparece de novo nesta mesma versão
+     (pergunta uma vez por versão) — o aviso no item e a folha do sistema na volta da câmera continuam;
+   - se, ao tocar em "Permitir", o Android não mostrar pergunta nenhuma, o app tem de abrir a tela
+     "Liberar nas configurações" com o caminho escrito `Permissões → Fotos e vídeos → "Permitir tudo"`.
 10. Ligue o ditado e fale uma frase. Troque de tela com o ditado ligado: ele continua funcionando.
 11. Fique 5 segundos em silêncio e fale de novo: o texto das duas falas aparece no item certo.
 12. Volte à agenda e confira o cartão da vistoria (dados certos, nada cortado).

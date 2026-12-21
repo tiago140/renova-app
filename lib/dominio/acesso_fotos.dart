@@ -22,6 +22,26 @@
 /// - a permissão das fotos concedida no Android (READ_MEDIA_IMAGES; READ_EXTERNAL_STORAGE até o Android 12)
 ///   continua sendo a fonte da verdade do acesso total.
 ///
+/// Saída do modo "Selecionar fotos" (21/12/2026, telemetria da 340 no Xiaomi do Tiago:
+/// `{"acesso":"parcial","plugin":"limitado","nativa_imagens":false,"visual_user_selected":true,
+/// "importadas":0}` e `galeria_volta_camera: listadas=0` — a câmera abre, ele tira fotos e o app não vê
+/// nenhuma). Ficar em parcial não serve: o app NÃO consegue cumprir a função dele. Então:
+/// - na primeira abertura de cada versão, estando parcial, o app pede a permissão de novo com uma tela
+///   curta ([frasePedirTodasAsFotos]); se o Android não mostrar mais o diálogo ("bloqueada": negada para
+///   sempre), aí sim leva às configurações com o caminho escrito ([caminhoPermitirTudo]);
+/// - enquanto estiver parcial, voltar da câmera sem nenhuma foto abre DIRETO o seletor do sistema
+///   (presentLimited) para ele marcar as fotos novas ([abrirSeletorNaVolta]), além do aviso fixo.
+///
+/// Por que a declaração de READ_MEDIA_VISUAL_USER_SELECTED **tem de ficar** no AndroidManifest (conferido
+/// em 21/12/2026, não suponha o contrário): o app tem targetSdk >= 34, e nesse caso o Android 14+ oferece
+/// "Selecionar fotos" DECLARANDO OU NÃO essa permissão (developer.android.com/about/versions/14/changes/
+/// partial-photo-video-access, tabela de compatibilidade: targetSdk 34 sem a permissão declarada =
+/// "Selected Photos Access enabled: Yes", só que com a UX "controlada pelo sistema"). Sem a declaração o
+/// Android passa a CONCEDER READ_MEDIA_IMAGES temporariamente ao escolher "Selecionar fotos" — o app leria
+/// `total`, não mostraria aviso nenhum, a telemetria mentiria e o seletor do sistema (presentLimited, que
+/// precisa da permissão declarada) pararia de funcionar: fica pior do que hoje. Com ela declarada, o
+/// Android nega READ_MEDIA_IMAGES e o app enxerga o estado de verdade (`parcial`) e sabe o que fazer.
+///
 /// Puro (sem plugin), para dar para testar.
 library;
 
@@ -137,6 +157,33 @@ String? avisoDepoisDaCamera({required AcessoFotos acesso, required int novas}) {
     AcessoFotos.total || AcessoFotos.desconhecido => null,
   };
 }
+
+/// Frase única da tela curta que pede para sair de "Selecionar fotos" (uma frase, nada de explicação longa:
+/// o vistoriador está em campo).
+const frasePedirTodasAsFotos =
+    'O Renova precisa ver todas as fotos para trazer as da câmera do celular para a vistoria.';
+
+/// Caminho escrito, para quando o Android não mostra mais o diálogo (negada para sempre).
+const caminhoPermitirTudo = 'Permissões → Fotos e vídeos → "Permitir tudo"';
+
+/// Pedir de novo a permissão (agora é tudo-ou-nada) na abertura do app? Só em "Selecionar fotos" e uma vez
+/// por versão do app: estando parcial, o vistoriador tira fotos e o app não enxerga nenhuma, então não dá
+/// para deixar como está — mas também não se pergunta a cada abertura.
+bool precisaPedirTodasAsFotos({required AcessoFotos acesso, required bool jaPediuNestaVersao}) =>
+    !jaPediuNestaVersao && acesso == AcessoFotos.parcial;
+
+/// Depois do pedido: levar às configurações (com o caminho escrito)? Só quando o Android não mostra mais o
+/// diálogo ("bloqueada" = negada para sempre, ou nem deu para pedir) e o acesso continua sem ser total.
+/// Com "negada" (ele viu o diálogo e escolheu de novo "Selecionar fotos") não arrasta ninguém para
+/// configurações: fica o aviso fixo no item, com os botões.
+bool levaAsConfiguracoes({required String resposta, required AcessoFotos depois}) =>
+    depois != AcessoFotos.total && (resposta == 'bloqueada' || resposta == 'falhou');
+
+/// Voltou da câmera do celular sem nenhuma foto nova e o acesso é parcial: abre DIRETO o seletor do sistema
+/// (presentLimited, que funciona em "Selecionar fotos") para ele marcar as fotos que acabou de tirar, em vez
+/// de só avisar. O aviso fixo com os botões continua aparecendo do mesmo jeito.
+bool abrirSeletorNaVolta({required AcessoFotos acesso, required int importadas}) =>
+    acesso == AcessoFotos.parcial && importadas == 0;
 
 /// Confere o acesso sem nunca lançar erro e SEM abrir configurações. Ordem:
 /// 1. lê as permissões no Android; READ_MEDIA_IMAGES concedida = total, sem pedir nada ao plugin;

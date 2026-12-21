@@ -18,6 +18,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- Importar as fotos tiradas com a câmera do próprio celular (grande-angular). -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- NÃO REMOVA esta linha (conferido em 21/12/2026, na documentação do Android 14 e no código do
+         photo_manager 3.12.0). O app tem targetSdk >= 34, e nesse caso o Android 14+ oferece "Selecionar
+         fotos" DECLARANDO OU NÃO esta permissão. Declarada, quem controla o pedido é o app: o Android NEGA
+         READ_MEDIA_IMAGES e o Renova enxerga o estado real ("parcial"), avisa, pede de novo e abre o seletor
+         do sistema (presentLimited, que exige esta permissão declarada). SEM ela, o Android entra no "modo
+         de compatibilidade" e CONCEDE READ_MEDIA_IMAGES temporariamente quando o vistoriador escolhe
+         "Selecionar fotos": o app leria "acesso total", não avisaria nada, a telemetria mentiria e as fotos
+         novas continuariam sem entrar. Ver lib/dominio/acesso_fotos.dart e docs/PARIDADE_APPS.md. -->
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />

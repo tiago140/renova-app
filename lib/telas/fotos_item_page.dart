@@ -106,6 +106,12 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
   /// Como ficou o acesso às fotos na última ida à câmera do celular (para o aviso e a telemetria).
   AcessoFotos? _acessoFotos;
 
+  /// O seletor do sistema ("Selecionar fotos") já abriu SOZINHO nesta ida à câmera do celular. No máximo um
+  /// por ida: voltar da folha do sistema faz o app reimportar (`didChangeAppLifecycleState`), e sem esta
+  /// trava, cancelar a folha abriria a folha de novo, e de novo — o laço de telas que a 340 acabou de tirar.
+  /// O botão "Importar da galeria" do aviso fixo continua valendo quantas vezes ele quiser.
+  bool _seletorAutomaticoJaAberto = false;
+
   /// Aviso FIXO no item (não some como o snackbar): só quando a câmera do celular voltou sem nenhuma
   /// foto nova E o acesso é parcial/negado.
   String? _avisoFotos;
@@ -279,6 +285,8 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
   /// app) não serve: no Xiaomi ela não tem a grande-angular.
   Future<void> _abrirCameraDoCelular() async {
     if (!Platform.isAndroid) return;
+    // Cada ida à câmera do celular pode abrir o seletor do sistema uma vez (ver [_seletorAutomaticoJaAberto]).
+    _seletorAutomaticoJaAberto = false;
     // Regra de 21/12/2026 (produção parada com a 339): daqui para baixo NADA pode impedir a câmera do
     // celular de abrir, e NADA abre configurações no caminho. O aviso, quando é preciso, aparece fixo na
     // volta (ver [_importar]). Antes, "parcial"/"negado" mandavam direto para "Informações do app".
@@ -447,6 +455,14 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
       _acessoFotos = leitura.acesso;
       _avisoFotos = aviso;
     });
+    // Em "Selecionar fotos" e sem nenhuma foto nova (o caso do Xiaomi do Tiago na 340): não deixa o
+    // vistoriador na mão nem espera ele achar o botão — abre DIRETO o seletor do sistema para ele marcar as
+    // fotos que acabou de tirar. O aviso fixo, com os dois botões, continua na tela do mesmo jeito.
+    if (!_seletorAutomaticoJaAberto && abrirSeletorNaVolta(acesso: leitura.acesso, importadas: novas)) {
+      _seletorAutomaticoJaAberto = true;
+      await _importarDaGaleria();
+      return;
+    }
     // Sem problema de permissão e sem foto: pode ter sido só uma saída sem tirar foto.
     if (aviso == null && novas == 0) _avisar('Nenhuma foto nova da câmera do celular.');
   }
@@ -468,7 +484,7 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
     if (novas > 0) {
       setState(() => _avisoFotos = null);
     } else {
-      _avisar('Nenhuma foto nova entrou. Toque em "Abrir permissões" e escolha "Permitir todas".');
+      _avisar('Nenhuma foto nova entrou. Toque em "Abrir permissões" e siga: $caminhoPermitirTudo.');
     }
   }
 

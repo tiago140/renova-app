@@ -263,3 +263,44 @@ pergunta não tinha fim e a câmera não abria nunca — "ele abre toda hora ess
 Falta: TESTE EM APARELHO (`docs/TESTE_APARELHO.md`, com o passo novo do modo "Selecionar fotos") e publicar
 o APK novo (Android), com o "pode publicar" do Tiago. Nada a publicar no portal. Versão mínima
 (`app_versao_minima`) não muda nesta entrega.
+
+## 21/12/2026 (tarde): em "Selecionar fotos" a câmera abria, mas NENHUMA foto entrava (versão 340)
+Telemetria do aparelho do Tiago (Xiaomi 2412DPC0AG, Android SDK 36), repetida em todas as idas e voltas da
+câmera: `{"acesso":"parcial","plugin":"limitado","nativa_imagens":false,"visual_user_selected":true,
+"importadas":0,"pode_sobrepor":true}` e `galeria_volta_camera: listadas=0`. Ou seja: a correção da manhã
+funcionou (a câmera do celular abre e não vai mais para "Informações do app"), mas o aparelho está no modo
+**"Selecionar fotos"** do Android 14+ — só `READ_MEDIA_VISUAL_USER_SELECTED` concedida, `READ_MEDIA_IMAGES`
+negada — e nesse modo o app não enxerga nenhuma foto nova da câmera. Na interface da Xiaomi a permissão
+aparece como concedida, então ele acredita que está tudo liberado.
+
+**A declaração de `READ_MEDIA_VISUAL_USER_SELECTED` no manifesto NÃO foi removida — e não deve ser.** Foi
+cogitado removê-la para o Android passar a oferecer só "Permitir tudo" ou "Não permitir". Conferido antes de
+mexer, na documentação oficial do Android 14 ("Grant partial access to photos and videos",
+`developer.android.com/about/versions/14/changes/partial-photo-video-access`) e no código do plugin da
+versão do `pubspec.lock` (photo_manager 3.12.0): **não é o que acontece**. O app tem `targetSdk >= 34`
+(`flutter.targetSdkVersion`) e, nessa faixa, a tabela de compatibilidade da própria documentação diz que o
+"Selected Photos Access" fica **habilitado declarando ou não** a permissão; sem a declaração muda só quem
+controla a experiência ("Controlled by the system (compat behaviour)"), e aí o Android **concede
+`READ_MEDIA_IMAGES` temporariamente** quando o vistoriador escolhe "Selecionar fotos" (acesso de sessão, que
+cai quando o app vai para segundo plano). Efeito no Renova: `decidirAcessoFotos` leria **`total`**, nenhum
+aviso apareceria, o botão "Importar da galeria" sumiria, a telemetria passaria a mentir (`acesso: total` com
+`importadas: 0`) e `PhotoManager.presentLimited` — que no `PermissionDelegate34` pede justamente essa
+permissão — pararia de funcionar. Ficaria pior do que está. Com a permissão declarada o Android nega
+`READ_MEDIA_IMAGES` e o app enxerga o estado de verdade (`parcial`), que é o que permite avisar, pedir de
+novo e abrir o seletor do sistema. Há um teste que falha se alguém tirar a linha do manifesto.
+
+| Função | Android | iPhone |
+| --- | --- | --- |
+| Migração de quem já está em "Selecionar fotos": na primeira abertura de cada versão, estando `parcial`, o app pede a permissão de novo (com a permissão declarada, o pedido é do app e o diálogo traz "Permitir tudo") com uma tela curta de UMA frase: "O Renova precisa ver todas as fotos para trazer as da câmera do celular para a vistoria." | Feito (`precisaPedirTodasAsFotos` e `frasePedirTodasAsFotos` em `lib/dominio/acesso_fotos.dart` + testes; `lib/telas/acesso_fotos_migracao.dart`, chamada em `PreparoNaPrimeiraVez`). Pergunta UMA vez por versão (`preferencias.json`, `fotos.pedido_tudo.<versao>`) | Não cabe: o iPhone não lê a Fototeca nem usa a câmera do sistema como desvio (a câmera do app já dá o 0,6×) |
+| Se o Android não mostrar mais o diálogo (negada para sempre, resposta `bloqueada`), aí sim leva às configurações, com o caminho escrito na tela: `Permissões → Fotos e vídeos → "Permitir tudo"`. Com `negada` (ele viu o diálogo e escolheu de novo "Selecionar fotos") não arrasta ninguém para configurações | Feito (`levaAsConfiguracoes` + teste; `pedirLiberacao('fotos')` do `MainActivity` já devolvia `liberada`/`negada`/`bloqueada` por `shouldShowRequestPermissionRationale`) | Não cabe |
+| Enquanto estiver `parcial`: ao voltar da câmera do celular com `importadas=0`, o app abre DIRETO o seletor do sistema (`presentLimited`, só imagens) para ele marcar as fotos novas, em vez de só avisar. O aviso fixo com "Abrir permissões" e "Importar da galeria" continua igual | Feito (`abrirSeletorNaVolta` + teste; `_conferirDepoisDaCamera` em `fotos_item_page.dart`) | Não cabe |
+| Telemetria `acesso_fotos` ganha `momento: 'migracao'` com `escolha` (`permitir`, `agora_nao`, `pedido_liberada`, `pedido_negada`, `pedido_bloqueada`): dá para ver no painel quantos aparelhos estavam em "Selecionar fotos" e como terminou. Sem dado de cliente | Feito (`acesso_fotos_migracao.dart`) | Não cabe |
+| Tudo da 340 continua: a câmera do celular nunca bloqueia, a bolha não engole o toque e a telemetria `acesso_fotos` da ida e da volta segue igual | Feito (nada foi tirado; testes da 340 mantidos) | Não cabe |
+
+Falta: TESTE EM APARELHO (`docs/TESTE_APARELHO.md`, passos 9a e 9b) e publicar o APK novo (Android), com o
+"pode publicar" do Tiago. Nada a publicar no portal. Versão mínima (`app_versao_minima`) não muda nesta
+entrega.
+
+Próximo passo recomendado (não feito nesta entrega, por exigir código nativo novo e teste em aparelho): usar
+o **seletor de fotos do Android** (`ACTION_PICK_IMAGES`), que funciona sem permissão nenhuma, como rede de
+segurança quando o acesso está negado — hoje, em `negado`, só resta o caminho das configurações.

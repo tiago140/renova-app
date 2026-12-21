@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:renova_vistoria/dominio/acesso_fotos.dart';
 
@@ -150,6 +152,52 @@ void main() {
         pedir: () async => null,
       );
       expect(vazio.acesso, AcessoFotos.desconhecido);
+    });
+  });
+
+  group('sair do modo "Selecionar fotos" (21/12/2026, telemetria da 340 no Xiaomi do Tiago)', () {
+    test('pede a permissão de novo só em parcial, e uma vez por versão', () {
+      expect(precisaPedirTodasAsFotos(acesso: AcessoFotos.parcial, jaPediuNestaVersao: false), isTrue);
+      // Já perguntou nesta versão: não insiste a cada abertura do app.
+      expect(precisaPedirTodasAsFotos(acesso: AcessoFotos.parcial, jaPediuNestaVersao: true), isFalse);
+      for (final a in [AcessoFotos.total, AcessoFotos.negado, AcessoFotos.desconhecido]) {
+        expect(precisaPedirTodasAsFotos(acesso: a, jaPediuNestaVersao: false), isFalse, reason: '$a');
+      }
+    });
+
+    test('configurações só quando o Android não mostra mais o diálogo', () {
+      expect(levaAsConfiguracoes(resposta: 'bloqueada', depois: AcessoFotos.parcial), isTrue);
+      expect(levaAsConfiguracoes(resposta: 'falhou', depois: AcessoFotos.negado), isTrue);
+      // Viu o diálogo e escolheu de novo "Selecionar fotos": fica o aviso fixo no item, sem arrastar
+      // ninguém para configurações no meio da vistoria.
+      expect(levaAsConfiguracoes(resposta: 'negada', depois: AcessoFotos.parcial), isFalse);
+      // Liberou tudo: não tem nada a fazer nas configurações.
+      expect(levaAsConfiguracoes(resposta: 'liberada', depois: AcessoFotos.total), isFalse);
+      expect(levaAsConfiguracoes(resposta: 'bloqueada', depois: AcessoFotos.total), isFalse);
+    });
+
+    test('voltou da câmera em parcial e sem nenhuma foto: abre o seletor do sistema', () {
+      expect(abrirSeletorNaVolta(acesso: AcessoFotos.parcial, importadas: 0), isTrue);
+      // Entrou foto: não incomoda ninguém.
+      expect(abrirSeletorNaVolta(acesso: AcessoFotos.parcial, importadas: 1), isFalse);
+      // Em negado o seletor do sistema não resolve (é o aviso com "Abrir permissões").
+      for (final a in [AcessoFotos.total, AcessoFotos.negado, AcessoFotos.desconhecido]) {
+        expect(abrirSeletorNaVolta(acesso: a, importadas: 0), isFalse, reason: '$a');
+      }
+    });
+
+    test('a explicação é uma frase só e o caminho termina em "Permitir tudo"', () {
+      expect(frasePedirTodasAsFotos.split('.').where((t) => t.trim().isNotEmpty).length, 1);
+      expect(caminhoPermitirTudo, contains('Permitir tudo'));
+    });
+
+    test('o manifesto do Android CONTINUA declarando READ_MEDIA_VISUAL_USER_SELECTED', () {
+      // Sem essa declaração o Android 14+ (targetSdk >= 34) segue oferecendo "Selecionar fotos", só que no
+      // modo de compatibilidade: CONCEDE READ_MEDIA_IMAGES temporariamente e o app leria "acesso total" sem
+      // enxergar as fotos novas (e presentLimited pararia de funcionar). Ver lib/dominio/acesso_fotos.dart.
+      final xml = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+      expect(xml, contains('android.permission.READ_MEDIA_VISUAL_USER_SELECTED'));
+      expect(xml, contains('android.permission.READ_MEDIA_IMAGES'));
     });
   });
 }
