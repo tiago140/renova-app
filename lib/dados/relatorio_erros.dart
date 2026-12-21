@@ -98,7 +98,9 @@ class RelatorioErros {
     _enviando = true;
     try {
       final lote = List.of(_pendentes.take(20));
-      final token = await Sessao.tokenValido();
+      // `anotarFalha: false`: é este o caminho que registra a falta de token; anotar
+      // aqui geraria erro atrás de erro.
+      final token = await Sessao.tokenValido(anotarFalha: false);
       final resp = await http
           .post(
             Uri.parse('${Sessao.url}/rest/v1/app_erros'),

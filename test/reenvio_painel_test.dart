@@ -34,6 +34,17 @@ class _Servidor {
           final o = objetos[p.substring(info.length)];
           return o == null ? http.Response('{"statusCode":"404"}', 404) : http.Response(jsonEncode({'size': o.length}), 200);
         }
+        // Conferência da vistoria no servidor (lida de volta depois de gravar).
+        if (r.method == 'GET' && p == '/rest/v1/app_vistorias') {
+          final id = (r.url.queryParameters['id'] ?? '').replaceFirst('eq.', '');
+          final l = linhas['app_vistorias']?[id];
+          if (l == null) return http.Response('[]', 200);
+          return http.Response(
+              jsonEncode([
+                {'id': l['id'], 'snapshot_hash': l['snapshot_hash'], 'total_fotos': l['total_fotos']}
+              ]),
+              200);
+        }
         if (p == '/rest/v1/rpc/rv_app_reenvios') return http.Response(jsonEncode(pedidos), 200);
         if (p == '/rest/v1/rpc/rv_app_reenvio_feito') {
           feitos.add((jsonDecode(r.body) as Map).cast<String, Object?>());

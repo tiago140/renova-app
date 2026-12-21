@@ -2,7 +2,7 @@
 // situação/refazer do painel, correções offline, limpeza do aparelho, perfil, histórico do imóvel, alertas.
 import { banco, hashTexto, snapshot, type Registro } from './banco';
 import { dominio } from './dominio';
-import { emailAtual, posicao, sb } from './servidor';
+import { emailAtual, posicao, sb, sessaoOuErro } from './servidor';
 
 const on = () => navigator.onLine;
 const aparelho = () => (/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone (webapp)' : 'Navegador (webapp)');
@@ -60,7 +60,7 @@ export async function enviarFrustradas() {
 }
 export const frustradasPendentes = async () => new Set(((await banco.chave<Frustrada[]>('frustradas')) ?? []).map((f) => f.agenda_id));
 export async function desfazerFrustrada(agendaId: string) { const g = await sb.rpc('rv_app_frustrada_desfazer', { agenda_id: agendaId }); if (g.error) throw g.error; }
-export async function recusarAgenda(agendaId: string, motivo: string) { const g = await sb.rpc('rv_app_recusar', { agenda_id: agendaId, motivo }); if (g.error) throw g.error; }
+export async function recusarAgenda(agendaId: string, motivo: string) { await sessaoOuErro(); const g = await sb.rpc('rv_app_recusar', { agenda_id: agendaId, motivo }); if (g.error) throw g.error; }
 
 // ---------- situação no painel e pedidos de refazer ----------
 export interface Situacao { vistoria_id: string; codigo_rv: string | null; situacao: string | null; liberada_em?: string | null; refazer_pendentes: number }

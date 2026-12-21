@@ -55,6 +55,13 @@ class _ServidorFalso {
   var falharUploads = 0;
   var infoPedidos = 0;
 
+  /// Simula a falha de 21/12/2026: o gravar responde 200 e a linha da vistoria
+  /// não fica no servidor. A conferência tem de pegar isso.
+  var engolirVistorias = false;
+
+  /// Quantas vezes a conferência da vistoria foi pedida.
+  var conferencias = 0;
+
   MockClient cliente() => MockClient((r) async {
         final p = r.url.path;
         const obj = '/storage/v1/object/vistorias/';
@@ -74,9 +81,23 @@ class _ServidorFalso {
           final o = objetos[p.substring(info.length)];
           return o == null ? http.Response('{"statusCode":"404"}', 404) : http.Response(jsonEncode({'size': o.length}), 200);
         }
+        // Conferência da vistoria no servidor (lida de volta depois de gravar).
+        if (r.method == 'GET' && p == '/rest/v1/app_vistorias') {
+          conferencias++;
+          final id = (r.url.queryParameters['id'] ?? '').replaceFirst('eq.', '');
+          final l = linhas['app_vistorias']?[id];
+          if (l == null) return http.Response('[]', 200);
+          return http.Response(
+              jsonEncode([
+                {'id': l['id'], 'snapshot_hash': l['snapshot_hash'], 'total_fotos': l['total_fotos']}
+              ]),
+              200);
+        }
         if (r.method == 'POST' && p.startsWith('/rest/v1/')) {
           final tabela = p.substring('/rest/v1/'.length);
           for (final l in (jsonDecode(r.body) as List).cast<Map<String, Object?>>()) {
+            // "Engolir": responde bem e não guarda (a vistoria some em silêncio).
+            if (tabela == 'app_vistorias' && engolirVistorias) continue;
             linhas.putIfAbsent(tabela, () => {})[l['id'] as String] = l;
           }
           return http.Response('', 201);
@@ -332,6 +353,51 @@ void main() {
         {'vistoria_id': 'v1', 'tipo': 'foto', 'estado': 'aguardando', 'n': 1},
       ], const [], logado: false)['v1']!.mensagem, 'Entre para enviar');
     });
+
+    // 21/12/2026, vistoria REVIST-2026-00461: as 83 fotos subiram, a vistoria não,
+    // e o cartão dizia "Na nuvem 83/83". Fotos confirmadas NUNCA valem por enviada.
+    test('fotos todas no servidor e vistoria não: nunca conta como enviada', () {
+      // Com o item 'dados' ainda pendente.
+      final pendente = resumirFila([
+        {'vistoria_id': 'v1', 'tipo': 'foto', 'estado': 'confirmado', 'n': 83},
+        {'vistoria_id': 'v1', 'tipo': 'dados', 'estado': 'aguardando', 'n': 1},
+      ], const [], logado: true)['v1']!;
+      expect(pendente.confirmadas, 83);
+      expect(pendente.total, 83);
+      expect(pendente.dadosConfirmados, isFalse);
+      expect(pendente.completo, isFalse, reason: 'vistoria não está no servidor');
+
+      // E o pior caso: o item 'dados' sumiu da fila (nem pendente ele está).
+      final semDados = resumirFila([
+        {'vistoria_id': 'v1', 'tipo': 'foto', 'estado': 'confirmado', 'n': 83},
+      ], const [], logado: true)['v1']!;
+      expect(semDados.pendentes, 0);
+      expect(semDados.dadosConfirmados, isFalse);
+      expect(semDados.completo, isFalse, reason: 'sem item de dados a vistoria nunca subiu');
+      expect(semDados.soFotosNaNuvem, isTrue);
+      expect(semDados.mensagem, contains('VISTORIA ainda não subiu'));
+
+      // Tudo certo mesmo: fotos e vistoria confirmadas.
+      final ok = resumirFila([
+        {'vistoria_id': 'v1', 'tipo': 'foto', 'estado': 'confirmado', 'n': 83},
+        {'vistoria_id': 'v1', 'tipo': 'dados', 'estado': 'confirmado', 'n': 1},
+      ], const [], logado: true)['v1']!;
+      expect(ok.completo, isTrue);
+      expect(ok.soFotosNaNuvem, isFalse);
+      expect(ok.mensagem, 'Tudo na nuvem');
+    });
+
+    test('conferência da vistoria no servidor: só bate com id, hash e nº de fotos', () {
+      const c = ConferenciaVistoria(id: 'v1', snapshotHash: 'h1', totalFotos: 83);
+      expect(vistoriaConfere(c, id: 'v1', hash: 'h1', totalFotos: 83), isTrue);
+      // Servidor sem a vistoria: o caso que fez a vistoria sumir.
+      expect(vistoriaConfere(null, id: 'v1', hash: 'h1', totalFotos: 83), isFalse);
+      expect(vistoriaConfere(c, id: 'outra', hash: 'h1', totalFotos: 83), isFalse);
+      expect(vistoriaConfere(c, id: 'v1', hash: 'h2', totalFotos: 83), isFalse);
+      expect(vistoriaConfere(c, id: 'v1', hash: 'h1', totalFotos: 82), isFalse);
+      expect(vistoriaConfere(const ConferenciaVistoria(id: 'v1', snapshotHash: null, totalFotos: 83),
+          id: 'v1', hash: 'h1', totalFotos: 83), isFalse);
+    });
   });
 
   test('motor: envia foto e dados, erro do servidor espera e repete, confirma só com o tamanho certo', () async {
@@ -400,6 +466,82 @@ void main() {
     } finally {
       await banco.db.close();
       await tmp.delete(recursive: true);
+    }
+  });
+
+  // 21/12/2026: o servidor responde 200 e a linha da vistoria não fica lá.
+  // O app tem de NÃO confirmar, tentar de novo sozinho e mostrar a pendência.
+  test('motor: servidor engole a vistoria (200 sem gravar) → nunca dá por enviada', () async {
+    final banco = await Banco.abrir(caminho: inMemoryDatabasePath);
+    try {
+      await FilaEnvio.preparar(banco.db);
+      await prepararTabelasRemotas(banco.db);
+      final v = await banco.criarVistoria(endereco: 'Rua B', tipo: TipoVistoria.entrada, agendadaPara: DateTime.utc(2026));
+      await banco.iniciar(v.id);
+      final falso = _ServidorFalso()..engolirVistorias = true;
+      final fila = FilaEnvio(banco.db);
+      final motor = MotorEnvio(
+        banco: banco,
+        fila: fila,
+        servidor: ServidorNuvem(cliente: falso.cliente(), url: 'https://x.supabase.co', chaveAnon: 'anon', token: () async => 't'),
+      );
+      await motor.enfileirarTudo();
+      await motor.processar();
+
+      // Conferiu e não achou: segue pendente, com tentativa contada, para repetir sozinho.
+      final d = (await fila.item('dados:${v.id}'))!;
+      expect(falso.conferencias, greaterThan(0), reason: 'tem de ler de volta do servidor');
+      expect(d.estado, isNot(EstadoFila.confirmado), reason: 'não pode confirmar sem a vistoria no servidor');
+      expect(d.tentativas, greaterThan(0));
+      expect(falso.linhas['app_vistorias'], anyOf(isNull, isEmpty));
+
+      // O servidor volta a guardar: a mesma fila sobe e aí sim confirma.
+      falso.engolirVistorias = false;
+      await fila.tentarTodosAgora();
+      await motor.processar();
+      expect((await fila.item('dados:${v.id}'))!.estado, EstadoFila.confirmado);
+      expect(falso.linhas['app_vistorias']![v.id]!['endereco'], 'Rua B');
+    } finally {
+      await banco.db.close();
+    }
+  });
+
+  // Versões antigas davam a vistoria por enviada só com o "200 OK". O app novo
+  // reconfere e, se o servidor não tem a vistoria, põe de volta na fila sozinho.
+  test('motor: vistoria marcada como enviada e ausente no servidor volta para a fila', () async {
+    final banco = await Banco.abrir(caminho: inMemoryDatabasePath);
+    try {
+      await FilaEnvio.preparar(banco.db);
+      await prepararTabelasRemotas(banco.db);
+      final v = await banco.criarVistoria(endereco: 'Rua C', tipo: TipoVistoria.entrada, agendadaPara: DateTime.utc(2026));
+      await banco.iniciar(v.id);
+      final falso = _ServidorFalso();
+      final fila = FilaEnvio(banco.db);
+      final motor = MotorEnvio(
+        banco: banco,
+        fila: fila,
+        servidor: ServidorNuvem(cliente: falso.cliente(), url: 'https://x.supabase.co', chaveAnon: 'anon', token: () async => 't'),
+      );
+      // Estado deixado por uma versão antiga: item 'dados' confirmado, servidor vazio.
+      await fila.garantir(TipoFila.dados, v.id, v.id);
+      await fila.confirmar(idFila(TipoFila.dados, v.id), DateTime.now(), hash: 'hash-velho');
+      expect((await fila.item('dados:${v.id}'))!.estado, EstadoFila.confirmado);
+
+      await motor.reconferirEnviadas();
+      expect((await fila.item('dados:${v.id}'))!.estado, EstadoFila.aguardando,
+          reason: 'sem a vistoria no servidor, tem de voltar para a fila');
+
+      // E sobe de verdade na rodada seguinte.
+      await motor.processar();
+      expect(falso.linhas['app_vistorias']![v.id]!['endereco'], 'Rua C');
+      expect((await fila.item('dados:${v.id}'))!.estado, EstadoFila.confirmado);
+
+      // Já conferida e presente: não reabre de novo.
+      motor.debugEsquecerReconferencia();
+      await motor.reconferirEnviadas();
+      expect((await fila.item('dados:${v.id}'))!.estado, EstadoFila.confirmado);
+    } finally {
+      await banco.db.close();
     }
   });
 
@@ -475,6 +617,7 @@ void main() {
       final envios = <String, int>{};
       final ordem = <String>[];
       final objetos = <String, List<int>>{};
+      Map<String, Object?>? dadosGravados;
       final cliente = MockClient((r) async {
         final p = r.url.path;
         if (r.method == 'POST' && p.startsWith('/storage/v1/object/vistorias/')) {
@@ -490,9 +633,18 @@ void main() {
           objetos[nome] = r.bodyBytes;
           return http.Response('{"Key":"ok"}', 200);
         }
+        // A conferência da vistoria (GET em app_vistorias) é esperada; perguntar o
+        // TAMANHO do arquivo no envio simples de primeira, não.
+        if (r.method == 'GET' && p == '/rest/v1/app_vistorias') {
+          return http.Response(jsonEncode(dadosGravados == null ? [] : [dadosGravados]), 200);
+        }
         if (r.method == 'GET') fail('não deveria perguntar o tamanho no envio simples de primeira');
         if (r.method == 'POST' && p.startsWith('/rest/v1/')) {
-          if (p.endsWith('app_vistorias')) ordem.add('dados');
+          if (p.endsWith('app_vistorias')) {
+            ordem.add('dados');
+            final l = (jsonDecode(r.body) as List).first as Map<String, Object?>;
+            dadosGravados = {'id': l['id'], 'snapshot_hash': l['snapshot_hash'], 'total_fotos': l['total_fotos']};
+          }
           return http.Response('', 201);
         }
         return http.Response('não esperado', 400);
@@ -517,8 +669,20 @@ void main() {
         await guardar('r$i');
       }
       var pedidos = 0;
+      Map<String, Object?>? dadosGravados;
       final cliente = MockClient((r) async {
-        if (r.url.path.startsWith('/rest/v1/')) return http.Response('', 201);
+        // Conferência da vistoria: devolve o que acabou de ser gravado (o servidor está de pé;
+        // o que cai aqui é só o envio dos arquivos).
+        if (r.method == 'GET' && r.url.path == '/rest/v1/app_vistorias') {
+          return http.Response(jsonEncode(dadosGravados == null ? [] : [dadosGravados]), 200);
+        }
+        if (r.url.path.startsWith('/rest/v1/')) {
+          if (r.url.path.endsWith('app_vistorias')) {
+            final l = (jsonDecode(r.body) as List).first as Map<String, Object?>;
+            dadosGravados = {'id': l['id'], 'snapshot_hash': l['snapshot_hash'], 'total_fotos': l['total_fotos']};
+          }
+          return http.Response('', 201);
+        }
         if (!r.url.path.endsWith('.mini.jpg')) pedidos++; // a miniatura sobe junto e também cai (conforto)
         await Future<void>.delayed(const Duration(milliseconds: 10));
         throw const SocketException('sem rede');

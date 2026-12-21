@@ -292,7 +292,7 @@ export function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, no
       <div className="dois-bt">
         <BotaoMapa className="bt-cl" lat={a.lat} lng={a.lng} endereco={[a.endereco, a.bairro, a.cidade].filter(Boolean).join(', ')} />
         {pendente
-          ? <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); try { await aceitar(a.id); aceitou(); } finally { setOcupado(false); } }}><Icone n="ok" />Aceitar</button>
+          ? <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); setErro(''); try { await aceitar(a.id); aceitou(); } catch (e) { setErro((e as Error).message); } finally { setOcupado(false); } }}><Icone n="ok" />Aceitar</button>
           : <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); try { await iniciar(); } finally { setOcupado(false); } }}><Icone n="play" />{local ? 'Continuar' : ocupado ? 'Preparando…' : 'Iniciar vistoria'}</button>}
       </div>
       {pendente && <button className="pilula-pq ruim" onClick={() => setFolha('recusar')}>Recusar</button>}
