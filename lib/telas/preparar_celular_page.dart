@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../dados/preferencias.dart';
 import '../dados/retorno_camera.dart';
 import '../tema.dart';
 import 'abertura.dart';
@@ -286,6 +287,10 @@ class _PrepararCelularPageState extends State<PrepararCelularPage> {
   Future<bool> _liberar(Liberacao l, {bool emSequencia = false}) async {
     final info = infosLiberacao[l]!;
     setState(() => _atual = l);
+    // Pediu a bolha aqui: desfaz a recusa guardada (a tela do item volta a oferecer quando precisar).
+    if (l == Liberacao.sobreposicao) {
+      await Preferencias.instancia.remover(RetornoCamera.chaveBolhaRecusada);
+    }
     try {
       if (_bloqueadas.contains(l)) return await _abrirConfiguracoesDoApp(l);
       if (info.telaDoSistema) {

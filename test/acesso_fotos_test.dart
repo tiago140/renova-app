@@ -11,100 +11,145 @@ void main() {
       }
     });
 
+    test('Android 14+ em "Selecionar fotos": só VISUAL_USER_SELECTED concedida = parcial', () {
+      // Defeito de 21/12/2026 (Xiaomi do Tiago, versão 339): o Android nega READ_MEDIA_IMAGES nesse modo,
+      // e o app lia "sem acesso nenhum" e ia para as configurações.
+      expect(
+          decidirAcessoFotos(nativaConcedida: false, nativaSelecionadas: true, plugin: EstadoGaleria.limitado),
+          AcessoFotos.parcial);
+      // Vale mesmo que o plugin não tenha respondido.
+      expect(decidirAcessoFotos(nativaConcedida: false, nativaSelecionadas: true, plugin: null), AcessoFotos.parcial);
+      expect(decidirAcessoFotos(nativaConcedida: null, nativaSelecionadas: true, plugin: null), AcessoFotos.parcial);
+    });
+
     test('"só algumas fotos" de verdade continua sem acesso total', () {
       expect(decidirAcessoFotos(nativaConcedida: false, plugin: EstadoGaleria.limitado), AcessoFotos.parcial);
       expect(decidirAcessoFotos(nativaConcedida: null, plugin: EstadoGaleria.limitado), AcessoFotos.parcial);
     });
 
-    test('sem permissão = negado', () {
-      expect(decidirAcessoFotos(nativaConcedida: false, plugin: EstadoGaleria.negado), AcessoFotos.negado);
+    test('negada no Android e sem seleção = negado', () {
+      expect(decidirAcessoFotos(nativaConcedida: false, nativaSelecionadas: false, plugin: EstadoGaleria.negado),
+          AcessoFotos.negado);
       expect(decidirAcessoFotos(nativaConcedida: false, plugin: null), AcessoFotos.negado);
       expect(decidirAcessoFotos(nativaConcedida: null, plugin: EstadoGaleria.negado), AcessoFotos.negado);
-      // O Android diz que não tem: não vale o "autorizado" do plugin.
+      // Plugin dizendo "autorizado" contra o Android dizendo "negada": vale o Android.
       expect(decidirAcessoFotos(nativaConcedida: false, plugin: EstadoGaleria.autorizado), AcessoFotos.negado);
     });
 
-    test('sem a leitura do Android vale o plugin; sem nenhum dos dois, desconhecido', () {
+    test('sem a leitura do Android, vale o plugin', () {
       expect(decidirAcessoFotos(nativaConcedida: null, plugin: EstadoGaleria.autorizado), AcessoFotos.total);
       expect(decidirAcessoFotos(nativaConcedida: null, plugin: null), AcessoFotos.desconhecido);
     });
   });
 
-  group('o que a tela faz', () {
-    test('abre a câmera do celular com acesso total e também quando não deu para conferir', () {
-      expect(abreCameraDoCelular(AcessoFotos.total), isTrue);
-      expect(abreCameraDoCelular(AcessoFotos.desconhecido), isTrue);
-      expect(abreCameraDoCelular(AcessoFotos.parcial), isFalse);
-      expect(abreCameraDoCelular(AcessoFotos.negado), isFalse);
-    });
-
-    test('só manda às configurações quando se sabe que falta a permissão (sem laço)', () {
-      expect(mandaParaConfiguracoes(AcessoFotos.total), isFalse);
-      expect(mandaParaConfiguracoes(AcessoFotos.desconhecido), isFalse);
-      expect(mandaParaConfiguracoes(AcessoFotos.parcial), isTrue);
-      expect(mandaParaConfiguracoes(AcessoFotos.negado), isTrue);
+  group('a câmera do celular nunca trava (regra de 21/12/2026)', () {
+    test('abre em QUALQUER acesso, inclusive negado', () {
+      // Produção parada em 21/12/2026: com "parcial"/"negado" o 0,6× só abria "Informações do app".
       for (final a in AcessoFotos.values) {
-        expect(abreCameraDoCelular(a), isNot(mandaParaConfiguracoes(a)), reason: '$a');
+        expect(abreCameraDoCelular(a), isTrue, reason: '$a');
       }
     });
 
-    test('avisos', () {
-      expect(avisoAcessoFotos(AcessoFotos.total), isNull);
-      expect(avisoAcessoFotos(AcessoFotos.parcial), contains('"Permitir todas" em Fotos e vídeos'));
-      expect(avisoAcessoFotos(AcessoFotos.negado), contains('"Permitir todas" em Fotos e vídeos'));
-      expect(avisoAcessoFotos(AcessoFotos.desconhecido), contains('importe depois'));
+    test('só pede a permissão antes quando não há nada concedido', () {
+      expect(pedePermissaoAntes(AcessoFotos.negado), isTrue);
+      expect(pedePermissaoAntes(AcessoFotos.total), isFalse);
+      expect(pedePermissaoAntes(AcessoFotos.parcial), isFalse);
+      expect(pedePermissaoAntes(AcessoFotos.desconhecido), isFalse);
+    });
+  });
+
+  group('avisoDepoisDaCamera', () {
+    test('entraram fotos: não avisa nada', () {
+      for (final a in AcessoFotos.values) {
+        expect(avisoDepoisDaCamera(acesso: a, novas: 1), isNull, reason: '$a');
+      }
+    });
+
+    test('nenhuma foto nova e acesso parcial/negado: aviso fixo', () {
+      expect(avisoDepoisDaCamera(acesso: AcessoFotos.parcial, novas: 0), contains('Selecionar fotos'));
+      expect(avisoDepoisDaCamera(acesso: AcessoFotos.negado, novas: 0), contains('sem acesso às fotos'));
+    });
+
+    test('nenhuma foto nova mas o acesso está bom: nada a avisar aqui', () {
+      // Pode ter sido só uma saída sem tirar foto; quem fala é o aviso curto da tela.
+      expect(avisoDepoisDaCamera(acesso: AcessoFotos.total, novas: 0), isNull);
+      expect(avisoDepoisDaCamera(acesso: AcessoFotos.desconhecido, novas: 0), isNull);
     });
   });
 
   group('conferirAcessoFotos', () {
     test('já concedida: total sem pedir nada ao plugin', () async {
       var pediu = false;
-      final a = await conferirAcessoFotos(
-        nativa: () async => true,
+      final l = await conferirAcessoFotos(
+        nativa: () async => (imagens: true, selecionadas: false),
         pedir: () async {
           pediu = true;
           return EstadoGaleria.limitado;
         },
       );
-      expect(a, AcessoFotos.total);
+      expect(l.acesso, AcessoFotos.total);
       expect(pediu, isFalse);
+      expect(l.pluginTexto, 'nao_consultado');
     });
 
     test('o vistoriador permite na pergunta do sistema: total', () async {
       var concedida = false;
-      final a = await conferirAcessoFotos(
-        nativa: () async => concedida,
+      final l = await conferirAcessoFotos(
+        nativa: () async => (imagens: concedida, selecionadas: false),
         pedir: () async {
           concedida = true;
           // Mesmo que o plugin responda errado, vale o Android.
           return EstadoGaleria.limitado;
         },
       );
-      expect(a, AcessoFotos.total);
+      expect(l.acesso, AcessoFotos.total);
     });
 
-    test('escolheu "só algumas": parcial; negou: negado', () async {
-      expect(
-          await conferirAcessoFotos(nativa: () async => false, pedir: () async => EstadoGaleria.limitado),
-          AcessoFotos.parcial);
-      expect(
-          await conferirAcessoFotos(nativa: () async => false, pedir: () async => EstadoGaleria.negado),
-          AcessoFotos.negado);
+    test('"Selecionar fotos": parcial, e a leitura leva o estado real para a telemetria', () async {
+      final l = await conferirAcessoFotos(
+        nativa: () async => (imagens: false, selecionadas: true),
+        pedir: () async => EstadoGaleria.limitado,
+      );
+      expect(l.acesso, AcessoFotos.parcial);
+      final t = l.paraTelemetria(importadas: 0, momento: 'volta');
+      expect(t['nativa_imagens'], isFalse);
+      expect(t['visual_user_selected'], isTrue);
+      expect(t['plugin'], 'limitado');
+      expect(t['acesso'], 'parcial');
+      expect(t['importadas'], 0);
+      expect(t['momento'], 'volta');
+    });
+
+    test('negou: negado', () async {
+      final l = await conferirAcessoFotos(
+        nativa: () async => (imagens: false, selecionadas: false),
+        pedir: () async => EstadoGaleria.negado,
+      );
+      expect(l.acesso, AcessoFotos.negado);
+      expect(pedePermissaoAntes(l.acesso), isTrue);
     });
 
     test('plugin falha mas o Android responde: decide pelo Android', () async {
-      expect(await conferirAcessoFotos(nativa: () async => false, pedir: () async => throw StateError('x')),
-          AcessoFotos.negado);
+      final l = await conferirAcessoFotos(
+        nativa: () async => (imagens: false, selecionadas: false),
+        pedir: () async => throw StateError('x'),
+      );
+      expect(l.acesso, AcessoFotos.negado);
+      expect(l.pluginTexto, 'falhou');
     });
 
     test('tudo falha: desconhecido (a câmera abre), nunca lança erro', () async {
-      final a = await conferirAcessoFotos(
+      final l = await conferirAcessoFotos(
         nativa: () async => throw StateError('canal'),
         pedir: () async => throw StateError('plugin'),
       );
-      expect(a, AcessoFotos.desconhecido);
-      expect(abreCameraDoCelular(a), isTrue);
-      expect(await conferirAcessoFotos(nativa: () async => null, pedir: () async => null), AcessoFotos.desconhecido);
+      expect(l.acesso, AcessoFotos.desconhecido);
+      expect(abreCameraDoCelular(l.acesso), isTrue);
+      final vazio = await conferirAcessoFotos(
+        nativa: () async => (imagens: null, selecionadas: null),
+        pedir: () async => null,
+      );
+      expect(vazio.acesso, AcessoFotos.desconhecido);
     });
   });
 }

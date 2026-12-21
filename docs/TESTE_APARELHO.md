@@ -11,11 +11,23 @@ Anote no começo: modelo do celular, versão do Android e número da versão do 
 3. Toque em Câmera e tire uma foto em 1×. Ela aparece no item, inteira (sem corte).
 4. Troque para 2× e tire outra foto. Ela também aparece no item.
 5. Toque no 0,6× (ou "Celular"). A câmera do celular abre SEM pedir a permissão das fotos de novo e sem
-   abrir as configurações.
+   abrir as configurações ("Informações do app"). Se aparecer a pergunta da bolha "Voltar rápido da
+   câmera": toque em "Liberar", ligue "Mostrar sobre outros apps" e volte — a câmera do celular tem de
+   abrir SOZINHA, sem você tocar no 0,6× de novo. Em Xiaomi/Redmi/POCO essa pergunta não deve aparecer.
 6. Na câmera do celular, tire 3 fotos.
 7. Volte ao Renova (bolha ou notificação "Voltar ao Renova").
 8. Confira que as 3 fotos entraram no item.
 9. Abra a galeria do celular e confira que essas 3 fotos saíram de lá.
+9a. Modo "Selecionar fotos" do Android 14+ (defeito de 21/12/2026, Xiaomi do Tiago). Em Configurações ›
+   Apps › Renova Vistoria › Permissões › Fotos e vídeos, escolha "Selecionar fotos" (ou "Permitir acesso
+   limitado") e escolha UMA foto qualquer. Volte ao app e:
+   - toque no 0,6×: a câmera do celular TEM de abrir assim mesmo, sem passar por configurações;
+   - tire 2 fotos e volte: como o Android esconde as fotos novas do app, aparece o aviso FIXO no item
+     ("O Android está em 'Selecionar fotos'…") com "Abrir permissões" e "Importar da galeria";
+   - toque em "Importar da galeria", escolha as 2 fotos na folha do sistema e confira que elas entram no
+     item e somem do aviso;
+   - toque em "Abrir permissões", escolha "Permitir todas", volte e repita os passos 5 a 9: tudo normal,
+     sem nenhum aviso.
 10. Ligue o ditado e fale uma frase. Troque de tela com o ditado ligado: ele continua funcionando.
 11. Fique 5 segundos em silêncio e fale de novo: o texto das duas falas aparece no item certo.
 12. Volte à agenda e confira o cartão da vistoria (dados certos, nada cortado).

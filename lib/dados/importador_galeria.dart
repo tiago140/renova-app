@@ -48,36 +48,54 @@ class ImportadorGaleria {
         _ => EstadoGaleria.negado,
       };
 
-  /// A permissão das fotos no Android (READ_MEDIA_IMAGES; READ_EXTERNAL_STORAGE até o Android 12), lida
-  /// direto do sistema pelo `MainActivity`. Nulo = não deu para ler.
-  static Future<bool?> _permissaoNativa() async => (await Aparelho.estadoLiberacoes())['fotos'];
-
-  /// Confere (e pede, se ainda couber) o acesso às fotos. Nunca lança erro. Com acesso parcial ou negado,
-  /// abre as configurações do app; se não deu para conferir, devolve [AcessoFotos.desconhecido] e NÃO abre
-  /// as configurações (a tela abre a câmera do celular mesmo assim). Regra em `dominio/acesso_fotos.dart`.
-  Future<AcessoFotos> pedirAcesso() async {
-    final acesso = await conferirAcessoFotos(
-      nativa: _permissaoNativa,
-      pedir: () async => _doPlugin(await PhotoManager.requestPermissionExtend(requestOption: pedidoSoImagens)),
-    );
-    if (mandaParaConfiguracoes(acesso)) {
-      try {
-        TravaApp.instancia.saindoParaOutroApp();
-        await PhotoManager.openSetting();
-      } catch (_) {
-        // Sem a tela de configurações, fica o aviso da tela.
-      }
-    }
-    return acesso;
+  /// As permissões das fotos no Android, lidas direto do sistema pelo `MainActivity`:
+  /// READ_MEDIA_IMAGES (READ_EXTERNAL_STORAGE até o Android 12) e, no Android 14+,
+  /// READ_MEDIA_VISUAL_USER_SELECTED (concedida sozinha = modo "Selecionar fotos").
+  /// Sem resposta do canal = nulo (não deu para ler).
+  static Future<({bool? imagens, bool? selecionadas})> _permissoesNativas() async {
+    final estado = await Aparelho.estadoLiberacoes();
+    if (estado.isEmpty) return (imagens: null, selecionadas: null);
+    return (imagens: estado['fotos'], selecionadas: estado['fotos_selecionadas']);
   }
 
-  /// Acesso parcial (Android 14: "só algumas fotos"). Falso se não deu para conferir.
-  static Future<bool> acessoParcial() async {
-    final acesso = await conferirAcessoFotos(
-      nativa: _permissaoNativa,
-      pedir: () async => _doPlugin(await PhotoManager.getPermissionState(requestOption: pedidoSoImagens)),
-    );
-    return acesso == AcessoFotos.parcial;
+  /// Confere o acesso às fotos SEM abrir configurações e SEM travar nada (regra de 21/12/2026: a câmera do
+  /// celular abre em qualquer estado). Só lê; quem pede a permissão é [pedirPermissaoUmaVez].
+  /// Regra em `dominio/acesso_fotos.dart`.
+  static Future<LeituraFotos> conferirAcesso() => conferirAcessoFotos(
+        nativa: _permissoesNativas,
+        pedir: () async => _doPlugin(await PhotoManager.getPermissionState(requestOption: pedidoSoImagens)),
+      );
+
+  /// Pede a permissão das fotos UMA vez (pergunta do sistema, se ainda couber) e devolve como ficou.
+  /// Nunca abre configurações e nunca lança erro: mesmo recusada, a tela abre a câmera do celular.
+  static Future<LeituraFotos> pedirPermissaoUmaVez() => conferirAcessoFotos(
+        nativa: _permissoesNativas,
+        pedir: () async => _doPlugin(await PhotoManager.requestPermissionExtend(requestOption: pedidoSoImagens)),
+      );
+
+  /// Botão "Abrir permissões" do aviso: abre as configurações do app. Só a pedido do vistoriador,
+  /// nunca no caminho da câmera.
+  static Future<void> abrirPermissoes() async {
+    try {
+      TravaApp.instancia.saindoParaOutroApp();
+      await PhotoManager.openSetting();
+    } catch (_) {
+      // Sem a tela de configurações, fica o aviso fixo na tela.
+    }
+  }
+
+  /// Botão "Importar da galeria" do aviso: no Android 14+ em "Selecionar fotos", abre a folha do sistema
+  /// para o vistoriador entregar ao Renova as fotos que acabou de tirar. Depois disso elas passam a ser
+  /// visíveis ao app COM o id da galeria, então entram pelo caminho normal de importação e ainda saem da
+  /// galeria na varredura (regra do dono: foto de vistoria não fica na galeria).
+  /// Antes do Android 14 o plugin não implementa esta folha e só responde nulo: aí fica "Abrir permissões".
+  static Future<void> escolherFotosDoSistema() async {
+    try {
+      TravaApp.instancia.saindoParaOutroApp();
+      await PhotoManager.presentLimited(type: RequestType.image);
+    } catch (_) {
+      // Sem a folha do sistema, fica o aviso fixo com "Abrir permissões".
+    }
   }
 
   /// Abre o app de câmera do celular no modo foto (várias fotos seguidas), com a

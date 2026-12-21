@@ -9,8 +9,10 @@ import '../dados/desfazer.dart';
 import '../dados/ditado_app.dart';
 import '../dados/galeria_camera.dart';
 import '../dados/importador_galeria.dart';
+import '../dados/preferencias.dart';
 import '../dados/relatorio_erros.dart';
 import '../dados/retorno_camera.dart';
+import '../dados/telemetria.dart';
 import '../dominio/acesso_fotos.dart';
 import '../dominio/conferencia.dart';
 import '../dominio/galeria_camera.dart' show folgaTelemetria;
@@ -93,8 +95,20 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
   /// Hora em que o vistoriador saiu para a câmera do celular (nulo = não saiu).
   DateTime? _saidaParaCamera;
 
-  /// Escolheu seguir sem a bolha "Voltar ao Renova" (vale a notificação).
-  bool _semBolhaAceito = false;
+  /// A oferta da bolha "Voltar ao Renova" já apareceu NESTA abertura do app (regra de 21/12/2026: no
+  /// máximo uma por abertura, nunca uma por tela — o diálogo voltava a cada item).
+  static bool _bolhaJaOferecida = false;
+
+  /// Foi para as configurações pela bolha: na volta ao app, a câmera do celular abre sozinha (o 0,6×
+  /// nunca pode terminar sem abrir a câmera).
+  bool _abrirCameraAoVoltar = false;
+
+  /// Como ficou o acesso às fotos na última ida à câmera do celular (para o aviso e a telemetria).
+  AcessoFotos? _acessoFotos;
+
+  /// Aviso FIXO no item (não some como o snackbar): só quando a câmera do celular voltou sem nenhuma
+  /// foto nova E o acesso é parcial/negado.
+  String? _avisoFotos;
 
   /// Procurando as fotos novas na galeria (só a lista, rápido).
   bool _procurando = false;
@@ -141,6 +155,14 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
     if (estado != AppLifecycleState.resumed) return;
+    // Voltou da tela de configurações da bolha: abre a câmera do celular sem o vistoriador tocar de novo.
+    if (_abrirCameraAoVoltar) {
+      _abrirCameraAoVoltar = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _abrirCameraDoCelular();
+      });
+      return;
+    }
     // A saída fica no disco: mesmo que a memória da tela tenha se perdido, as fotos entram neste item.
     final pendente = GaleriaCamera.saidaPendente;
     if (_saidaParaCamera == null && pendente?.itemId == widget.alvo.itemId) _saidaParaCamera = pendente!.em;
@@ -257,35 +279,29 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
   /// app) não serve: no Xiaomi ela não tem a grande-angular.
   Future<void> _abrirCameraDoCelular() async {
     if (!Platform.isAndroid) return;
-    // Só não abre quando se SABE que falta a permissão das fotos. Se não deu para conferir, abre assim
-    // mesmo (nunca travar o vistoriador nem entrar em laço de configurações).
-    final acesso = await _importador.pedirAcesso();
-    final avisoAcesso = avisoAcessoFotos(acesso);
-    if (avisoAcesso != null) _avisar(avisoAcesso);
-    if (!abreCameraDoCelular(acesso)) return;
-    // Liberar a bolha "Voltar ao Renova" por cima da câmera (sem ela, vale a notificação).
-    if (!_semBolhaAceito && !await RetornoCamera.temPermissao() && mounted) {
-      final liberar = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          icon: const Icon(Icons.bubble_chart_rounded, color: CoresRenova.laranja, size: 40),
-          title: const Text('Voltar rápido da câmera'),
-          content: const Text('Para aparecer o botão "Voltar ao Renova" por cima da câmera do celular, '
-              'libere "Mostrar sobre outros apps" para o Renova na próxima tela.\n\n'
-              'Sem isso, use a notificação "Voltar ao Renova" (puxe a barra de cima).'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Usar sem a bolha')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Liberar')),
-          ],
-        ),
-      );
-      if (liberar == null) return;
-      if (liberar) {
-        await RetornoCamera.pedirPermissao();
-        return; // volta da tela de configurações e toca de novo
+    // Regra de 21/12/2026 (produção parada com a 339): daqui para baixo NADA pode impedir a câmera do
+    // celular de abrir, e NADA abre configurações no caminho. O aviso, quando é preciso, aparece fixo na
+    // volta (ver [_importar]). Antes, "parcial"/"negado" mandavam direto para "Informações do app".
+    // Tudo o que vem antes da câmera é "se der": qualquer erro aqui não pode impedir a abertura.
+    var leitura = const LeituraFotos();
+    var foiParaConfiguracoes = false;
+    try {
+      leitura = await ImportadorGaleria.conferirAcesso();
+      // Só quando os dois lados dizem que não há permissão nenhuma: pede UMA vez. Mesmo recusada, abre.
+      if (pedePermissaoAntes(leitura.acesso)) leitura = await ImportadorGaleria.pedirPermissaoUmaVez();
+      if (mounted) {
+        setState(() {
+          _acessoFotos = leitura.acesso;
+          _avisoFotos = null; // o aviso velho some: esta ida pode resolver
+        });
       }
-      _semBolhaAceito = true;
+      // Oferta da bolha "Voltar ao Renova". Nunca impede a câmera de abrir (ver [_oferecerBolha]).
+      foiParaConfiguracoes = await _oferecerBolha(leitura);
+    } catch (e, p) {
+      RelatorioErros.instancia.registrar(e, p, origem: 'acesso_fotos');
     }
+    if (foiParaConfiguracoes) return; // a volta ao app abre a câmera sozinha
+    if (!mounted) return;
     _saidaParaCamera = DateTime.now();
     // Grava a saída no disco antes de abrir a câmera: se o celular fechar o Renova por trás, a próxima
     // abertura ainda importa as fotos para este item e tira da galeria.
@@ -310,6 +326,86 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
     }
   }
 
+  /// Oferta da bolha "Voltar ao Renova" por cima da câmera (sem ela, vale a notificação).
+  /// Devolve true só quando o vistoriador foi para a tela de configurações: aí a câmera do celular abre
+  /// sozinha na volta ao app (antes de 21/12/2026 o `return` aqui engolia o toque no 0,6× e, no MIUI, o
+  /// diálogo voltava para sempre — "ele abre toda hora essa tela").
+  ///
+  /// Nunca oferece: quando a sobreposição já está liberada, quando o vistoriador já recusou uma vez
+  /// (guardado em `preferencias.json`, não mais por tela), depois da primeira oferta desta abertura do
+  /// app, e em Xiaomi/Redmi/POCO — no MIUI/HyperOS `Settings.canDrawOverlays` costuma continuar falso
+  /// mesmo com as "janelas flutuantes" ligadas na interface da Xiaomi (é permissão própria do MIUI), então
+  /// a pergunta nunca se dava por satisfeita. Nesses aparelhos vale a notificação "Voltar ao Renova".
+  Future<bool> _oferecerBolha(LeituraFotos leitura) async {
+    final podeSobrepor = await RetornoCamera.temPermissao();
+    final xiaomi = await Aparelho.ehXiaomi();
+    final recusou = Preferencias.instancia.lerBool(RetornoCamera.chaveBolhaRecusada);
+    if (podeSobrepor || xiaomi || recusou || _bolhaJaOferecida) {
+      unawaited(_anotarAcessoFotos(leitura, momento: 'abertura', podeSobrepor: podeSobrepor));
+      return false;
+    }
+    if (!mounted) return false;
+    _bolhaJaOferecida = true;
+    final liberar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.bubble_chart_rounded, color: CoresRenova.laranja, size: 40),
+        title: const Text('Voltar rápido da câmera'),
+        content: const Text('Para aparecer o botão "Voltar ao Renova" por cima da câmera do celular, '
+            'libere "Mostrar sobre outros apps" para o Renova na próxima tela. '
+            'A câmera abre sozinha quando você voltar.\n\n'
+            'Sem isso, use a notificação "Voltar ao Renova" (puxe a barra de cima).'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Usar sem a bolha')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Liberar')),
+        ],
+      ),
+    );
+    unawaited(_anotarAcessoFotos(leitura,
+        momento: 'abertura',
+        podeSobrepor: podeSobrepor,
+        ofereceu: true,
+        escolha: liberar == null ? 'fechou' : (liberar ? 'liberar' : 'sem_bolha')));
+    if (liberar == true) {
+      // Vai para as configurações e a câmera abre na volta (didChangeAppLifecycleState).
+      _abrirCameraAoVoltar = true;
+      await RetornoCamera.pedirPermissao();
+      return true;
+    }
+    // Recusou de propósito: não pergunta nunca mais (até pedir em "Preparar o celular").
+    // Fechou o diálogo sem escolher: não guarda nada, mas a câmera abre assim mesmo.
+    if (liberar == false) await Preferencias.instancia.gravarAgora(RetornoCamera.chaveBolhaRecusada, true);
+    return false;
+  }
+
+  /// Telemetria do acesso às fotos (rv_app_desempenho, tipo `acesso_fotos`): o que o Android e o plugin
+  /// responderam DE VERDADE neste aparelho, na ida e na volta da câmera do celular. Sem dado de cliente.
+  Future<void> _anotarAcessoFotos(
+    LeituraFotos leitura, {
+    required String momento,
+    int? importadas,
+    bool? podeSobrepor,
+    bool ofereceu = false,
+    String? escolha,
+  }) async {
+    // Guardado antes do await: a tela pode fechar no meio.
+    final vistoria = widget.alvo.vistoriaId;
+    Map<String, Object?>? info;
+    try {
+      info = await Aparelho.info();
+    } catch (_) {
+      info = null;
+    }
+    Telemetria.instancia.anotar('acesso_fotos', vistoria: vistoria, extra: {
+      ...leitura.paraTelemetria(importadas: importadas, momento: momento),
+      'android_sdk': ?info?['sdk'],
+      'modelo': '${info?['fabricante'] ?? ''} ${info?['modelo'] ?? ''}'.trim(),
+      'pode_sobrepor': ?podeSobrepor,
+      'ofereceu': ofereceu,
+      'escolha': ?escolha,
+    });
+  }
+
   /// Na volta da câmera do celular: a tela já está aqui; as fotos chegam aos poucos.
   /// Três passadas (na volta, 3 s e 10 s depois): a foto que o app de câmera ainda estava gravando
   /// (IS_PENDING) na primeira passada entra na seguinte. Só depois da última a saída sai do disco.
@@ -324,7 +420,7 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
       if (_saidaParaCamera != null) return; // saiu de novo para a câmera: a próxima volta continua
       total += await _passadaImportacao(desde, primeira: false);
     }
-    if (total == 0) _avisar('Nenhuma foto nova da câmera do celular.');
+    await _conferirDepoisDaCamera(total);
     await _esperarImportacoes();
     await GaleriaCamera.concluirSaida();
     GaleriaCamera.telaImportando(widget.alvo.itemId, false);
@@ -335,6 +431,44 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
       _avisar('As fotos já estão no Renova, mas ${r.sobraram} ainda ${r.sobraram == 1 ? 'ficou' : 'ficaram'} na galeria. '
           'Libere "Gerenciar mídia" em Preparar o celular para o Renova apagar sem perguntar; '
           'o app tenta de novo sozinho a cada abertura.');
+    }
+  }
+
+  /// Na volta da câmera do celular, o único momento em que vale avisar: [novas] é quantas fotos novas a
+  /// galeria entregou. Se entraram fotos, não avisa nada. Se não entrou nenhuma E o acesso é parcial ou
+  /// negado, o aviso fica FIXO no item (com "Abrir permissões" e "Importar da galeria"), porque é aí que
+  /// o vistoriador precisa decidir — e não antes, barrando a câmera.
+  Future<void> _conferirDepoisDaCamera(int novas) async {
+    final leitura = await ImportadorGaleria.conferirAcesso();
+    unawaited(_anotarAcessoFotos(leitura, momento: 'volta', importadas: novas));
+    final aviso = avisoDepoisDaCamera(acesso: leitura.acesso, novas: novas);
+    if (!mounted) return;
+    setState(() {
+      _acessoFotos = leitura.acesso;
+      _avisoFotos = aviso;
+    });
+    // Sem problema de permissão e sem foto: pode ter sido só uma saída sem tirar foto.
+    if (aviso == null && novas == 0) _avisar('Nenhuma foto nova da câmera do celular.');
+  }
+
+  /// Botão "Importar da galeria" do aviso fixo: no Android 14+ em "Selecionar fotos", o vistoriador
+  /// entrega ao Renova as fotos que acabou de tirar e elas entram por uma nova passada de importação.
+  Future<void> _importarDaGaleria() async {
+    await ImportadorGaleria.escolherFotosDoSistema();
+    if (!mounted) return;
+    final desde = GaleriaCamera.janelaDe(GaleriaCamera.saidaPendente ??
+        SaidaParaCamera(
+            em: DateTime.now().subtract(const Duration(hours: 12)),
+            vistoriaId: widget.alvo.vistoriaId,
+            ambiente: '',
+            itemId: '',
+            item: ''));
+    final novas = await _passadaImportacao(desde, primeira: true);
+    if (!mounted) return;
+    if (novas > 0) {
+      setState(() => _avisoFotos = null);
+    } else {
+      _avisar('Nenhuma foto nova entrou. Toque em "Abrir permissões" e escolha "Permitir todas".');
     }
   }
 
@@ -359,13 +493,9 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
       return 0;
     }
     if (mounted && primeira) setState(() => _procurando = false);
-    if (novas.isEmpty) {
-      if (primeira && await ImportadorGaleria.acessoParcial()) {
-        _avisar('O Renova só pode ver algumas fotos. Escolha "Permitir todas" em Fotos e vídeos '
-            'para as fotos da câmera entrarem e saírem da galeria.');
-      }
-      return 0;
-    }
+    // Galeria vazia por falta de permissão: quem avisa é [_conferirDepoisDaCamera], com o aviso fixo
+    // (antes saía um snackbar aqui, que sumia antes de o vistoriador ler).
+    if (novas.isEmpty) return 0;
     if (mounted) {
       setState(() {
         if (_aImportar == 0) _loteTotal = 0;
@@ -567,6 +697,13 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
                   ? _ProgressoImportacao(procurando: _procurando, faltam: _aImportar, total: _loteTotal)
                   : const SizedBox(width: double.infinity),
             ),
+            if (_avisoFotos != null)
+              _AvisoAcessoFotos(
+                texto: _avisoFotos!,
+                mostrarImportar: _acessoFotos == AcessoFotos.parcial,
+                aoAbrirPermissoes: ImportadorGaleria.abrirPermissoes,
+                aoImportar: _importarDaGaleria,
+              ),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: PainelConferencia(conferencia: conf)),
             Expanded(
               child: !_carregou
@@ -620,6 +757,57 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
       ]),
     );
   }
+}
+
+/// Aviso FIXO (não some como o snackbar) quando a câmera do celular voltou sem nenhuma foto nova por falta
+/// de acesso às fotos. Só aparece DEPOIS da câmera, nunca antes: o 0,6× nunca barra o vistoriador.
+class _AvisoAcessoFotos extends StatelessWidget {
+  final String texto;
+  final bool mostrarImportar;
+  final Future<void> Function() aoAbrirPermissoes;
+  final Future<void> Function() aoImportar;
+
+  const _AvisoAcessoFotos({
+    required this.texto,
+    required this.mostrarImportar,
+    required this.aoAbrirPermissoes,
+    required this.aoImportar,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          decoration: BoxDecoration(color: CoresRenova.laranjaSuave, borderRadius: BorderRadius.circular(16)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.photo_library_outlined, size: 18, color: CoresRenova.laranja),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  texto,
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: CoresRenova.laranjaEscuro),
+                ),
+              ),
+            ]),
+            const SizedBox(height: 6),
+            Row(children: [
+              TextButton.icon(
+                onPressed: aoAbrirPermissoes,
+                icon: const Icon(Icons.tune_rounded, size: 18),
+                label: const Text('Abrir permissões'),
+              ),
+              if (mostrarImportar)
+                TextButton.icon(
+                  onPressed: aoImportar,
+                  icon: const Icon(Icons.collections_rounded, size: 18),
+                  label: const Text('Importar da galeria'),
+                ),
+            ]),
+          ]),
+        ),
+      );
 }
 
 /// Faixa "Trazendo fotos da câmera" com o progresso do lote.

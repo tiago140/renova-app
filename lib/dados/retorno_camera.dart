@@ -76,6 +76,11 @@ class RetornoCamera {
   /// Bolha ligada (o vistoriador está na câmera do celular): a volta não trava o app.
   static bool get ativa => _vigia != null;
 
+  /// Chave em `preferencias.json`: o vistoriador recusou a bolha ("Usar sem a bolha"). Vale para o app
+  /// inteiro e entre aberturas — a tela do item não pergunta de novo. "Preparar o celular" apaga a chave
+  /// quando ele pede a bolha de propósito (regra de 21/12/2026: a pergunta voltava a cada item).
+  static const chaveBolhaRecusada = 'bolha_recusada';
+
   static Future<bool> temPermissao() async => await _invocar<bool>('temPermissao') ?? false;
 
   /// Abre a tela do sistema "Sobrepor a outros apps" para este app.

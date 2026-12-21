@@ -356,6 +356,16 @@ class MainActivity : FlutterActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_IMAGES
         else Manifest.permission.READ_EXTERNAL_STORAGE
 
+    /**
+     * Android 14+ em "Selecionar fotos": o sistema concede SÓ READ_MEDIA_VISUAL_USER_SELECTED e NEGA
+     * READ_MEDIA_IMAGES. Sem ler esta permissão, o app vê "fotos" como false e não sabe por quê
+     * (defeito de 21/12/2026 no Xiaomi: a tela "Informações do app" a cada toque no 0,6×).
+     * Antes do Android 14 não existe: sempre false.
+     */
+    private fun fotosSelecionadas(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            concedida(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+
     /** Permissões pedidas em cada item; a primeira decide se está liberado. */
     private fun permissoesDe(chave: String): Array<String> = when (chave) {
         "camera" -> arrayOf(Manifest.permission.CAMERA)
@@ -379,6 +389,8 @@ class MainActivity : FlutterActivity() {
         "microfone" to concedida(Manifest.permission.RECORD_AUDIO),
         "localizacao" to concedida(Manifest.permission.ACCESS_FINE_LOCATION),
         "fotos" to concedida(permissaoDasFotos()),
+        // Só informa (a chave "fotos" segue igual, é a que a tela "Preparar o celular" usa).
+        "fotos_selecionadas" to fotosSelecionadas(),
         "notificacoes" to notificacoesLigadas(),
         "sobreposicao" to podeSobrepor(),
         "gerenciarMidia" to podeGerenciarMidia(),

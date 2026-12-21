@@ -224,3 +224,42 @@ Causa: o app pedia fotos E vídeos ao plugin da galeria (o padrão dele), mas o 
 | Recuperação das fotos depois de o celular fechar o Renova: também consulta só imagens (no Android 13 nunca rodava) | Feito (`GaleriaCamera.recuperarPendente`) | Não cabe |
 
 Falta: publicar o APK novo (Android), com o "pode publicar" do Tiago. Nada a publicar no portal.
+
+## 21/12/2026: o 0,6× ainda abria "Informações do app" (versão 339) — duas causas, as duas corrigidas
+Produção parada às 07h48, com as vistorias começando às 8h30. Tiago: "Mesmo erro. Retorne para a versão que
+isso funcionava e valide o que deu errado. Não faz sentido isso acontecer." / "Tá tudo permitido" / "E não
+vai" / "Ele abre toda hora essa tela."
+
+**Causa 1 — "Selecionar fotos" do Android 14+.** O manifesto declara `READ_MEDIA_IMAGES` **e**
+`READ_MEDIA_VISUAL_USER_SELECTED` (linhas 20-21). Com as duas declaradas, o Android 14+ oferece
+"Selecionar fotos"; nesse modo ele concede SÓ `READ_MEDIA_VISUAL_USER_SELECTED` e **nega**
+`READ_MEDIA_IMAGES`. O `MainActivity.permissaoDasFotos()` só lia `READ_MEDIA_IMAGES`, então
+`estadoLiberacoes()['fotos']` vinha `false` mesmo com o vistoriador vendo a permissão concedida. Lido no
+código do plugin da versão do `pubspec.lock` (photo_manager 3.12.0, `PermissionDelegate34.getAuthValue` e
+`PhotoManagerPlugin.handlePermissionMethod`): pedindo só imagens nesse modo, o plugin responde **limitado**
+(tanto em `getPermissionState` quanto em `requestPermissionExtend`, que devolve o mesmo `getAuthValue`), e
+`requestPermission` nem chega a mostrar a pergunta do sistema (`hasRequestedVisualPermissions` já dá
+"concedida" com a de seleção). A correção de 20/12 (b765b28) trocou a checagem mas manteve o bloqueio:
+nativa `false` → parcial → `mandaParaConfiguracoes` → `PhotoManager.openSetting()` — a tela do print.
+
+**Causa 2 — a oferta da bolha engolia o toque.** Depois da checagem vinha o diálogo "Voltar rápido da
+câmera": em "Liberar" o app chamava `RetornoCamera.pedirPermissao()` e dava `return`, **sem abrir a
+câmera**. E a recusa ficava num campo de tela, então a pergunta voltava a cada item. Em Xiaomi/MIUI o
+`Settings.canDrawOverlays()` costuma continuar `false` mesmo com as "janelas flutuantes" ligadas na
+interface da Xiaomi (é permissão própria do MIUI), então `temPermissao()` nunca ficava verdadeiro: a
+pergunta não tinha fim e a câmera não abria nunca — "ele abre toda hora essa tela".
+
+| Função | Android | iPhone |
+| --- | --- | --- |
+| O 0,6× / "Celular" **nunca bloqueia e nunca abre configurações antes da câmera**: a câmera do celular abre em total, parcial, desconhecido e também em negado (aí pede a permissão UMA vez antes e abre mesmo se recusada). Qualquer erro no caminho não impede a abertura | Feito (`abreCameraDoCelular` sempre verdadeiro e `pedePermissaoAntes` em `lib/dominio/acesso_fotos.dart` + teste; `_abrirCameraDoCelular` em `fotos_item_page.dart`). `mandaParaConfiguracoes` saiu do código | Não cabe: o iPhone não usa a câmera do sistema como desvio nem lê a Fototeca (a câmera do app já dá o 0,6×) |
+| O aviso é DEPOIS e só quando houve problema de verdade: voltou sem nenhuma foto nova E o acesso é parcial/negado. Aviso FIXO no item (não snackbar), com "Abrir permissões" e "Importar da galeria" | Feito (`avisoDepoisDaCamera` + teste, `_AvisoAcessoFotos` e `_conferirDepoisDaCamera`) | Não cabe |
+| "Importar da galeria" em "Selecionar fotos": abre a folha do sistema (`PhotoManager.presentLimited`, só imagens) para o vistoriador entregar as fotos ao Renova; elas entram pelo caminho normal, COM id da galeria, então ainda saem da galeria na varredura | Feito (`ImportadorGaleria.escolherFotosDoSistema`, `_importarDaGaleria`). Antes do Android 14 o plugin só responde nulo: fica o "Abrir permissões" | Não cabe |
+| Leitura do estado real: `estadoLiberacoes()` passa a trazer `fotos_selecionadas` (`READ_MEDIA_VISUAL_USER_SELECTED`, Android 14+), sem mexer na chave `fotos` que a tela "Preparar o celular" usa | Feito (`MainActivity.fotosSelecionadas()`) | Não cabe |
+| Telemetria `acesso_fotos` em `rv_app_desempenho`, na ida e na volta da câmera: `{nativa_imagens, visual_user_selected, plugin, acesso, android_sdk, modelo, importadas, momento, pode_sobrepor, ofereceu, escolha}`. Sem dado de cliente | Feito (`_anotarAcessoFotos`, `LeituraFotos.paraTelemetria`) | Não cabe (o iPhone já manda `camera_lentes` e os eventos de foto na mesma tabela) |
+| A oferta da bolha nunca impede a câmera: em "Liberar" o app abre as configurações e, na volta, **abre a câmera sozinho**; "Usar sem a bolha" e fechar o diálogo seguem abrindo | Feito (`_oferecerBolha` + `didChangeAppLifecycleState`) | Não cabe (não existe bolha no iPhone) |
+| A recusa da bolha vale para o app inteiro e fica guardada no aparelho (`preferencias.json`, `RetornoCamera.chaveBolhaRecusada`); no máximo UMA oferta por abertura do app; "Preparar o celular" apaga a recusa quando o vistoriador pede a bolha | Feito (`fotos_item_page.dart`, `preparar_celular_page.dart`) | Não cabe |
+| Em Xiaomi/Redmi/POCO a bolha não é mais oferecida: vale direto a notificação "Voltar ao Renova" (o `canDrawOverlays` do MIUI não acompanha a liberação feita na interface da Xiaomi) | Feito (`Aparelho.ehXiaomi()` em `_oferecerBolha`) | Não cabe |
+
+Falta: TESTE EM APARELHO (`docs/TESTE_APARELHO.md`, com o passo novo do modo "Selecionar fotos") e publicar
+o APK novo (Android), com o "pode publicar" do Tiago. Nada a publicar no portal. Versão mínima
+(`app_versao_minima`) não muda nesta entrega.
