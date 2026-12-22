@@ -299,8 +299,8 @@ class _AgendaPageState extends State<AgendaPage> {
   Future<void> _abrirDaAgenda(String id) async {
     final v = await widget.servicos.banco.vistoria(id);
     if (!mounted) return;
-    if (v != null && _precisaAjuste(v)) return _abrir(v);
-    if (v != null && concluidaNoApp(v) && _toda(v)) {
+    if (_precisaAjuste(v)) return _abrir(v);
+    if (concluidaNoApp(v) && _toda(v)) {
       return _avisar('Esta vistoria já está no sistema. Se precisar corrigir, fale com o escritório.');
     }
     return _abrirId(id);
