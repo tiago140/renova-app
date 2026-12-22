@@ -145,7 +145,9 @@ class _VistoriaPageState extends State<VistoriaPage> {
     _iniciar();
     _iniciarEquipe();
     _relogio = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_vistoria?.status == StatusVistoria.emAndamento) setState(() {});
+      // Só com esta tela à vista: por baixo da câmera ou do item, redesenhar a cada segundo só gasta bateria.
+      if (!mounted || _vistoria?.status != StatusVistoria.emAndamento) return;
+      if (ModalRoute.of(context)?.isCurrent ?? true) setState(() {});
     });
   }
 

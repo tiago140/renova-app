@@ -64,6 +64,8 @@ void main() {
       expect(esperaDosDados(finalizada: false, imediato: true), Duration.zero);
       expect(intervaloVarredura(pendencia: true), const Duration(seconds: 5));
       expect(intervaloVarredura(pendencia: false), const Duration(seconds: 10));
+      expect(intervaloVarredura(pendencia: true, noFundo: true), const Duration(seconds: 30));
+      expect(intervaloVarredura(pendencia: false, noFundo: true), const Duration(minutes: 2));
       expect(intervaloEnfileirar(pendencia: true), const Duration(seconds: 30));
       expect(intervaloEnfileirar(pendencia: false), const Duration(minutes: 1));
       // Pior caso dos dados: visto em até 10 s + espera de juntar 4 s.

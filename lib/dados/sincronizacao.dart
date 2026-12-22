@@ -1048,11 +1048,13 @@ class Sincronizacao with WidgetsBindingObserver {
 
   /// Olha a fila de tempos em tempos: 5 s com pendência, 10 s sem (ver [intervaloVarredura]). O próximo
   /// disparo é marcado ANTES da rodada, então uma rodada longa (vídeo grande) não atrasa a conferência.
+  bool _noFundo = false;
+
   void _agendarLaco() {
     _laco?.cancel();
     if (!_iniciada) return;
     final pendencia = _estado.value.pendentes > 0;
-    _laco = Timer(intervaloVarredura(pendencia: pendencia), () {
+    _laco = Timer(intervaloVarredura(pendencia: pendencia, noFundo: _noFundo), () {
       _agendarLaco();
       unawaited(_rodada());
     });
@@ -1217,8 +1219,12 @@ class Sincronizacao with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
+      _noFundo = true;
+      _agendarLaco();
       unawaited(_aoIrParaOFundo());
     } else if (state == AppLifecycleState.resumed) {
+      _noFundo = false;
+      _agendarLaco();
       unawaited(_rodada(forcarFila: true));
     }
   }

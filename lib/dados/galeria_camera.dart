@@ -179,6 +179,10 @@ class GaleriaCamera {
       final atuais = await Aparelho.fichasDaGaleria(porOrigem.keys.toList());
       if (atuais.isEmpty) return const ResultadoVarredura();
       final registradas = await banco.fichasGaleriaRegistradas();
+      final pedir = podePedir && !_pediuNestaAbertura;
+      final conferir = valeConferirCofre(
+          gerenciarMidia: (await Aparelho.estadoLiberacoes())['gerenciarMidia'], vaiPedirConfirmacao: pedir);
+      var esperandoLiberacao = 0; // apagáveis, mas o celular não deixa agora: nem lê o arquivo
       final conferidas = <String>[];
       var fichaDiferente = 0, cofreNaoConferiu = 0, semConferencia = 0, foraDaCamera = 0;
       // Até 300 por vez (cada uma lê o arquivo do cofre para conferir o SHA-256).
@@ -192,6 +196,10 @@ class GaleriaCamera {
             registrada: registrada,
             atual: atual);
         var decisao = previa;
+        if (previa == DecisaoVarredura.apagar && !conferir) {
+          esperandoLiberacao++;
+          continue;
+        }
         if (previa == DecisaoVarredura.apagar) {
           final hash = await hashDoArquivo(f.caminho);
           decisao = decidirVarredura(
@@ -214,13 +222,12 @@ class GaleriaCamera {
       }
       var apagadas = 0;
       if (conferidas.isNotEmpty) {
-        final pedir = podePedir && !_pediuNestaAbertura;
         if (pedir) _pediuNestaAbertura = true;
         apagadas = await ImportadorGaleria.apagar(conferidas, pedirConfirmacao: pedir);
       }
       final r = ResultadoVarredura(
         apagadas: apagadas,
-        sobraram: conferidas.length - apagadas,
+        sobraram: conferidas.length - apagadas + esperandoLiberacao,
         naoConferidas: fichaDiferente + cofreNaoConferiu,
         fichaDiferente: fichaDiferente,
         semConferencia: semConferencia,

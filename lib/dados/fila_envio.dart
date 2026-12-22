@@ -95,8 +95,12 @@ Duration esperaDosDados({required bool finalizada, bool imediato = false}) =>
 /// Puro (testável): de quanto em quanto tempo o app olha a fila. Com pendência
 /// 5 s; sem pendência 10 s (uma mudança nos dados é vista em até 10 s e sobe
 /// [esperaJuntarDados] depois: nunca fica mais de ~15 s parada com internet).
-Duration intervaloVarredura({required bool pendencia}) =>
-    pendencia ? const Duration(seconds: 5) : const Duration(seconds: 10);
+///
+/// Com o app minimizado ([noFundo]) nada muda na tela: 30 s com pendência e 2 min sem (bateria, 22/12/2026). O envio que
+/// já está em curso não para, e voltar ao app confere na hora.
+Duration intervaloVarredura({required bool pendencia, bool noFundo = false}) => noFundo
+    ? (pendencia ? const Duration(seconds: 30) : const Duration(minutes: 2))
+    : (pendencia ? const Duration(seconds: 5) : const Duration(seconds: 10));
 
 /// Puro (testável): de quanto em quanto tempo a varredura COMPLETA (fotos
 /// novas, vistorias) roda: 30 s com pendência, 1 min sem.

@@ -439,3 +439,13 @@ Falta: teste em aparelho (modo avião no meio do envio; desligar o modo avião e
 | Vale para as vistorias começadas depois que a versão nova abre no aparelho; as antigas em aberto não travam | Feito | Feito |
 
 Falta: teste em aparelho (começar uma, fotografar, tentar abrir a próxima; concluir e tentar de novo; pedir e receber a liberação).
+
+## 22/12/2026: menos bateria
+
+| Mudança | Android | iPhone |
+|---|---|---|
+| Limpeza da galeria só lê e confere os arquivos quando pode apagar (`valeConferirCofre`) | Feito | Não se aplica (o app não usa a galeria) |
+| Envio: com o app minimizado, olha a fila a cada 30 s (com pendência) ou 2 min (sem) | Feito (`intervaloVarredura`) | Já era assim: parado quando a tela não está à vista |
+| Relógio da vistoria só redesenha com a tela à vista | Feito | Já era a cada 30 s |
+
+Falta: comparar o gasto por hora (`rv_posicoes.bateria`) antes e depois, com fotos no mesmo ritmo.

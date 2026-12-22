@@ -247,6 +247,13 @@ DecisaoVarredura decidirVarredura(
   return DecisaoVarredura.apagar;
 }
 
+/// Vale conferir o SHA-256 (ler o arquivo inteiro) de cada foto que ainda está na galeria? Só se der para apagar agora:
+/// com "Gerenciar mídia" liberado, ou se esta varredura vai mostrar a confirmação do sistema. Sem isso a conferência
+/// era jogada fora e se repetia a cada volta ao app (22/12/2026: 26 mil releituras num dia, num celular só; bateria).
+/// [gerenciarMidia] nulo = o celular não respondeu: confere, como antes.
+bool valeConferirCofre({required bool? gerenciarMidia, required bool vaiPedirConfirmacao}) =>
+    vaiPedirConfirmacao || gerenciarMidia != false;
+
 /// Resultado de uma varredura (vai na telemetria, sem dado pessoal).
 class ResultadoVarredura {
   /// Saíram da galeria nesta varredura.

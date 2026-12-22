@@ -26,6 +26,13 @@ void main() {
     });
   });
 
+  test('sem poder apagar, a varredura não lê os arquivos de novo (bateria)', () {
+    expect(valeConferirCofre(gerenciarMidia: false, vaiPedirConfirmacao: false), isFalse);
+    expect(valeConferirCofre(gerenciarMidia: false, vaiPedirConfirmacao: true), isTrue);
+    expect(valeConferirCofre(gerenciarMidia: true, vaiPedirConfirmacao: false), isTrue);
+    expect(valeConferirCofre(gerenciarMidia: null, vaiPedirConfirmacao: false), isTrue);
+  });
+
   group('inicioDaJanela', () {
     final agora = DateTime(2026, 12, 20, 10);
     test('usa a hora de saída gravada, com 1 min de folga', () {
