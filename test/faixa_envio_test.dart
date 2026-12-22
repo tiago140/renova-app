@@ -50,7 +50,7 @@ void main() {
   });
   test('sem sinal, o app tenta de novo em no máximo 30 s (antes chegava a 30 min)', () {
     expect(esperaRede(0), Duration.zero);
-    expect(esperaRede(1), const Duration(seconds: 5));
+    expect(esperaRede(1), const Duration(seconds: 10));
     for (var n = 1; n < 500; n++) {
       expect(esperaRede(n), lessThanOrEqualTo(const Duration(seconds: 30)));
       expect(esperaRede(n), greaterThan(Duration.zero));
