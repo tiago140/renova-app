@@ -680,6 +680,7 @@ class _AgendaPageState extends State<AgendaPage> {
         child: Column(
           children: [
             _cabecalho(),
+            const FaixaDeEnvio(),
             if (_avisosDesligados) _faixaAvisos(),
             Expanded(
               child: _painel

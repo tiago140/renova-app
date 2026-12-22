@@ -345,6 +345,7 @@ class _VistoriaPageState extends State<VistoriaPage> {
                           BotaoRedondo(Icons.search_rounded, 'Buscar', () => setState(() => _buscando = true)),
                         ],
                       ),
+                if (!_buscando) FaixaDeEnvio(vistoriaId: v.id),
                 _alternador(),
                 Expanded(child: _abaGeral ? _geral(v) : _listaAmbientes()),
               ]),

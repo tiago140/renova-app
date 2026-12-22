@@ -418,3 +418,13 @@ o portal. Os dois dependem do "pode publicar" do Tiago. Versão mínima não foi
 | Falha na assinatura não impede de concluir; erro ao concluir aparece na tela | Feito (`assinatura.dart`, `ui.dart`) | Não se aplica: a conclusão não lê esse armazenamento |
 
 Falta: teste em aparelho (concluir com botões de navegação do Android; abrir depois de horas fechado).
+
+## 22/12/2026: faixa de envio sempre à vista e fotos que esperavam com a internet já de volta
+
+| Mudança | Android | iPhone |
+|---|---|---|
+| Faixa no alto da vistoria e do Início: "Subindo: 318 de 442 fotos", "Tudo no sistema", "SEM INTERNET: 322 fotos esperando", "NÃO ESTÁ SUBINDO: app sem login" (toque para entrar) | Feito (`lib/dominio/faixa_envio.dart`, `FaixaDeEnvio`) | Feito (`src/dominio/faixaEnvio.ts`, `FaixaDeEnvio` em `App.tsx`), mesmos textos |
+| "Esperando Wi-Fi" | Feito | Não se aplica: o iPhone não tem "só no Wi-Fi" |
+| Sem sinal, nova tentativa em no máximo 30 s (chegava a 30 min) | Feito (`esperaRede`) | Já era 30 s (`ESPERA_FALHA`) e tenta na hora em que a internet volta |
+
+Falta: teste em aparelho (modo avião no meio do envio; desligar o modo avião e ver as fotos voltarem a subir em até 30 s).

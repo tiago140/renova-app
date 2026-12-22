@@ -49,6 +49,11 @@ Duration esperaBackoff(int falhas) {
   return Duration(seconds: min(segundos, esperaMaxima.inSeconds));
 }
 
+/// Puro (testável): sem sinal, quanto o envio INTEIRO espera antes de tentar de novo: 5, 10, 20 e 30 s, nunca mais
+/// que isso (22/12/2026: usava [esperaBackoff] e chegava a 30 min parado com a internet já de volta). Barato: com
+/// quedas seguidas sobe um arquivo por vez, então cada tentativa sem sinal é um pedido só.
+Duration esperaRede(int falhas) => falhas <= 0 ? Duration.zero : Duration(seconds: const [5, 10, 20, 30][min(falhas, 4) - 1]);
+
 /// Puro (testável): quantas fotos/vídeos sobem ao mesmo tempo. Wi-Fi (rede
 /// sem limite) 10; dados móveis ou rede desconhecida 8. Os dados da vistoria
 /// sobem sempre um por vez, em ordem.

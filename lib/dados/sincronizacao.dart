@@ -80,6 +80,12 @@ class EstadoNuvem {
   /// as fotos estejam (21/12/2026). Nenhuma tela pode dizer "na nuvem" sem isto.
   final bool dadosConfirmados;
 
+  /// Falta enviar e a última tentativa não achou internet (22/12/2026, faixa de envio).
+  final bool semRede;
+
+  /// Faltam fotos e o app está em "só no Wi-Fi", sem nada subindo agora.
+  final bool esperandoWifi;
+
   /// Frase pronta para mostrar ("Enviando… 38 de 40", "Tudo na nuvem"…).
   final String mensagem;
 
@@ -95,6 +101,8 @@ class EstadoNuvem {
     this.enviando = 0,
     this.erros = 0,
     this.dadosConfirmados = false,
+    this.semRede = false,
+    this.esperandoWifi = false,
     this.mensagem = '',
     this.motivos = const [],
   });
@@ -122,12 +130,14 @@ class EstadoNuvem {
       other.enviando == enviando &&
       other.erros == erros &&
       other.dadosConfirmados == dadosConfirmados &&
+      other.semRede == semRede &&
+      other.esperandoWifi == esperandoWifi &&
       other.mensagem == mensagem &&
       listEquals(other.motivos, motivos);
 
   @override
   int get hashCode => Object.hash(logado, registrada, total, confirmadas, pendentes, enviando, erros, dadosConfirmados,
-      mensagem, Object.hashAll(motivos));
+      semRede, esperandoWifi, mensagem, Object.hashAll(motivos));
 
   @override
   String toString() =>
@@ -142,6 +152,7 @@ Map<String, EstadoNuvem> resumirFila(
   List<Map<String, Object?>> erros, {
   required bool logado,
   bool soWifi = false,
+  bool semRede = false,
   String? progresso,
 }) {
   final grupos = <String, List<Map<String, Object?>>>{};
@@ -217,6 +228,8 @@ Map<String, EstadoNuvem> resumirFila(
       enviando: enviando,
       erros: nErros,
       dadosConfirmados: dadosConfirmados,
+      semRede: semRede && pendentes > 0,
+      esperandoWifi: soWifi && pendFotos > 0 && enviando == 0,
       mensagem: mensagem,
       motivos: List.unmodifiable(motivos),
     );
@@ -636,7 +649,7 @@ class MotorEnvio {
         if (desde == null || desde.isBefore(inicio)) {
           _falhasRede++;
           _pausaRedeDesde = DateTime.now();
-          _pausaRedeAte = _pausaRedeDesde!.add(esperaBackoff(_falhasRede));
+          _pausaRedeAte = _pausaRedeDesde!.add(esperaRede(_falhasRede));
         }
         await fila.falhar(it.id, DateTime.now(), 'Sem internet agora; tenta de novo sozinho.', contar: false);
         medida.registrarFalha('Sem internet agora');
@@ -1190,7 +1203,8 @@ class Sincronizacao with WidgetsBindingObserver {
       final erros = await b.db.rawQuery(
           "SELECT vistoria_id, estado, erro FROM fila_envio WHERE erro IS NOT NULL AND estado != 'confirmado' "
           'GROUP BY vistoria_id, estado, erro LIMIT 200');
-      final r = resumirFila(contagens, erros, logado: Sessao.logado, soWifi: soWifi, progresso: _motor?.progresso);
+      final r = resumirFila(contagens, erros,
+          logado: Sessao.logado, soWifi: soWifi, semRede: (_motor?.falhasSeguidasRede ?? 0) > 0, progresso: _motor?.progresso);
       _estado.value = r[''] ?? EstadoNuvem(logado: Sessao.logado, mensagem: Sessao.logado ? 'Nada para enviar' : 'Entre para enviar');
       for (final e in _porVistoria.entries) {
         e.value.value = r[e.key] ?? EstadoNuvem(logado: Sessao.logado, mensagem: Sessao.logado ? '' : 'Entre para enviar');

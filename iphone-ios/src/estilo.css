@@ -449,3 +449,12 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .linha-vist2.b-saida { border-left-color: var(--pendente); } .linha-vist2.b-revistoria { border-left-color: var(--laranja); } .linha-vist2.b-constatacao { border-left-color: var(--azul); }
 .linha-vist2 .linha-topo { display: flex; align-items: flex-start; gap: 8px; } .linha-vist2 .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .linha-vist2 .selos { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* faixa de envio (22/12/2026): sempre no alto da vistoria e do Início */
+.faixa-envio { display: block; width: calc(100% - 32px); margin: 4px 16px 8px; padding: 0; border: 0; border-radius: 14px; overflow: hidden; color: #fff; text-align: left; font: inherit; }
+.faixa-envio.subindo { background: #255EC9; } .faixa-envio.noSistema { background: #137A45; } .faixa-envio.parado { background: #9A4A00; } .faixa-envio.semLogin { background: #B42318; }
+.fe-linha { display: flex; align-items: center; gap: 10px; padding: 8px 12px; } .fe-linha > svg { flex: none; } .fe-linha > span { min-width: 0; }
+.fe-linha b { display: block; font-size: 14px; font-weight: 700; color: #fff; } .fe-linha small { display: block; font-size: 12px; color: #fff; }
+.fe-gira { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; animation: fe-gira 1s linear infinite; }
+@keyframes fe-gira { to { transform: rotate(360deg); } }
+.fe-barra { display: block; height: 5px; background: rgba(255,255,255,.25); } .fe-barra i { display: block; height: 100%; background: #fff; transition: width .4s; }

@@ -178,6 +178,14 @@ async function contagens() {
   for (const r of await banco.listar()) { fotos += r.fotos.filter((f) => !f.enviada_em).length; if (await precisaDados(r)) dados++; }
   return { fotos, dados };
 }
+/** Quanto de uma vistoria (ou do aparelho todo) já está no servidor, para a faixa de envio. */
+export async function resumoDoEnvio(id?: string) {
+  const logado = !!(await sb.auth.getSession()).data.session;
+  const l = id ? [await banco.ler(id)].filter((r): r is Registro => !!r) : await banco.listar();
+  let total = 0; let ok = 0; let textos = true;
+  for (const r of l) { total += r.fotos.length; ok += r.fotos.filter((f) => f.enviada_em).length; if (textos && (await precisaDados(r))) textos = false; }
+  return { logado, total, ok, textos, tem: l.length > 0 };
+}
 export async function contarPendentes() {
   const l = await banco.listar();
   let n = 0;

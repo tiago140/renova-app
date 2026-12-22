@@ -3,9 +3,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../dados/cofre_fotos.dart';
+import '../dados/sessao.dart';
 import '../dados/sincronizacao.dart';
+import '../dominio/faixa_envio.dart';
 import '../tema.dart';
 import 'desempenho_envio.dart';
+import 'login_page.dart';
 
 /// Peças de tela do envio para a nuvem: selo da vistoria, painel com o resumo
 /// da fila e a foto que aparece mesmo quando ainda está só no servidor.
@@ -28,6 +31,110 @@ String _textoSelo(EstadoNuvem e) {
   if (e.total == 0) return e.completo ? 'Na nuvem' : 'Enviando…';
   if (!e.dadosConfirmados) return 'Enviando… ${e.confirmadas}/${e.total}';
   return 'Na nuvem ${e.confirmadas}/${e.total}';
+}
+
+/// Faixa de envio (Tiago, 22/12/2026), fixa no alto da vistoria e do Início: subindo, tudo no sistema ou parado
+/// (e por quê). Sem login aparece em vermelho e abre a tela de entrar. [vistoriaId] nulo = o celular inteiro.
+class FaixaDeEnvio extends StatelessWidget {
+  final String? vistoriaId;
+
+  const FaixaDeEnvio({super.key, this.vistoriaId});
+
+  @override
+  Widget build(BuildContext context) {
+    final id = vistoriaId;
+    return ValueListenableBuilder<EstadoNuvem>(
+      valueListenable: id == null ? Sincronizacao.instancia.estado : Sincronizacao.instancia.estadoDa(id),
+      // Fila ainda não lida (app abrindo) com login: espera, para não piscar "sem login".
+      builder: (context, e, _) =>
+          identical(e, EstadoNuvem.vazio) && Sessao.logado ? const SizedBox.shrink() : FaixaDeEnvioVisual(e),
+    );
+  }
+}
+
+/// O desenho da faixa para um [EstadoNuvem] (separado para os testes e os prints).
+class FaixaDeEnvioVisual extends StatelessWidget {
+  final EstadoNuvem e;
+
+  const FaixaDeEnvioVisual(this.e, {super.key});
+
+  Future<void> _tocar(BuildContext context, AcaoFaixa acao) async {
+    switch (acao) {
+      case AcaoFaixa.entrar:
+        // O login pode só não ter aberto com o app: tenta recuperar antes de pedir a senha.
+        await Sessao.recuperar();
+        if (Sessao.logado) {
+          await Sincronizacao.instancia.tentarAgora();
+        } else if (context.mounted) {
+          await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => LoginPage(emailInicial: Sessao.email)));
+        }
+      case AcaoFaixa.tentar:
+        await Sincronizacao.instancia.tentarAgora();
+      case AcaoFaixa.nenhuma:
+        await abrirTelaNuvem(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = faixaEnvio(
+      logado: e.logado,
+      registrada: e.registrada,
+      total: e.total,
+      confirmadas: e.confirmadas,
+      textosNoSistema: e.dadosConfirmados,
+      completo: e.completo,
+      semRede: e.semRede,
+      esperandoWifi: e.esperandoWifi,
+      falhou: e.erros > 0 && e.enviando == 0,
+    );
+    if (f == null) return const SizedBox.shrink();
+    final (cor, icone) = switch (f.tom) {
+      TomFaixa.subindo => (CoresRenova.azulForte, Icons.cloud_upload_rounded),
+      TomFaixa.noSistema => (CoresRenova.okForte, Icons.cloud_done_rounded),
+      TomFaixa.parado => (const Color(0xFF9A4A00), Icons.cloud_off_rounded),
+      TomFaixa.semLogin => (CoresRenova.pendenteForte, Icons.no_accounts_rounded),
+    };
+    return Semantics(
+      liveRegion: true,
+      button: true,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+        child: Material(
+          color: cor,
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _tocar(context, f.acao),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                child: Row(children: [
+                  if (f.tom == TomFaixa.subindo)
+                    const SizedBox(
+                        width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
+                  else
+                    Icon(icone, color: Colors.white, size: 24),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(f.titulo,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+                      Text(f.apoio, style: const TextStyle(color: Colors.white, fontSize: 12)),
+                    ]),
+                  ),
+                  if (f.acao != AcaoFaixa.nenhuma) const Icon(Icons.chevron_right_rounded, color: Colors.white),
+                ]),
+              ),
+              if (f.fracao != null && f.tom != TomFaixa.noSistema)
+                LinearProgressIndicator(
+                    value: f.fracao, minHeight: 5, color: Colors.white, backgroundColor: Colors.white.withValues(alpha: 0.25)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Envio da vistoria em destaque (18/12/2026), dentro de "Finalizar": barra, "X de Y fotos" e uma frase

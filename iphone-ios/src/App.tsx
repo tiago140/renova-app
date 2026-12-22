@@ -3,10 +3,11 @@
 // Mesmo servidor e mesmo formato de dados do app Android.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { banco, pedirArmazenamentoPersistente, sha256, uuid, type Ambiente, type Foto, type Item, type Registro, type Vistoria } from './banco';
-import { aceitar, avisarInicioFora, conferirInicio, regrasInicio, agendarEnvio, baixarIndiceEntrada, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, conferirFotosDoAparelho, enviarTudo, ouvirEnvio, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
+import { aceitar, avisarInicioFora, conferirInicio, regrasInicio, agendarEnvio, baixarIndiceEntrada, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, conferirFotosDoAparelho, enviarTudo, ouvirEnvio, resumoDoEnvio, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
 import { Camera } from './Camera';
 import { TextoCurto, BotaoMapa, esquecerMapa, mapaPreferido, nomeMapa, Entrada, Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
 import { TelaItem } from './Item';
+import { faixaEnvio } from './dominio/faixaEnvio';
 import { Icone } from './Icone';
 import { PainelDesempenho } from './Desempenho';
 import { donoDe, ehLider, iniciaisDe, lerEstado, pedir, podeEditar, podePegar, primeiroNome, progressoDosMembros, sincronizarEquipe, juntarAgora } from './equipe';
@@ -65,6 +66,26 @@ const hhmm = (s: string) => { const m = s.match(/(\d{1,2}):(\d{2})/); return m ?
 /** Horário do cartão: "09:00" ou o texto do painel quando não é hora ("Manhã", "Tarde"); antes, "Manhã" sumia. */
 export const horarioDe = (s: string) => hhmm(s) || (/[a-zà-ú]/i.test(s) && !/^\d{4}-\d{2}-\d{2}/.test(s.trim()) ? s.trim() : '');
 const ddmm = (iso: string) => iso.slice(0, 10).split('-').reverse().slice(0, 2).join('/');
+/** Faixa de envio (Tiago, 22/12/2026), igual à do Android: subindo, tudo no sistema ou parado, e por quê. `id` vazio = o aparelho todo. */
+function FaixaDeEnvio({ id, aoEntrar }: { id?: string; aoEntrar?: () => void }) {
+  const e = useEnvio(); const [c, setC] = useState<{ logado: boolean; total: number; ok: number; textos: boolean; tem: boolean } | null>(null);
+  const [rede, setRede] = useState(navigator.onLine);
+  useEffect(() => { const f = () => setRede(navigator.onLine); window.addEventListener('online', f); window.addEventListener('offline', f); return () => { window.removeEventListener('online', f); window.removeEventListener('offline', f); }; }, []);
+  const ler = useRef<() => void>(() => {});
+  ler.current = () => { resumoDoEnvio(id).then(setC).catch(() => {}); };
+  // relê quando o envio anda e a cada 5 s (texto digitado também conta como pendente)
+  useEffect(() => { ler.current(); }, [e?.pendentes, e?.enviando, id]);
+  useEffect(() => { const t = setInterval(() => { if (!document.hidden) ler.current(); }, 5000); return () => clearInterval(t); }, []);
+  if (!c) return null;
+  const completo = c.tem && c.ok >= c.total && c.textos;
+  const f = faixaEnvio({ logado: c.logado, registrada: c.tem, total: c.total, confirmadas: c.ok, textosNoSistema: c.textos, completo, semRede: !rede, falhou: !!e?.erro && !e.enviando });
+  if (!f) return null;
+  const tocar = () => { if (f.acao === 'entrar') { if (aoEntrar) aoEntrar(); else location.reload(); } else void enviarTudo({ dadosAgora: true }); };
+  return <button className={`faixa-envio ${f.tom}`} onClick={tocar} aria-live="polite">
+    <span className="fe-linha">{f.tom === 'subindo' ? <i className="fe-gira" /> : <Icone n="nuvem" t={22} cor="#fff" />}<span><b>{f.titulo}</b><small>{f.apoio}</small></span></span>
+    {f.fracao != null && f.tom !== 'noSistema' && <span className="fe-barra"><i style={{ width: `${Math.round(f.fracao * 100)}%` }} /></span>}
+  </button>;
+}
 function useEnvio() { const [e, setE] = useState<EstadoEnvio | null>(null); useEffect(() => ouvirEnvio(setE), []); return e; }
 
 function Login({ aoEntrar }: { aoEntrar: (e: string) => void }) {
@@ -154,6 +175,7 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
         <div><small>RENOVA</small><h1>{aba === 'agenda' ? 'Agenda do painel' : 'Suas vistorias'}</h1></div>
         <button className="redondo" onClick={() => setPerfil(true)} aria-label="Perfil"><Icone n="pessoa" /></button>
       </header>
+      <FaixaDeEnvio />
       <div className="segmento">
         <button className={aba === 'celular' ? 'sel' : ''} onClick={() => setAba('celular')}><Icone n="celular" t={18} />No celular</button>
         <button className={aba === 'agenda' ? 'sel' : ''} onClick={() => setAba('agenda')}><Icone n="agenda" t={18} />Agenda</button>
@@ -550,6 +572,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   return (
     <div className="pag com-baixo">
       <Barra r={r} voltar={() => ir({ t: 'inicio' })} />
+      <FaixaDeEnvio id={id} />
       {frustrar && v.agenda_id && <FolhaFrustrada agendaId={v.agenda_id} endereco={v.endereco} aoFechar={() => setFrustrar(false)}
         aoRegistrar={async () => { setFrustrar(false); try { await banco.apagar(id); } catch { /* a vistoria vazia fica; a frustrada já foi registrada */ } ir({ t: 'inicio' }); }} />}
       {travaMed && <div className="cartao etapa" style={{ borderColor: 'var(--laranja)' }}><h3><Icone n="velocimetro" cor="var(--laranja)" />Fotografe os medidores para iniciar</h3>

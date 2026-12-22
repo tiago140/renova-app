@@ -55,7 +55,7 @@ jobs:
       # Não segura o APK: se falhar, o APK sai igual e o artefato fica sem os prints.
       - name: Prints dos cartões
         continue-on-error: true
-        run: flutter test test_prints/cards_prints_test.dart --dart-define=PRINTS=$GITHUB_WORKSPACE/build/prints-cartoes
+        run: flutter test test_prints/cards_prints_test.dart test_prints/faixa_envio_prints_test.dart --dart-define=PRINTS=$GITHUB_WORKSPACE/build/prints-cartoes
       - uses: actions/upload-artifact@v4
         if: always()
         with:
