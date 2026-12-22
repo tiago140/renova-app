@@ -497,6 +497,25 @@ class ServidorNuvem {
     );
   }
 
+  /// Ids das fotos desta vistoria que o servidor tem e conferiu (tamanho e MD5). Lança erro sem resposta.
+  Future<Set<String>> fotosConfirmadas(String vistoriaId) async {
+    final ids = <String>{};
+    for (var de = 0;; de += 1000) {
+      final r = await cliente
+          .get(
+              Uri.parse('$url/rest/v1/app_fotos?vistoria_id=eq.$vistoriaId&confirmada=is.true'
+                  '&select=id&order=id&limit=1000&offset=$de'),
+              headers: await cabecalhos({'Accept': 'application/json'}))
+          .timeout(_curto);
+      if (r.statusCode < 200 || r.statusCode >= 300) {
+        throw erroDeResposta(r.statusCode, r.body, oQue: 'a conferência das fotos');
+      }
+      final l = jsonDecode(r.body) as List;
+      ids.addAll([for (final f in l) '${(f as Map)['id']}']);
+      if (l.length < 1000) return ids;
+    }
+  }
+
   /// Chama uma função do servidor (RPC).
   Future<Object?> rpc(String nome, Map<String, Object?> parametros) async {
     final r = await cliente

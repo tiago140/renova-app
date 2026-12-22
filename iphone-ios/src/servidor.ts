@@ -187,6 +187,42 @@ export async function resumoDoEnvio(id?: string) {
   for (const r of l) { total += r.fotos.length; ok += r.fotos.filter((f) => f.enviada_em).length; if (textos && (await precisaDados(r))) textos = false; }
   return { logado, total, ok, textos, tem: l.length > 0 };
 }
+/** Concluída e 100% no servidor (fotos e textos): some da tela do vistoriador na hora (Tiago, 22/12/2026). */
+export const todaNoSistema = (r: Registro) => r.vistoria.status !== 'emAndamento' && !!r.enviado_hash && r.fotos.every((f) => !!f.enviada_em)
+  && !Object.keys(r.refazer?.liberados ?? {}).length;
+/** Fotos que o servidor tem e conferiu, perguntando agora. */
+async function fotosConfirmadas(vid: string): Promise<Set<string>> {
+  const ids = new Set<string>();
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await sb.from('app_fotos').select('id').eq('vistoria_id', vid).eq('confirmada', true).order('id').range(de, de + 999);
+    if (error) throw error;
+    for (const f of data ?? []) ids.add(String(f.id));
+    if ((data ?? []).length < 1000) return ids;
+  }
+}
+export const TEMPO_BACKUP = 24 * 3600e3;
+/** Última confirmação do servidor (fotos e textos), em ms; 0 = não dá para saber. */
+export const confirmadaEm = (r: Registro) => Math.max(0, ...[r.enviado_em, ...r.fotos.map((f) => f.enviada_em)].map((x) => (x ? Date.parse(x) || 0 : 0)));
+/** Fim do backup invisível de 24 h: apaga as fotos conferindo cada uma no servidor; se faltar alguma lá, reenvia em vez de apagar.
+ *  Os textos ficam escondidos até a liberação, para um pedido de ajuste. Igual ao Android (limpeza_local.dart). */
+export async function encerrarBackups(): Promise<void> {
+  if (!navigator.onLine) return;
+  for (const r of await banco.listar()) {
+    if (r.fotos_fora || !r.fotos.length || !todaNoSistema(r) || (await precisaDados(r))) continue;
+    const em = confirmadaEm(r); if (!em || Date.now() - em < TEMPO_BACKUP) continue;
+    try {
+      const la = await fotosConfirmadas(r.vistoria.id);
+      const faltam = new Set(r.fotos.filter((f) => !la.has(f.id)).map((f) => f.id));
+      if (faltam.size) {
+        anotar('backup_reenviou');
+        await banco.mudar(r.vistoria.id, (x) => { for (const f of x.fotos) if (faltam.has(f.id)) f.enviada_em = null; x.enviado_hash = null; });
+        continue;
+      }
+      await banco.mudar(r.vistoria.id, (x) => { x.fotos_fora = new Date().toISOString(); }); // marca antes de apagar
+      for (const f of r.fotos) { await banco.apagarArquivo(f.id); await banco.apagarArquivo(`${f.id}.mini`); }
+    } catch { return; } // sem resposta do servidor: fica guardada e tenta depois
+  }
+}
 export async function contarPendentes() {
   const l = await banco.listar();
   let n = 0;
@@ -450,6 +486,7 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
           if (!corpo) {
             // o arquivo sumiu ou ficou vazio no aparelho (e a cópia também): sobe a miniatura no lugar; sem ela, a foto sai da vistoria (senão o envio nunca termina)
             if (!ehVideo && mini) { corpo = await mini.arrayBuffer(); tam = mini.size; reduzidas.push(`${f.ambiente} · ${f.item}`); anotar('foto_subiu_miniatura'); }
+            else if (r0.fotos_fora) { await banco.mudar(vid, (r) => { const x = r.fotos.find((y) => y.id === f.id); if (x) x.enviada_em = r0.fotos_fora; }); continue; }
             else { await banco.mudar(vid, (r) => { r.fotos = r.fotos.filter((y) => y.id !== f.id); }); perdidas.push(`${f.ambiente} · ${f.item}`); anotar('foto_perdida'); continue; }
           }
           const caminho = caminhoNoServidor(f, pasta(r0));
@@ -544,7 +581,8 @@ export async function conferirPedidosDoPainel() {
     if (!reg) continue;
     const noServidor = new Set((p.fotos ?? []).map(String));
     let reabriu = false;
-    for (const f of reg.fotos) if (f.enviada_em && !noServidor.has(f.id) && p.fotos) { f.enviada_em = null; reabriu = true; }
+    // Fotos que saíram depois do backup de 24 h: não há de onde reenviar, e o servidor já as conferiu.
+    if (!reg.fotos_fora) for (const f of reg.fotos) if (f.enviada_em && !noServidor.has(f.id) && p.fotos) { f.enviada_em = null; reabriu = true; }
     if (reabriu) { await banco.mudar(p.vistoria_id, (x) => { x.enviado_hash = null; }); continue; }  // o próximo ciclo reenvia
     // O resumo (itens, textos, lista de fotos) sobe de novo uma vez por pedido, mesmo igual ao que o aparelho acha que já enviou:
     // o servidor pode ter ficado só com as fotos (caso Rio das Pedras, 11/12/2026). Igual ao Android, que reabre os dados em todo pedido.

@@ -449,3 +449,13 @@ Falta: teste em aparelho (começar uma, fotografar, tentar abrir a próxima; con
 | Relógio da vistoria só redesenha com a tela à vista | Feito | Já era a cada 30 s |
 
 Falta: comparar o gasto por hora (`rv_posicoes.bateria`) antes e depois, com fotos no mesmo ritmo.
+
+## 22/12/2026: vistoria enviada some da tela, com backup invisível de 24 h
+
+| Mudança | Android | iPhone |
+|---|---|---|
+| Concluída e 100% confirmada no servidor: some da tela na hora e não abre mais (só volta com pedido de ajuste do escritório) | Feito (`_toda`, `_abrirDaAgenda` em `agenda_page.dart`) | Feito (`todaNoSistema`) |
+| Fotos ficam escondidas por 24 h; antes de apagar, cada uma é conferida de novo no servidor; faltou alguma, reenvia do backup | Feito (`_encerrarBackups`, `acaoDoBackup`) | Feito (`encerrarBackups`) |
+| Os textos ficam escondidos até a liberação (ajuste) | Feito | Feito |
+| "Reenviar agora" do painel não trata como perdida a foto que saiu depois do backup | Feito (`BackupFotos`) | Feito (`fotos_fora`) |
+| "Tirar do celular" (painel) e "Liberar espaço" (Perfil) dispensam as 24 h | Feito | Feito |

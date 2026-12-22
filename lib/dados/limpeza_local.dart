@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 
 import '../dominio/limpeza.dart';
 import '../dominio/modelos.dart';
+import 'backup_fotos.dart';
 import 'banco.dart';
 import 'cofre_fotos.dart';
 import 'fila_envio.dart';
@@ -50,6 +51,9 @@ class LimpezaLocal {
     required this.pastaVistorias,
     Future<Object?> Function()? consultarServidor,
     Future<bool> Function(String vistoriaId)? todaNaNuvem,
+    this.fotosNoServidor,
+    this.reenviar,
+    this.backup = Duration.zero,
   })  : _consultar = consultarServidor,
         _todaNaNuvem = todaNaNuvem ?? Sincronizacao.instancia.vistoriaTodaNaNuvem;
 
@@ -59,6 +63,15 @@ class LimpezaLocal {
   final Directory pastaVistorias;
   final Future<Object?> Function()? _consultar;
   final Future<bool> Function(String) _todaNaNuvem;
+
+  /// Fotos que o servidor confirma ter agora. Nulo = sem o passo do backup de 24 h (testes antigos).
+  final Future<Set<String>> Function(String vistoriaId)? fotosNoServidor;
+
+  /// Põe de volta na fila o que falta no servidor, a partir do backup.
+  final Future<void> Function(String vistoriaId, Set<String> noServidor)? reenviar;
+
+  /// Tempo mínimo com as fotos guardadas depois de tudo confirmado (no app, [tempoBackup]).
+  final Duration backup;
 
   static LimpezaLocal? _instancia;
   static LimpezaLocal? get instancia => _instancia;
@@ -78,7 +91,12 @@ class LimpezaLocal {
 
   /// Liga a limpeza automática (chamar no main, depois da sincronização).
   static LimpezaLocal iniciar({required Banco banco, required Directory raiz}) {
-    final l = _instancia ??= LimpezaLocal(banco: banco, pastaVistorias: Directory(p.join(raiz.path, 'vistorias')));
+    final l = _instancia ??= LimpezaLocal(
+        banco: banco,
+        pastaVistorias: Directory(p.join(raiz.path, 'vistorias')),
+        backup: tempoBackup,
+        fotosNoServidor: Sincronizacao.instancia.fotosConfirmadas,
+        reenviar: Sincronizacao.instancia.reenviarDoBackup);
     // Cada foto confirmada no servidor: limpa a grande (sem consultar o servidor).
     Sincronizacao.instancia.estado.addListener(l._aoMudarNuvem);
     // De tempos em tempos (e logo após abrir): pergunta ao servidor o que já foi liberado.
@@ -129,6 +147,7 @@ class LimpezaLocal {
         }
       }
       final r = await _aplicar(liberadas, manual: manual);
+      if (consultarServidor) await _encerrarBackups();
       await medirEspaco();
       return r;
     } catch (e, pilha) {
@@ -202,6 +221,8 @@ class LimpezaLocal {
     for (final e in podeSair.entries) {
       if (!e.value) continue;
       final vid = e.key;
+      // Liberada, mas ainda no backup de 24 h: espera (o "Liberar espaço" do Perfil dispensa).
+      if (!manual && !await _backupVencido(vid)) continue;
       // Backup antes de tirar do celular (18/12/2026): sem o backup gravado, a vistoria fica.
       if (!await guardarBackup(vid)) continue;
       for (final f in fotos.where((f) => f['vistoria_id'] == vid)) {
@@ -220,6 +241,66 @@ class LimpezaLocal {
         vistorias: nVistorias,
         naoConfirmadas: naoConfirmadas,
         aguardandoDias: aguardando.length);
+  }
+
+  /// Última confirmação do servidor (fotos e textos). Nulo = não dá para saber.
+  Future<DateTime?> confirmadaEm(String vistoriaId) async {
+    final l = await banco.db.rawQuery(
+        "SELECT MAX(enviada_em) AS u FROM foto WHERE vistoria_id = ? "
+        "UNION ALL SELECT MAX(atualizado_em) FROM fila_envio WHERE vistoria_id = ? AND estado = 'confirmado'",
+        [vistoriaId, vistoriaId]);
+    final d = [for (final r in l) ?DateTime.tryParse('${r['u'] ?? ''}')];
+    return d.isEmpty ? null : d.reduce((a, b) => a.isAfter(b) ? a : b);
+  }
+
+  Future<bool> _backupVencido(String vistoriaId) async {
+    if (backup == Duration.zero) return true;
+    final c = await confirmadaEm(vistoriaId);
+    return c != null && DateTime.now().difference(c) >= backup;
+  }
+
+  /// Fim do backup de 24 h (Tiago, 22/12/2026): apaga as FOTOS da vistoria 100% enviada, conferindo de novo cada uma no
+  /// servidor. Os textos (pequenos) ficam escondidos até a liberação, para um pedido de ajuste. Faltou foto lá: reenvia.
+  Future<void> _encerrarBackups() async {
+    final consultar = fotosNoServidor;
+    if (consultar == null) return;
+    final db = banco.db;
+    final fechadas = await db.rawQuery("SELECT v.id FROM vistoria v WHERE v.fim IS NOT NULL AND v.status IN (?, ?) "
+        "AND v.id NOT IN (SELECT vistoria_id FROM vistoria_remota) "
+        "AND v.id NOT IN (SELECT vistoria_id FROM refazer WHERE estado IN ('pendente', 'aberto'))",
+        [StatusVistoria.finalizadaAguardandoEnvio.name, StatusVistoria.enviada.name]);
+    for (final l in fechadas) {
+      final vid = l['id'] as String;
+      try {
+        final pasta = Directory(p.join(pastaVistorias.path, vid));
+        if (!await pasta.exists() || !await _backupVencido(vid) || !await _todaNaNuvem(vid)) continue;
+        final fotos = await db.rawQuery('SELECT id, caminho, midia FROM foto WHERE vistoria_id = ? '
+            'AND id NOT IN (SELECT foto_id FROM foto_remota)', [vid]);
+        if (fotos.isEmpty) continue;
+        final la = await consultar(vid);
+        final acao = acaoDoBackup(
+            confirmadaEm: await confirmadaEm(vid),
+            agora: DateTime.now(),
+            fotosNoCelular: {for (final f in fotos) f['id'] as String},
+            noServidor: la,
+            tempo: backup);
+        if (acao == AcaoBackup.reenviar && !BackupFotos.semArquivos(vid)) {
+          RelatorioErros.instancia.registrar(
+              StateError('Backup: faltam fotos da vistoria $vid no servidor; reenviando'), StackTrace.current, origem: 'limpeza');
+          await reenviar?.call(vid, la);
+        }
+        if (acao != AcaoBackup.apagar) continue;
+        BackupFotos.marcar(vid); // antes de apagar: se o app fechar no meio, ninguém acha que a foto se perdeu
+        for (final f in fotos) {
+          final caminho = f['caminho'] as String;
+          await _apagar(caminho, (_) {});
+          if (f['midia'] != 'video') await _apagar(nomeMiniatura(caminho), (_) {});
+        }
+        await _apagarPasta(vid);
+      } catch (e, pilha) {
+        if (!erroDeRede(e)) RelatorioErros.instancia.registrar(e, pilha, origem: 'limpeza');
+      }
+    }
   }
 
   /// Controle do escritório (Tiago, 27/11/2026): tira a vistoria do celular (fotos, miniaturas e dados) — só depois de

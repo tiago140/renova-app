@@ -60,7 +60,6 @@ class _AgendaPageState extends State<AgendaPage> {
   int _versaoPainel = 0;
   final _buscaControle = TextEditingController();
   String _busca = '';
-  bool _verConcluidas = false;
 
   /// Regra do dono: só o adm master cria vistoria no app; o resto vem da agenda do sistema.
   PerfilApp? _perfilApp;
@@ -294,6 +293,17 @@ class _AgendaPageState extends State<AgendaPage> {
     await Navigator.push(
         context, MaterialPageRoute(builder: (_) => RefazerPage(servicos: widget.servicos, vistoriaId: v.id)));
     _carregar();
+  }
+
+  /// Pela aba Agenda: a que já está toda no sistema não abre mais (a menos que o escritório tenha pedido ajuste).
+  Future<void> _abrirDaAgenda(String id) async {
+    final v = await widget.servicos.banco.vistoria(id);
+    if (!mounted) return;
+    if (v != null && _precisaAjuste(v)) return _abrir(v);
+    if (v != null && concluidaNoApp(v) && _toda(v)) {
+      return _avisar('Esta vistoria já está no sistema. Se precisar corrigir, fale com o escritório.');
+    }
+    return _abrirId(id);
   }
 
   Future<void> _abrirId(String id) async {
@@ -625,31 +635,11 @@ class _AgendaPageState extends State<AgendaPage> {
             ]),
           ),
         ),
-      // Concluídas (04/12/2026): as que já subiram inteiras somem da agenda (ficam no celular só até a liberação,
-      // caso a equipe peça ajuste). Só as que ainda têm algo a enviar continuam aparecendo.
+      // Concluídas (Tiago, 22/12/2026): a que está 100% no servidor some da tela na hora; as fotos ficam num backup
+      // invisível por 24 h (LimpezaLocal). Só as que ainda têm algo a enviar aparecem.
       if (_naoEnviadas(grupos[GrupoAgenda.concluidas]!) case final faltam when faltam.isNotEmpty) ...[
         Rotulo('Concluídas, enviando · ${faltam.length}'),
         for (final v in faltam) card(v),
-      ],
-      if (_enviadas(grupos[GrupoAgenda.concluidas]!) case final ok when ok.isNotEmpty) ...[
-        InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: () => setState(() => _verConcluidas = !_verConcluidas),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(children: [
-              Icon(Icons.cloud_done_rounded, size: 18, color: CoresRenova.ok),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text('${ok.length} ${ok.length == 1 ? 'vistoria enviada' : 'vistorias enviadas'} · saem do celular quando liberadas',
-                    style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
-              ),
-              Icon(_verConcluidas ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: CoresRenova.apagado),
-            ]),
-          ),
-        ),
-        if (_verConcluidas || _busca.isNotEmpty)
-          for (final v in ok) card(v),
       ],
       if (_busca.isNotEmpty && grupos.values.every((l) => l.isEmpty))
         Padding(
@@ -670,7 +660,6 @@ class _AgendaPageState extends State<AgendaPage> {
     if (mounted) setState(() {});
   }
 
-  List<Vistoria> _enviadas(List<Vistoria> l) => [for (final v in l) if (_toda(v)) v];
   List<Vistoria> _naoEnviadas(List<Vistoria> l) => [for (final v in l) if (!_toda(v)) v];
 
   @override
@@ -684,7 +673,7 @@ class _AgendaPageState extends State<AgendaPage> {
             if (_avisosDesligados) _faixaAvisos(),
             Expanded(
               child: _painel
-                  ? AgendaPainelView(key: ValueKey(_versaoPainel), servicos: widget.servicos, aoAbrir: _abrirId)
+                  ? AgendaPainelView(key: ValueKey(_versaoPainel), servicos: widget.servicos, aoAbrir: _abrirDaAgenda)
                   : RefreshIndicator(
                       onRefresh: () => _carregar(remoto: true),
                       color: CoresRenova.laranja,

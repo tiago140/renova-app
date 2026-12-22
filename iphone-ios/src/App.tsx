@@ -3,7 +3,7 @@
 // Mesmo servidor e mesmo formato de dados do app Android.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { banco, pedirArmazenamentoPersistente, sha256, uuid, type Ambiente, type Foto, type Item, type Registro, type Vistoria } from './banco';
-import { aceitar, avisarInicioFora, conferirInicio, regrasInicio, agendarEnvio, baixarIndiceEntrada, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, conferirFotosDoAparelho, enviarTudo, itemDescrito, ouvirEnvio, pedirProxima, resumoDoEnvio, vistoriaSemFinalizar, type Anterior, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
+import { aceitar, avisarInicioFora, conferirInicio, regrasInicio, agendarEnvio, baixarIndiceEntrada, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, conferirFotosDoAparelho, enviarTudo, itemDescrito, ouvirEnvio, pedirProxima, resumoDoEnvio, todaNoSistema, vistoriaSemFinalizar, type Anterior, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
 import { Camera } from './Camera';
 import { TextoCurto, BotaoMapa, esquecerMapa, mapaPreferido, nomeMapa, Entrada, Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
 import { TelaItem } from './Item';
@@ -32,7 +32,7 @@ export default function App() {
   const [email, setEmail] = useState<string | null | undefined>(undefined);
   const [tela, setTela] = useState<Tela>({ t: 'inicio' });
   useEffect(() => { emailAtual().then(setEmail); pedirArmazenamentoPersistente(); aplicarAparencia(); }, []);
-  useEffect(() => { if (!email) return; aquecerDominio(); baixarTrocas(); enviarAssinaturas(); enviarFrustradas(); conferirFotosDoAparelho(true); limparAparelho().catch(() => {}); rastrear(); if (notificacoes() === 'granted') inscreverPush(); return () => pararRastreio(); }, [email]);
+  useEffect(() => { if (!email) return; aquecerDominio(); baixarTrocas(); enviarAssinaturas(); enviarFrustradas(); conferirFotosDoAparelho(true); limparAparelho().catch(() => {}); setInterval(() => { limparAparelho().catch(() => {}); }, 3600e3); rastrear(); if (notificacoes() === 'granted') inscreverPush(); return () => pararRastreio(); }, [email]);
   useEffect(() => {
     if (!email) return;
     const ir = () => { if (document.visibilityState === 'visible') { conferirFotosDoAparelho(); enviarTudo().then(() => { enviarAssinaturas(); enviarFrustradas(); }); } };
@@ -159,6 +159,9 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
   useEffect(() => { const f = () => { if (document.visibilityState === 'visible' && navigator.onLine) carregar(); }; const t = setInterval(f, 60000); document.addEventListener('visibilitychange', f); return () => { clearInterval(t); document.removeEventListener('visibilitychange', f); }; }, [carregar]);
   useEffect(() => { localStorage.setItem('campo-aba', aba); }, [aba]);
   const andamento = locais.filter((r) => r.vistoria.status === 'emAndamento').sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
+  // 100% no servidor: some da tela na hora (backup invisível de 24 h em servidor.ts). Só volta com pedido de ajuste do escritório.
+  const concluidas = locais.filter((r) => r.vistoria.status !== 'emAndamento' && !todaNoSistema(r));
+  useEffect(() => { banco.listar().then(setLocais).catch(() => {}); }, [envio?.enviando, envio?.pendentes]);
   const q = busca.trim().toLowerCase();
   const filtra = (s: string) => !q || s.toLowerCase().includes(q);
   const dias = useMemo(() => {
@@ -174,6 +177,7 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
   const [travaAnt, setTravaAnt] = useState<null | { a: AgendaItem; x: Anterior }>(null);
   async function iniciar(a: AgendaItem) {
     const existe = locais.find((r) => r.vistoria.agenda_id === a.id);
+    if (existe && todaNoSistema(existe)) return;
     if (existe) return ir({ t: 'vistoria', id: existe.vistoria.id });
     const antes = await vistoriaSemFinalizar(a.id); if (antes) { setTravaAnt({ a, x: antes }); return; }
     // Trava de GPS (Tiago, 17/12/2026): quem a equipe marcou só inicia a até 150 m do endereço da vistoria.
@@ -201,9 +205,9 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
         {andamento[0] && filtra(andamento[0].vistoria.endereco) && <Hero r={andamento[0]} abrir={() => ir({ t: 'vistoria', id: andamento[0].vistoria.id })} />}
         {andamento.length > 1 && <h3 className="sec">TAMBÉM EM ANDAMENTO · {andamento.length - 1}</h3>}
         {andamento.slice(1).filter((r) => filtra(r.vistoria.endereco)).map((r) => <LinhaLocal key={r.vistoria.id} r={r} abrir={() => ir({ t: 'vistoria', id: r.vistoria.id })} />)}
-        {locais.some((r) => r.vistoria.status !== 'emAndamento') && <h3 className="sec">CONCLUÍDAS NO CELULAR</h3>}
-        {locais.filter((r) => r.vistoria.status !== 'emAndamento' && filtra(r.vistoria.endereco)).map((r) => <LinhaLocal key={r.vistoria.id} r={r} sit={sit[r.vistoria.id]} abrir={() => ir({ t: 'vistoria', id: r.vistoria.id })} />)}
-        {!locais.length && <div className="cartao vazio"><b>Nenhuma vistoria no celular</b><p>Abra a Agenda e toque em Iniciar vistoria.</p></div>}
+        {concluidas.length > 0 && <h3 className="sec">CONCLUÍDAS, ENVIANDO</h3>}
+        {concluidas.filter((r) => filtra(r.vistoria.endereco)).map((r) => <LinhaLocal key={r.vistoria.id} r={r} sit={sit[r.vistoria.id]} abrir={() => ir({ t: 'vistoria', id: r.vistoria.id })} />)}
+        {!andamento.length && !concluidas.length && <div className="cartao vazio"><b>Nenhuma vistoria no celular</b><p>Abra a Agenda e toque em Iniciar vistoria.</p></div>}
       </>)}
       {chegou.length > 0 && <button className="faixa azul-s" style={{ border: 0, width: '100%' }} onClick={() => { setChegou([]); setAba('agenda'); }}><b>{chegou.length === 1 ? 'Nova vistoria na sua agenda' : `${chegou.length} vistorias novas na sua agenda`}:</b>&nbsp;{chegou.slice(0, 2).join('; ')}</button>}
       {travaAnt && <TravaAnterior x={travaAnt.x} agendaId={travaAnt.a.id} abrir={() => ir({ t: 'vistoria', id: travaAnt.x.id })} voltar={() => setTravaAnt(null)}
@@ -333,6 +337,7 @@ export function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, no
         <BotaoMapa className="bt-cl" lat={a.lat} lng={a.lng} endereco={[a.endereco, a.bairro, a.cidade].filter(Boolean).join(', ')} />
         {pendente
           ? <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); setErro(''); try { await aceitar(a.id); aceitou(); } catch (e) { setErro((e as Error).message); } finally { setOcupado(false); } }}><Icone n="ok" />Aceitar</button>
+          : local && todaNoSistema(local) ? <span className="selo verde no-sistema"><Icone n="nuvem" t={16} />No sistema</span>
           : <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); try { await iniciar(); } finally { setOcupado(false); } }}><Icone n="play" />{local ? 'Continuar' : ocupado ? 'Preparando…' : 'Iniciar vistoria'}</button>}
       </div>
       {pendente && <button className="pilula-pq ruim" onClick={() => setFolha('recusar')}>Recusar</button>}

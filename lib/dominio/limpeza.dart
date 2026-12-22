@@ -36,6 +36,26 @@ Limpar oQueLimpar({
   return Limpar.tudo;
 }
 
+/// Backup no celular (Tiago, 22/12/2026): a vistoria sai da tela do vistoriador assim que está 100% no servidor, mas as
+/// fotos ficam escondidas no app por este tempo. Deu problema, dá para recuperar daqui.
+const tempoBackup = Duration(hours: 24);
+
+/// O que fazer com as fotos de uma vistoria já enviada.
+enum AcaoBackup { guardar, apagar, reenviar }
+
+/// [confirmadaEm]: última confirmação do servidor (fotos e textos). [noServidor]: fotos que o servidor diz ter AGORA
+/// (nulo = não respondeu: guarda). Faltou uma que seja, reenvia do backup em vez de apagar.
+AcaoBackup acaoDoBackup({
+  required DateTime? confirmadaEm,
+  required DateTime agora,
+  required Set<String> fotosNoCelular,
+  required Set<String>? noServidor,
+  Duration tempo = tempoBackup,
+}) {
+  if (confirmadaEm == null || agora.difference(confirmadaEm) < tempo || noServidor == null) return AcaoBackup.guardar;
+  return noServidor.containsAll(fotosNoCelular) ? AcaoBackup.apagar : AcaoBackup.reenviar;
+}
+
 /// Só apaga arquivos dentro da pasta das vistorias do app (nunca fora dela).
 bool dentroDaPasta(String pasta, String caminho) {
   final raiz = p.normalize(p.absolute(pasta));

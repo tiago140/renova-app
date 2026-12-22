@@ -1501,6 +1501,20 @@ class Sincronizacao with WidgetsBindingObserver {
 
   // ---------- Conferências ----------
 
+  /// Fotos desta vistoria que o servidor tem e conferiu, perguntando agora.
+  Future<Set<String>> fotosConfirmadas(String vistoriaId) => _servidor.fotosConfirmadas(vistoriaId);
+
+  /// Vistoria enviada que deu problema: põe na fila o que o servidor não tem, a partir do backup deste celular.
+  /// Devolve quantas fotos vão subir de novo (os textos sobem sempre). Nulo = a vistoria não está mais aqui.
+  Future<int?> reenviarDoBackup(String vistoriaId, Set<String> noServidor) async {
+    final motor = _motor;
+    if (motor == null) return null;
+    final p = await ReenvioPainel.preparar(motor, pedidoId: 'backup', vistoriaId: vistoriaId, fotosNoServidor: noServidor);
+    await _atualizarEstado();
+    unawaited(_rodada(forcarFila: true));
+    return p?.fotosFaltando;
+  }
+
   /// Tudo da vistoria confirmado no servidor (fotos, vídeos e dados atuais).
   Future<bool> vistoriaTodaNaNuvem(String vistoriaId) async {
     final b = await _bancoPronto;

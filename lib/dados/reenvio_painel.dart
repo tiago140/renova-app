@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'backup_fotos.dart';
 import 'fila_envio.dart';
 import 'sincronizacao.dart' show MotorEnvio;
 import 'snapshot_vistoria.dart';
@@ -84,6 +85,8 @@ class ReenvioPainel {
     for (final f in fotos) {
       final id = f['id'] as String;
       if (fotosNoServidor.contains(id)) continue;
+      // Saiu do celular depois do backup de 24 h, já conferida no servidor: não há de onde reenviar, e não é perda.
+      if (BackupFotos.semArquivos(vistoriaId)) continue;
       faltando++;
       await db.update('foto', {'enviada_em': null}, where: 'id = ?', whereArgs: [id]);
       for (final tipo in const [TipoFila.foto, TipoFila.miniatura]) {

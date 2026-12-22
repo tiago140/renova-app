@@ -1,8 +1,8 @@
 // Serviços do escritório usados pelo app (os mesmos RPCs do Android): assinatura, visita frustrada, recusa,
 // situação/refazer do painel, correções offline, limpeza do aparelho, perfil, histórico do imóvel, alertas.
-import { banco, hashTexto, snapshot, type Registro } from './banco';
+import { banco, caminhoNoServidor, hashTexto, pasta, snapshot, type Registro } from './banco';
 import { dominio } from './dominio';
-import { emailAtual, posicao, sb, sessaoOuErro } from './servidor';
+import { confirmadaEm, emailAtual, encerrarBackups, posicao, sb, sessaoOuErro, TEMPO_BACKUP } from './servidor';
 
 const on = () => navigator.onLine;
 const aparelho = () => (/iPhone|iPad/.test(navigator.userAgent) ? 'iPhone (webapp)' : 'Navegador (webapp)');
@@ -84,6 +84,12 @@ export async function buscarRefazer(vid: string) {
   const abertos = pedidos.filter((p) => p.estado === 'pendente' || p.estado === 'aberto');
   const liberados: Record<string, string> = {}; for (const [k, m] of Object.entries(x.liberados)) if (abertos.some((p) => p.item_id === k || (!p.item_id && r.itens.find((i) => i.id === k)?.ambiente_id === p.ambiente_id))) liberados[k] = m;
   await banco.mudar(vid, (x) => { x.refazer = pedidos.length ? { pedidos, liberados, em: new Date().toISOString() } : null; });
+  // Ajuste pedido depois do backup de 24 h: as miniaturas voltam do servidor para o vistoriador ver as fotos do item.
+  if (abertos.length && r.fotos_fora) void (async () => {
+    for (const f of r.fotos) { if (f.oculta || (await banco.arquivo(`${f.id}.mini`))) continue;
+      const d = await sb.storage.from('vistorias').download(caminhoNoServidor(f, pasta(r)).replace(/\.(jpg|mp4)$/, '.mini.jpg')).catch(() => null);
+      if (d?.data) await banco.guardarArquivo(`${f.id}.mini`, d.data); }
+  })().catch(() => {});
 }
 /** "Enviar ajustes": marca os pedidos como feitos no painel (depois de os dados subirem). */
 export async function enviarAjustes(vid: string) {
@@ -117,6 +123,7 @@ export async function enviarPosicoes(pontos: Record<string, unknown>[]) { const 
 // ---------- limpeza do aparelho (fotos de vistoria já liberada no painel) ----------
 export async function limparAparelho(manual = false): Promise<{ vistorias: number; fotos: number }> {
   if (!on()) return { vistorias: 0, fotos: 0 };
+  await encerrarBackups();
   const g = await sb.rpc('rv_app_limpeza2', {}); if (g.error || !Array.isArray(g.data)) return { vistorias: 0, fotos: 0 };
   let nv = 0, nf = 0;
   for (const l of g.data as { vistoria_id?: string; situacao?: string | null; fotos_confirmadas?: string[]; dias_desde_liberacao?: number | null; dias_minimos?: number | null }[]) {
@@ -125,6 +132,7 @@ export async function limparAparelho(manual = false): Promise<{ vistorias: numbe
     const conf = new Set(l.fotos_confirmadas ?? []); const min = l.dias_minimos != null && l.dias_minimos >= 0 ? l.dias_minimos : 1;
     if (!r.fotos.every((f) => f.enviada_em && conf.has(f.id)) || !r.enviado_hash) continue;
     if (!manual && (l.dias_desde_liberacao == null || l.dias_desde_liberacao < min)) continue;
+    if (!manual && Date.now() - confirmadaEm(r) < TEMPO_BACKUP) continue; // ainda no backup de 24 h
     for (const f of r.fotos) { await banco.apagarArquivo(f.id); await banco.apagarArquivo(`${f.id}.mini`); nf++; }
     await banco.apagar(r.vistoria.id); nv++;
   }

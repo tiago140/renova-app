@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../dominio/galeria_camera.dart';
+import 'backup_fotos.dart';
 import 'banco.dart';
 import 'cofre_fotos.dart';
 import 'importador_galeria.dart';
@@ -201,7 +202,8 @@ class GaleriaCamera {
           continue;
         }
         if (previa == DecisaoVarredura.apagar) {
-          final hash = await hashDoArquivo(f.caminho);
+          // Sem o arquivo porque o backup de 24 h venceu: o servidor já conferiu a foto antes de ela sair daqui.
+          final hash = await hashDoArquivo(f.caminho) ?? (BackupFotos.semArquivos(f.vistoriaId) ? f.sha256 : null);
           decisao = decidirVarredura(
               foto: FotoImportada(fotoId: f.id, origemId: atual.id, hashRegistrado: f.sha256, hashDoArquivo: hash),
               registrada: registrada,

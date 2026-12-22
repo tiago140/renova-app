@@ -284,6 +284,65 @@ void main() {
       expect(r.naoConfirmadas, 1);
     });
 
+    group('backup de 24 h', () {
+      LimpezaLocal comBackup(Set<String> noServidor, List<String> reenviadas) => LimpezaLocal(
+            banco: banco,
+            pastaVistorias: Directory(p.join(tmp.path, 'vistorias')),
+            consultarServidor: () async => null,
+            todaNaNuvem: (_) async => true,
+            backup: tempoBackup,
+            fotosNoServidor: (_) async => noServidor,
+            reenviar: (vid, _) async => reenviadas.add(vid),
+          );
+      Future<void> envelhecer(String vid, Duration quanto) async {
+        final em = DateTime.now().toUtc().subtract(quanto).toIso8601String();
+        await banco.db.update('foto', {'enviada_em': em}, where: 'vistoria_id = ?', whereArgs: [vid]);
+      }
+
+      test('menos de 24 h: as fotos ficam guardadas', () async {
+        final v = await vistoria();
+        final a = await foto(v.id, 'a', confirmada: true);
+        await comBackup({'a'}, []).limpar();
+        expect(existe(a.caminho), isTrue);
+      });
+      test('24 h e tudo no servidor: as fotos saem, os textos ficam', () async {
+        final v = await vistoria();
+        final a = await foto(v.id, 'a', confirmada: true);
+        await envelhecer(v.id, const Duration(hours: 25));
+        await comBackup({'a'}, []).limpar();
+        expect(existe(a.caminho), isFalse);
+        expect(existe(nomeMiniatura(a.caminho)), isFalse);
+        expect((await banco.vistorias()).map((x) => x.id), contains(v.id));
+      });
+      test('24 h, mas falta foto no servidor: não apaga e reenvia', () async {
+        final v = await vistoria();
+        final a = await foto(v.id, 'a', confirmada: true);
+        final b = await foto(v.id, 'b', confirmada: true);
+        await envelhecer(v.id, const Duration(hours: 25));
+        final re = <String>[];
+        await comBackup({'a'}, re).limpar();
+        expect(existe(a.caminho) && existe(b.caminho), isTrue);
+        expect(re, [v.id]);
+      });
+      test('em andamento ou liberada antes das 24 h: nada sai', () async {
+        final v = await vistoria(concluir: false);
+        final a = await foto(v.id, 'a', confirmada: true);
+        await envelhecer(v.id, const Duration(hours: 40));
+        await comBackup({'a'}, []).limpar();
+        expect(existe(a.caminho), isTrue);
+        final w = await vistoria();
+        final b = await foto(w.id, 'b', confirmada: true);
+        await LimpezaLocal(
+          banco: banco,
+          pastaVistorias: Directory(p.join(tmp.path, 'vistorias')),
+          consultarServidor: () async => servidorDiz(w.id, ['b'], dias: 0, minimos: 0),
+          todaNaNuvem: (_) async => true,
+          backup: tempoBackup,
+        ).limpar();
+        expect(existe(b.caminho), isTrue);
+      });
+    });
+
     test('sem internet: nada sai; o espaço é medido', () async {
       final v = await vistoria();
       final a = await foto(v.id, 'a', confirmada: true);
