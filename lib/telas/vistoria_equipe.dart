@@ -198,6 +198,10 @@ extension _VistoriaEquipe on _VistoriaPageState {
         for (final i in _itens[a.id] ?? const <Item>[])
           if (!_pronto(i)) i,
     ];
+    if (textoObrigatorio()) {
+      final travas = [...travasDaConclusao(meus, _itens, saida: _saida), ...itensSemTexto(meus, _itens, saida: _saida)];
+      if (travas.isNotEmpty) return _mostrarTravas(travas);
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

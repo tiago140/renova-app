@@ -134,6 +134,7 @@ class PainelRemoto {
       if (r is Map) {
         Preferencias.instancia.gravarBool(chaveMedidorObrigatorio, r['medidor'] == true);
         Preferencias.instancia.gravarBool(chaveGpsNoInicio, r['gps'] == true);
+        Preferencias.instancia.gravarBool(chaveTextoObrigatorio, r['texto'] != false);
       }
     } on ErroPainel {
       // sem internet: fica a última resposta
@@ -144,6 +145,25 @@ class PainelRemoto {
   static Future<bool> inicioLiberado(String agendaId) async {
     try {
       return await _rpc('rv_app_inicio_liberado', {'p_agenda': agendaId}) == true;
+    } on ErroPainel {
+      return false;
+    }
+  }
+
+  /// O Tiago liberou começar esta vistoria sem finalizar a anterior (22/12/2026: só ele libera)? Sem internet, não.
+  static Future<bool> proximaLiberada(String agendaId) async {
+    try {
+      return await _rpc('rv_app_proxima_liberada', {'p_agenda': agendaId}) == true;
+    } on ErroPainel {
+      return false;
+    }
+  }
+
+  /// Pede ao Tiago para começar sem finalizar a anterior.
+  static Future<bool> pedirProxima(String agendaId, String anteriorId) async {
+    try {
+      await _rpc('rv_app_proxima_pedir', {'p_agenda': agendaId, 'p_anterior': anteriorId});
+      return true;
     } on ErroPainel {
       return false;
     }
@@ -293,6 +313,11 @@ bool medidoresNoInicio() => Preferencias.instancia.lerBool(chaveMedidoresNoInici
 /// Regras de início por vistoriador (Tiago, 17/12/2026): onde o app guarda a última resposta do painel.
 const chaveMedidorObrigatorio = 'inicio_medidor_obrigatorio';
 const chaveGpsNoInicio = 'inicio_gps_travado';
+
+/// Só começa a próxima com a anterior finalizada, com texto em todos os itens (Tiago, 22/12/2026): ligada para todos; o
+/// painel só a desliga mandando `texto: false`.
+const chaveTextoObrigatorio = 'texto_obrigatorio';
+bool textoObrigatorio() => Preferencias.instancia.lerBool(chaveTextoObrigatorio, padrao: true);
 
 /// Este vistoriador só inicia com a foto de cada medidor (ou da comprovação de que não há leitura)?
 bool medidorObrigatorio() => Preferencias.instancia.lerBool(chaveMedidorObrigatorio);

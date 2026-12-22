@@ -41,6 +41,7 @@ import '../dominio/divisao.dart';
 import '../dominio/fechamento.dart';
 import '../dominio/trava_conclusao.dart';
 import '../dominio/geofence.dart';
+import 'trava_anterior.dart';
 import 'trava_inicio.dart';
 import '../dominio/modelos.dart';
 import '../dominio/modelos_painel.dart' show ModeloAmbiente;
@@ -158,6 +159,20 @@ class _VistoriaPageState extends State<VistoriaPage> {
 
   Future<void> _iniciar() async {
     final v = await widget.servicos.banco.vistoria(widget.vistoriaId);
+    // Só começa a próxima com a anterior finalizada (22/12/2026).
+    if (!mounted) return;
+    final proxima = await podeComecarProxima(context, widget.servicos, v);
+    if (!mounted) return;
+    if (!proxima.pode) {
+      final anterior = proxima.abrir;
+      if (anterior == null) {
+        Navigator.of(context).maybePop();
+      } else {
+        await Navigator.of(context).pushReplacement(
+            MaterialPageRoute<void>(builder: (_) => VistoriaPage(servicos: widget.servicos, vistoriaId: anterior)));
+      }
+      return;
+    }
     // Trava de GPS ao iniciar (17/12/2026): quem a equipe marcou só inicia a até 150 m do endereço.
     if (v.status == StatusVistoria.agendada && mounted && !await podeIniciarNoEndereco(context, v)) {
       if (mounted) Navigator.of(context).maybePop();

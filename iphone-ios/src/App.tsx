@@ -3,7 +3,7 @@
 // Mesmo servidor e mesmo formato de dados do app Android.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { banco, pedirArmazenamentoPersistente, sha256, uuid, type Ambiente, type Foto, type Item, type Registro, type Vistoria } from './banco';
-import { aceitar, avisarInicioFora, conferirInicio, regrasInicio, agendarEnvio, baixarIndiceEntrada, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, conferirFotosDoAparelho, enviarTudo, ouvirEnvio, resumoDoEnvio, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
+import { aceitar, avisarInicioFora, conferirInicio, regrasInicio, agendarEnvio, baixarIndiceEntrada, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, conferirFotosDoAparelho, enviarTudo, itemDescrito, ouvirEnvio, pedirProxima, resumoDoEnvio, vistoriaSemFinalizar, type Anterior, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
 import { Camera } from './Camera';
 import { TextoCurto, BotaoMapa, esquecerMapa, mapaPreferido, nomeMapa, Entrada, Barra, BotaoBaixo, Mini, Tipo, TIPO_ROT, guardarFoto, novoItem, useRegistro, useTempo, type Tela } from './comum';
 import { TelaItem } from './Item';
@@ -66,6 +66,20 @@ const hhmm = (s: string) => { const m = s.match(/(\d{1,2}):(\d{2})/); return m ?
 /** Horário do cartão: "09:00" ou o texto do painel quando não é hora ("Manhã", "Tarde"); antes, "Manhã" sumia. */
 export const horarioDe = (s: string) => hhmm(s) || (/[a-zà-ú]/i.test(s) && !/^\d{4}-\d{2}-\d{2}/.test(s.trim()) ? s.trim() : '');
 const ddmm = (iso: string) => iso.slice(0, 10).split('-').reverse().slice(0, 2).join('/');
+/** "Finalize a vistoria anterior" (Tiago, 22/12/2026): só ele libera começar outra sem finalizar. */
+function TravaAnterior({ x, agendaId, abrir, tentar, voltar }: { x: Anterior; agendaId: string | null; abrir: () => void; tentar: () => void; voltar: () => void }) {
+  const [msg, setMsg] = useState('');
+  return <div className="folha-fundo centro"><div className="dialogo">
+    <h2>Finalize a vistoria anterior</h2>
+    <p>{x.endereco} ainda não foi finalizada{x.sem ? `: ${x.sem === 1 ? 'falta 1 item' : `faltam ${x.sem} itens`} sem texto e concluir.` : ': falta concluir.'}</p>
+    <p>A próxima só começa depois disso. Precisa de uma exceção? Peça a liberação: só o Tiago libera.</p>
+    {msg && <p className="pq">{msg}</p>}
+    <button className="grande laranja" onClick={abrir}>Finalizar a anterior</button>
+    <div className="linha">{agendaId ? <button className="bt-cl" onClick={async () => { try { await pedirProxima(agendaId, x.id); setMsg('Pedido enviado ao Tiago. Quando ele liberar, toque em Tentar de novo.'); } catch { setMsg('Sem internet para pedir agora. Tente de novo com sinal.'); } }}>Pedir liberação</button> : <span />}
+      <button className="bt-cl" onClick={tentar}>Tentar de novo</button></div>
+    <div className="linha"><span /><button className="lnk" onClick={voltar}>Voltar</button></div>
+  </div></div>;
+}
 /** Faixa de envio (Tiago, 22/12/2026), igual à do Android: subindo, tudo no sistema ou parado, e por quê. `id` vazio = o aparelho todo. */
 function FaixaDeEnvio({ id, aoEntrar }: { id?: string; aoEntrar?: () => void }) {
   const e = useEnvio(); const [c, setC] = useState<{ logado: boolean; total: number; ok: number; textos: boolean; tem: boolean } | null>(null);
@@ -157,9 +171,11 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
   // Nunca duas vistorias para a mesma agenda: guarda o que está sendo criado (toque repetido) e o que já foi criado.
   const criando = useRef(new Map<string, Promise<string>>());
   const [travaGps, setTravaGps] = useState<null | { a: AgendaItem; motivo: 'sem_gps' | 'fora'; metros?: number; raio: number; aviso?: string }>(null);
+  const [travaAnt, setTravaAnt] = useState<null | { a: AgendaItem; x: Anterior }>(null);
   async function iniciar(a: AgendaItem) {
     const existe = locais.find((r) => r.vistoria.agenda_id === a.id);
     if (existe) return ir({ t: 'vistoria', id: existe.vistoria.id });
+    const antes = await vistoriaSemFinalizar(a.id); if (antes) { setTravaAnt({ a, x: antes }); return; }
     // Trava de GPS (Tiago, 17/12/2026): quem a equipe marcou só inicia a até 150 m do endereço da vistoria.
     const rg = await regrasInicio();
     if (rg.gps) { const c = await conferirInicio(a, rg.raio_m); if (!c.ok) { setTravaGps({ a, motivo: c.motivo, metros: c.metros, raio: rg.raio_m }); return; } }
@@ -190,6 +206,8 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
         {!locais.length && <div className="cartao vazio"><b>Nenhuma vistoria no celular</b><p>Abra a Agenda e toque em Iniciar vistoria.</p></div>}
       </>)}
       {chegou.length > 0 && <button className="faixa azul-s" style={{ border: 0, width: '100%' }} onClick={() => { setChegou([]); setAba('agenda'); }}><b>{chegou.length === 1 ? 'Nova vistoria na sua agenda' : `${chegou.length} vistorias novas na sua agenda`}:</b>&nbsp;{chegou.slice(0, 2).join('; ')}</button>}
+      {travaAnt && <TravaAnterior x={travaAnt.x} agendaId={travaAnt.a.id} abrir={() => ir({ t: 'vistoria', id: travaAnt.x.id })} voltar={() => setTravaAnt(null)}
+        tentar={() => { const a = travaAnt.a; setTravaAnt(null); void iniciar(a); }} />}
       {travaGps && <div className="folha-fundo centro"><div className="dialogo">
         <h2 style={{ color: 'var(--vermelho, #c0392b)' }}>{travaGps.motivo === 'fora' ? 'Você não está no endereço' : 'Ligue a localização'}</h2>
         <p>{travaGps.motivo === 'fora'
@@ -472,7 +490,12 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const [regraMed, setRegraMed] = useState(false);
   useEffect(() => { regrasInicio().then((x) => setRegraMed(x.medidor)).catch(() => {}); }, []);
   useEffect(() => { if (r && !abaInicial && r.ambientes.length) setAba('ambientes'); }, [r?.vistoria.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Aberta antes e ainda sem foto: também espera a anterior ser finalizada.
+  const [antes, setAntes] = useState<Anterior | null>(null); const vazia = !!r && r.vistoria.status === 'emAndamento' && !r.fotos.length; const agendaDaqui = r?.vistoria.agenda_id ?? null;
+  const verAntes = useCallback(() => { if (vazia) vistoriaSemFinalizar(agendaDaqui, id).then(setAntes); else setAntes(null); }, [vazia, agendaDaqui, id]);
+  useEffect(() => { verAntes(); }, [verAntes]);
   if (!r) return <div className="carregando">Abrindo…</div>;
+  if (antes) return <div className="pag"><Barra r={r} voltar={() => ir({ t: 'inicio' })} /><TravaAnterior x={antes} agendaId={agendaDaqui} abrir={() => ir({ t: 'vistoria', id: antes.id })} tentar={verAntes} voltar={() => ir({ t: 'inicio' })} /></div>;
   const v = r.vistoria; const eq = r.equipe ?? null; const lider = !eq || ehLider(eq);
   const emAjuste = Object.keys(r.refazer?.liberados ?? {}).length > 0;
   const aberta = v.status === 'emAndamento' && !(eq && !lider && eq.parte_concluida);
@@ -509,6 +532,8 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   function travas(): string[] {
     const e: string[] = []; const saida = v.tipo !== 'entrada';
     for (const am of r!.ambientes.filter((a) => !eq || donoDe(eq, a.id) === eq.eu)) for (const it of r!.itens.filter((i) => i.ambiente_id === am.id)) {
+      // Item sem texto também trava desde 22/12/2026 (igual ao Android).
+      if (!itemDescrito(it, saida) && !textoDePreenchimento(it.descricao ?? '')) { e.push(`${am.nome} › ${it.nome}: ${!saida ? 'falta a descrição' : it.situacao ? 'falta escrever o que mudou' : 'falta marcar se mudou'}`); continue; }
       if (saida && it.situacao !== 'alterado') continue;
       const texto = (it.descricao ?? '').trim();
       if (textoDePreenchimento(texto)) e.push(`${am.nome} › ${it.nome}: "${texto}" não descreve o item`);

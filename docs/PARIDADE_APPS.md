@@ -428,3 +428,14 @@ Falta: teste em aparelho (concluir com botões de navegação do Android; abrir 
 | Sem sinal, nova tentativa em no máximo 30 s (chegava a 30 min) | Feito (`esperaRede`) | Já era 30 s (`ESPERA_FALHA`) e tenta na hora em que a internet volta |
 
 Falta: teste em aparelho (modo avião no meio do envio; desligar o modo avião e ver as fotos voltarem a subir em até 30 s).
+
+## 22/12/2026: só começa a próxima com a anterior finalizada
+
+| Mudança | Android | iPhone |
+|---|---|---|
+| Vistoria com foto e não concluída trava o início da próxima. Na mesma vistoria pode fotografar tudo e escrever depois | Feito (`vistoriaSemFinalizar` em `lib/dominio/trava_conclusao.dart`, `lib/telas/trava_anterior.dart`) | Feito (`vistoriaSemFinalizar` em `src/servidor.ts`, `TravaAnterior` em `App.tsx`) |
+| Só o Tiago libera exceção ("Pedir liberação" → `rv_app_proxima_pedir`; painel, no agendamento) | Feito | Feito |
+| Concluir exige texto em todo item (saída: situação marcada e o que mudou), sem "concluir assim mesmo" | Feito (`itensSemTexto`) | Feito (`itemDescrito`, `travas`) |
+| Vale para as vistorias começadas depois que a versão nova abre no aparelho; as antigas em aberto não travam | Feito | Feito |
+
+Falta: teste em aparelho (começar uma, fotografar, tentar abrir a próxima; concluir e tentar de novo; pedir e receber a liberação).

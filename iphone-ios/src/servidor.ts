@@ -2,6 +2,7 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import { banco, caminhoNoServidor, copia, hashBytes, hashTexto, pasta, snapshot, type Foto, type Registro } from './banco';
 import { ehLider, lerEstado, prepararParte, sincronizarEquipe } from './equipe';
+import { textoDePreenchimento } from './qualidade';
 import { ligarMedidor, anotar, VERSAO_APP, descricaoAparelho, resumoLocal } from './medidor';
 import { esperaDoRefresh, mensagemSemToken, motivoDoErroDeRefresh, motivoParaRegistro, precisaEntrarDeNovo, semTokenEhTemporario, TENTATIVAS_DO_REFRESH, vaiTentarDeNovo, type MotivoSemToken } from './dominio/sessaoMotivo';
 
@@ -595,6 +596,39 @@ export async function conferirInicio(a: AgendaItem, raio: number): Promise<Resul
   if (!pos) return { ok: false, motivo: 'sem_gps' };
   const d = distanciaM(pos.lat, pos.lng, a.lat, a.lng);
   return d - Math.min(pos.acc || 0, 100) <= raio ? { ok: true, metros: Math.round(d) } : { ok: false, motivo: 'fora', metros: Math.round(d) };
+}
+// ---------- Só começa a próxima com a anterior finalizada (Tiago, 22/12/2026) ----------
+// Igual ao Android (dominio/trava_conclusao.dart e telas/trava_anterior.dart). Só o Tiago libera exceção.
+const CHAVE_DESDE = 'trava_anterior_desde';
+/** Começo da regra neste aparelho: as vistorias antigas que ficaram abertas não travam ninguém. */
+function regraDesde(): string {
+  try { let d = localStorage.getItem(CHAVE_DESDE); if (!d) { d = new Date().toISOString(); localStorage.setItem(CHAVE_DESDE, d); } return d; } catch { return new Date().toISOString(); }
+}
+/** Item pronto: entrada e constatação com descrição de verdade; saída e revistoria com a situação e, se mudou, o que mudou. */
+export const itemDescrito = (i: { descricao: string; situacao?: string | null }, saida: boolean) => {
+  const t = (i.descricao ?? '').trim(); const escrito = !!t && !textoDePreenchimento(t);
+  return !saida ? escrito : i.situacao === 'igual' || i.situacao === 'aprovado' || (['alterado', 'novo', 'reprovado'].includes(i.situacao ?? '') && escrito);
+};
+export interface Anterior { id: string; endereco: string; sem: number }
+/** A vistoria a finalizar antes de começar outra (`alvo` = a nova, se já existe). null = pode começar. */
+export async function vistoriaSemFinalizar(agendaId: string | null, alvo?: string): Promise<Anterior | null> {
+  try {
+    const desde = regraDesde();
+    if ((agendaId ?? '').startsWith('treino-')) return null;
+    const abertas = (await banco.listar()).filter((r) => r.vistoria.id !== alvo && r.vistoria.status === 'emAndamento' && r.fotos.length > 0
+      && String(r.vistoria.inicio) >= desde && !(r.vistoria.agenda_id ?? '').startsWith('treino-') && !(r.equipe && !ehLider(r.equipe) && r.equipe.parte_concluida))
+      .sort((a, b) => String(a.vistoria.inicio).localeCompare(String(b.vistoria.inicio)));
+    if (!abertas.length) return null;
+    let liberadas = new Set<string>();
+    try { const g = await sb.rpc('rv_app_situacoes', { p_ids: abertas.map((r) => r.vistoria.id) }); if (Array.isArray(g.data)) liberadas = new Set((g.data as { vistoria_id: string; situacao: string }[]).filter((s) => ['liberada', 'em_contestacao', 'encerrada'].includes(s.situacao)).map((s) => s.vistoria_id)); } catch { /* sem internet */ }
+    const r = abertas.find((x) => !liberadas.has(x.vistoria.id)); if (!r) return null;
+    if (agendaId) { try { if ((await sb.rpc('rv_app_proxima_liberada', { p_agenda: agendaId })).data === true) return null; } catch { /* sem internet: não liberada */ } }
+    const saida = r.vistoria.tipo === 'saida' || r.vistoria.tipo === 'revistoria';
+    return { id: r.vistoria.id, endereco: r.vistoria.endereco, sem: r.itens.filter((i) => !itemDescrito(i, saida)).length };
+  } catch { return null; } // erro do app nunca segura o vistoriador
+}
+export async function pedirProxima(agendaId: string, anterior: string) {
+  const r = await sb.rpc('rv_app_proxima_pedir', { p_agenda: agendaId, p_anterior: anterior }); if (r.error) throw r.error;
 }
 export async function avisarInicioFora(agendaId: string, metros?: number) {
   const r = await sb.rpc('rv_app_inicio_pedir', { p_agenda: agendaId, p_metros: metros ?? null });
