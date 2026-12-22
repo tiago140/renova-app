@@ -42,5 +42,10 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('Não deu para concluir agora'), findsOneWidget);
+    // O registro do erro agenda o envio para 5 s depois (a rede do teste é falsa): deixa os
+    // temporizadores vencerem para o teste não terminar com um deles aberto.
+    for (var n = 0; n < 4; n++) {
+      await t.pump(const Duration(seconds: 30));
+    }
   });
 }
