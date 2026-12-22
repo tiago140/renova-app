@@ -198,7 +198,7 @@ class _ReparosPageState extends State<ReparosPage> {
     final escolha = await showModalBottomSheet<(Ambiente, Item)>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => DraggableScrollableSheet(
+      builder: (ctx) => SafeArea(top: false, child: DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.6,
         builder: (_, rolagem) => ListView(
@@ -216,7 +216,7 @@ class _ReparosPageState extends State<ReparosPage> {
               ),
           ],
         ),
-      ),
+      )),
     );
     if (escolha == null || !mounted) return;
     final d = TextEditingController();

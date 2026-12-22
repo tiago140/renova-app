@@ -136,7 +136,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
       context: context,
       isScrollControlled: true,
       isDismissible: false,
-      builder: (_) => ChavesSheet(
+      builder: (_) => SafeArea(top: false, child: ChavesSheet(
         comChaves: v.comChaves,
         quantidade: v.quantidadeChaves,
         descricao: v.descricaoChaves,
@@ -147,7 +147,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
         rotuloConfirmar: concluindo ? 'Confirmar e concluir' : 'Confirmar',
         abrirFotos: () => _fotografarChaves(v),
         contarPelaFoto: IaRemota.configurada ? () => _contarChavesPelaFoto(v) : null,
-      ),
+      )),
     );
     if (r == null) return null;
     await banco.salvarChaves(v.id,
@@ -596,7 +596,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
     final r = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => DraggableScrollableSheet(
+      builder: (ctx) => SafeArea(top: false, child: DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.6,
         builder: (_, rolagem) => Column(children: [
@@ -637,7 +637,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
             ]),
           ),
         ]),
-      ),
+      )),
     );
     if (r is Pendencia && r.item != null) {
       _abrirItem(r.ambiente, r.item!);
@@ -960,7 +960,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
     final abrir = await showModalBottomSheet<Pendencia>(
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => DraggableScrollableSheet(
+      builder: (ctx) => SafeArea(top: false, child: DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.6,
         builder: (_, rolagem) => Column(children: [
@@ -995,7 +995,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
             ),
           ),
         ]),
-      ),
+      )),
     );
     if (abrir != null && abrir.item != null) _abrirItem(abrir.ambiente, abrir.item!);
   }

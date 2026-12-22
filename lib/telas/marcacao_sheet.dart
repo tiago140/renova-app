@@ -36,7 +36,7 @@ Future<Escolha?> escolherMarcacao(BuildContext context,
               ],
             ),
           );
-      return DraggableScrollableSheet(
+      return SafeArea(top: false, child: DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.6,
         maxChildSize: 0.9,
@@ -53,7 +53,7 @@ Future<Escolha?> escolherMarcacao(BuildContext context,
             grupo('Defeitos', marcacoesDeDefeito.where((m) => !citados.contains(m)).toList()),
           ],
         ),
-      );
+      ));
     },
   );
 }

@@ -329,13 +329,13 @@ class _PrepararCelularPageState extends State<PrepararCelularPage> {
     final info = infosLiberacao[l]!;
     final abrir = await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => _Explicacao(
+      builder: (ctx) => SafeArea(top: false, child: _Explicacao(
         icone: info.icone,
         titulo: '${info.titulo} está bloqueado',
         texto: 'O celular não deixa mais o Renova perguntar. Na próxima tela, toque em "Permissões", '
             'depois em "${info.titulo}" e escolha "Permitir".',
         botao: 'Abrir configurações',
-      ),
+      )),
     );
     if (abrir == null) return false;
     if (!abrir) return true;
@@ -346,25 +346,25 @@ class _PrepararCelularPageState extends State<PrepararCelularPage> {
   /// Antes de abrir uma tela do sistema: o que tocar lá. Nulo = parar.
   Future<bool?> _explicar(InfoLiberacao info, {required bool emSequencia}) => showModalBottomSheet<bool>(
         context: context,
-        builder: (ctx) => _Explicacao(
+        builder: (ctx) => SafeArea(top: false, child: _Explicacao(
           icone: info.icone,
           titulo: info.titulo,
           texto: '${info.explicacao}\n\n${info.dica ?? ''}'.trim(),
           botao: 'Abrir',
           pular: emSequencia ? 'Pular este' : null,
-        ),
+        )),
       );
 
   Future<bool?> _perguntarSeLigou(InfoLiberacao info) => showModalBottomSheet<bool>(
         context: context,
-        builder: (ctx) => _Explicacao(
+        builder: (ctx) => SafeArea(top: false, child: _Explicacao(
           icone: Icons.help_outline_rounded,
           titulo: 'Conseguiu ligar?',
           texto: 'Não dá para o Renova conferir "${info.titulo}" sozinho. '
               'Se você ligou a chave do Renova Vistoria, toque em "Já liguei".',
           botao: 'Já liguei',
           pular: 'Ainda não',
-        ),
+        )),
       );
 
   Future<void> _liberarTudo() async {

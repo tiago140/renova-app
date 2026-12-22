@@ -33,7 +33,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     final novo = await showModalBottomSheet<NovoAmbiente>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => AdicionarAmbienteSheet(tipos: widget.servicos.modelos.tiposDeAmbiente),
+      builder: (_) => SafeArea(top: false, child: AdicionarAmbienteSheet(tipos: widget.servicos.modelos.tiposDeAmbiente)),
     );
     if (novo == null || !mounted) return;
     // As chaves não viram ambiente: ficam num lugar só (Geral › Chaves).

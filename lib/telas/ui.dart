@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../dados/relatorio_erros.dart';
 import '../tema.dart';
 
 /// Peças visuais comuns: cartões arredondados, barra flutuante, selos e cabeçalho.
@@ -534,6 +535,14 @@ class _DeslizarParaConfirmarState extends State<DeslizarParaConfirmar> {
                           });
                           try {
                             await widget.aoConfirmar();
+                          } catch (e, pilha) {
+                            // nunca em silêncio (22/12/2026): o vistoriador deslizava, dava erro e nada aparecia
+                            RelatorioErros.instancia.registrar(e, pilha, origem: 'concluir');
+                            if (mounted) {
+                              ScaffoldMessenger.maybeOf(this.context)?.showSnackBar(const SnackBar(
+                                  content: Text('Não deu para concluir agora. Nada foi perdido: feche o app por '
+                                      'completo, abra de novo e conclua.')));
+                            }
                           } finally {
                             if (mounted) {
                               setState(() {

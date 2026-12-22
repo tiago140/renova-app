@@ -264,7 +264,7 @@ extension _ItemSaida on _AmbienteItemPageState {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => ConferirPecasSheet(nomeItem: item.nome, pecas: componentesDe(r), fichaEntrada: r),
+      builder: (_) => SafeArea(top: false, child: ConferirPecasSheet(nomeItem: item.nome, pecas: componentesDe(r), fichaEntrada: r)),
     );
     if (apont == null || apont.isEmpty || !mounted || _item?.id != item.id) return;
     final atual = _descricao.text.trim();

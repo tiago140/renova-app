@@ -31,8 +31,16 @@ class Assinatura {
   static String get _chaveFila => 'assinatura_fila_$_eu';
 
   /// Já tenho assinatura (cadastrada no servidor ou desenhada aqui, esperando subir)?
+  ///
+  /// Armazenamento do celular sem responder (22/12/2026, REVIST-2026-00513): responde que sim. A assinatura nunca
+  /// impede de concluir; se ela ainda não existir, o painel mostra a vistoria sem assinatura do vistoriador.
   static Future<bool> tenho() async {
-    final prefs = await SharedPreferences.getInstance();
+    final SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      return true;
+    }
     if (prefs.getBool(_chaveTem) == true || prefs.getString(_chaveCadastro) != null) return true;
     // Celular novo ou app reinstalado: pergunta ao servidor (sem internet: ainda não tem).
     try {
@@ -63,7 +71,15 @@ class Assinatura {
     double? longitude,
     String? hash,
   }) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await _guardado();
+    if (prefs == null) {
+      // sem onde guardar agora: fica na memória e sobe com o app aberto (a vistoria já está concluída no banco)
+      _naMemoria.add({
+        'vistoria': vistoriaId, 'metodo': metodo, 'em': DateTime.now().toUtc().toIso8601String(), //
+        'lat': latitude, 'lng': longitude, 'hash': hash,
+      });
+      return;
+    }
     final fila = _lerFila(prefs)..removeWhere((e) => e['vistoria'] == vistoriaId);
     fila.add({
       'vistoria': vistoriaId,
@@ -91,6 +107,16 @@ class Assinatura {
 
   static bool _enviando = false;
 
+  static final List<Map<String, Object?>> _naMemoria = [];
+
+  static Future<SharedPreferences?> _guardado() async {
+    try {
+      return await SharedPreferences.getInstance();
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Sobe o cadastro (se houver) e as assinaturas da fila. Não lança: o que falhar fica para a próxima.
   static Future<void> enviarPendentes() async {
     if (_enviando || _eu.isEmpty) return;
@@ -117,8 +143,10 @@ class Assinatura {
         await prefs.remove(_chaveCadastro);
         await prefs.setBool(_chaveTem, true);
       }
-      final fila = _lerFila(prefs);
+      final fila = [..._lerFila(prefs), ..._naMemoria];
+      _naMemoria.clear();
       if (fila.isEmpty) return;
+      await prefs.setString(_chaveFila, jsonEncode(fila));
       final resto = <Map<String, Object?>>[];
       for (final e in fila) {
         try {

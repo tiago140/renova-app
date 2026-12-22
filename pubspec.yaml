@@ -55,6 +55,9 @@ dependencies:
   url_launcher: ^6.3.3
   workmanager: ^0.10.10
   shared_preferences: ^2.5.6
+  # 2.5.0 a 2.5.4: quando a tarefa de envio em segundo plano termina, o armazenamento do app aberto é desligado junto
+  # ("No instance with no name has been registered"): o app perdia o login e não concluía (Reginaldo, 22/12/2026).
+  shared_preferences_android: ^2.5.5
   file_picker: ^13.2.0
   battery_plus: ^7.1.2
   # Aviso "Nova vistoria" (agenda do sistema) com o app aberto ou fechado.

@@ -125,7 +125,7 @@ Future<String?> escolherMotivoRecusa(BuildContext context, AgendaItem a) => show
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => FolhaMotivoRecusa(item: a),
+      builder: (_) => SafeArea(top: false, child: FolhaMotivoRecusa(item: a)),
     );
 
 class FolhaMotivoRecusa extends StatefulWidget {

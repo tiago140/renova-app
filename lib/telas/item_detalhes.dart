@@ -43,14 +43,14 @@ extension _ItemDetalhes on _AmbienteItemPageState {
     final r = await showModalBottomSheet<RespostaComponente>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => ComponenteSheet(
+      builder: (_) => SafeArea(top: false, child: ComponenteSheet(
         inicial: copia ?? (indice == null ? null : lista[indice]),
         comoNovo: copia != null,
         nomeInicial: nomeInicial,
         sugestoes: _sugestoesComponentes,
         fichaId: _ficha.id,
         nomeItem: _item?.nome ?? '',
-      ),
+      )),
     );
     if (r == null || !mounted) return;
     final nova = [...lista];

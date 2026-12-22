@@ -1101,6 +1101,7 @@ class Sincronizacao with WidgetsBindingObserver {
         await motor.enfileirarDados(imediato: imediato ? true : null);
       }
       await _atualizarEstado();
+      if (!Sessao.iniciada) await Sessao.recuperar(); // o login não abriu com o app: tenta de novo sozinho
       if (Sessao.logado && !motor.emPausaDeRede) {
         wifi = await redeSemLimite();
         // "Só Wi-Fi": com o Wi-Fi confirmado agora, as fotos sobem já (sem esperar o segundo plano).

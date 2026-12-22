@@ -73,7 +73,7 @@ Future<String?> registrarVisitaFrustrada(BuildContext context, AgendaItem a) {
     showDragHandle: true,
     builder: (_) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: _FolhaFrustrada(a: a),
+      child: SafeArea(top: false, child: _FolhaFrustrada(a: a)),
     ),
   );
 }

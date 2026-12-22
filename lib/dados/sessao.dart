@@ -64,9 +64,33 @@ class Sessao {
       );
       _iniciada = true;
     } catch (e) {
-      // Sem internet a inicialização não falha (a sessão vem do disco); se falhar
-      // por outro motivo, o app segue sem login.
+      // Sem internet a inicialização não falha (a sessão vem do disco); se falhar por outro motivo, o app abre assim
+      // mesmo e [recuperar] tenta de novo sozinho (22/12/2026: antes ficava sem login até fechar e abrir).
       debugPrint('Sessao.iniciar: $e');
+      try {
+        await Supabase.instance.dispose(); // meio iniciada: sem isto, a próxima tentativa não leria a sessão salva
+      } catch (_) {
+        // não chegou a iniciar
+      }
+    }
+  }
+
+  static bool _recuperando = false;
+  static DateTime _ultimaRecuperacao = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// O armazenamento do celular não respondeu na abertura: tenta de novo com o app aberto (no máximo a cada 10 s).
+  /// true = a sessão está pronta. Barato quando já está.
+  static Future<bool> recuperar() async {
+    if (_iniciada) return true;
+    final agora = DateTime.now();
+    if (_recuperando || agora.difference(_ultimaRecuperacao) < const Duration(seconds: 10)) return false;
+    _recuperando = true;
+    _ultimaRecuperacao = agora;
+    try {
+      await iniciar();
+      return _iniciada;
+    } finally {
+      _recuperando = false;
     }
   }
 

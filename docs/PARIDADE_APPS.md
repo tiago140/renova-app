@@ -407,3 +407,14 @@ retentativa só no caso de rede).
 Falta publicar (21/12/2026): Android, APK novo **depois do teste em aparelho** (`docs/TESTE_APARELHO.md`, com o
 celular em modo avião no meio de uma sincronização); iPhone, gerar `gestao/iphone/` no Painel-Renova_2027 e publicar
 o portal. Os dois dependem do "pode publicar" do Tiago. Versão mínima não foi alterada.
+
+## 22/12/2026: Concluir embaixo da barra do Android e app sem login na abertura (REVIST-2026-00513)
+
+| Mudança | Android | iPhone |
+|---|---|---|
+| Botões das janelas de baixo ("Voltar e ajustar", "Concluir assim mesmo") acima da barra do celular | Feito (`SafeArea` em todas as janelas que não tinham) | Já era assim (`.folha` usa `safe-area-inset-bottom`) |
+| Armazenamento que se desliga quando a tarefa em segundo plano termina | Feito (`shared_preferences_android` 2.5.5) | Não se aplica: usa o armazenamento do Safari |
+| Login que não abriu com o app volta sozinho | Feito (`Sessao.recuperar`) | Não se aplica |
+| Falha na assinatura não impede de concluir; erro ao concluir aparece na tela | Feito (`assinatura.dart`, `ui.dart`) | Não se aplica: a conclusão não lê esse armazenamento |
+
+Falta: teste em aparelho (concluir com botões de navegação do Android; abrir depois de horas fechado).
