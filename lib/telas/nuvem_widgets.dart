@@ -95,6 +95,34 @@ class FaixaDeEnvioVisual extends StatelessWidget {
       TomFaixa.parado => (const Color(0xFF9A4A00), Icons.cloud_off_rounded),
       TomFaixa.semLogin => (CoresRenova.pendenteForte, Icons.no_accounts_rounded),
     };
+    // Terminou: uma linha discreta. Cor cheia só quando está subindo ou precisa do vistoriador (docs/VISUAL.md).
+    if (f.tom == TomFaixa.noSistema) {
+      return Semantics(
+        liveRegion: true,
+        button: true,
+        child: InkWell(
+          onTap: () => _tocar(context, f.acao),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
+            child: Row(children: [
+              Icon(icone, color: CoresRenova.ok, size: 18),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: f.titulo, style: TextStyle(color: CoresRenova.ok, fontWeight: FontWeight.w700)),
+                    TextSpan(text: ' · ${f.apoio}', style: TextStyle(color: CoresRenova.apagado)),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+    }
     return Semantics(
       liveRegion: true,
       button: true,

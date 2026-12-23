@@ -13,6 +13,7 @@ import '../dados/sincronizacao.dart';
 import '../dados/sobreposicao_agenda.dart';
 import '../dados/versao_minima.dart';
 import '../dados/visita_frustrada.dart';
+import '../dominio/revisao.dart';
 import '../dominio/coerencia.dart';
 import '../dominio/modelos.dart';
 import '../main.dart';
@@ -78,6 +79,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     VisitaFrustradaApp.versao.addListener(_redesenhar);
     avisosSobreposicao.addListener(_redesenhar);
     VisitaFrustradaApp.carregarMarcas();
+    _lerFeitas();
     _carregar();
   }
 
@@ -88,6 +90,14 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     VisitaFrustradaApp.versao.removeListener(_redesenhar);
     avisosSobreposicao.removeListener(_redesenhar);
     super.dispose();
+  }
+
+  /// Agendas já concluídas neste celular ("1 feita" ao lado do dia).
+  Set<String> _feitas = const {};
+
+  Future<void> _lerFeitas() async {
+    final l = await widget.servicos.banco.vistorias();
+    if (mounted) setState(() => _feitas = {for (final v in l) if (concluidaNoApp(v)) ?v.agendaId});
   }
 
   Future<void> _lerRespostas() async {
@@ -455,7 +465,14 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
           for (final g in grupos.entries) ...[
             // As frustradas não entram na lista; o dia só aparece se sobrar vistoria.
             if (g.value.where((x) => _marca(x) == null).toList() case final dia when dia.isNotEmpty) ...[
-              Padding(padding: const EdgeInsets.only(top: 8), child: Rotulo('${rotuloDia(g.key)} · ${dia.length}')),
+              Padding(padding: const EdgeInsets.only(top: 8), child: Rotulo(
+                    '${rotuloDia(g.key)} · ${dia.length}',
+                    direita: switch (dia.where((x) => _feitas.contains(x.id)).length) {
+                      0 => null,
+                      final n => Text('$n ${n == 1 ? 'feita' : 'feitas'}'.toUpperCase(),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: CoresRenova.ok, letterSpacing: 0.8)),
+                    },
+                  )),
               for (final a in dia) Padding(padding: const EdgeInsets.only(bottom: 10), child: _cartao(a)),
             ],
           ],

@@ -95,9 +95,11 @@ function FaixaDeEnvio({ id, aoEntrar }: { id?: string; aoEntrar?: () => void }) 
   const f = faixaEnvio({ logado: c.logado, registrada: c.tem, total: c.total, confirmadas: c.ok, textosNoSistema: c.textos, completo, semRede: !rede, falhou: !!e?.erro && !e.enviando });
   if (!f) return null;
   const tocar = () => { if (f.acao === 'entrar') { if (aoEntrar) aoEntrar(); else location.reload(); } else void enviarTudo({ dadosAgora: true }); };
+  // Terminou: uma linha discreta. Cor cheia só quando está subindo ou precisa do vistoriador (docs/VISUAL.md).
+  if (f.tom === 'noSistema') return <button className="envio-ok" onClick={tocar} aria-live="polite"><Icone n="nuvem" t={17} cor="var(--ok)" /><span><b>{f.titulo}</b> · {f.apoio}</span></button>;
   return <button className={`faixa-envio ${f.tom}`} onClick={tocar} aria-live="polite">
     <span className="fe-linha">{f.tom === 'subindo' ? <i className="fe-gira" /> : <Icone n="nuvem" t={22} cor="#fff" />}<span><b>{f.titulo}</b><small>{f.apoio}</small></span></span>
-    {f.fracao != null && f.tom !== 'noSistema' && <span className="fe-barra"><i style={{ width: `${Math.round(f.fracao * 100)}%` }} /></span>}
+    {f.fracao != null && <span className="fe-barra"><i style={{ width: `${Math.round(f.fracao * 100)}%` }} /></span>}
   </button>;
 }
 function useEnvio() { const [e, setE] = useState<EstadoEnvio | null>(null); useEffect(() => ouvirEnvio(setE), []); return e; }
@@ -114,13 +116,13 @@ function Login({ aoEntrar }: { aoEntrar: (e: string) => void }) {
         <p>Tipo, imobiliária, endereço, horário e observações de cada vistoria, direto do painel.</p>
       </div>
       <div className="cartao login-form">
-        <div className="passo"><span className="num">1</span><div><b>Entrar</b><p>Usuário: seu nome.sobrenome (ex.: carlos.miguel). Senha: a que o escritório passou.</p></div></div>
+        <p className="pq apagado">Use o usuário e a senha que o escritório passou.</p>
         <label className="campo-ic"><Icone n="pessoa" /><input placeholder="nome.sobrenome" autoCapitalize="none" autoCorrect="off" value={u} onChange={(e) => setU(e.target.value)} /></label>
         <label className="campo-ic"><Icone n="cadeado" /><input placeholder="Senha" type={ver ? 'text' : 'password'} value={s} onChange={(e) => setS(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ir()} />
           <button type="button" className="ic" onClick={() => setVer(!ver)} aria-label="Mostrar senha"><Icone n="olho" /></button></label>
         {erro && <div className="faixa ruim">{erro}</div>}
         <button className="grande laranja" disabled={ok} onClick={ir}><Icone n="entrar" />{ok ? 'Entrando…' : 'Entrar'}</button>
-        <div className="faixa azul"><Icone n="escudo" t={18} />Você só entra uma vez: depois o app lembra de você, mesmo sem internet.</div>
+        <p className="pq apagado" style={{ textAlign: 'center' }}>Você só entra uma vez.</p>
       </div>
       <p className="nota-baixo">No iPhone: Safari › Compartilhar › <b>Adicionar à Tela de Início</b>. Abra sempre pelo ícone.</p>
     </div>
@@ -195,13 +197,13 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
         <div><small>RENOVA</small><h1>{aba === 'agenda' ? 'Agenda do painel' : 'Suas vistorias'}</h1></div>
         <button className="redondo" onClick={() => setPerfil(true)} aria-label="Perfil"><Icone n="pessoa" /></button>
       </header>
-      <FaixaDeEnvio />
-      <div className="segmento">
+      <div className="segmento suave">
         <button className={aba === 'celular' ? 'sel' : ''} onClick={() => setAba('celular')}><Icone n="celular" t={18} />No celular</button>
         <button className={aba === 'agenda' ? 'sel' : ''} onClick={() => setAba('agenda')}><Icone n="agenda" t={18} />Agenda</button>
       </div>
+      <FaixaDeEnvio />
       {aba === 'celular' && (<>
-        <label className="busca"><Icone n="busca" /><input placeholder="Buscar pelo endereço" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
+        {(busca || andamento.length + concluidas.length >= 4) && <label className="busca"><Icone n="busca" /><input placeholder="Buscar pelo endereço" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>}
         {andamento[0] && filtra(andamento[0].vistoria.endereco) && <Hero r={andamento[0]} abrir={() => ir({ t: 'vistoria', id: andamento[0].vistoria.id })} />}
         {andamento.length > 1 && <h3 className="sec">TAMBÉM EM ANDAMENTO · {andamento.length - 1}</h3>}
         {andamento.slice(1).filter((r) => filtra(r.vistoria.endereco)).map((r) => <LinhaLocal key={r.vistoria.id} r={r} abrir={() => ir({ t: 'vistoria', id: r.vistoria.id })} />)}
@@ -226,21 +228,19 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
         <div className="linha"><span /><button className="bt-lar" onClick={async () => { const a = avisos[0]; setAvisos(avisos.slice(1)); try { await sb.rpc('rv_app_aviso_visto', { p_id: a.id }); } catch { /* vai na próxima */ } }}>Entendi</button></div></div></div>}
       {versaoNova && <button className="faixa azul-s" style={{ border: 0, width: '100%', justifyContent: 'center' }} onClick={() => location.reload()}>Versão nova do app pronta. Toque para atualizar.</button>}
       {aba === 'agenda' && (<>
-        {(() => { const hoje = (ag?.itens ?? []).filter((x) => x.minha && x.dia === hojeIso()); if (!hoje.length) return null; const feitas = hoje.filter((a) => locais.some((r) => r.vistoria.agenda_id === a.id && r.vistoria.status !== 'emAndamento')).length; const prox = hoje.find((a) => !locais.some((r) => r.vistoria.agenda_id === a.id && r.vistoria.status !== 'emAndamento'));
-          return <div className="cartao meu-dia"><div className="linha"><b>Meu dia</b><span className="apagado">{feitas} de {hoje.length} concluídas</span></div><span className="barra-prog"><i style={{ width: `${Math.round((feitas / hoje.length) * 100)}%` }} /></span>{prox && <span className="pq">Próxima: <b>{hhmm(prox.inicio)}</b> · {prox.endereco}</span>}</div>; })()}
-        {ag?.doCache && <div className="faixa aviso"><Icone n="nuvem" t={16} />Sem internet. — agenda salva em {ag.em ? new Date(ag.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às') : '—'}</div>}
+        {ag?.doCache && <div className="faixa aviso"><Icone n="nuvem" t={16} />Sem internet · agenda salva em {ag.em ? new Date(ag.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às') : '—'}</div>}
         {erro && <div className="faixa ruim">{erro}</div>}
         {!ag && !erro && <p className="apagado">Carregando a agenda…</p>}
         {ag && !dias.length && <div className="cartao vazio"><b>Nada agendado para você</b><p>Quando o escritório agendar, aparece aqui.</p></div>}
         {dias.map(([dia, lista]) => (
           <div key={dia} className="pilha">
-            <h3 className="sec">{dia === hojeIso() ? 'HOJE' : ddmm(dia)} · {lista.length}</h3>
+            <h3 className="sec linha"><span>{dia === hojeIso() ? 'HOJE' : ddmm(dia)} · {lista.length}</span>{(() => { const n = lista.filter((x) => locais.some((r) => r.vistoria.agenda_id === x.id && r.vistoria.status !== 'emAndamento')).length; return n ? <span className="c-ok">{n} {n === 1 ? 'feita' : 'feitas'}</span> : null; })()}</h3>
             {lista.map((a) => <CartaoAgenda key={a.id} a={a} local={locais.find((r) => r.vistoria.agenda_id === a.id)} iniciar={async () => { await tirarSeloNovo(a.id); await iniciar(a); }} aceitou={carregar} frustrada={frust.has(a.id)} outras={lista} novo={novos.has(a.id)} />)}
           </div>
         ))}
       </>)}
       <div className="fim-lista" aria-hidden="true" />
-      <BotaoBaixo cor="marinho" onClick={() => { carregar(); enviarTudo({ dadosAgora: true }); }}><Icone n="sync" />{envio?.enviando ? `Enviando · faltam ${envio.pendentes}` : envio?.pendentes ? `Sincronizar · ${envio.pendentes} para enviar` : 'Sincronizar'}</BotaoBaixo>
+      <BotaoBaixo cor="claro" onClick={() => { carregar(); enviarTudo({ dadosAgora: true }); }}><Icone n="sync" />{envio?.enviando ? `Enviando · faltam ${envio.pendentes}` : envio?.pendentes ? `Sincronizar · ${envio.pendentes} para enviar` : 'Sincronizar'}</BotaoBaixo>
       {perfil && (
         <div className="folha-fundo" onClick={() => setPerfil(false)}>
           <div className="folha" onClick={(e) => e.stopPropagation()}>
@@ -601,16 +601,14 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const seguir = (k: string) => { pulos.current.add(k); setEtapa(null); concluir(); };
   return (
     <div className="pag com-baixo">
-      <Barra r={r} voltar={() => ir({ t: 'inicio' })} />
+      <Barra r={r} voltar={() => ir({ t: 'inicio' })} buscar={travaMed ? undefined : () => setBuscaItem('')} />
       <FaixaDeEnvio id={id} />
       {frustrar && v.agenda_id && <FolhaFrustrada agendaId={v.agenda_id} endereco={v.endereco} aoFechar={() => setFrustrar(false)}
         aoRegistrar={async () => { setFrustrar(false); try { await banco.apagar(id); } catch { /* a vistoria vazia fica; a frustrada já foi registrada */ } ir({ t: 'inicio' }); }} />}
       {travaMed && <div className="cartao etapa" style={{ borderColor: 'var(--laranja)' }}><h3><Icone n="velocimetro" cor="var(--laranja)" />Fotografe os medidores para iniciar</h3>
         <p>A equipe exige a foto de cada medidor antes de começar os ambientes. Se o imóvel não tem o medidor ou não há leitura, fotografe o local como comprovação. Falta: {medSemFoto.map((t) => MED[t].nome.toLowerCase()).join(', ')}.</p></div>}
-      {!travaMed && <div className="acoes-vist">
-        <button onClick={() => setBuscaItem('')}><Icone n="busca" t={18} />Buscar item</button>
+      {!travaMed && pilha.length > 0 && aberta && <div className="acoes-vist">
         {pilha.length > 0 && aberta && <button onClick={async () => { const x = await desfazer(); if (x) setToast(`Desfeito: ${x}`); }}>↶ Desfazer ({pilha.length})</button>}
-        {nReparos > 0 && <button onClick={() => ir({ t: 'reparos', id })}>🔧 {nReparos} reparos</button>}
       </div>}
       {emAjuste && <CartaoAjuste r={r} ir={ir} recarregar={recarregar} />}
       {toast && <div className="toast" onClick={() => setToast('')}>{toast}</div>}
@@ -622,7 +620,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         {(() => { if (!r || v.tipo !== 'entrada' || !aberta) return null; const alvos = r.itens.filter((i) => !i.descricao.trim() && r.fotos.some((f) => f.item_id === i.id && !f.oculta && f.midia === 'foto') && (!eq || donoDe(eq, i.ambiente_id) === eq.eu)); if (!alvos.length) return null;
           return <button className="cartao lote" onClick={() => setLote({ fase: 'perguntar', total: alvos.length, feitos: 0, escritos: 0, falhas: [] })}><Icone n="brilho" cor="var(--laranja)" /><b>Descrever com a Nova · {alvos.length} {alvos.length === 1 ? 'item' : 'itens'}</b><span className="pq apagado">A Nova escreve pelas fotos os itens em branco.</span></button>; })()}
         {cartaoFrustrada}
-        {medPend.length > 0 && aberta && <div className="cartao etapa"><h3><Icone n="velocimetro" cor="var(--laranja)" />Primeira etapa: medidores</h3><p>Obrigatório em cada medidor: 2 fotos, o nº e a leitura (ou marque "Não possui"). Depois disso os ambientes abrem.</p><button className="lnk" onClick={() => setAba('geral')}>Ir aos medidores ›</button></div>}
+        {medPend.length > 0 && aberta && <div className="cartao etapa"><div className="linha"><h3><Icone n="velocimetro" cor="var(--laranja)" />Faltam os medidores</h3><button className="lnk" onClick={() => setAba('geral')}>Abrir ›</button></div></div>}
         {!r.ambientes.length && v.tipo !== 'entrada' && v.entrada_id && aberta && <div className="cartao" style={{ background: 'var(--laranja-suave, #FFF4EC)' }}>
           <b>Indicada pelo painel</b><p className="pq">Esta vistoria tem uma {v.tipo === 'revistoria' ? 'saída' : 'entrada'} de origem que ainda não foi baixada. Com internet, toque para trazer os ambientes, os textos e as fotos.</p>
           {msgOrigem && <p className="pq">{msgOrigem}</p>}
@@ -695,7 +693,8 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         {eq && !lider && <div className="faixa aviso">Medidores, chaves e a conclusão da vistoria são do líder ({primeiroNome(eq.membros.find((m) => m.email === eq.lider) ?? { email: eq.lider, nome: eq.lider })}). Você conclui a sua parte.</div>}
         {cartaoFrustrada}
         <div className="cartao etapa quadro-med" style={medPend.length && aberta ? { borderColor: 'var(--laranja)' } : undefined}>
-          <h3><Icone n="velocimetro" cor="var(--laranja)" />{medPend.length && aberta ? 'Primeira etapa: medidores' : 'Medidores'}<span className="contador-med">{3 - medPend.length} de 3 prontos</span></h3>
+          <h3><Icone n="velocimetro" cor="var(--laranja)" />Medidores<span className="contador-med">{3 - medPend.length} de 3</span></h3>
+          {medPend.length > 0 && aberta && <p>2 fotos, nº e leitura de cada um.</p>}
           <div className="tres-med">{(['energia', 'agua', 'gas'] as const).map((t) => { const ok = !faltaMed(t); const sel = t === medSel;
             return <button key={t} className={`bt-med ${sel ? 'sel' : ''} ${ok ? 'ok' : ''}`} onClick={() => setMedAberto(t)}><Icone n={MED[t].ic} t={22} cor={ok ? 'var(--ok)' : 'var(--laranja)'} /><b>{MED[t].nome}</b><small>{ok ? 'pronto' : faltaMed(t)}</small></button>; })}</div>
         </div>
@@ -740,7 +739,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
           {eq && lider && <button className="lnk" onClick={async () => { try { await juntarAgora(id); alert('Vistoria juntada. O painel já vê a vistoria inteira.'); } catch (e) { alert(`Não deu para juntar agora: ${(e as Error).message}`); } }}>Juntar as partes agora</button>}
         </div>
       </>)}
-      {aberta && <BotaoBaixo onClick={() => setNovoAmb(true)}><Icone n="casa" />Ambiente</BotaoBaixo>}
+      {aberta && <BotaoBaixo cor={abaEf === 'geral' && medPend.length > 0 ? 'claro' : 'laranja'} onClick={() => setNovoAmb(true)}><Icone n="casa" />Ambiente</BotaoBaixo>}
       {novoAmb && (
         <div className="folha-fundo" onClick={() => setNovoAmb(false)}>
           <div className="folha" onClick={(e) => e.stopPropagation()}>

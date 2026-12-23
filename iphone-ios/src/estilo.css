@@ -460,3 +460,22 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .fe-barra { display: block; height: 5px; background: rgba(255,255,255,.25); } .fe-barra i { display: block; height: 100%; background: #fff; transition: width .4s; }
 
 .no-sistema { justify-content: center; font-size: 14px; padding: 12px; border-radius: 999px; }
+
+/* ===== Visual único Android + iPhone (Tiago, 22/12/2026; regras em docs/VISUAL.md) ===== */
+.faixa-envio { width: 100%; margin: 0; }
+.envio-ok { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 4px; border: 0; background: none; text-align: left; font-size: 12.5px; color: var(--apagado); }
+.envio-ok svg { flex: none; } .envio-ok span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .envio-ok b { color: var(--ok); font-weight: 700; }
+.t-entrada { background: #0E8A45; } .t-saida { background: #D92D20; } .topo-v .selo.t-revistoria { background: #C24E0E; }
+.hero, .texto-item { box-shadow: 0 4px 14px var(--sombra); }
+.baixo .grande.claro { background: var(--painel); color: var(--tinta); border: 1px solid var(--linha); box-shadow: 0 4px 14px var(--sombra); }
+:root[data-tema="escuro"] .baixo .grande.claro { background: var(--cartao); }
+.faixa-conf { margin: 0; padding: 8px 12px; }
+.acoes-vist { padding: 0; }
+.etapa .contador-med { margin-left: auto; font-size: 12.5px; font-weight: 600; color: var(--apagado); white-space: nowrap; }
+.etapa .linha .lnk { padding: 0; }
+/* item: compacto, para a lista do ambiente aparecer inteira */
+.texto-item { padding: 14px 16px; gap: 6px; } .texto-item textarea { font-size: 15.5px; line-height: 1.45; }
+.txt-ferr { margin-top: 4px; } .txt-ferr button:not(.ouvindo) { background: rgba(255,255,255,.13); color: #fff; border-color: transparent; }
+:root[data-tema="escuro"] .txt-ferr button:not(.nova):not(.ouvindo), :root[data-tema="escuro"] .txt-ferr button:not(.ouvindo) { background: rgba(255,255,255,.13); color: #fff; border-color: transparent; }
+.fotos-item { padding: 8px 10px; } .fotos-item .mini { width: 56px; height: 56px; }
+.linha-item { padding: 5px 6px; }

@@ -54,7 +54,7 @@ export function TextoCurto({ children, linhas = 2 }: { children: React.ReactNode
     <button className="lnk pq" onClick={() => setAberto(!aberto)}>{aberto ? 'Mostrar menos' : 'Saiba mais'}</button></div>;
 }
 
-export function BotaoBaixo({ children, onClick, cor = 'laranja', disabled }: { children: React.ReactNode; onClick: () => void; cor?: 'laranja' | 'marinho'; disabled?: boolean }) {
+export function BotaoBaixo({ children, onClick, cor = 'laranja', disabled }: { children: React.ReactNode; onClick: () => void; cor?: 'laranja' | 'marinho' | 'claro'; disabled?: boolean }) {
   return <div className="baixo"><button className={`grande ${cor}`} disabled={disabled} onClick={onClick}>{children}</button></div>;
 }
 
@@ -139,7 +139,7 @@ export function Mini({ id, f, abrir }: { id: string; f?: Foto; abrir?: () => voi
 }
 
 
-export function Barra({ r, voltar }: { r: Registro; voltar: () => void }) {
+export function Barra({ r, voltar, buscar }: { r: Registro; voltar: () => void; buscar?: () => void }) {
   const tempo = useTempo(r.vistoria.inicio, r.vistoria.fim);
   const v = r.vistoria;
   return (
@@ -147,6 +147,7 @@ export function Barra({ r, voltar }: { r: Registro; voltar: () => void }) {
       <button className="redondo" onClick={voltar} aria-label="Voltar"><Icone n="voltar" /></button>
       <div className="barra-t"><b>{v.endereco}</b><span><Tipo t={v.tipo} /> Tempo {tempo}</span></div>
       <BotaoMapa className="redondo" lat={v.latitude} lng={v.longitude} endereco={v.endereco} rotulo={false} />
+      {buscar && <button className="redondo" onClick={buscar} aria-label="Buscar item"><Icone n="busca" /></button>}
     </header>
   );
 }

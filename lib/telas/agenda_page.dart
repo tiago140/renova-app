@@ -725,13 +725,9 @@ class _AgendaPageState extends State<AgendaPage> {
   Widget _destaque(Vistoria v) {
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [CoresRenova.marinho, CoresRenova.marinho2],
-        ),
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: const [BoxShadow(color: Color(0x400B1650), blurRadius: 24, offset: Offset(0, 10))],
+        color: CoresRenova.marinho,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: sombraSuave,
       ),
       padding: const EdgeInsets.all(20),
       child: Column(
