@@ -1,0 +1,23 @@
+# Só nesta branch: desenha as telas do Android (dados fictícios) para comparar com o iPhone.
+name: Prints
+on:
+  push:
+    branches: [prints-comparacao]
+    paths: ['.github/workflows/prints.yml', 'test_prints/**']
+jobs:
+  prints:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter test test_prints/prints_test.dart --dart-define=PRINTS=$GITHUB_WORKSPACE/prints_saida
+        continue-on-error: true
+      - run: flutter test test_prints/cards_prints_test.dart test_prints/faixa_envio_prints_test.dart --dart-define=PRINTS=$GITHUB_WORKSPACE/prints_saida
+        continue-on-error: true
+      - run: |
+          git config user.name prints; git config user.email prints@users.noreply.github.com
+          git add prints_saida && git commit -m "Prints" && git push
