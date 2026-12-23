@@ -59,7 +59,7 @@ Entrou nos dois apps (11/12/2026). Falta publicar: portal para o iPhone e APK no
 | Envio: 1ª foto sai na hora, dados a cada 15 s, backoff curto, 3 envios com câmera aberta | Feito | Feito (branch `claude/imobiliaria-cartao-agenda`); falta APK |
 | Envio: gravação das fotos em lote (cai para individual se falhar) | Feito | Feito; falta APK |
 | Envio: miniatura e versão da IA junto com a foto | Já era assim | Feito; falta APK |
-| Resumo de sincronização por aparelho (`app_sync_estado`, ver `docs/SYNC_ESTADO.md` quando o Android entrar; depende da tabela no servidor) | Feito | Feito; falta APK |
+| Resumo de sincronização por aparelho (`app_sync_estado`, ver `docs/SYNC_ESTADO.md`). Tabela criada no banco em 11/12/2026 (script `supabase/sql/app_sync_estado.sql` no `renova-backend`) | Feito e publicado | Feito e publicado (APK 227 em diante) |
 | Telas: botões do item sem corte, avisos acima da barra, barra inferior em pílula, cartão azul com "Ver mais", Geral sem texto repetido, chips com degradê, agenda mais baixa, Saiba mais na localização | Feito | Feito; falta APK |
 | Contador de desempenho e de erros (tela "Envio para a nuvem": velocidade, tempo por foto, fotos, falhas, últimos erros, copiar resumo) | Feito (Perfil > Desempenho do envio) | Feito; falta APK |
 | "Cancelar vistoria" no cartão da agenda | Não existe no webapp do iPhone | Existe |
