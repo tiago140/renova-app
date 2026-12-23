@@ -459,3 +459,7 @@ Falta: comparar o gasto por hora (`rv_posicoes.bateria`) antes e depois, com fot
 | Os textos ficam escondidos até a liberação (ajuste) | Feito | Feito |
 | "Reenviar agora" do painel não trata como perdida a foto que saiu depois do backup | Feito (`BackupFotos`) | Feito (`fotos_fora`) |
 | "Tirar do celular" (painel) e "Liberar espaço" (Perfil) dispensam as 24 h | Feito | Feito |
+
+## 22/12/2026: visual único
+
+Mesmas regras nos dois apps, em `docs/VISUAL.md`. Entrou em ambos: abas em trilho com cartão branco, faixa discreta quando tudo subiu, selo do tipo na mesma cor, Sincronizar branco, medidores com um ícone cada e instrução em uma linha, login sem repetição, cartão em andamento sem degradê, "feitas" ao lado do dia na agenda. Só no iPhone (o Android já era assim): busca no topo da vistoria, item compacto, aviso em uma linha.

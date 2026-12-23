@@ -590,8 +590,14 @@ extension _VistoriaGeral on _VistoriaPageState {
     return _medidores.isEmpty ? TipoMedidor.energia : _medidores.first.tipo;
   }
 
+  /// Um ícone para cada medidor, igual ao iPhone (docs/VISUAL.md).
+  IconData _iconeMedidor(TipoMedidor t) => switch (t) {
+        TipoMedidor.energia => Icons.bolt_rounded,
+        TipoMedidor.agua => Icons.water_drop_rounded,
+        TipoMedidor.gas => Icons.local_fire_department_rounded,
+      };
+
   Widget _quadroMedidores() {
-    final etapa = _etapaMedidores;
     final pronto = _faltasMedidores.isEmpty;
     final cor = pronto ? CoresRenova.ok : CoresRenova.laranja;
     return Cartao(
@@ -601,18 +607,17 @@ extension _VistoriaGeral on _VistoriaPageState {
           Icon(pronto ? Icons.check_circle_rounded : Icons.speed_rounded, color: cor),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(etapa ? 'Primeira etapa: medidores' : 'Medidores',
+            child: Text('Medidores',
                 style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ),
-          Text('${_medidores.where((m) => resumoFaltaMedidor(m, _marcacoes[m.itemId]?.length ?? 0) == null).length} de ${_medidores.length} prontos',
+          Text('${_medidores.where((m) => resumoFaltaMedidor(m, _marcacoes[m.itemId]?.length ?? 0) == null).length} de ${_medidores.length}',
               style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: CoresRenova.apagado)),
         ]),
         const SizedBox(height: 4),
         Text(
           pronto
               ? 'Medidores prontos.'
-              : 'Em cada medidor: 2 fotos, o nº e a leitura (ou marque "Não possui"; sem como ler, "Sem acesso" e o motivo). '
-                  '${etapa ? 'Depois disso os ambientes abrem.' : 'Sem isso a vistoria não é enviada.'}',
+              : '2 fotos, nº e leitura de cada um.',
           style: TextStyle(color: CoresRenova.apagado, fontSize: 12.5),
         ),
         const SizedBox(height: 6),
@@ -640,7 +645,7 @@ extension _VistoriaGeral on _VistoriaPageState {
                         border: Border.all(color: sel ? CoresRenova.azul : CoresRenova.linha, width: sel ? 2 : 1.2),
                       ),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(ok ? Icons.check_circle_rounded : Icons.speed_rounded, color: corBotao, size: 22),
+                        Icon(ok ? Icons.check_circle_rounded : _iconeMedidor(m.tipo), color: corBotao, size: 22),
                         const SizedBox(height: 2),
                         Text(rotuloMedidor(m.tipo), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                         Text(texto,

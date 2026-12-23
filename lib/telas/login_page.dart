@@ -122,7 +122,7 @@ class _LoginPageState extends State<LoginPage> {
     key: const ValueKey('senha'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const _Passo(numero: 1, titulo: 'Entrar', texto: 'Usuário: seu nome.sobrenome (ex.: carlos.miguel). Senha: a que o escritório passou.'),
+      Text('Use o usuário e a senha que o escritório passou.', style: TextStyle(fontSize: 13.5, color: CoresRenova.apagado)),
       const SizedBox(height: 16),
       TextField(
         controller: _email,
@@ -164,12 +164,8 @@ class _LoginPageState extends State<LoginPage> {
         label: Text(_ocupado ? 'Entrando…' : 'Entrar'),
       ),
       const SizedBox(height: 10),
-      const _Dica(
-        icone: Icons.verified_user_outlined,
-        texto: 'Você só entra uma vez: depois o app lembra de você, mesmo sem internet.',
-      ),
+      Text('Você só entra uma vez.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
       Align(
-        alignment: Alignment.centerRight,
         child: TextButton(
           onPressed: _ocupado ? null : () => setState(() => (_modoCodigo = true, _erro = null)),
           child: const Text('Entrar com código por e-mail'),
@@ -210,20 +206,13 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                TextButton.icon(
+                TextButton(
                   onPressed: _ocupado ? null : () => Navigator.pop(context, false),
-                  icon: const Icon(Icons.science_outlined, size: 18),
-                  label: const Text('Usar sem login (teste)'),
+                  child: const Text('Usar sem login (teste)'),
                   style: TextButton.styleFrom(
                     foregroundColor: CoresRenova.apagado,
                     textStyle: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w500, fontSize: 13),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Sem login você usa o app normalmente, mas não recebe a agenda do painel.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 11.5, color: CoresRenova.apagado, height: 1.4),
                 ),
               ],
             ),
@@ -343,13 +332,9 @@ class _Topo extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [CoresRenova.marinho, CoresRenova.marinho2],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
+      color: CoresRenova.marinho,
       borderRadius: BorderRadius.circular(24),
-      boxShadow: const [BoxShadow(color: Color(0x400B1650), blurRadius: 24, offset: Offset(0, 10))],
+      boxShadow: sombraSuave,
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

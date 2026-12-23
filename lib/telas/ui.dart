@@ -6,7 +6,7 @@ import '../tema.dart';
 /// Peças visuais comuns: cartões arredondados, barra flutuante, selos e cabeçalho.
 
 List<BoxShadow> get sombraSuave => [
-  BoxShadow(color: CoresRenova.sombra, blurRadius: 24, offset: const Offset(0, 8)),
+  BoxShadow(color: CoresRenova.sombra, blurRadius: 14, offset: const Offset(0, 4)),
 ];
 
 class Cartao extends StatelessWidget {

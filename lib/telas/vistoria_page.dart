@@ -335,7 +335,7 @@ class _VistoriaPageState extends State<VistoriaPage> {
                     : Cabecalho(
                         titulo: v.endereco,
                         selo: Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                          Selo(rotuloTipo(v.tipo).toUpperCase(), cor: corDoTipo(v.tipo)),
+                          Selo(rotuloTipo(v.tipo).toUpperCase(), cor: Colors.white, fundo: seloDoTipo(v.tipo)),
                           if (v.codigoRv != null) SeloCodigo(v.codigoRv!),
                         ]),
                         subtitulo: tempo.isEmpty ? null : 'Tempo $tempo',
@@ -374,7 +374,8 @@ class _VistoriaPageState extends State<VistoriaPage> {
               if (_emAjuste)
                 AcaoBarra(Icons.cloud_upload_rounded, 'Enviar ajustes', _enviarAjustes, destaque: true)
               else
-                AcaoBarra(Icons.add_home_work_rounded, 'Ambiente', _adicionarAmbiente, destaque: true),
+                // Uma ação principal por tela: com medidor faltando, o laranja é o de fotografar o medidor.
+                AcaoBarra(Icons.add_home_work_rounded, 'Ambiente', _adicionarAmbiente, destaque: !(_abaGeral && _faltasMedidores.isNotEmpty)),
             ]),
     );
   }

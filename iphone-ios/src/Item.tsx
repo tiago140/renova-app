@@ -310,7 +310,6 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
           </>}
         </div>}
         {(!saida || it.situacao === 'alterado' || it.situacao === 'reprovado' || it.situacao === 'novo') && <div className="txt-caixa">
-          {!saida && <b className="txt-rot">{it.nome}:</b>}
           <textarea rows={grande ? 12 : 3} disabled={!aberta} value={texto} onChange={(e) => setTxt(e.target.value)} onBlur={async () => { await salvarTexto(); sugerirClassificacao(texto); }}
             placeholder={revist ? 'O que ainda falta? Ex.: pintura com manchas, refazer a pintura' : saida ? 'O que mudou? Ex.: com manchas de sujeira, fazer pintura' : 'Material, cor, estado e o que tem neste item'} />
           {palavraDePreenchimento(texto) && <p className="faixa ruim" style={{ margin: '6px 0 0' }}>"{texto.trim()}" não descreve o item. Escreva material, cor e estado: com esse texto a vistoria não conclui.</p>}
@@ -340,11 +339,10 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
           : <span className="linha-ic"><span className="ic-cam"><Icone n="camera" t={18} cor="var(--laranja)" /></span><b>{saida ? 'Fotos da saída · 0' : 'Fotos · nenhuma ainda'}</b></span>}
         {aberta && <button className="cam-redonda" onClick={async () => { await salvarTexto(); setCam(true); }} aria-label="Fotografar"><Icone n="camera" cor="#fff" /></button>}
       </div>
-      {fotos.length > 0 && aberta && <p className="pq apagado" style={{ margin: '-4px 16px 0' }}>Toque numa foto para ver, marcar, desenhar ou apagar.</p>}
       {(conf.faltamFotos.length > 0 || conf.faltaNoTexto.length > 0 || (conf.exigeCantos && conf.cantosFeitos < 4 && fotos.length > 0) || repetidas.length > 0 || (vm?.coerencia.length ?? 0) > 0) && <div className="faixa-conf">
         {conf.exigeCantos && fotos.length > 0 && conf.cantosFeitos < 4 && <div><Icone n="info" t={16} />Fotos em X: {conf.cantosFeitos} de 4 cantos</div>}
-        {conf.faltamFotos.length > 0 && <div><Icone n="info" t={16} />O texto cita e falta a foto: <b>{conf.faltamFotos.map(nomeCitado).join(', ')}</b></div>}
-        {conf.faltaNoTexto.length > 0 && <div><Icone n="info" t={16} />Foto marcada e sem citar no texto: <b>{conf.faltaNoTexto.map(nomeCitado).join(', ')}</b></div>}
+        {conf.faltamFotos.length > 0 && <div><Icone n="info" t={16} /><span>Falta a foto: <b>{conf.faltamFotos.map(nomeCitado).join(', ')}</b></span></div>}
+        {conf.faltaNoTexto.length > 0 && <div><Icone n="info" t={16} /><span>Falta no texto: <b>{conf.faltaNoTexto.map(nomeCitado).join(', ')}</b></span></div>}
         {repetidas.length > 0 && <button onClick={() => setFolha('repetidas')}><Icone n="info" t={16} />{repetidas.reduce((a, g) => a + g.length - 1, 0)} foto(s) repetida(s): ver ›</button>}
         {(vm?.coerencia ?? []).map((a) => <div key={a}><Icone n="alerta" t={16} />{a}</div>)}
       </div>}

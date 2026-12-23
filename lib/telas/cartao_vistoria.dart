@@ -56,7 +56,7 @@ class TopoCartaoVistoria extends StatelessWidget {
           ),
           if (dia != null && dia!.isNotEmpty)
             Text(dia!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: CoresRenova.apagado)),
-          Selo(tipo.toUpperCase(), cor: Colors.white, fundo: fundoForte(cor)),
+          Selo(tipo.toUpperCase(), cor: Colors.white, fundo: seloDoRotulo(tipo, cor)),
           ...selos,
         ],
       ),

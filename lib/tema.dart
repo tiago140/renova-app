@@ -179,6 +179,23 @@ Color corDoTipo(TipoVistoria t) => switch (t) {
       TipoVistoria.revistoria => CoresRenova.escuroAtivo ? const Color(0xFFFF9A5C) : CoresRenova.laranja,
     };
 
+/// Fundo do selo do tipo (ENTRADA, SAÍDA…): cor viva com texto branco legível, igual nos dois apps (docs/VISUAL.md).
+Color seloDoTipo(TipoVistoria t) => switch (t) {
+      TipoVistoria.entrada => const Color(0xFF0E8A45),
+      TipoVistoria.saida => const Color(0xFFD92D20),
+      TipoVistoria.constatacao => CoresRenova.azulForte,
+      TipoVistoria.revistoria => const Color(0xFFC24E0E),
+    };
+
+/// O mesmo, a partir do rótulo do tipo; rótulo desconhecido fica na [cor] dada.
+Color seloDoRotulo(String rotulo, Color cor) => switch (rotulo.trim().toLowerCase()) {
+      'entrada' => seloDoTipo(TipoVistoria.entrada),
+      'saída' || 'saida' => seloDoTipo(TipoVistoria.saida),
+      'constatação' || 'constatacao' => seloDoTipo(TipoVistoria.constatacao),
+      'revistoria' => seloDoTipo(TipoVistoria.revistoria),
+      _ => fundoForte(cor),
+    };
+
 /// Tema do app. [brilho] escuro usa a paleta escura (o app passa os dois para
 /// o MaterialApp e o celular escolhe). A câmera é sempre escura.
 ThemeData temaRenova([Brightness brilho = Brightness.light]) {
@@ -267,9 +284,11 @@ ThemeData temaRenova([Brightness brilho = Brightness.light]) {
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
-        backgroundColor: WidgetStateProperty.resolveWith(
-            (s) => s.contains(WidgetState.selected) ? (escuro ? p.azulSuave : CoresRenova.marinho.withValues(alpha: 0.1)) : null),
-        foregroundColor: WidgetStateProperty.all(p.tinta),
+        // Visual único com o iPhone (docs/VISUAL.md): trilho claro e a opção ativa em cartão branco.
+        backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected)
+            ? (escuro ? p.azulSuave : Colors.white)
+            : p.linha.withValues(alpha: 0.6)),
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.tinta : p.apagado),
         side: WidgetStateProperty.all(BorderSide(color: p.linha)),
       ),
     ),

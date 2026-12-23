@@ -418,7 +418,7 @@ class AgendaRemota {
     final cache = await _lerCache(email);
     if (cache == null) throw ErroAgenda('$motivo Conecte-se para baixar a agenda pela primeira vez.');
     final quando = cache.atualizadoEm;
-    final desde = quando == null ? '' : ' — agenda salva em ${_dataHoraCurta(quando)}';
+    final desde = quando == null ? '' : ' · agenda salva em ${_dataHoraCurta(quando)}';
     return ResultadoAgenda(itens: cache.itens, doCache: true, atualizadoEm: quando, aviso: '$motivo$desde');
   }
 
