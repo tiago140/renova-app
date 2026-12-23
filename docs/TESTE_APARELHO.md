@@ -30,6 +30,8 @@ Anote no começo: modelo do celular, versão do Android e número da versão do 
 7. Volte ao Renova (bolha ou notificação "Voltar ao Renova").
 8. Confira que as 3 fotos entraram no item.
 9. Abra a galeria do celular e confira que essas 3 fotos saíram de lá.
+   Sem fechar o Renova, volte à câmera do celular mais duas vezes (2 fotos cada) e confira que TODAS saíram.
+   Repita com "Apagar as fotos da galeria" ligado em Preparar o celular (não pode perguntar) e desligado (pergunta a cada volta).
 9a. Modo "Selecionar fotos" do Android 14+ (defeito de 21/12/2026, Xiaomi do Tiago). Em Configurações ›
    Apps › Renova Vistoria › Permissões › Fotos e vídeos, escolha "Selecionar fotos" (ou "Permitir acesso
    limitado") e escolha UMA foto qualquer. Volte ao app e:

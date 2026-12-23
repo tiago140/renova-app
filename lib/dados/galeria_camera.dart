@@ -162,10 +162,15 @@ class GaleriaCamera {
   /// Tira da galeria toda foto/vídeo importado que ainda está lá (de qualquer vistoria), se o cofre conferir
   /// a impressão digital. [podePedirConfirmacao]: no que o caminho silencioso não conseguir, usa a
   /// confirmação do sistema (no máximo uma vez por abertura do app, fora a volta da câmera).
-  static Future<ResultadoVarredura> varrer(Banco banco, {bool podePedirConfirmacao = false}) =>
-      _varrendo ??= _varrer(banco, podePedirConfirmacao).whenComplete(() => _varrendo = null);
+  /// [voltaDaCamera]: acabou de voltar da câmera do celular; pode pedir sempre, não só uma vez por abertura.
+  static Future<ResultadoVarredura> varrer(Banco banco,
+      {bool podePedirConfirmacao = false, bool voltaDaCamera = false}) async {
+    // Uma de cada vez. A volta da câmera espera a que estiver rodando e faz a dela (não herda uma sem direito de pedir).
+    if (voltaDaCamera && _varrendo != null) await _varrendo;
+    return _varrendo ??= _varrer(banco, podePedirConfirmacao, voltaDaCamera).whenComplete(() => _varrendo = null);
+  }
 
-  static Future<ResultadoVarredura> _varrer(Banco banco, bool podePedir) async {
+  static Future<ResultadoVarredura> _varrer(Banco banco, bool podePedir, bool voltaDaCamera) async {
     if (!_android) return const ResultadoVarredura();
     _ultimaVarredura = DateTime.now();
     try {
@@ -180,9 +185,15 @@ class GaleriaCamera {
       final atuais = await Aparelho.fichasDaGaleria(porOrigem.keys.toList());
       if (atuais.isEmpty) return const ResultadoVarredura();
       final registradas = await banco.fichasGaleriaRegistradas();
-      final pedir = podePedir && !_pediuNestaAbertura;
-      final conferir = valeConferirCofre(
-          gerenciarMidia: (await Aparelho.estadoLiberacoes())['gerenciarMidia'], vaiPedirConfirmacao: pedir);
+      final gerenciar = (await Aparelho.estadoLiberacoes())['gerenciarMidia'];
+      bool naTela() => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+      bool podeAgora() => podePedirExclusao(
+          gerenciarMidia: gerenciar,
+          naTela: naTela(),
+          voltaDaCamera: voltaDaCamera,
+          podePedirConfirmacao: podePedir,
+          jaPediuNestaAbertura: _pediuNestaAbertura);
+      final conferir = valeConferirCofre(gerenciarMidia: gerenciar, vaiPedirConfirmacao: podeAgora());
       var esperandoLiberacao = 0; // apagáveis, mas o celular não deixa agora: nem lê o arquivo
       final conferidas = <String>[];
       var fichaDiferente = 0, cofreNaoConferiu = 0, semConferencia = 0, foraDaCamera = 0;
@@ -224,7 +235,8 @@ class GaleriaCamera {
       }
       var apagadas = 0;
       if (conferidas.isNotEmpty) {
-        if (pedir) _pediuNestaAbertura = true;
+        final pedir = podeAgora(); // de novo: a conferência demora e o vistoriador pode ter voltado para a câmera
+        if (pedir && gerenciar != true) _pediuNestaAbertura = true;
         apagadas = await ImportadorGaleria.apagar(conferidas, pedirConfirmacao: pedir);
       }
       final r = ResultadoVarredura(
@@ -235,7 +247,7 @@ class GaleriaCamera {
         semConferencia: semConferencia,
         foraDaCamera: foraDaCamera,
       );
-      if (!r.vazio) registrarTelemetria('varredura', r.resumo);
+      if (!r.vazio) registrarTelemetria('varredura', '${r.resumo} gerenciar_midia=${gerenciar ?? 'nulo'}');
       return r;
     } catch (e, p) {
       RelatorioErros.instancia.registrar(e, p, origem: 'galeria');

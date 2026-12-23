@@ -115,14 +115,17 @@ class ImportadorGaleria {
   static Future<int> apagar(Iterable<String> ids, {bool pedirConfirmacao = true}) async {
     final lista = ids.toSet().toList();
     if (lista.isEmpty) return 0;
-    // 1) Sem confirmação, se o "Gerenciar mídia" estiver liberado (Preparar o celular).
+    // 1) Direto: só vale para arquivo do próprio Renova ou Android antigo (o 11+ recusa foto de outro app).
     final feitas = (await Aparelho.apagarMidias(lista)).toSet();
     final restantes = [for (final i in lista) if (!feitas.contains(i)) i];
     if (restantes.isEmpty || !pedirConfirmacao) return feitas.length;
     TravaApp.instancia.saindoParaOutroApp();
-    // 2) O que sobrou: pelo caminho com a confirmação do sistema.
+    // 2) O que sobrou: pedido do sistema. Com "Gerenciar mídia" ligado, apaga sem perguntar.
     try {
-      final apagadas = await PhotoManager.editor.deleteWithIds(restantes);
+      // Prazo: se a tela fechar no meio, o plugin não responde e a varredura ficaria presa para sempre.
+      final apagadas = await PhotoManager.editor
+          .deleteWithIds(restantes)
+          .timeout(const Duration(minutes: 2), onTimeout: () => const <String>[]);
       return feitas.length + apagadas.length;
     } catch (_) {
       return feitas.length;

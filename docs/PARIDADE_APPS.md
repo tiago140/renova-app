@@ -474,3 +474,16 @@ Mesmas regras nos dois apps, em `docs/VISUAL.md`. Entrou em ambos: abas em trilh
 
 A Play só responde para quem instalou pela loja (ou pelo teste interno). Instalado por APK: vale só a versão mínima.
 Falta: teste em aparelho com duas versões seguidas no teste interno da Play.
+
+## 23/12/2026: fotos da câmera do celular voltam a sair da galeria
+
+| Mudança | Android | iPhone |
+|---|---|---|
+| A foto importada sai da galeria a cada volta da câmera, e não só na primeira de cada abertura | Feito (`podePedirExclusao` + testes) | Não se aplica (o app não usa a galeria) |
+
+Causa: a exclusão direta (`contentResolver.delete`) é recusada pelo Android 11+ para foto de outro app, mesmo com
+"Gerenciar mídia" ligado; quem respeita essa liberação é o pedido do sistema (`MediaStore.createDeleteRequest`, usado
+pelo `photo_manager` em `deleteWithIds`). O app só chegava nele uma vez por abertura. Agora: com a liberação, sempre, sem
+pergunta; sem ela, o Android pergunta uma vez a cada volta da câmera. Nunca com o Renova fora da tela. A foto só é
+apagada depois de conferida no Renova (SHA-256), como antes. A telemetria passou a dizer se a liberação está ligada.
+Falta: teste em aparelho.

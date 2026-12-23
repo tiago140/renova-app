@@ -33,6 +33,29 @@ void main() {
     expect(valeConferirCofre(gerenciarMidia: null, vaiPedirConfirmacao: false), isTrue);
   });
 
+  // 23/12/2026 (Xiaomi do Reginaldo e do Miguel): só a primeira volta da câmera apagava; as outras deixavam tudo na galeria.
+  group('podePedirExclusao', () {
+    bool p({bool? g, bool tela = true, bool volta = false, bool pode = false, bool ja = false}) => podePedirExclusao(
+        gerenciarMidia: g, naTela: tela, voltaDaCamera: volta, podePedirConfirmacao: pode, jaPediuNestaAbertura: ja);
+    test('com "Gerenciar mídia" ligado, vale sempre (o sistema não pergunta)', () {
+      expect(p(g: true), isTrue);
+      expect(p(g: true, ja: true), isTrue);
+    });
+    test('sem a liberação, toda volta da câmera pede, mesmo já tendo pedido nesta abertura', () {
+      expect(p(g: false, volta: true, pode: true, ja: true), isTrue);
+      expect(p(g: null, volta: true, pode: true, ja: true), isTrue);
+    });
+    test('fora da volta da câmera, sem a liberação, pede uma vez por abertura', () {
+      expect(p(g: false, pode: true), isTrue);
+      expect(p(g: false, pode: true, ja: true), isFalse);
+      expect(p(g: false), isFalse);
+    });
+    test('com o Renova fora da tela, nunca abre nada por cima da câmera', () {
+      expect(p(g: true, tela: false), isFalse);
+      expect(p(g: false, tela: false, volta: true, pode: true), isFalse);
+    });
+  });
+
   group('inicioDaJanela', () {
     final agora = DateTime(2026, 12, 20, 10);
     test('usa a hora de saída gravada, com 1 min de folga', () {

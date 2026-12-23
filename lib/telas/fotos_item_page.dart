@@ -433,7 +433,7 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
     await GaleriaCamera.concluirSaida();
     GaleriaCamera.telaImportando(widget.alvo.itemId, false);
     // O que ainda ficou na galeria (desta e de vistorias antigas): tenta de novo agora.
-    final r = await GaleriaCamera.varrer(widget.servicos.banco, podePedirConfirmacao: true);
+    final r = await GaleriaCamera.varrer(widget.servicos.banco, podePedirConfirmacao: true, voltaDaCamera: true);
     GaleriaCamera.registrarTelemetria('volta_camera', 'listadas=$total $folgaTelemetria ${r.resumo}');
     if (r.sobraram > 0) {
       _avisar('As fotos já estão no Renova, mas ${r.sobraram} ainda ${r.sobraram == 1 ? 'ficou' : 'ficaram'} na galeria. '
