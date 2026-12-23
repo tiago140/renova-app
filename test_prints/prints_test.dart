@@ -286,6 +286,7 @@ void main() {
     tester.platformDispatcher.platformBrightnessTestValue = brilho;
     CoresRenova.usar(brilho);
     final chave = GlobalKey();
+    debugDisableShadows = false; // sombra como no celular (o teste desenha dura por padrão)
     await tester.runAsync(() async {
       await tester.pumpWidget(RepaintBoundary(
         key: chave,
@@ -335,6 +336,7 @@ void main() {
       final png = await imagem.toByteData(format: ui.ImageByteFormat.png);
       File('$pasta/$nome.png').writeAsBytesSync(png!.buffer.asUint8List());
     });
+    debugDisableShadows = true;
   }
 
   testWidgets('prints', (tester) async {
