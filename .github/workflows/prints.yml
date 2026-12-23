@@ -1,24 +1,19 @@
-# Só nesta branch: desenha as telas do Android (dados fictícios) para comparar com o iPhone.
-name: Prints
+# Só nesta branch: põe o .aab já compilado como arquivo solto no release de teste.
+name: Soltar AAB
 on:
   push:
-    branches: ["prints-*"]
-    paths: ['.github/workflows/prints.yml', 'test_prints/**']
+    branches: [prints-aab]
 jobs:
-  prints:
+  aab:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
-      - run: flutter pub get
-      - run: flutter test test_prints/prints_test.dart --dart-define=PRINTS=$GITHUB_WORKSPACE/${{ github.ref_name }}_saida
-        continue-on-error: true
-      - run: flutter test test_prints/cards_prints_test.dart test_prints/faixa_envio_prints_test.dart --dart-define=PRINTS=$GITHUB_WORKSPACE/${{ github.ref_name }}_saida
-        continue-on-error: true
       - run: |
-          git config user.name prints; git config user.email prints@users.noreply.github.com
-          git add ${{ github.ref_name }}_saida && git commit -m "Prints" && git push
-# depois
+          gh run download 51214408048 -R "$GITHUB_REPOSITORY" -n renova-vistoria-aab -D aab
+          f=$(find aab -name '*.aab' | head -1); mv "$f" renova-vistoria-362.aab; ls -l renova-vistoria-362.aab
+          jarsigner -verify renova-vistoria-362.aab | head -3
+          gh release upload apk-362 renova-vistoria-362.aab -R "$GITHUB_REPOSITORY"
