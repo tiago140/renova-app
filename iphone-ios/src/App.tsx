@@ -144,10 +144,16 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
   const [assinar, setAssinar] = useState(false);
   const [espaco, setEspaco] = useState<{ usado: number; total: number } | null>(null);
   const [msgLimpeza, setMsgLimpeza] = useState(''); const [msgPush, setMsgPush] = useState('');
-  const envio = useEnvio();
+  const envio = useEnvio(); const envioRef = useRef(envio); envioRef.current = envio;
   useEffect(() => { if (perfil) espacoLivre().then(setEspaco); }, [perfil]);
   const [versaoNova, setVersaoNova] = useState(() => !!(window as unknown as { campoVersaoNova?: boolean }).campoVersaoNova);
   useEffect(() => { const f = () => setVersaoNova(true); window.addEventListener('campo-versao', f); return () => window.removeEventListener('campo-versao', f); }, []);
+  // Versão nova pronta (o próprio app já baixou): troca sozinho, com o vistoriador no Início, nada subindo e nenhuma folha aberta.
+  useEffect(() => {
+    if (!versaoNova) return;
+    const t = setInterval(() => { if (navigator.onLine && !envioRef.current?.enviando && !document.querySelector('.folha-fundo') && !(document.activeElement instanceof HTMLInputElement)) location.reload(); }, 1500);
+    return () => clearInterval(t);
+  }, [versaoNova]);
   const carregar = useCallback(async () => {
     setErro('');
     banco.listar().then(async (l) => { setLocais(l); const fechadas = l.filter((r) => r.vistoria.status !== 'emAndamento').map((r) => r.vistoria.id); const s = await situacoes(fechadas); setSit(s);

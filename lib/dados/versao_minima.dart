@@ -10,7 +10,43 @@ import 'preferencias.dart';
 import 'relatorio_erros.dart';
 import 'sessao.dart';
 
+/// Vistoria aberta esquecida há dias não segura a atualização: conta só a começada nas últimas 16 h.
+bool vistoriaDeHoje(DateTime? inicio, DateTime agora) => inicio != null && agora.difference(inicio) < const Duration(hours: 16);
+
+/// O que fazer ao abrir o app (Tiago, 22/12/2026: "só abre quando atualizar", automático).
+enum AoAbrir { seguir, atualizarPelaPlay, instalarNaMao }
+
+/// Puro (testável). [play]: resposta da Play Store. [abaixoDaMinima]: o número fica no servidor. Com vistoria em
+/// andamento ou algo por enviar, o app abre: ninguém perde o serviço nem as fotos por causa de atualização.
+AoAbrir decidirAoAbrir({
+  required String play,
+  required bool abaixoDaMinima,
+  required bool vistoriaEmAndamento,
+  required bool algoPorEnviar,
+  required bool ligado,
+}) {
+  if (!ligado || vistoriaEmAndamento || algoPorEnviar) return AoAbrir.seguir;
+  if (play == 'nova') return AoAbrir.atualizarPelaPlay;
+  // Instalado por APK a Play não responde: só segura quem está abaixo da mínima.
+  if (play == 'sem_play' && abaixoDaMinima) return AoAbrir.instalarNaMao;
+  return AoAbrir.seguir;
+}
+
 class VersaoMinima {
+  /// O escritório pode desligar a atualização ao abrir ('atualizar_ao_abrir': false em rv_ajustes 'app_versao_minima').
+  static bool get atualizarAoAbrir {
+    try {
+      return (jsonDecode(Preferencias.instancia.lerTexto(_chave) ?? '{}') as Map)['atualizar_ao_abrir'] != false;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static bool get abaixoDaMinima {
+    final eu = minhaVersao;
+    return eu != null && guardada.minima > 0 && eu < guardada.minima;
+  }
+
   static const _chave = 'app.versao_minima';
 
   /// Número deste APK (VERSAO=apk-213 → 213). Em desenvolvimento (sem número), nunca bloqueia.

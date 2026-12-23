@@ -21,6 +21,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import com.google.android.play.core.appupdate.AppUpdateManagerFactory
+import com.google.android.play.core.appupdate.AppUpdateOptions
+import com.google.android.play.core.install.model.AppUpdateType
+import com.google.android.play.core.install.model.UpdateAvailability
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -33,10 +37,46 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val PEDIDO_PERMISSOES = 7301
         private const val PEDIDO_BLOQUEIO = 7302
+        private const val PEDIDO_ATUALIZAR = 7303
     }
 
     // Confirmação do bloqueio do celular em andamento (a resposta chega em onActivityResult).
     private var bloqueioPendente: MethodChannel.Result? = null
+
+    // Atualização pela Play Store em andamento (a resposta chega em onActivityResult).
+    private var atualizacaoPendente: MethodChannel.Result? = null
+
+    /**
+     * Pergunta à Play Store se há versão mais nova. Responde {estado, versao}: "nova" (dá para atualizar já),
+     * "em_dia", ou "sem_play" (instalado por APK, conta sem o app, Play fora do ar: a Play responde erro).
+     */
+    private fun conferirAtualizacao(result: MethodChannel.Result) {
+        AppUpdateManagerFactory.create(this).appUpdateInfo
+            .addOnSuccessListener { info ->
+                val disponivel = info.updateAvailability()
+                // DEVELOPER_TRIGGERED...: a atualização começou antes e parou no meio; precisa ser retomada.
+                val nova = disponivel == UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS ||
+                    (disponivel == UpdateAvailability.UPDATE_AVAILABLE && info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE))
+                result.success(mapOf("estado" to if (nova) "nova" else "em_dia", "versao" to info.availableVersionCode()))
+            }
+            .addOnFailureListener { e -> result.success(mapOf("estado" to "sem_play", "versao" to 0, "erro" to "${e.message}")) }
+    }
+
+    /** Abre a atualização da Play em tela cheia; ela baixa, instala e reabre o app. false = recusou ou falhou. */
+    private fun atualizarPelaPlay(result: MethodChannel.Result) {
+        if (atualizacaoPendente != null) { result.success(false); return }
+        val gerente = AppUpdateManagerFactory.create(this)
+        gerente.appUpdateInfo
+            .addOnSuccessListener { info ->
+                try {
+                    atualizacaoPendente = result
+                    val abriu = gerente.startUpdateFlowForResult(
+                        info, this, AppUpdateOptions.newBuilder(AppUpdateType.IMMEDIATE).build(), PEDIDO_ATUALIZAR)
+                    if (!abriu) { atualizacaoPendente = null; result.success(false) }
+                } catch (e: Exception) { atualizacaoPendente = null; result.success(false) }
+            }
+            .addOnFailureListener { result.success(false) }
+    }
 
     // Pedido de permissão em andamento (a resposta chega em onRequestPermissionsResult).
     private var resultadoPendente: MethodChannel.Result? = null
@@ -79,6 +119,8 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
+                        "conferirAtualizacao" -> conferirAtualizacao(result)
+                        "atualizarPelaPlay" -> atualizarPelaPlay(result)
                         "temPermissao" -> result.success(podeSobrepor())
                         "pedirPermissao" -> {
                             abrirSobreposicao()
@@ -199,6 +241,11 @@ class MainActivity : FlutterActivity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PEDIDO_ATUALIZAR) {
+            atualizacaoPendente?.success(resultCode == Activity.RESULT_OK)
+            atualizacaoPendente = null
+            return
+        }
         if (requestCode != PEDIDO_BLOQUEIO) return
         val resultado = bloqueioPendente ?: return
         bloqueioPendente = null

@@ -124,6 +124,15 @@ class Aparelho {
     return m?.map((k, v) => MapEntry('$k', v));
   }
 
+  /// Há versão mais nova na Play Store? estado: 'nova', 'em_dia' ou 'sem_play' (instalado por APK, Play fora do ar).
+  static Future<({String estado, int versao})> conferirAtualizacao() async {
+    final m = await _invocar<Map<Object?, Object?>>('conferirAtualizacao');
+    return (estado: '${m?['estado'] ?? 'sem_play'}', versao: (m?['versao'] as num?)?.toInt() ?? 0);
+  }
+
+  /// Abre a atualização da Play em tela cheia (baixa, instala e reabre o app). Falso = recusou ou falhou.
+  static Future<bool> atualizarPelaPlay() async => await _invocar<bool>('atualizarPelaPlay') ?? false;
+
   /// Xiaomi / Redmi / POCO (têm liberações extras no MIUI/HyperOS).
   static Future<bool> ehXiaomi() async => (await info())?['xiaomi'] == true;
 

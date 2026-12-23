@@ -24,6 +24,7 @@ import 'dominio/fichas.dart';
 import 'dominio/marcas.dart';
 import 'dominio/modelos_painel.dart';
 import 'telas/abertura.dart';
+import 'telas/atualizacao_tela.dart';
 import 'telas/login_page.dart';
 import 'telas/agenda_page.dart';
 import 'telas/preparar_celular_page.dart';
@@ -155,7 +156,7 @@ class RenovaApp extends StatelessWidget {
                   await nav.push(MaterialPageRoute<bool>(builder: (_) => LoginPage(emailInicial: Sessao.email)));
                 }
               },
-              child: tela,
+              child: AtualizacaoObrigatoria(banco: servicos.banco, child: tela),
             ));
           },
         ),

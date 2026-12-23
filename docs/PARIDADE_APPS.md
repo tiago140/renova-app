@@ -463,3 +463,14 @@ Falta: comparar o gasto por hora (`rv_posicoes.bateria`) antes e depois, com fot
 ## 22/12/2026: visual único
 
 Mesmas regras nos dois apps, em `docs/VISUAL.md`. Entrou em ambos: abas em trilho com cartão branco, faixa discreta quando tudo subiu, selo do tipo na mesma cor, Sincronizar branco, medidores com um ícone cada e instrução em uma linha, login sem repetição, cartão em andamento sem degradê, "feitas" ao lado do dia na agenda. Só no iPhone (o Android já era assim): busca no topo da vistoria, item compacto, aviso em uma linha.
+
+## 22/12/2026: atualização automática ao abrir
+
+| Mudança | Android | iPhone |
+|---|---|---|
+| Ao abrir, confere sozinho se há versão nova e só libera depois de atualizar | Feito: Play Store em tela cheia (`AtualizacaoObrigatoria`). O Android exige um toque em "Atualizar" | Feito: o app baixa e troca sozinho no Início, sem toque |
+| Não segura com vistoria em andamento (16 h), algo por enviar ou sem internet | Feito (`decidirAoAbrir`) | Feito: não troca durante envio, digitação ou com folha aberta |
+| O escritório pode desligar | `atualizar_ao_abrir: false` em `rv_ajustes 'app_versao_minima'` | Não se aplica |
+
+A Play só responde para quem instalou pela loja (ou pelo teste interno). Instalado por APK: vale só a versão mínima.
+Falta: teste em aparelho com duas versões seguidas no teste interno da Play.

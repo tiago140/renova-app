@@ -73,4 +73,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Atualização pela Play Store de dentro do app (22/12/2026).
+    implementation("com.google.android.play:app-update:2.1.0")
 }
