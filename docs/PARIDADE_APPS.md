@@ -517,7 +517,7 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Registros: "Imóvel › Observação" e "Termo de comparecimento › Termo", sem reparo, sem comparação e fora das pendências; em branco não sai | Falta | Feito (`dominio/informativo.ts`). A impressão usa a mesma regra (`saida_pdf.py`, `eh_informativo`) e precisa ser publicada junto |
 | Saída e revistoria sem a "Sugestão de reparos": o reparo e o responsável (locatário ou locador) já ficam em cada item. Entrada e constatação continuam com ela | Feito no código; falta compilar, testar em aparelho e publicar | Feito (v39) |
 | Voltar vai para a última tela, no ponto em que estava (ambiente aberto e altura da rolagem) | Já é assim pelo sistema (pilha de telas); conferir as abas quando entrarem | Feito (`navegacao.ts`) |
-| Tamanho das letras vale para o app todo | A conferir | Feito (`--letra` em `estilo.css`) |
+| Tamanho das letras: cresce só onde sobra espaço; abas, topo, botões lado a lado, chips e linhas curtas ficam no normal (Tiago, 24/12/2026) | A conferir | Feito (`--letra` em `estilo.css`) |
 | Visor da câmera sem azul e no enquadramento da câmera do iPhone (o visor 15% maior da v39 saiu na v40: dava diferença de zoom) | Não cabe: usa a câmera do celular | Feito |
 | Microfone da câmera só liga com toque; para com 5 s de silêncio ou ao fechar a câmera | Regra própria: com a câmera do celular aberta, o microfone abre sempre (Tiago, 24/12/2026). Falta | Feito (`ditadoApp.ts`) |
 | Topo da vistoria preso até as abas; solta com o PDF em meia tela | Falta | Feito (`.topo-fixo`) |

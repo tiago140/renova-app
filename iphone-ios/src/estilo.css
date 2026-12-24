@@ -437,19 +437,19 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 /* Cartões de vistoria (Tiago, 20/12/2026): horário, tipo e imobiliária em destaque; tamanhos em rem para crescer
    com "Letras maiores"; nada com largura fixa (as horas não são mais cortadas). */
 .topo-v { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.hora-g { font-size: 1.65rem; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.dia-g { font-size: .9rem; font-weight: 600; color: var(--apagado); }
-.topo-v .selo.t-entrada, .topo-v .selo.t-saida, .topo-v .selo.t-revistoria, .topo-v .selo.t-constatacao { font-size: .8rem; padding: 3px 10px; border-radius: 999px; color: #fff !important; }
+.hora-g { font-size: calc(1.65rem * var(--letra)); line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.dia-g { font-size: calc(.9rem * var(--letra)); font-weight: 600; color: var(--apagado); }
+.topo-v .selo.t-entrada, .topo-v .selo.t-saida, .topo-v .selo.t-revistoria, .topo-v .selo.t-constatacao { font-size: calc(.8rem * var(--letra)); padding: 3px 10px; border-radius: 999px; color: #fff !important; }
 .topo-v .selo.t-revistoria { background: var(--laranja); } .topo-v .selo.t-constatacao { background: var(--azul); }
-.imob-g { display: flex; align-items: flex-start; gap: 6px; font-weight: 700; font-size: 1rem; line-height: 1.25; color: var(--tinta); margin-top: 4px; }
+.imob-g { display: flex; align-items: flex-start; gap: 6px; font-weight: 700; font-size: calc(1rem * var(--letra)); line-height: 1.25; color: var(--tinta); margin-top: 4px; }
 .imob-g svg { flex-shrink: 0; color: var(--apagado); margin-top: 1px; }
-.end-g { font-size: .95rem; font-weight: 600; line-height: 1.3; }
-.local-g { font-size: .82rem; }
-.ver-mais-c { align-self: flex-start; background: none; border: 0; color: var(--azul); font: 600 .9rem Poppins, sans-serif; padding: 8px 2px; min-height: 40px; }
+.end-g { font-size: calc(.95rem * var(--letra)); font-weight: 600; line-height: 1.3; }
+.local-g { font-size: calc(.82rem * var(--letra)); }
+.ver-mais-c { align-self: flex-start; background: none; border: 0; color: var(--azul); font: 600 calc(.9rem * var(--letra)) Poppins, sans-serif; padding: 8px 2px; min-height: 40px; }
 .mais-c { display: flex; flex-direction: column; gap: 8px; }
 .cartao.agenda2 { gap: 6px; }
 .cartao.agenda2 .dois-bt { margin-top: 8px; }
-.cartao.agenda2 .dois-bt .bt-lar, .cartao.agenda2 .dois-bt .bt-cl { font-size: 1rem; }
+.cartao.agenda2 .dois-bt .bt-lar, .cartao.agenda2 .dois-bt .bt-cl { font-size: calc(1rem * var(--letra)); }
 .linha-vist2 { display: flex; flex-direction: column; gap: 6px; padding: 14px 12px 8px 14px; border-left: 5px solid var(--ok); color: var(--tinta); cursor: pointer; }
 .linha-vist2.b-saida { border-left-color: var(--pendente); } .linha-vist2.b-revistoria { border-left-color: var(--laranja); } .linha-vist2.b-constatacao { border-left-color: var(--azul); }
 .linha-vist2 .linha-topo { display: flex; align-items: flex-start; gap: 8px; } .linha-vist2 .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -578,8 +578,16 @@ canvas.termo-cv { height: auto; aspect-ratio: 3 / 1; flex: none; } .assinatura-v
   margin: calc(-8px - env(safe-area-inset-top)) calc(-1 * var(--be)) -10px calc(-1 * var(--bd)); padding: calc(env(safe-area-inset-top) + 8px) var(--be) 10px var(--bd); }
 :root[data-pdf="meia"] .topo-fixo { position: static; margin-top: 0; padding-top: 0; }
 :root:not([data-pdf="meia"]):has(.topo-fixo) { scroll-padding-top: calc(env(safe-area-inset-top) + 140px); overscroll-behavior-y: none; }
-/* letras grandes: o texto quebra em duas linhas em vez de sair do botão */
-.seg-saida button { white-space: normal; line-height: 1.2; } .seg-saida button svg { flex: none; } .folha h3 { overflow-wrap: anywhere; }
-:root[data-letras="extra"] .segmento.tres button svg { display: none; }
+/* Letras grandes (Tiago, 24/12/2026): só crescem onde sobra espaço. O que quebraria a linha ou seria cortado (abas, títulos do topo,
+   botões lado a lado, chips, selos, linhas curtas, campos) fica sempre no tamanho normal. Quem cresce: textos, títulos soltos e botões largos. */
+html { font-size: 15px; }
+:root[data-letras] :is(.txt-ferr, .segmento, .barra, .chip, .selo, .seg-saida, .dois-bt, .bts-ag, .linha, .linha-curta, .linha-op, .linha-menu, .lc-t, .amb-cab, .env-topo, .env-linha, .desemp, .info, .meds, .faixa, .lnk, .hero2 h2, .topo-v, .dia-cab, input, select) { --letra: 1; }
+:where(:root:is([data-letras="grande"], [data-letras="extra"])) :where(.segmento, .barra, .chip, .dois-bt, .bts-ag, .linha, .linha-curta, .linha-op, .linha-menu, .amb-cab, .env-topo, .env-linha, .desemp, .info, .meds, .faixa, .topo-v) { font-size: 15px; }
+:root:is([data-letras="grande"], [data-letras="extra"]) :is(.linha-menu, .mais-item) { font-size: 15px; }
+/* lista de itens: cresce um pouco, e só em tela que comporta */
+:root[data-letras] .linha-item { --letra: 1; }
+@media (min-width: 375px) { :root:is([data-letras="grande"], [data-letras="extra"]) .linha-item { --letra: 1.08; } }
+@media (max-width: 374px) { :root[data-letras] .folha :is(h3, .grande) { --letra: 1; } }
+.folha h3 { overflow-wrap: anywhere; }
 /* endereço inteiro no topo da vistoria: até duas linhas, para não esconder o apartamento */
-.topo-fixo .barra-t b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; overflow-wrap: anywhere; }
+.topo-fixo .barra-t b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
