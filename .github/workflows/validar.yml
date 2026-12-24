@@ -46,7 +46,7 @@ jobs:
         run: |
           flutter test test_prints/simplificado_prints_test.dart --dart-define=PRINTS=$RUNNER_TEMP/depois --dart-define=ANTES=$RUNNER_TEMP/antes --dart-define=JUNTOS=$RUNNER_TEMP/juntos || FALHOU=1
           flutter test test_prints/pdf_prints_test.dart --dart-define=JUNTOS=$RUNNER_TEMP/juntos || FALHOU=1
-          cat $RUNNER_TEMP/depois/erros_de_desenho.txt || true
+          cat $RUNNER_TEMP/depois/erros_de_desenho.txt $RUNNER_TEMP/depois/textos_com_reticencias.txt || true
           ls -l $RUNNER_TEMP/juntos || true
           exit ${FALHOU:-0}
       - uses: actions/upload-artifact@v4

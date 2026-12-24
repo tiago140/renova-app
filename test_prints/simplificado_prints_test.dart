@@ -218,6 +218,7 @@ void main() {
 
   testWidgets('telas simplificadas', (tester) async {
     final erros = <String>[];
+    final cortados = <String>[];
     var agora = '';
     final anterior = FlutterError.onError;
     FlutterError.onError = (d) => erros.add('$agora: ${d.exceptionAsString()}');
@@ -228,7 +229,13 @@ void main() {
     for (final (sufixo, letras) in [('', 0), ('_letra_grande', 2)]) {
       Future<void> p(String nome, Widget Function() tela, {Future<void> Function()? depois}) {
         agora = '$nome$sufixo';
-        return printar(tester, agora, tela, depois: depois, letras: letras);
+        return printar(tester, agora, tela, depois: depois, letras: letras).then((_) {
+          // Textos que terminaram em "…": não é erro de desenho, mas a letra grande não pode esconder nada importante.
+          for (final e in find.byType(RichText).evaluate()) {
+            final r = e.renderObject;
+            if (r is RenderParagraph && r.didExceedMaxLines) cortados.add('$agora: ${r.text.toPlainText()}');
+          }
+        });
       }
 
       await p('1_inicio', () => AgendaPage(servicos: servicos));
@@ -242,6 +249,7 @@ void main() {
     }
     FlutterError.onError = anterior;
     File('$pasta/erros_de_desenho.txt').writeAsStringSync(erros.isEmpty ? 'nenhum\n' : erros.join('\n---\n'));
+    File('$pasta/textos_com_reticencias.txt').writeAsStringSync(cortados.isEmpty ? 'nenhum\n' : '${cortados.join('\n')}\n');
 
     if (antes.isEmpty) return;
     await tester.runAsync(() async {

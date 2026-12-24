@@ -56,6 +56,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
           const MethodChannel('plugins.flutter.io/path_provider'), (_) async => tmp.path);
       Pdfrx.cacheDirectoryPath = tmp.path;
+      // ignore: invalid_use_of_visible_for_testing_member
       PdfEntrada.pastaDeTeste = Directory('${tmp.path}/pdfs')..createSync();
       File('${tmp.path}/pdfs/ag-1.pdf').writeAsBytesSync(pdfFicticio([
         [(70, 'LAUDO DE VISTORIA DE ENTRADA - EXEMPLO FICTICIO'), (110, 'Avenida dos Ipes, 1500 - Casa 3'), (200, '1. Cozinha'), (230, '1.1 Teto'), (250, 'Laje com pintura branca, em bom estado.'), (290, '1.2 Piso'), (310, 'Porcelanato bege, sem trincas.')],
