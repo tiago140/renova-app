@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { resumoLocal, VERSAO_APP } from './medidor';
+import { falhas24h, resumoLocal, VERSAO_APP } from './medidor';
 import { Icone } from './Icone';
 
 /** Contador de desempenho e de erros do envio (mesmos números da tela "Envio para a nuvem" do Android). Só lê; não envia nada. */
@@ -23,7 +23,7 @@ export function PainelDesempenho({ pendentes }: { pendentes: number }) {
     `Renova App iPhone ${VERSAO_APP}`,
     `Velocidade média: ${textoVelocidade(r.kbps)}`,
     `Fotos enviadas: ${r.fotos} (${textoTamanho(r.mb)})`,
-    `Falhas de envio: ${r.falhas} · Erros do app: ${r.errosJs} · Travadas: ${r.travadas}`,
+    `Falhas de envio: ${falhas24h()} nas últimas 24 h (${r.falhas} no total) · Erros do app: ${r.errosJs} · Travadas: ${r.travadas}`,
     `Pendentes na fila: ${pendentes}`,
     `Última sincronização: ${textoHa(r.ultimoSucesso)}`,
     ...r.recentes.slice(0, 5).map((e) => `${textoHa(e.em)} · ${e.tipo}: ${e.texto}`),
@@ -36,7 +36,7 @@ export function PainelDesempenho({ pendentes }: { pendentes: number }) {
       <div className="desemp-grade">
         {num('velocidade média', textoVelocidade(r.kbps))}{num('tempo por foto', tempoPorFoto(r.ultimaRodadaMs, r.ultimaRodadaFotos))}
         {num(`fotos enviadas (${textoTamanho(r.mb)})`, String(r.fotos))}{num('na fila agora', String(pendentes))}
-        {num('falhas de envio', String(r.falhas), r.falhas ? 'c-aviso' : undefined)}{num('erros do app', String(erros), erros ? 'c-ruim' : undefined)}
+        {num('falhas de envio (24 h)', String(falhas24h()), falhas24h() ? 'c-aviso' : undefined)}{num('erros do app', String(erros), erros ? 'c-ruim' : undefined)}
       </div>
       <p className="apagado pq">Última sincronização com sucesso: {textoHa(r.ultimoSucesso)}</p>
       {r.recentes.length > 0 && <><p className="desemp-tit">ÚLTIMOS ERROS</p>{r.recentes.slice(0, 5).map((e, i) => <p key={i} className="desemp-erro">{textoHa(e.em)} · {e.texto}</p>)}</>}

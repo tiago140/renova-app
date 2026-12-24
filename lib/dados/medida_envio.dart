@@ -94,12 +94,36 @@ class MedidaEnvio {
     fotosTotal += fotos;
   }
 
-  /// Um envio falhou ([mensagem] = o texto que o vistoriador vê).
-  void registrarFalha(String mensagem, {DateTime? agora}) {
+  /// Falhas de rede seguidas dentro desta janela contam como uma queda só (com 10 fotos em andamento, uma
+  /// queda derrubava 10 de uma vez e inflava o número sem perder foto nenhuma).
+  static const janelaQueda = Duration(seconds: 20);
+  DateTime? _ultimaQueda;
+
+  /// Quando cada falha contada aconteceu (as mais novas por último; no máximo [maxFalhasGuardadas]), para "últimas 24 h".
+  final falhasRecentes = <DateTime>[];
+  static const maxFalhasGuardadas = 500;
+
+  /// Um envio falhou ([mensagem] = o texto que o vistoriador vê). [rede] = falta de internet: várias seguidas
+  /// (dentro de [janelaQueda]) contam uma vez só.
+  void registrarFalha(String mensagem, {DateTime? agora, bool rede = false}) {
+    final t = agora ?? DateTime.now();
+    ultimoErro = mensagem;
+    ultimoErroEm = t;
+    if (rede) {
+      final u = _ultimaQueda;
+      _ultimaQueda = t;
+      if (u != null && t.difference(u) < janelaQueda) return;
+    }
     _falhasRodada++;
     falhasTotal++;
-    ultimoErro = mensagem;
-    ultimoErroEm = agora ?? DateTime.now();
+    falhasRecentes.add(t);
+    if (falhasRecentes.length > maxFalhasGuardadas) falhasRecentes.removeRange(0, falhasRecentes.length - maxFalhasGuardadas);
+  }
+
+  /// Falhas contadas nas últimas 24 horas.
+  int falhasNasUltimas24h([DateTime? agora]) {
+    final corte = (agora ?? DateTime.now()).subtract(const Duration(hours: 24));
+    return falhasRecentes.where((t) => t.isAfter(corte)).length;
   }
 
   void abrirRodada([DateTime? agora]) {
@@ -132,6 +156,7 @@ class MedidaEnvio {
         'bytes_total': bytesTotal,
         'fotos_total': fotosTotal,
         'falhas_total': falhasTotal,
+        'falhas_recentes': [for (final t in falhasRecentes) t.toUtc().toIso8601String()],
         'rodadas_total': rodadasTotal,
         'kbps_medio': kbpsMedio,
         'kbps_ultima': kbpsUltima,
@@ -152,6 +177,13 @@ class MedidaEnvio {
     bytesTotal = max(bytesTotal, inteiro('bytes_total'));
     fotosTotal = max(fotosTotal, inteiro('fotos_total'));
     falhasTotal = max(falhasTotal, inteiro('falhas_total'));
+    if (falhasRecentes.isEmpty && j['falhas_recentes'] is List) {
+      final corte = DateTime.now().subtract(const Duration(hours: 48));
+      for (final x in j['falhas_recentes'] as List) {
+        final t = x is String ? DateTime.tryParse(x)?.toLocal() : null;
+        if (t != null && t.isAfter(corte)) falhasRecentes.add(t);
+      }
+    }
     rodadasTotal = max(rodadasTotal, inteiro('rodadas_total'));
     if (kbpsMedio <= 0) kbpsMedio = real('kbps_medio');
     if (kbpsUltima <= 0) kbpsUltima = real('kbps_ultima');
