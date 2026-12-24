@@ -1,0 +1,31 @@
+# Confere um ramo sem entregar nada: analisa, testa e compila (24/12/2026). Não assina, não cria Release e não gera
+# número de versão. Roda só em ramos "validar-*". O APK de teste continua saindo por apk.yml.
+name: Validar Android
+
+on:
+  push:
+    branches: ['validar-*']
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+        if: ${{ !cancelled() }}
+      - name: Compila (Kotlin incluído), sem entregar
+        if: ${{ !cancelled() }}
+        run: flutter build apk --debug --target-platform android-arm64
