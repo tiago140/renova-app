@@ -161,9 +161,6 @@ extension _VistoriaAmbientes on _VistoriaPageState {
 
   Future<void> _adicionarItem(Ambiente a) async {
     if (_travadoNoAjuste() || _bloqueioEquipe(a)) return;
-    if (await widget.servicos.banco.ambienteDaEntrada(a.id)) {
-      return _avisar('Este ambiente vem da entrada: não se cria item nele. Registre a alteração no item que já existe, ou crie um ambiente novo.');
-    }
     final nome = await _pedirNome('Novo item em ${a.titulo}', ambiente: a.titulo);
     if (nome == null || nome.isEmpty) return;
     await widget.servicos.banco.adicionarItem(a.id, nome);
@@ -228,17 +225,15 @@ extension _VistoriaAmbientes on _VistoriaPageState {
   Future<void> _opcoesItem(Ambiente a, Item i) async {
     if (_travadoNoAjuste() || _bloqueioEquipe(a)) return;
     final principal = i.paiId == null ? i : (_itens[a.id] ?? const <Item>[]).where((x) => x.id == i.paiId).firstOrNull ?? i;
-    // Estrutura da entrada travada (16/12/2026): item da entrada não ganha subitem nem sai.
+    // Item da entrada não sai nem muda de nome; ganhar subitem pode (Tiago, 24/12/2026).
     final travadoEntrada = await widget.servicos.banco.itemDaEntrada(i.id);
-    final ambienteTravado = await widget.servicos.banco.ambienteDaEntrada(a.id);
     if (!mounted) return;
     final acao = await showModalBottomSheet<String>(
       context: context,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(title: Text(i.nome, style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text(a.titulo)),
-          if (!ambienteTravado)
-            ListTile(leading: const Icon(Icons.subdirectory_arrow_right_rounded), title: Text('Subitem de ${principal.nome}'),
+          ListTile(leading: const Icon(Icons.subdirectory_arrow_right_rounded), title: Text('Subitem de ${principal.nome}'),
                 onTap: () => Navigator.pop(ctx, 'subitem')),
           ListTile(leading: const Icon(Icons.photo_camera_rounded), title: const Text('Fotos'),
               onTap: () => Navigator.pop(ctx, 'foto')),
@@ -420,7 +415,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
 
   Future<void> _opcoesAmbiente(Ambiente a) async {
     if (_travadoNoAjuste() || _bloqueioEquipe(a)) return;
-    // Estrutura da entrada travada (16/12/2026): ambiente da entrada não ganha item, não duplica, não sai.
+    // Ambiente da entrada não duplica e não sai; ganhar item pode (Tiago, 24/12/2026).
     final travado = await widget.servicos.banco.ambienteDaEntrada(a.id);
     if (!mounted) return;
     final acao = await showModalBottomSheet<String>(
@@ -431,8 +426,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
           ListTile(leading: const Icon(Icons.edit_rounded), title: const Text('Editar ambiente'),
               subtitle: const Text('Nome, complemento e observação'),
               onTap: () => Navigator.pop(ctx, 'editar')),
-          if (!travado)
-            ListTile(leading: const Icon(Icons.add_rounded), title: const Text('Adicionar item'),
+          ListTile(leading: const Icon(Icons.add_rounded), title: const Text('Adicionar item'),
                 onTap: () => Navigator.pop(ctx, 'item')),
           if (_vistoria != null && loteDescreverVale(_vistoria!.tipo) && IaRemota.configurada)
             ListTile(leading: Icon(Icons.auto_awesome_rounded, color: CoresRenova.azul),
@@ -517,7 +511,8 @@ extension _VistoriaAmbientes on _VistoriaPageState {
           const SizedBox(height: 12),
         ],
         // Saída e revistoria: o reparo e o responsável já estão em cada item (Tiago, 24/12/2026).
-        if (_busca.isEmpty && !_emAjuste && !_saida) _cartaoReparos(),
+        if (_busca.isEmpty && !_emAjuste && !_saida) ...[_cartaoReparos(), const SizedBox(height: 12)],
+        if (_busca.isEmpty && _vistoria != null) _finalizar(_vistoria!),
       ],
     );
   }
@@ -1027,6 +1022,22 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     _carregar();
   }
 
+  /// Ambiente que só tem registro (Observação, Termo): sem faxina e sem verificação.
+  bool _soRegistro(Ambiente a) {
+    final l = _itens[a.id] ?? const <Item>[];
+    return l.isNotEmpty && l.every((i) => registroDoItem(a.nome, i.nome, i.situacao) != null);
+  }
+
+  String _noSistema(List<Item> itens) {
+    var total = 0, ok = 0;
+    for (final i in itens) {
+      final f = _fotosSistema[i.id];
+      total += f?.total ?? 0;
+      ok += f?.ok ?? 0;
+    }
+    return fotosNoSistema(total, ok);
+  }
+
   Widget _cartaoAmbiente(Ambiente a) {
     final cor = CoresRenova.secao(a.ordem);
     final todos = _itens[a.id] ?? const <Item>[];
@@ -1054,7 +1065,10 @@ extension _VistoriaAmbientes on _VistoriaPageState {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(a.titulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                  Text('$prontos de ${todos.length} ${_saida ? 'verificados' : 'itens prontos'} · $fotos fotos',
+                  Text(
+                      todos.isNotEmpty && prontos == todos.length
+                          ? 'pronto · ${_noSistema(todos)}'
+                          : '$prontos de ${todos.length} ${_saida ? 'verificados' : 'itens prontos'} · $fotos fotos',
                       style: TextStyle(color: CoresRenova.apagado, fontSize: 12)),
                   // Saída com fotos da entrada: ver todas do ambiente para comparar e repetir o ângulo.
                   if (_vistoria?.tipo == TipoVistoria.saida && todos.any((i) => i.entradaItemId != null))
@@ -1071,7 +1085,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                     ),
                   // Vistoria antiga com ambiente "Chaves": o que vale agora é Geral › Chaves.
                   if (ehAmbienteChaves(a.nome))
-                    Text('As chaves agora ficam em Geral › Chaves',
+                    Text('As chaves ficam no fim da tela Vistoria',
                         style: TextStyle(color: CoresRenova.aviso, fontSize: 12, fontWeight: FontWeight.w600)),
                   ?_legendaDono(a),
                 ]),
@@ -1091,7 +1105,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         if (!aberto && todos.any((i) => i.temTexto || i.situacao.isNotEmpty)) _previa(a, todos),
         if (aberto) ...[
           Divider(height: 1, color: CoresRenova.linha),
-          if (_saida) IgnorePointer(ignoring: _emAjuste, child: _linhaFaxina(a)),
+          if (_saida && !_soRegistro(a)) IgnorePointer(ignoring: _emAjuste, child: _linhaFaxina(a)),
           for (final i in itens) _comTravaEquipe(a, _linhaItem(a, i, cor)),
           if (!_emAjuste && !_travadoPelaEquipe(a))
             InkWell(
@@ -1188,10 +1202,13 @@ extension _VistoriaAmbientes on _VistoriaPageState {
   Widget _linhaItem(Ambiente a, Item i, Color cor) {
     final marcacoes = _marcacoes[i.id] ?? const <String?>[];
     final conf = conferir(texto: i.descricao, marcacoes: marcacoes, exigeCantos: i.cantos && !_saida);
-    final alerta = _saida ? (i.alterado && marcacoes.isEmpty) : (i.temTexto && marcacoes.isNotEmpty && !conf.bate);
+    final registro = registroDoItem(a.nome, i.nome, i.situacao) != null;
+    final alerta = registro ? false : _saida ? (i.alterado && marcacoes.isEmpty) : (i.temTexto && marcacoes.isNotEmpty && !conf.bate);
     final pronto = _pronto(i) && !alerta;
     // Revistoria usa Aprovado / Reprovado no lugar de Sem / Com alteração.
-    final texto = _saida
+    final texto = registro
+        ? (i.temTexto ? i.descricao : (marcacoes.isEmpty ? 'Em branco: não sai na vistoria' : 'Registrado por foto'))
+        : _saida
         ? (i.situacao == 'igual'
             ? 'Sem alteração'
             : i.situacao == 'aprovado'
@@ -1200,7 +1217,9 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                     ? (i.temTexto ? i.descricao : 'Reprovado: descreva o que falta')
                     : (i.alterado ? (i.temTexto ? i.descricao : 'Com alteração: descreva') : 'Toque para verificar'))
         : (i.temTexto ? i.descricao : 'Toque para descrever');
-    final corTexto = _saida
+    final corTexto = registro
+        ? CoresRenova.apagado
+        : _saida
         ? (i.situacao == 'igual' || i.situacao == 'aprovado'
             ? CoresRenova.ok
             : (i.alterado || i.reprovado ? CoresRenova.pendente : CoresRenova.laranjaEscuro))

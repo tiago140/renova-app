@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import '../dominio/termo.dart';
 import 'banco.dart';
 
 /// Versão do formato do snapshot (sobe quando o formato mudar de um jeito que
@@ -66,11 +67,14 @@ Future<Map<String, Object?>> exportarVistoria(Banco banco, String vistoriaId) as
       [vistoriaId]);
   final medidores = await db.query('medidor', where: 'vistoria_id = ?', whereArgs: [vistoriaId], orderBy: 'tipo');
   final fotos = await db.query('foto', where: 'vistoria_id = ?', whereArgs: [vistoriaId], orderBy: 'capturada_em, id');
+  // Só quando existe: vistoria sem termo mantém o mesmo hash (não reenvia à toa).
+  final termo = Termo.deTexto(v.first['termo'] as String?);
   return {
     'versao': versaoSnapshot,
     'vistoria': vistoriaParaSnapshot(v.first),
     'ambientes': [for (final l in ambientes) Map<String, Object?>.of(l)],
-    'itens': [for (final l in itens) Map<String, Object?>.of(l)],
+    'itens': [for (final l in itens) itemParaSnapshot(l)],
+    'termo': ?termo?.paraMapa(),
     'medidores': [for (final l in medidores) medidorParaSnapshot(l)],
     'fotos': [for (final l in fotos) _fotoParaSnapshot(l)],
   };
@@ -81,9 +85,15 @@ Future<Map<String, Object?>> exportarVistoria(Banco banco, String vistoriaId) as
 /// chave fica de fora: vistorias antigas mantêm o mesmo hash (não reenviam à toa).
 Map<String, Object?> vistoriaParaSnapshot(Map<String, Object?> l) => Map<String, Object?>.of(l)
   ..removeWhere((k, v) =>
+      k == 'termo' || // vai na raiz do snapshot, como no iPhone
       (k == 'codigo_rv' && v == null) ||
       (k == 'local_chaves' && (v == null || v == '')) ||
       (k == 'garantia' && (v == null || v == '')));
+
+/// Puro (testável): item no snapshot. `extra` (item a mais na saída) só vai quando é 1: os outros itens saem como
+/// antes (vistorias antigas mantêm o mesmo hash).
+Map<String, Object?> itemParaSnapshot(Map<String, Object?> l) =>
+    Map<String, Object?>.of(l)..removeWhere((k, v) => k == 'extra' && (v == null || v == 0));
 
 /// Puro (testável): medidor no snapshot. `sem_acesso` (1) e
 /// `motivo_sem_acesso` só vão quando o vistoriador marcou "Sem acesso": o

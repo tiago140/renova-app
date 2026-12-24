@@ -192,14 +192,14 @@ extension _VistoriaEquipe on _VistoriaPageState {
   Future<void> _concluirMinhaParte() async {
     final e = _equipe;
     if (e == null) return;
-    final meus = _ambientes.where((a) => e.donoDe(a.id) == _eu).toList();
+    final meus = _ambientesComItens.where((a) => e.donoDe(a.id) == _eu).toList();
     final faltando = [
       for (final a in meus)
         for (final i in _itens[a.id] ?? const <Item>[])
           if (!_pronto(i)) i,
     ];
     if (textoObrigatorio()) {
-      final travas = [...travasDaConclusao(meus, _itens, saida: _saida), ...itensSemTexto(meus, _itens, saida: _saida)];
+      final travas = [...travasDaConclusao(meus, _itensConferir, saida: _saida), ...itensSemTexto(meus, _itensConferir, saida: _saida)];
       if (travas.isNotEmpty) return _mostrarTravas(travas);
     }
     final ok = await showDialog<bool>(

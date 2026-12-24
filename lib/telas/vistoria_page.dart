@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -41,12 +42,15 @@ import '../dominio/divisao.dart';
 import '../dominio/fechamento.dart';
 import '../dominio/trava_conclusao.dart';
 import '../dominio/geofence.dart';
+import '../dominio/informativo.dart';
+import '../dominio/termo.dart';
 import 'trava_anterior.dart';
 import 'trava_inicio.dart';
 import '../dominio/modelos.dart';
 import '../dominio/modelos_painel.dart' show ModeloAmbiente;
 import '../dominio/organizacao.dart';
 import '../dominio/reparos.dart';
+import '../dominio/resumo_envio.dart';
 import '../dominio/revisao.dart';
 import '../main.dart';
 import '../tema.dart';
@@ -59,11 +63,13 @@ import 'equipe_ambientes.dart';
 import 'escolher_subitens.dart';
 import 'fotos_item_page.dart';
 import 'entrada_ambiente_page.dart';
+import 'envio_page.dart';
 import 'frustrada_sheet.dart';
 import 'historico_imovel.dart';
 import 'nuvem_widgets.dart';
 import 'preparar_celular_page.dart';
 import 'reparos_page.dart';
+import 'termo_page.dart';
 import 'revisao_geral_page.dart';
 import 'localizacao_expediente_page.dart';
 import 'ui.dart';
@@ -88,6 +94,8 @@ class VistoriaPage extends StatefulWidget {
   State<VistoriaPage> createState() => _VistoriaPageState();
 }
 
+enum _Aba { vistoria, imovel, envio }
+
 class _VistoriaPageState extends State<VistoriaPage> {
   Vistoria? _vistoria;
   List<Ambiente> _ambientes = const [];
@@ -108,9 +116,21 @@ class _VistoriaPageState extends State<VistoriaPage> {
   /// Saída: o que veio da entrada (chaves, medidores, origem). Nulo = ainda não montada.
   ResumoEntrada? _resumo;
 
+  /// Termo de comparecimento assinado na tela.
+  Termo? _termo;
+
   /// Saída e revistoria: itens comparados com a vistoria anterior.
   bool get _saida => _vistoria?.tipo == TipoVistoria.saida || _vistoria?.tipo == TipoVistoria.revistoria;
-  bool _abaGeral = false;
+
+  /// Três telas (Tiago, 24/12/2026, igual ao iPhone): Vistoria (ambientes, chaves e finalizar), Imóvel (medidores e
+  /// dados) e Envio.
+  _Aba _aba = _Aba.vistoria;
+  bool get _abaGeral => _aba == _Aba.imovel;
+  set _abaGeral(bool sim) => _aba = sim ? _Aba.imovel : _Aba.vistoria;
+
+  /// Fotos de cada item: quantas existem e quantas o servidor já confirmou.
+  Map<String, ({int total, int ok})> _fotosSistema = const {};
+  ValueListenable<EstadoNuvem>? _envio;
   bool _jaAbriu = false;
 
   /// Saída nova com a origem indicada pelo servidor: monta sozinha uma vez ao abrir (Tiago 05/11/2026).
@@ -144,6 +164,8 @@ class _VistoriaPageState extends State<VistoriaPage> {
     super.initState();
     _iniciar();
     _iniciarEquipe();
+    // A cada foto confirmada no servidor, os ambientes prontos mostram "N fotos no sistema".
+    _envio = Sincronizacao.instancia.estadoDa(widget.vistoriaId)..addListener(_lerFotosNoSistema);
     _relogio = Timer.periodic(const Duration(seconds: 1), (_) {
       // Só com esta tela à vista: por baixo da câmera ou do item, redesenhar a cada segundo só gasta bateria.
       if (!mounted || _vistoria?.status != StatusVistoria.emAndamento) return;
@@ -153,6 +175,7 @@ class _VistoriaPageState extends State<VistoriaPage> {
 
   @override
   void dispose() {
+    _envio?.removeListener(_lerFotosNoSistema);
     _relogio?.cancel();
     _relogioEquipe?.cancel();
     _rolagemGeral.dispose();
@@ -227,7 +250,24 @@ class _VistoriaPageState extends State<VistoriaPage> {
     ));
   }
 
+  Future<void> _lerFotosNoSistema() async {
+    try {
+      final l = await widget.servicos.banco.db.rawQuery(
+          'SELECT item_id, COUNT(*) AS total, SUM(CASE WHEN enviada_em IS NULL THEN 0 ELSE 1 END) AS ok '
+          'FROM foto WHERE vistoria_id = ? AND oculta = 0 GROUP BY item_id',
+          [widget.vistoriaId]);
+      if (!mounted) return;
+      final novo = {
+        for (final m in l) m['item_id'] as String: (total: m['total'] as int, ok: (m['ok'] as num?)?.toInt() ?? 0),
+      };
+      if (!mapEquals(novo, _fotosSistema)) setState(() => _fotosSistema = novo);
+    } catch (_) {
+      // Só um número na tela: na próxima foto confirmada lê de novo.
+    }
+  }
+
   Future<void> _carregar() async {
+    unawaited(_lerFotosNoSistema());
     final b = widget.servicos.banco;
     final v = await b.vistoria(widget.vistoriaId);
     final ambientes = await b.ambientes(v.id);
@@ -235,6 +275,7 @@ class _VistoriaPageState extends State<VistoriaPage> {
     final marcacoes = await b.marcacoesPorItem(v.id);
     final medidores = await b.medidores(v.id);
     final resumo = await b.resumoEntrada(v.id);
+    final termo = await b.termo(v.id);
     final ajuste = concluidaNoApp(v) ? await b.pedidosEmAjuste(v.id) : const <PedidoRefazer>[];
     final equipe = await EquipeVistoria.daVistoria(b, v.id);
     if (!mounted) return;
@@ -245,16 +286,22 @@ class _VistoriaPageState extends State<VistoriaPage> {
       _vistoria = v;
       _ambientes = ambientes;
       _itens = itens;
+      _registros = {
+        for (final a in ambientes)
+          for (final i in itens[a.id] ?? const <Item>[])
+            if (registroDoItem(a.nome, i.nome, i.situacao) != null) i.id,
+      };
       _marcacoes = marcacoes;
       _medidores = medidores;
       _resumo = resumo;
+      _termo = termo;
       // Abre direto nos medidores enquanto faltarem as fotos deles (etapa obrigatória).
       if (!_jaAbriu) {
         _jaAbriu = true;
         _abaGeral = medidoresNoInicio() && !_medidoresOk && ajuste.isEmpty;
         _conferirLiberacoes();
       }
-      if (_etapaMedidores) _abaGeral = true;
+      if (_etapaMedidores && _aba == _Aba.vistoria) _abaGeral = true;
       // Em ajuste: os ambientes com itens pedidos ficam abertos.
       if (ajuste.isNotEmpty && _abertos.isEmpty) {
         _abertos.addAll({for (final p in ajuste) p.ambienteId});
@@ -287,7 +334,28 @@ class _VistoriaPageState extends State<VistoriaPage> {
     }
   }
 
-  bool _pronto(Item i) => _saida ? i.verificado : i.temTexto && (_marcacoes[i.id]?.isNotEmpty ?? false);
+  /// Itens só de registro (Observação e Termo): prontos com texto ou foto; nunca contam como pendência.
+  Set<String> _registros = const {};
+
+  /// Os itens e ambientes que entram na conferência (sem os registros).
+  Map<String, List<Item>> get _itensConferir {
+    final r = _registros;
+    if (r.isEmpty) return _itens;
+    return {for (final e in _itens.entries) e.key: [for (final i in e.value) if (!r.contains(i.id)) i]};
+  }
+
+  List<Ambiente> get _ambientesComItens {
+    final r = _registros;
+    if (r.isEmpty) return _ambientes;
+    return [
+      for (final a in _ambientes)
+        if (!(_itens[a.id] ?? const <Item>[]).any((i) => r.contains(i.id)) || _itensConferir[a.id]!.isNotEmpty) a,
+    ];
+  }
+
+  bool _pronto(Item i) => _registros.contains(i.id)
+      ? i.temTexto || (_marcacoes[i.id]?.isNotEmpty ?? false)
+      : _saida ? i.verificado : i.temTexto && (_marcacoes[i.id]?.isNotEmpty ?? false);
 
   bool _completo(Ambiente a) {
     final itens = _itens[a.id] ?? const <Item>[];
@@ -372,14 +440,27 @@ class _VistoriaPageState extends State<VistoriaPage> {
                           BotaoRedondo(Icons.search_rounded, 'Buscar', () => setState(() => _buscando = true)),
                         ],
                       ),
-                if (!_buscando) FaixaDeEnvio(vistoriaId: v.id),
+                if (!_buscando && _aba != _Aba.envio) FaixaDeEnvio(vistoriaId: v.id),
                 _alternador(),
-                Expanded(child: _abaGeral ? _geral(v) : _listaAmbientes()),
+                Expanded(
+                  child: switch (_aba) {
+                    _Aba.vistoria => _listaAmbientes(),
+                    _Aba.imovel => _geral(v),
+                    _Aba.envio => AbaEnvio(
+                        banco: widget.servicos.banco,
+                        aoAbrir: (id) {
+                          if (id == v.id) return _irParaAmbientes();
+                          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+                              builder: (_) => VistoriaPage(servicos: widget.servicos, vistoriaId: id)));
+                        },
+                      ),
+                  },
+                ),
               ]),
       ),
-      bottomNavigationBar: v == null
+      bottomNavigationBar: v == null || _aba == _Aba.envio
           ? null
-          // Concluir fica no fim da aba Geral (deslizar), longe de toques sem querer.
+          // Finalizar fica no fim da tela Vistoria, longe de toques sem querer.
           : BarraFlutuante(children: [
               if (_emAjuste)
                 AcaoBarra(Icons.cloud_upload_rounded, 'Enviar ajustes', _enviarAjustes, destaque: true)
@@ -396,23 +477,26 @@ class _VistoriaPageState extends State<VistoriaPage> {
           padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(color: CoresRenova.linha.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(16)),
           child: Row(children: [
-            for (final (geral, rotulo) in [(false, 'Ambientes'), (true, 'Geral e medidores')])
+            for (final (aba, rotulo) in [(_Aba.vistoria, 'Vistoria'), (_Aba.imovel, 'Imóvel'), (_Aba.envio, 'Envio')])
               Expanded(
                 child: GestureDetector(
-                  onTap: () => geral ? setState(() => _abaGeral = true) : _irParaAmbientes(),
+                  onTap: () => aba == _Aba.vistoria ? _irParaAmbientes() : setState(() => _aba = aba),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     height: 40,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: _abaGeral == geral ? CoresRenova.painel : Colors.transparent,
+                      color: _aba == aba ? CoresRenova.painel : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
-                      boxShadow: _abaGeral == geral ? sombraSuave : null,
+                      boxShadow: _aba == aba ? sombraSuave : null,
                     ),
                     child: Text(rotulo,
+                        maxLines: 1,
+                        // Três abas na mesma linha: a letra grande não cresce aqui (só onde há espaço).
+                        textScaler: TextScaler.noScaling,
                         style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: _abaGeral == geral ? CoresRenova.tinta : CoresRenova.apagado)),
+                            color: _aba == aba ? CoresRenova.tinta : CoresRenova.apagado)),
                   ),
                 ),
               ),

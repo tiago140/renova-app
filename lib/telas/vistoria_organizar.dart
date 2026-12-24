@@ -15,7 +15,7 @@ class _LinhaPendencia {
 }
 
 extension _VistoriaOrganizar on _VistoriaPageState {
-  List<(Ambiente, Item)> get _itensPendentes => itensPendentes(_ambientes, _itens, _marcacoes, saida: _saida, entrada: _vistoria?.tipo == TipoVistoria.entrada);
+  List<(Ambiente, Item)> get _itensPendentes => itensPendentes(_ambientesComItens, _itensConferir, _marcacoes, saida: _saida, entrada: _vistoria?.tipo == TipoVistoria.entrada);
 
   /// Barra compacta no topo da lista: "Próximo pendente · 7" e "Pendências".
   Widget _barraPendentes() {
@@ -81,8 +81,8 @@ extension _VistoriaOrganizar on _VistoriaPageState {
           () => _irAoMedidor(f.tipo)));
     }
     final itens = _saida
-        ? pendenciasSaida(_ambientesParaConferir, _itens, _marcacoes)
-        : pendencias(_ambientesParaConferir, _itens, _marcacoes, fichas: widget.servicos.fichas);
+        ? pendenciasSaida(_ambientesParaConferir, _itensConferir, _marcacoes)
+        : pendencias(_ambientesParaConferir, _itensConferir, _marcacoes, fichas: widget.servicos.fichas);
     for (final a in _ambientes) {
       for (final p in itens.where((p) => p.ambiente.id == a.id)) {
         final i = p.item;
@@ -133,7 +133,7 @@ extension _VistoriaOrganizar on _VistoriaPageState {
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           Text(
               linhas.isEmpty
-                  ? 'Pode concluir no fim da aba Geral.'
+                  ? 'Pode finalizar no fim da tela Vistoria.'
                   : 'Toque numa linha para resolver. Medidores e chaves são obrigatórios; o resto não impede de concluir.',
               style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
           const SizedBox(height: 8),

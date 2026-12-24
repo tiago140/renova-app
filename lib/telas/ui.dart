@@ -205,7 +205,7 @@ class Cabecalho extends StatelessWidget {
             children: [
               Text(
                 titulo,
-                maxLines: 1,
+                maxLines: 2, // endereço inteiro (Tiago, 24/12/2026)
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 18,

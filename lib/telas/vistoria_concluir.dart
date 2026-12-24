@@ -14,9 +14,9 @@ extension _VistoriaConcluir on _VistoriaPageState {
   /// fotos" nos ambientes do colega.
   List<Ambiente> get _ambientesParaConferir {
     final e = _equipe;
-    if (e == null) return _ambientes;
+    if (e == null) return _ambientesComItens;
     return [
-      for (final a in _ambientes)
+      for (final a in _ambientesComItens)
         if (() { final d = e.donoDe(a.id); return d == null || d == e.meuEmail; }()) a,
     ];
   }
@@ -270,7 +270,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
         icon: Icon(Icons.home_work_outlined, color: CoresRenova.aviso, size: 40),
         title: const Text('Falta o tipo do imóvel'),
         content: const Text('A vistoria fica salva, mas só pode ser concluída com o tipo do imóvel '
-            '(casa, apartamento, sobrado…). Escolha na aba Geral e medidores.'),
+            '(casa, apartamento, sobrado…). Escolha na tela Imóvel.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Escolher o tipo')),
@@ -332,7 +332,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
     if (v.tipoImovel.trim().isEmpty) return _avisarFaltaTipoImovel();
     final divergencias = <String>[
       if (v.tipo == TipoVistoria.entrada)
-        for (final f in faltasDeFotosEntrada(_ambientesParaConferir, _itens, _marcacoes)) '${f.ambiente.titulo} › ${f.descricao}',
+        for (final f in faltasDeFotosEntrada(_ambientesParaConferir, _itensConferir, _marcacoes)) '${f.ambiente.titulo} › ${f.descricao}',
     ];
     if (divergencias.isNotEmpty && !await _confirmarDivergencias(divergencias)) return;
     if (!mounted) return;
@@ -347,7 +347,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
     }
     // Revistoria: item aprovado sem foto (o reparo feito precisa aparecer no laudo). Só aviso.
     if (v.tipo == TipoVistoria.revistoria) {
-      final semFoto = aprovadosSemFoto(_ambientesParaConferir, _itens, _marcacoes);
+      final semFoto = aprovadosSemFoto(_ambientesParaConferir, _itensConferir, _marcacoes);
       if (semFoto.isNotEmpty) {
         final escolha = await _avisarAprovadosSemFoto(semFoto);
         if (!mounted) return;
@@ -359,8 +359,8 @@ extension _VistoriaConcluir on _VistoriaPageState {
     // Não tem "concluir mesmo assim" (ver dominio/trava_conclusao.dart).
     // Desde 22/12/2026 o item sem texto também trava.
     final travas = [
-      ...travasDaConclusao(_ambientesParaConferir, _itens, saida: _saida),
-      if (textoObrigatorio()) ...itensSemTexto(_ambientesParaConferir, _itens, saida: _saida),
+      ...travasDaConclusao(_ambientesParaConferir, _itensConferir, saida: _saida),
+      if (textoObrigatorio()) ...itensSemTexto(_ambientesParaConferir, _itensConferir, saida: _saida),
     ];
     if (travas.isNotEmpty) {
       await _mostrarTravas(travas);
@@ -368,8 +368,8 @@ extension _VistoriaConcluir on _VistoriaPageState {
     }
     final lista = [
       ...(_saida
-          ? pendenciasSaida(_ambientesParaConferir, _itens, _marcacoes)
-          : pendencias(_ambientesParaConferir, _itens, _marcacoes, fichas: widget.servicos.fichas, garantia: _vistoria?.garantia ?? '')),
+          ? pendenciasSaida(_ambientesParaConferir, _itensConferir, _marcacoes)
+          : pendencias(_ambientesParaConferir, _itensConferir, _marcacoes, fichas: widget.servicos.fichas, garantia: _vistoria?.garantia ?? '')),
     ];
     // Revisão geral do copiloto antes de concluir (opcional, precisa de internet).
     // Já passou pela Revisão padrão: não pergunta de novo.
@@ -460,6 +460,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
       } catch (_) {
         local = 'Localização indisponível no momento.';
       }
+      await widget.servicos.banco.limparRegistrosVazios(v.id);
       await widget.servicos.banco.concluir(v.id, distancia: distancia);
       // A assinatura guarda a "impressão" do conteúdo da vistoria neste instante (o mesmo hash que sobe com os dados).
       String? hashAssinado;
@@ -478,7 +479,13 @@ extension _VistoriaConcluir on _VistoriaPageState {
       if (!mounted) return;
       final tempo = Cronometro.formatar(Cronometro(inicio: fim.inicio!, fim: fim.fim).decorrido());
       _avisar('Vistoria ${fim.codigoRv == null ? '' : '${fim.codigoRv} '}concluída em $tempo. $local');
-      Navigator.pop(context);
+      // Finalizou: vai direto para o Envio, com a porcentagem (Tiago, 24/12/2026). Voltar leva ao começo.
+      final servicos = widget.servicos;
+      unawaited(Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+          builder: (ctx) => EnvioPage(
+              banco: servicos.banco,
+              aoAbrir: (id) => Navigator.of(ctx).push(
+                  MaterialPageRoute<void>(builder: (_) => VistoriaPage(servicos: servicos, vistoriaId: id)))))));
     } finally {
       if (mounted) _atualizar(() => _concluindo = false);
     }
@@ -854,7 +861,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
             ambientes: _ambientes,
             itens: _itens,
             marcacoes: _marcacoes,
-            pendencias: _saida ? pendenciasSaida(_ambientesParaConferir, _itens, _marcacoes) : pendencias(_ambientesParaConferir, _itens, _marcacoes),
+            pendencias: _saida ? pendenciasSaida(_ambientesParaConferir, _itensConferir, _marcacoes) : pendencias(_ambientesParaConferir, _itensConferir, _marcacoes),
             saida: _saida,
           ),
         ),

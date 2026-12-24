@@ -451,7 +451,11 @@ extension _ItemSaida on _AmbienteItemPageState {
           child: Scrollbar(
             child: SingleChildScrollView(
               child: SelectableText(
-                texto.isEmpty ? 'Sem texto na $origem.' : texto,
+                texto.isNotEmpty
+                    ? texto
+                    : _estruturaTravada && item.entradaItemId == null
+                        ? 'Não consta na $origem: item adicionado na vistoria.'
+                        : 'Sem texto na $origem.',
                 style: TextStyle(fontSize: 12.5, height: 1.35, color: CoresRenova.tinta),
               ),
             ),

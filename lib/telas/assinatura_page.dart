@@ -72,7 +72,7 @@ class _AssinaturaPageState extends State<AssinaturaPage> {
                         border: Border.all(color: Colors.black26),
                         borderRadius: BorderRadius.circular(10),
                       ),
-                      child: CustomPaint(painter: _PintorAssinatura(_tracos), size: tamanho),
+                      child: CustomPaint(painter: PintorAssinatura(_tracos), size: tamanho),
                     ),
                   );
                 },
@@ -114,8 +114,8 @@ class _AssinaturaPageState extends State<AssinaturaPage> {
   }
 }
 
-class _PintorAssinatura extends CustomPainter {
-  _PintorAssinatura(this.tracos);
+class PintorAssinatura extends CustomPainter {
+  PintorAssinatura(this.tracos);
 
   final List<List<Offset>> tracos;
 
@@ -139,5 +139,5 @@ class _PintorAssinatura extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PintorAssinatura oldDelegate) => true;
+  bool shouldRepaint(covariant PintorAssinatura oldDelegate) => true;
 }

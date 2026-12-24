@@ -742,7 +742,6 @@ extension _ItemWidgets on _AmbienteItemPageState {
                 onPressed: () => _irPara(i),
               ),
             ),
-          if (!_estruturaTravada)
           ActionChip(
             avatar: Icon(Icons.add_rounded, size: 18, color: cor),
             label: Text(

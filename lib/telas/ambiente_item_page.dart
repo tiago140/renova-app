@@ -22,6 +22,7 @@ import '../dominio/copiar_item.dart';
 import '../dominio/correcao.dart';
 import '../dominio/estrutura.dart';
 import '../dominio/fichas.dart';
+import '../dominio/informativo.dart';
 import '../dominio/modelos.dart';
 import '../dominio/nome_digitado.dart';
 import '../dominio/organizacao.dart';
@@ -894,7 +895,10 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   }
 
   /// Saída e revistoria usam a tela de comparação (antes × agora).
-  bool get _saida => widget.vistoria.tipo == TipoVistoria.saida || _revistoria;
+  bool get _saida => (widget.vistoria.tipo == TipoVistoria.saida || _revistoria) && _registro == null;
+
+  /// Item só de registro (Observação do imóvel ou Termo): sem comparação, sem reparo e sem cobrança.
+  TipoRegistro? get _registro => registroDoItem(widget.ambiente.nome, _item?.nome ?? '', _item?.situacao);
 
   /// Revistoria: confere se cada reparo pedido na saída foi feito (Aprovado / Reprovado).
   bool get _revistoria => widget.vistoria.tipo == TipoVistoria.revistoria;
@@ -1030,10 +1034,25 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
                       padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
                       child: _saida ? _cartaoSaida(item) : _cartaoFrase(item),
                     ),
+                    if (_registro == TipoRegistro.termo && item.descricao.trim().isEmpty && _descricao.text.trim().isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                        child: Wrap(spacing: 8, runSpacing: 6, children: [
+                          for (final (rotulo, frase) in frasesDoTermo(DateTime.now()))
+                            ActionChip(
+                              label: Text(rotulo),
+                              onPressed: () {
+                                _trocarTexto(frase);
+                                _salvarEmInstantes();
+                                setState(() {});
+                              },
+                            ),
+                        ]),
+                      ),
                     if (_textoAntesDaNova case final antes?) _faixaCorrigidoPelaNova(item, antes),
                     if (_escritoPelaNova(item)) _faixaEscritoPelaNova(item),
                     ..._faixasDuvida(item),
-                    if (!_saida) ..._faixasEstadoNova(item),
+                    if (!_saida && _registro == null) ..._faixasEstadoNova(item),
                     // Com o teclado aberto a tela foca só na descrição.
                     if (!teclado)
                       Expanded(
@@ -1043,8 +1062,8 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
                             // Saída: as fotos da saída logo abaixo do texto (a entrada fica na faixa de cima).
                             _cartaoFotos(),
                             if (_saida && item.alterado && !_ambienteSemReparo) ...[const SizedBox(height: 10), _blocoReparoSaida(item)],
-                            ..._linhaConfira(item),
-                            if (widget.ajustes == null) ...[
+                            if (_registro == null) ..._linhaConfira(item),
+                            if (widget.ajustes == null && _registro == null) ...[
                               const SizedBox(height: 10),
                               _linhaSubitens(_principalDe(item), cor),
                             ],

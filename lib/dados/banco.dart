@@ -6,7 +6,9 @@ import 'package:uuid/uuid.dart';
 
 import '../dominio/catalogo.dart';
 import '../dominio/galeria_camera.dart';
+import '../dominio/informativo.dart';
 import '../dominio/modelos.dart';
+import '../dominio/termo.dart';
 import '../dominio/modelos_painel.dart';
 import '../dominio/nome_digitado.dart';
 import '../dominio/repetidas.dart';
@@ -28,7 +30,7 @@ class Banco implements RegistroFotos {
     caminho ??= p.join(await getDatabasesPath(), 'renova_vistoria.db');
     final db = await openDatabase(
       caminho,
-      version: 16,
+      version: 17,
       onCreate: (db, _) async {
         await _criarV1(db);
         await _migrarV2(db);
@@ -46,6 +48,7 @@ class Banco implements RegistroFotos {
         await _migrarV14(db);
         await _migrarV15(db);
         await _migrarV16(db);
+        await _migrarV17(db);
       },
       onUpgrade: (db, de, _) async {
         if (de < 2) await _migrarV2(db);
@@ -63,6 +66,7 @@ class Banco implements RegistroFotos {
         if (de < 14) await _migrarV14(db);
         if (de < 15) await _migrarV15(db);
         if (de < 16) await _migrarV16(db);
+        if (de < 17) await _migrarV17(db);
       },
     );
     return Banco._(db);
@@ -360,6 +364,57 @@ class Banco implements RegistroFotos {
         caminho_completo TEXT,
         pasta TEXT
       )''');
+  }
+
+  /// v17: item a mais na saída (não veio da entrada) e o termo de comparecimento assinado na tela. Só aditiva.
+  static Future<void> _migrarV17(Database db) async {
+    final item = {for (final c in await db.rawQuery('PRAGMA table_info(item)')) c['name']};
+    if (item.isNotEmpty && !item.contains('extra')) {
+      await db.execute('ALTER TABLE item ADD COLUMN extra INTEGER NOT NULL DEFAULT 0');
+    }
+    final vistoria = {for (final c in await db.rawQuery('PRAGMA table_info(vistoria)')) c['name']};
+    if (vistoria.isNotEmpty && !vistoria.contains('termo')) {
+      await db.execute('ALTER TABLE vistoria ADD COLUMN termo TEXT');
+    }
+  }
+
+  /// Termo de comparecimento da vistoria (nulo = não foi feito).
+  Future<Termo?> termo(String vistoriaId) async {
+    final l = await db.query('vistoria', columns: ['termo'], where: 'id = ?', whereArgs: [vistoriaId]);
+    return l.isEmpty ? null : Termo.deTexto(l.first['termo'] as String?);
+  }
+
+  Future<void> salvarTermo(String vistoriaId, Termo t) =>
+      db.update('vistoria', {'termo': jsonEncode(t.paraMapa())}, where: 'id = ?', whereArgs: [vistoriaId]);
+
+  /// O ambiente e o item de um registro (Observação ou Termo), criando o que faltar.
+  Future<(Ambiente, Item, bool ambienteNovo)> abrirRegistro(String vistoriaId, TipoRegistro t) async {
+    Ambiente? a;
+    for (final x in await ambientes(vistoriaId)) {
+      for (final i in await itens(x.id)) {
+        if (registroDoItem(x.nome, i.nome, i.situacao) == t) return (x, i, false);
+      }
+      if (x.nome.trim().toLowerCase() == t.ambiente.toLowerCase()) a = x;
+    }
+    final novo = a == null;
+    a ??= await adicionarAmbiente(vistoriaId: vistoriaId, tipo: t.ambiente, itens: const []);
+    return (a, await adicionarItem(a.id, t.item), novo);
+  }
+
+  /// Registro aberto e deixado em branco (sem texto e sem foto) não sai na vistoria: some ao finalizar.
+  Future<void> limparRegistrosVazios(String vistoriaId) async {
+    for (final a in await ambientes(vistoriaId)) {
+      final l = await itens(a.id);
+      final vazios = [
+        for (final i in l)
+          if (registroDoItem(a.nome, i.nome, i.situacao) != null &&
+              i.descricao.trim().isEmpty &&
+              (await fotosDoItem(i.id, comOcultas: true)).isEmpty)
+            i.id,
+      ];
+      if (vazios.isEmpty) continue;
+      await _excluirItens(vazios, ambienteId: vazios.length == l.length ? a.id : null);
+    }
   }
 
   /// Garantia da locação (agenda ou escolha do vistoriador).
@@ -667,7 +722,7 @@ class Banco implements RegistroFotos {
     return n > 0;
   }
 
-  /// Item que veio da entrada (não renomeia, não apaga, não ganha subitem).
+  /// Item que veio da entrada (não renomeia, não apaga).
   Future<bool> itemDaEntrada(String itemId) async {
     final l = await db.rawQuery(
         'SELECT item.entrada_item_id AS e, ambiente.vistoria_id AS v FROM item JOIN ambiente ON ambiente.id = item.ambiente_id WHERE item.id = ?',
@@ -676,7 +731,7 @@ class Banco implements RegistroFotos {
     return estruturaTravada(l.first['v'] as String);
   }
 
-  /// Ambiente que veio da entrada (não renomeia, não apaga, não duplica, não ganha item).
+  /// Ambiente que veio da entrada (não renomeia, não apaga, não duplica). Item e subitem a mais pode, desde 24/12/2026.
   Future<bool> ambienteDaEntrada(String ambienteId) async {
     final l = await db.query('ambiente', columns: ['vistoria_id', 'extra'], where: 'id = ?', whereArgs: [ambienteId]);
     if (l.isEmpty || ((l.first['extra'] as int?) ?? 0) == 1) return false;
@@ -880,7 +935,8 @@ class Banco implements RegistroFotos {
   Future<Item> adicionarItem(String ambienteId, String nome, {String? paiId}) async {
     // Digitado todo em maiúsculas vira só a primeira maiúscula (mantém TV, LED, MDF…).
     nome = nomeSemCaixaAlta(nome);
-    if (await ambienteDaEntrada(ambienteId)) throw EstruturaTravada('Este ambiente vem da entrada: não se cria item nem subitem nele.');
+    // Em ambiente que veio da entrada (Tiago, 24/12/2026; antes era proibido): entra marcado como item a mais.
+    final extra = await ambienteDaEntrada(ambienteId);
     final ultimo = Sqflite.firstIntValue(
             await db.rawQuery('SELECT MAX(ordem) FROM item WHERE ambiente_id = ?', [ambienteId])) ??
         -1;
@@ -893,6 +949,7 @@ class Banco implements RegistroFotos {
       'ordem': item.ordem,
       'subitem': paiId != null ? 1 : 0,
       'pai_id': paiId,
+      if (extra) 'extra': 1,
     });
     return item;
   }

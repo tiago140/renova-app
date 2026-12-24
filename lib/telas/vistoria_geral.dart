@@ -481,11 +481,67 @@ extension _VistoriaGeral on _VistoriaPageState {
           },
         ))),
         const SizedBox(height: 16),
+        const Rotulo('Registros'),
+        _cartaoRegistro(v, TipoRegistro.observacao, Icons.edit_note_rounded, 'Observação do imóvel'),
+        const SizedBox(height: 8),
+        _cartaoRegistro(v, TipoRegistro.termo, Icons.assignment_ind_rounded, 'Termo de comparecimento'),
+        const SizedBox(height: 16),
         _historico(v),
-        const SizedBox(height: 22),
-        _finalizar(v),
       ],
     );
+  }
+
+  /// Observação do imóvel e Termo de comparecimento: só registro, nunca pendência.
+  Widget _cartaoRegistro(Vistoria v, TipoRegistro t, IconData icone, String titulo) {
+    (Ambiente, Item)? achado;
+    for (final a in _ambientes) {
+      for (final i in _itens[a.id] ?? const <Item>[]) {
+        if (registroDoItem(a.nome, i.nome, i.situacao) == t) achado = (a, i);
+      }
+    }
+    final assinado = t == TipoRegistro.termo && achado == null ? _termo : null;
+    final item = achado?.$2;
+    final fotos = item == null ? 0 : (_marcacoes[item.id]?.length ?? 0);
+    final tem = assinado != null || (item?.temTexto ?? false) || fotos > 0;
+    final editar = v.status == StatusVistoria.emAndamento && !_emAjuste;
+    return Cartao(
+      aoTocar: !editar && !tem ? null : () => _abrirRegistro(v, t, achado),
+      padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+      child: Row(children: [
+        Icon(tem ? Icons.check_circle_rounded : icone, color: tem ? CoresRenova.ok : CoresRenova.azul),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(
+                assinado?.resumo ??
+                    ((item?.temTexto ?? false) ? item!.descricao : (fotos > 0 ? '$fotos ${fotos == 1 ? 'foto' : 'fotos'}' : 'opcional')),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
+          ]),
+        ),
+        if (editar || tem) Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
+      ]),
+    );
+  }
+
+  /// Saída e revistoria, fora de equipe: o termo é assinado na tela. Nos outros casos (e quando o item já existe), abre
+  /// o item de texto e foto.
+  Future<void> _abrirRegistro(Vistoria v, TipoRegistro t, (Ambiente, Item)? achado) async {
+    final editar = v.status == StatusVistoria.emAndamento && !_emAjuste;
+    if (t == TipoRegistro.termo && achado == null && (_termo != null || (_saida && _equipe == null))) {
+      await Navigator.push(context,
+          MaterialPageRoute<bool>(builder: (_) => TermoPage(banco: widget.servicos.banco, vistoria: v, editavel: editar)));
+      return _carregar();
+    }
+    if (achado == null) {
+      final (a, i, novo) = await widget.servicos.banco.abrirRegistro(v.id, t);
+      if (novo) unawaited(_aoCriarAmbienteEquipe(a.id));
+      await _carregar();
+      achado = (a, i);
+    }
+    if (mounted) await _abrirItem(achado.$1, achado.$2);
   }
 
   /// Quadro dos medidores no topo da aba Geral: um selo por medidor (fotos, nº
@@ -719,10 +775,10 @@ extension _VistoriaGeral on _VistoriaPageState {
     );
   }
 
-  /// Fim da aba Geral: resumo do que falta e "deslize para concluir".
+  /// Fim da tela Vistoria: resumo do que falta e o botão de finalizar.
   Widget _finalizar(Vistoria v) {
     final concluida = v.status != StatusVistoria.emAndamento;
-    final lista = _saida ? pendenciasSaida(_ambientesParaConferir, _itens, _marcacoes) : pendencias(_ambientesParaConferir, _itens, _marcacoes);
+    final lista = _saida ? pendenciasSaida(_ambientesParaConferir, _itensConferir, _marcacoes) : pendencias(_ambientesParaConferir, _itensConferir, _marcacoes);
     return Cartao(
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
@@ -737,19 +793,27 @@ extension _VistoriaGeral on _VistoriaPageState {
               : concluida
               ? 'Vistoria concluída.'
               : !_medidoresOk
-                  ? 'Faltam dados dos medidores (fotos, nº ou leitura): sem eles a vistoria não pode ser enviada.'
+                  ? 'Falta completar os medidores, na tela Imóvel.'
                   : lista.isEmpty
                       ? 'Tudo pronto. Ao concluir, confirme as chaves (quantidade, foto e onde estão).'
                       : '${lista.length} ${lista.length == 1 ? 'ponto para conferir' : 'pontos para conferir'} — dá para concluir assim mesmo.',
           style: TextStyle(color: lista.isEmpty && _medidoresOk ? CoresRenova.ok : CoresRenova.apagado, fontSize: 13),
         ),
-        if (concluida) ProgressoEnvio(v.id),
         const SizedBox(height: 14),
-        DeslizarParaConfirmar(
-          texto: concluida ? 'Concluída' : 'Deslize para concluir',
-          ativo: !concluida,
-          aoConfirmar: _concluir,
-        ),
+        if (concluida)
+          OutlinedButton.icon(
+            onPressed: () => _atualizar(() => _aba = _Aba.envio),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            icon: const Icon(Icons.cloud_upload_rounded, size: 20),
+            label: const Text('Ver o envio'),
+          )
+        else if (!_emAjuste)
+          FilledButton.icon(
+            onPressed: _concluindo ? null : _concluir,
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+            icon: const Icon(Icons.flag_rounded, size: 20),
+            label: const Text('Finalizar e enviar'),
+          ),
         const SizedBox(height: 16),
         Divider(height: 1, color: CoresRenova.linha),
         const SizedBox(height: 12),
@@ -857,7 +921,7 @@ extension _VistoriaGeral on _VistoriaPageState {
 
   /// Último ambiente: Sugestão de reparos (montado sozinho, sempre por último).
   Widget _cartaoReparos() {
-    final lista = sugestaoDeReparos(_ambientes, _itens, _marcacoes, fichas: widget.servicos.fichas);
+    final lista = sugestaoDeReparos(_ambientesComItens, _itensConferir, _marcacoes, fichas: widget.servicos.fichas);
     return Cartao(
       padding: EdgeInsets.zero,
       cor: lista.isEmpty ? CoresRenova.painel : Color.alphaBlend(CoresRenova.laranja.withValues(alpha: 0.07), CoresRenova.painel),
