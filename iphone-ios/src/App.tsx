@@ -489,7 +489,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
       if (res.ligados || res.semPar) setMsgEstrutura(`Ligamos ${res.ligados} item(ns) à entrada.${res.semPar ? ` ${res.semPar} ficaram sem correspondência (veja abaixo).` : ''}`);
     }).catch(() => { ligouEstrutura.current = ''; });
   }, [r?.vistoria.id, r?.vistoria.status]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Três telas (Tiago, 24/12/2026): Vistoria (ambientes, chaves e finalizar), Imóvel (medidores, chaves, dados e registros) e Envio.
+  // Três telas (Tiago, 24/12/2026): Vistoria (ambientes, chaves e finalizar), Imóvel (medidores, dados e registros) e Envio.
   const [aba, setAba] = useState<'ambientes' | 'imovel' | 'envio'>(abaInicial ?? 'ambientes'); const env = useDadosEnvio(); const [novoItemEm, setNovoItemEm] = useState<Ambiente | null>(null);
   const [menuV, setMenuV] = useState(false); const [ambAberto, setAmbAberto] = useState<string | null | undefined>(undefined); const [verChaves, setVerChaves] = useState<boolean | null>(null); const [verDados, setVerDados] = useState(false);
   useEffect(() => { window.scrollTo(0, 0); }, [aba]);
@@ -768,8 +768,8 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
             <p>Quando terminar os seus ambientes, conclua a sua parte. O líder conclui a vistoria inteira.</p>
             <button className="grande laranja" onClick={() => concluir()}>Concluir minha parte</button></>)
           : aberta ? <>
-            <p>{medPend.length ? 'Falta completar os medidores, na tela Imóvel.' : 'Ao finalizar, ela sai desta lista e segue na tela Envio.'}</p>
-            {!tudoPronto && <button className="grande claro" onClick={() => concluir()}><Icone n="bandeira" />Finalizar vistoria</button>}
+            <p>{medPend.length ? 'Falta completar os medidores, na tela Imóvel.' : 'Ela sai desta lista e sobe na tela Envio, com a porcentagem.'}</p>
+            {!tudoPronto && <button className="grande claro" onClick={() => concluir()}><Icone n="subir" />Finalizar e enviar</button>}
           </> : <p className="c-ok">Vistoria concluída em {v.fim ? new Date(v.fim).toLocaleString('pt-BR') : ''}.</p>}
           {eq && lider && <button className="lnk" onClick={async () => { try { await juntarAgora(id); alert('Vistoria juntada. O painel já vê a vistoria inteira.'); } catch (e) { alert(`Não deu para juntar agora: ${(e as Error).message}`); } }}>Juntar as partes agora</button>}
         </div>
@@ -804,7 +804,6 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
             </div>
           );
         })}
-        {cartaoChaves}
         <div className="cartao chaves">
           <button className="amb-bt" aria-expanded={verDados} onClick={() => setVerDados(!verDados)}><AnelP n={v.tipo_imovel ? 1 : 0} de={1} /><span className="lc-t"><b>Dados do imóvel</b><small>{v.tipo_imovel ? `${v.tipo_imovel}${v.observacoes ? ' · com observações' : ''}` : 'falta o tipo do imóvel'}</small></span><span className={`seta-a ${verDados ? 'cima' : ''}`}><Icone n="dir" cor="var(--apagado)" /></span></button>
           {verDados && <>
@@ -828,7 +827,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         : proximoItem ? <BotaoBaixo onClick={() => ir({ t: 'item', id, item: proximoItem.id })}><span className="bb-t">Continuar: {proximoItem.nome} · {r.ambientes.find((a) => a.id === proximoItem.ambiente_id)?.nome}</span></BotaoBaixo>
         : medPend.length ? <BotaoBaixo onClick={() => setAba('imovel')}><Icone n="velocimetro" />Registrar os medidores</BotaoBaixo>
         : !lider ? null : !chavesProntas ? <BotaoBaixo onClick={() => { setVerChaves(true); setTimeout(() => document.getElementById('chaves')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); }}><Icone n="chave" />Registrar as chaves</BotaoBaixo>
-        : <BotaoBaixo onClick={() => concluir()}><Icone n="bandeira" />Finalizar vistoria</BotaoBaixo>)}
+        : <BotaoBaixo onClick={() => concluir()}><Icone n="subir" />Finalizar e enviar</BotaoBaixo>)}
       {aberta && lider && abaEf === 'imovel' && medPend.length > 0 && <BotaoBaixo onClick={() => setCam({ itemId: `medidor:${id}:${medSel}`, titulo: `Medidor de ${MED[medSel].nome.toLowerCase()}` })}><Icone n="camera" />{mSel?.nao_possui ? 'Fotografar o local' : `Fotografar ${{ energia: 'a energia', agua: 'a água', gas: 'o gás' }[medSel as 'energia']}`}{nSel ? ` (${nSel})` : ''}</BotaoBaixo>}
       {novoAmb && (
         <div className="folha-fundo" onClick={() => setNovoAmb(false)}>
