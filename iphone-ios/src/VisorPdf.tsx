@@ -34,9 +34,16 @@ function Visor({ x }: { x: PdfAberto }) {
   const [doc, setDoc] = useState<Documento | null>(null); const [blob, setBlob] = useState<Blob | null>(null); const [erro, setErro] = useState(''); const [txts, setTxts] = useState<{ linhas: Linha[]; paginas: string[] } | null>(null);
   const [prop, setProp] = useState(1.414); const [zoom, setZoom] = useState(1); const [pg, setPg] = useState(1); const [aviso, setAviso] = useState('');
   const [digitando, setDigitando] = useState(false);
-  const rola = useRef<HTMLDivElement>(null); const base = Math.min(window.innerWidth, 900) - 16; const pos = useRef(0);
+  const rola = useRef<HTMLDivElement>(null); const base = Math.min(window.innerWidth, 900) - 16; const pos = useRef(0); const jaFoi = useRef(false);
   /** `y` = altura do item na página: a linha fica um pouco abaixo do topo, com o título do ambiente à vista quando couber. */
-  const irPara = useCallback((n: number, y = 0) => { const r = rola.current; const e = r?.querySelector<HTMLElement>(`[data-n="${n}"]`); if (r && e) { r.scrollTop = e.offsetTop - 8 + (y ? Math.max(0, y * e.offsetHeight - 56) : 0); pos.current = r.scrollTop; setPg(n); } }, []);
+const alt = useRef(0); alt.current = Math.round(Math.round(base * zoom) * prop);
+  const irPara = useCallback((n: number, y = 0, suave = false) => {
+    const r = rola.current; if (!r) return; const h = alt.current; const visivel = r.clientHeight > 0;   // minimizado não tem altura: guarda o ponto para a volta
+    let alvo = (n - 1) * (h + 8) + (y ? Math.max(0, y * h - 56) : 0); if (visivel) alvo = Math.max(0, Math.min(r.scrollHeight - r.clientHeight, alvo));
+    // item vizinho: desliza até ele; longe ou escondido, vai direto
+    if (visivel) { if (suave && Math.abs(alvo - r.scrollTop) < r.clientHeight * 3 && !matchMedia('(prefers-reduced-motion: reduce)').matches) r.scrollTo({ top: alvo, behavior: 'smooth' }); else r.scrollTop = alvo; }
+    pos.current = alvo; setPg(n);
+  }, []);
   const trocar = (m: Modo) => mudar({ ...x, modo: m });
   const escondido = modo === 'min' || (modo === 'meia' && digitando);
   useEffect(() => {
@@ -58,7 +65,7 @@ function Visor({ x }: { x: PdfAberto }) {
     if (!txts || !ambiente) return;
     import('./leitorPdf').then((l) => {
       const ponto = l.acharPonto(txts.linhas, ambiente, item ?? ''); const a = ponto ?? l.acharPagina(txts.paginas, ambiente, item ?? '');
-      if (a) { irPara(a.pagina, ponto?.y ?? 0); setAviso(`${ambiente}${a.exato && item ? ` › ${item}` : ''}: página ${a.pagina}`); }
+      if (a) { irPara(a.pagina, ponto?.y ?? 0, jaFoi.current); jaFoi.current = true; setAviso(`${ambiente}${a.exato && item ? ` › ${item}` : ''}: página ${a.pagina}`); }
       else setAviso(txts.paginas.every((t) => t.trim().length < 20) ? 'Este PDF é uma imagem: procure pelas páginas.' : `"${ambiente}" não aparece com este nome no PDF.`);
     }).catch(() => {});
   }, [txts, ambiente, item, irPara]);
