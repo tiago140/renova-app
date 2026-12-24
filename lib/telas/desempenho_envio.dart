@@ -56,7 +56,7 @@ String resumoParaCopiar({
       'Renova App $versao',
       'Velocidade média: ${textoVelocidade(medida.kbpsMedio)} (última rodada: ${textoVelocidade(medida.kbpsUltima)})',
       'Fotos enviadas: ${medida.fotosTotal} (${textoTamanho(medida.bytesTotal)})',
-      'Falhas de envio: ${medida.falhasTotal} · Erros do app nesta sessão: $errosApp',
+      'Falhas de envio: ${medida.falhasNasUltimas24h(agora)} nas últimas 24 h (${medida.falhasTotal} no total) · Erros do app nesta sessão: $errosApp',
       'Pendentes na fila: $pendentes',
       'Última sincronização: ${textoHa(medida.ultimoSucessoEm, agora)}',
       if (medida.ultimoErro != null) 'Último erro de envio: ${medida.ultimoErro}',
@@ -144,7 +144,7 @@ class _PainelDesempenhoState extends State<PainelDesempenho> {
         ]),
         const SizedBox(height: 8),
         Row(children: [
-          _numero('falhas de envio', '${m.falhasTotal}', cor: m.falhasTotal > 0 ? CoresRenova.laranja : null),
+          _numero('falhas de envio (24 h)', '${m.falhasNasUltimas24h()}', cor: m.falhasNasUltimas24h() > 0 ? CoresRenova.laranja : null),
           const SizedBox(width: 8),
           _numero('erros do app (sessão)', '${erros.errosNaSessao}',
               cor: erros.errosNaSessao > 0 ? CoresRenova.pendente : null),

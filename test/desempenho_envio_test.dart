@@ -61,4 +61,36 @@ void main() {
     expect(r.recentes.length, 10);
     expect(r.recentes.first.texto, contains('erro 11'));
   });
+
+  test('falhas de rede seguidas contam uma queda só; as de 24 h ignoram as antigas', () {
+    final m = MedidaEnvio();
+    final t0 = DateTime(2026, 12, 24, 10);
+    // 10 fotos em andamento caem juntas: 1 queda.
+    for (var i = 0; i < 10; i++) {
+      m.registrarFalha('Sem internet agora', agora: t0.add(Duration(milliseconds: 300 * i)), rede: true);
+    }
+    expect(m.falhasTotal, 1);
+    // Outra queda 5 minutos depois: conta de novo.
+    m.registrarFalha('Sem internet agora', agora: t0.add(const Duration(minutes: 5)), rede: true);
+    expect(m.falhasTotal, 2);
+    // Falha que não é de rede conta sempre.
+    m.registrarFalha('Erro inesperado ao enviar', agora: t0.add(const Duration(minutes: 5, seconds: 1)));
+    m.registrarFalha('Erro inesperado ao enviar', agora: t0.add(const Duration(minutes: 5, seconds: 2)));
+    expect(m.falhasTotal, 4);
+    expect(m.falhasNasUltimas24h(t0.add(const Duration(hours: 1))), 4);
+    // Um dia e meio depois, as de 24 h zeram, mas o total continua.
+    expect(m.falhasNasUltimas24h(t0.add(const Duration(hours: 36))), 0);
+    expect(m.falhasTotal, 4);
+  });
+
+  test('falhas recentes sobrevivem ao salvar e carregar (e as muito velhas são descartadas)', () {
+    final m = MedidaEnvio();
+    final agora = DateTime.now();
+    m.registrarFalha('x', agora: agora.subtract(const Duration(hours: 2)));
+    final j = m.paraJson();
+    (j['falhas_recentes'] as List).add(agora.subtract(const Duration(days: 5)).toUtc().toIso8601String());
+    final outro = MedidaEnvio()..aplicarJson(j);
+    expect(outro.falhasRecentes.length, 1);
+    expect(outro.falhasNasUltimas24h(agora), 1);
+  });
 }
