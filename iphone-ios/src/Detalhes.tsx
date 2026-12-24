@@ -1,6 +1,6 @@
-// "Detalhes · <item>": Campos (ficha do item), Componentes (tomadas, luminárias, peças…) e Dicas.
+// "Detalhes" do item numa lista só: campos da ficha, componentes (tomadas, luminárias, peças…), quantidade e subitens.
 // As perguntas, as opções e a frase vêm das regras do Android (dominio.ts).
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { dominio, type CampoF, type Componente, type FichaVM, type PerfilPeca } from './dominio';
 import { Icone } from './Icone';
 
@@ -37,7 +37,7 @@ function CampoCor({ c, definir }: { c: CampoF; definir: (v: unknown) => void }) 
   </>);
 }
 
-function Campo({ c, fichaId, item, definir }: { c: CampoF; fichaId: string; item: string; definir: (v: unknown) => void }) {
+export function Campo({ c, fichaId, item, definir }: { c: CampoF; fichaId: string; item: string; definir: (v: unknown) => void }) {
   const [digitar, setDigitar] = useState(false);
   const [txt, setTxt] = useState(c.valor == null ? '' : String(c.valor));
   const [sug, setSug] = useState<string[]>([]);
@@ -163,14 +163,36 @@ export function ComponenteSheet({ inicial, nomeInicial, sugestoes, fichaId, nome
 const resumoComp = (c: Componente) => [`${c.quantidade} ${c.nome}`, c.tipo, c.material, c.marca, c.estado, c.completude, c.funcionamento, c.lampada, c.obs, ...(c.excecoes ?? []).map((e) => `${e.quantidade} com ${e.problema}`)].filter(Boolean).join(' · ');
 const compRuim = (c: Componente) => /danific|quebr|não func|faltando|incompleto/i.test(`${c.estado} ${c.completude} ${c.funcionamento}`) || (c.excecoes ?? []).length > 0 || (c.queimadas ?? 0) > 0;
 
-export function DetalhesSheet({ vm, nomeItem, quantidade, mudarQtd, definir, mudarComponentes, aoFechar, abaInicial }: {
+/** O que já foi escolhido num campo, em poucas palavras (a linha fechada da lista). */
+function valorCurto(c: CampoF): string {
+  const v = c.valor; if (vazio(v)) return '';
+  if (typeof v === 'boolean') return v ? 'sim' : 'não';
+  if (Array.isArray(v)) return v.map(String).join(', ');
+  if (typeof v === 'object') { const o = v as Record<string, unknown>; if (c.tipo === 'cor') return [o.marca, o.nome].filter(Boolean).join(' '); return Object.entries(o).map(([k, n]) => `${n} ${k}`).join(', '); }
+  return `${v}${c.unidade ? ` ${c.unidade}` : ''}`;
+}
+
+/** Detalhes (Tiago, 24/12/2026): uma lista só, sem abas. Em cima, o texto como fica; a pintura vem aberta; o resto é uma
+ *  linha cada, com o que já foi escolhido. A explicação das opções abre no "?". */
+export function DetalhesSheet({ vm, nomeItem, quantidade, mudarQtd, definir, mudarComponentes, aoFechar, abaInicial, texto, subitens }: {
   vm: FichaVM; nomeItem: string; quantidade: number; mudarQtd: (n: number) => void; definir: (id: string, v: unknown) => void;
-  mudarComponentes: (l: Componente[]) => void; aoFechar: () => void; abaInicial?: 'campos' | 'componentes' | 'dicas';
+  mudarComponentes: (l: Componente[]) => void; aoFechar: () => void; abaInicial?: 'campos' | 'componentes' | 'dicas'; texto?: string;
+  subitens?: { sugestoes: string[]; adicionar: (n: string) => void; outro: () => void };
 }) {
-  const [aba, setAba] = useState<'campos' | 'componentes' | 'dicas'>(abaInicial ?? 'campos');
+  const pint = vm.campos.find((c) => c.id === 'pintura');
+  const [aberto, setAberto] = useState<string | null>(abaInicial === 'componentes' ? '@comp' : pint?.id ?? vm.campos[0]?.id ?? '@comp');
+  const [ajuda, setAjuda] = useState<string | null>(null);
   const [ed, setEd] = useState<{ i: number | null; nome?: string; copia?: Componente } | null>(null);
   const comps = vm.componentes;
-  const dicas = vm.campos.flatMap((c) => [...(c.ajuda ? [{ t: c.rotulo, d: c.ajuda }] : []), ...(c.opcoes ?? []).filter((o) => o.dica).map((o) => ({ t: `${c.rotulo}: ${o.valor}`, d: o.dica! }))]);
+  const campos = pint ? [pint, ...vm.campos.filter((c) => c !== pint)] : vm.campos;
+  const dicasDe = (c: CampoF) => [...(c.ajuda ? [c.ajuda] : []), ...(c.opcoes ?? []).filter((o) => o.dica).map((o) => `${o.valor}: ${o.dica}`)];
+  const linha = (id: string, rot: string, valor: string, dicas: string[], corpo: ReactNode) => { const ab = aberto === id; return (
+    <div key={id} className={`det-l ${ab ? 'ab' : ''}`}>
+      <div className="det-c"><button className="det-b" aria-expanded={ab} onClick={() => setAberto(ab ? null : id)}><span>{rot}</span>{!ab && <b className={valor ? '' : 'apagado'}>{valor || 'escolher'}</b>}{!ab && <Icone n="dir" t={16} cor="var(--apagado)" />}</button>
+        {ab && dicas.length > 0 && <button className="det-q" aria-label={`Ajuda sobre ${rot}`} aria-expanded={ajuda === id} onClick={() => setAjuda(ajuda === id ? null : id)}>?</button>}</div>
+      {ab && ajuda === id && <div className="det-aj">{dicas.map((d) => <p key={d}>{d}</p>)}</div>}
+      {ab && corpo}
+    </div>); };
   async function salvarComp(c: Componente) {
     const nova = [...comps]; const i = ed?.i ?? null;
     if (i != null) nova[i] = c;
@@ -186,23 +208,19 @@ export function DetalhesSheet({ vm, nomeItem, quantidade, mudarQtd, definir, mud
     <div className="folha-fundo" onClick={aoFechar}>
       <div className="folha alta det" onClick={(e) => e.stopPropagation()}>
         <span className="puxador" />
-        <div className="linha"><h3>Detalhes · {nomeItem}</h3><span className="qtd"><button disabled={quantidade <= 1} onClick={() => mudarQtd(quantidade - 1)}>−</button><b>Qtd {quantidade}</b><button onClick={() => mudarQtd(quantidade + 1)}>+</button></span></div>
-        <div className="abas"><button className={aba === 'campos' ? 'sel' : ''} onClick={() => setAba('campos')}>Campos</button><button className={aba === 'componentes' ? 'sel' : ''} onClick={() => setAba('componentes')}>Componentes{comps.length ? ` · ${comps.length}` : ''}</button><button className={aba === 'dicas' ? 'sel' : ''} onClick={() => setAba('dicas')}>Dicas</button></div>
-        {aba === 'campos' && (<>
-          {!vm.campos.length && <p className="pq apagado">Este item não tem perguntas prontas. Escreva o texto ou dite, e use os Componentes.</p>}
-          {vm.campos.map((c) => <div key={c.id} className="campo"><h4 className="rot">{c.rotulo.toUpperCase()}</h4>{c.ajuda && <p className="ajuda">{c.ajuda}</p>}<Campo c={c} fichaId={vm.fichaId} item={nomeItem} definir={(v) => definir(c.id, vazio(v) || (v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v as object).length) ? null : v)} /></div>)}
-          {vm.coerencia.map((a) => <div key={a} className="aviso-l">{a}</div>)}
-        </>)}
-        {aba === 'componentes' && (<>
-          {comps.map((c, i) => <button key={i} className={`comp-l ${compRuim(c) ? 'ruim' : ''}`} onClick={() => setEd({ i })}><Icone n={compRuim(c) ? 'alerta' : 'ok'} t={20} cor={compRuim(c) ? 'var(--pendente)' : 'var(--ok)'} /><b>{resumoComp(c)}</b><Icone n="lapis" t={18} cor="var(--apagado)" /></button>)}
-          <h4 className="rot">CHECKLIST · {nomeItem.toUpperCase()}</h4>
-          <p className="ajuda">Toque no que o item tem. O que não tem, deixe sem marcar.</p>
-          <div className="chips">{vm.sugestoesComponentes.map((s) => { const tem = comps.filter((c) => c.nome === s); const q = tem.reduce((a, c) => a + c.quantidade, 0); return (
-            <button key={s} className={`chip ${q ? 'sel' : ''}`} onClick={() => (q ? setEd({ i: comps.findIndex((c) => c.nome === s) }) : setEd({ i: null, nome: s }))}>{q ? '✓ ' : ''}{s}{q > 1 ? ` ×${q}` : ''}</button>); })}
-            <button className="chip azul" onClick={() => setEd({ i: null })}>+ Outro</button></div>
-        </>)}
-        {aba === 'dicas' && (dicas.length ? dicas.map((d) => <div key={d.t} className="dica"><b>{d.t}</b><p>{d.d}</p></div>) : <p className="pq apagado">Sem dicas para este item.</p>)}
-        <button className="grande marinho" onClick={aoFechar}>Pronto</button>
+        <div className="linha"><h3>{nomeItem}<small className="det-s">Detalhes</small></h3><button className="bt-pronto" onClick={aoFechar}>Pronto</button></div>
+        {!!texto?.trim() && <div className="det-txt"><small>O texto fica assim</small><p>{texto}</p></div>}
+        {vm.coerencia.map((a) => <div key={a} className="aviso-l">{a}</div>)}
+        <div className="det-lista">
+          {campos.map((c) => linha(c.id, c.rotulo, valorCurto(c), dicasDe(c), <Campo c={c} fichaId={vm.fichaId} item={nomeItem} definir={(v) => definir(c.id, vazio(v) || (v && typeof v === 'object' && !Array.isArray(v) && !Object.keys(v as object).length) ? null : v)} />))}
+          {linha('@comp', 'Componentes', comps.map((c) => `${c.quantidade} ${c.nome}`).join(', '), ['Toque no que o item tem. O que não tem, deixe sem marcar.'], (<>
+            {comps.map((c, i) => <button key={i} className={`comp-l ${compRuim(c) ? 'ruim' : ''}`} onClick={() => setEd({ i })}><Icone n={compRuim(c) ? 'alerta' : 'ok'} t={20} cor={compRuim(c) ? 'var(--pendente)' : 'var(--ok)'} /><b>{resumoComp(c)}</b><Icone n="lapis" t={18} cor="var(--apagado)" /></button>)}
+            <div className="chips">{vm.sugestoesComponentes.map((s) => { const tem = comps.filter((c) => c.nome === s); const q = tem.reduce((a, c) => a + c.quantidade, 0); return (
+              <button key={s} className={`chip ${q ? 'sel' : ''}`} onClick={() => (q ? setEd({ i: comps.findIndex((c) => c.nome === s) }) : setEd({ i: null, nome: s }))}>{q ? '✓ ' : ''}{s}{q > 1 ? ` ×${q}` : ''}</button>); })}
+              <button className="chip azul" onClick={() => setEd({ i: null })}>+ Outro</button></div></>))}
+          {linha('@qtd', 'Quantidade', String(quantidade), [], <span className="qtd"><button disabled={quantidade <= 1} onClick={() => mudarQtd(quantidade - 1)} aria-label="Menos">−</button><b>{quantidade}</b><button onClick={() => mudarQtd(quantidade + 1)} aria-label="Mais">+</button></span>)}
+          {subitens && linha('@sub', 'Subitens', 'adicionar', ['Um subitem é descrito e fotografado à parte, logo abaixo deste item.'], <div className="chips">{subitens.sugestoes.map((n) => <button key={n} className="chip" onClick={() => subitens.adicionar(n)}>{n}</button>)}<button className="chip azul" onClick={subitens.outro}>+ Outro</button></div>)}
+        </div>
         {ed && <ComponenteSheet inicial={ed.copia ?? (ed.i != null ? comps[ed.i] : undefined)} nomeInicial={ed.nome} sugestoes={vm.sugestoesComponentes} fichaId={vm.fichaId} nomeItem={nomeItem}
           aoFechar={() => setEd(null)} aoSalvar={salvarComp}
           aoExcluir={ed.i != null ? () => { const n = comps.filter((_, k) => k !== ed.i); setEd(null); mudarComponentes(n); } : undefined}

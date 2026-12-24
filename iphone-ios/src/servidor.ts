@@ -39,6 +39,26 @@ export interface AgendaItem {
   m2: number | null; tipo_imovel: string; mobiliado: boolean; vistoriador: string; lat: number | null; lng: number | null; codigo: string;
   origem: { id: string; tipo: string; data?: string; endereco?: string } | null; aceite: string; garantia: string; minha: boolean;
   equipe: { vistoria_id: string; lider: string; membros: unknown[] } | null;
+  /** Vistoria inicial (só saída e revistoria; opcional): quem fez e o que há para abrir. Sem o campo, o cartão fica como antes. */
+  entrada?: EntradaDaAgenda | null;
+}
+export interface EntradaDaAgenda { selo: 'renova' | 'terceiros' | null; fonte: string; montar: boolean; pdf: boolean; fotos: boolean }
+export function lerEntrada(x: unknown): EntradaDaAgenda | null {
+  if (!x || typeof x !== 'object') return null;
+  const e = x as Record<string, unknown>;
+  return { selo: e.selo === 'renova' || e.selo === 'terceiros' ? e.selo : null, fonte: String(e.fonte ?? ''), montar: e.montar === true, pdf: e.pdf === true, fotos: e.fotos === true };
+}
+export interface LaudoLido { ambientes?: { nome?: string; numero?: string; itens?: { nome?: string; numero?: string; texto?: string; subitem?: boolean; pai?: string }[] }[] }
+/** Vistoria inicial em PDF: a leitura pronta (só no padrão da Renova) e o link do PDF, que vale 24 h. null = não tem ou sem internet. */
+export async function entradaPdf(agendaId: string): Promise<{ laudo: LaudoLido | null; url: string | null; selo: EntradaDaAgenda['selo'] } | null> {
+  if (!navigator.onLine) return null;
+  try {
+    const s = await sessaoOuErro();
+    const resp = await fetch(`${URL}/functions/v1/agenda-app`, { method: 'POST', headers: { Authorization: `Bearer ${s.access_token}`, apikey: ANON, 'Content-Type': 'application/json' }, body: JSON.stringify({ modo: 'entrada_pdf', agenda_id: agendaId }) });
+    if (!resp.ok) return null;
+    const j = await resp.json(); if (j?.tem !== true) return null;
+    return { laudo: j.laudo && typeof j.laudo === 'object' ? j.laudo : null, url: typeof j.url === 'string' && j.url ? j.url : null, selo: j.selo === 'renova' || j.selo === 'terceiros' ? j.selo : null };
+  } catch { return null; }
 }
 
 const anotadoEm: Partial<Record<MotivoSemToken, number>> = {};
@@ -122,6 +142,7 @@ export async function buscarAgenda(): Promise<{ itens: AgendaItem[]; doCache: bo
       codigo: String(x.codigo ?? x.codigo_rv ?? ''), origem: (x.origem as AgendaItem['origem']) ?? null,
       aceite: String(x.aceite ?? '').toLowerCase() === 'pendente' ? 'pendente' : 'aceita', garantia: String(x.garantia ?? '').toLowerCase(), minha: x.minha !== false,
       equipe: x.equipe && typeof x.equipe === 'object' && (x.equipe as { vistoria_id?: string }).vistoria_id ? (x.equipe as AgendaItem['equipe']) : null,
+      entrada: lerEntrada(x.entrada),
     })).filter((x) => x.id && x.dia);
     const em = new Date().toISOString();
     await banco.guardarChave('agenda', { itens, em });
@@ -186,6 +207,16 @@ export async function resumoDoEnvio(id?: string) {
   let total = 0; let ok = 0; let textos = true;
   for (const r of l) { total += r.fotos.length; ok += r.fotos.filter((f) => f.enviada_em).length; if (textos && (await precisaDados(r))) textos = false; }
   return { logado, total, ok, textos, tem: l.length > 0 };
+}
+/** O mesmo, vistoria por vistoria, para a tela de Envio. `faltamBytes` serve para estimar o tempo. */
+export interface LinhaEnvio { r: Registro; total: number; ok: number; textos: boolean; faltamBytes: number }
+export async function linhasDoEnvio(): Promise<LinhaEnvio[]> {
+  const l: LinhaEnvio[] = [];
+  for (const r of await banco.listar()) {
+    const falta = r.fotos.filter((f) => !f.enviada_em);
+    l.push({ r, total: r.fotos.length, ok: r.fotos.length - falta.length, textos: !(await precisaDados(r)), faltamBytes: falta.reduce((s, f) => s + (f.bytes || 0), 0) });
+  }
+  return l;
 }
 /** Concluída e 100% no servidor (fotos e textos): some da tela do vistoriador na hora (Tiago, 22/12/2026). */
 export const todaNoSistema = (r: Registro) => r.vistoria.status !== 'emAndamento' && !!r.enviado_hash && r.fotos.every((f) => !!f.enviada_em)

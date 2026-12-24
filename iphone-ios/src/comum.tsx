@@ -160,3 +160,10 @@ export function Entrada({ valor, aoGravar, ...resto }: { valor: string; aoGravar
   const gravar = (v: string) => { clearTimeout(tm.current); if (v !== valor) aoGravar(v); };
   return <input {...resto} value={t} onFocus={() => { foco.current = true; }} onChange={(e) => { const v = e.target.value; setT(v); clearTimeout(tm.current); tm.current = setTimeout(() => gravar(v), 600); }} onBlur={() => { foco.current = false; gravar(t); }} />;
 }
+
+/** Item pronto: na entrada, com texto e foto; na saída e na revistoria, com a situação marcada. */
+export const itemPronto = (r: Registro, i: Item) => (r.vistoria.tipo === 'entrada' || r.vistoria.tipo === 'constatacao'
+  ? !!i.descricao.trim() && r.fotos.some((f) => f.item_id === i.id && !f.oculta) : !!i.situacao);
+export const contarProntos = (r: Registro) => ({ prontos: r.itens.filter((i) => itemPronto(r, i)).length, total: r.itens.length });
+/** Último ambiente em que o vistoriador mexeu, por vistoria (só enquanto o app está aberto). */
+export const ultimoAmbiente = new Map<string, string>();

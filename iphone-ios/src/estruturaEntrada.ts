@@ -4,6 +4,7 @@
 // só deixa marcar, descrever e fotografar. Ambiente novo (alteração feita na locação) pode; reparo nele, não.
 // O casamento por nome é o mesmo do laudo e do painel (snapshot_para_laudo._casar_ambientes / painel zipEntrada.ts).
 
+import type { LaudoLido } from './servidor';
 import { uuid, type Ambiente, type Item, type Registro } from './banco';
 
 export interface FotoIndice { caminho?: string; url?: string; data?: string }
@@ -124,6 +125,31 @@ export function montarDoIndice(r: Registro, indice: IndiceEntrada, agendaId: str
     });
   }
   r.entrada_zip = true;
+  return r.ambientes.length;
+}
+
+/** Saída nova a partir da vistoria de entrada lida do PDF (padrão da Renova): ambientes, itens e subitens com o texto da
+ *  entrada. Não há fotos nem vínculo com itens do sistema. O ambiente CHAVES fica de fora: as chaves têm tela própria. */
+export function montarDoLaudo(r: Registro, laudo: LaudoLido): number {
+  const id = r.vistoria.id; let ordem = 0;
+  for (const la of laudo.ambientes ?? []) {
+    const nome = String(la.nome ?? '').trim();
+    if (!nome || ehChaves(nome) || !Array.isArray(la.itens) || !la.itens.length) continue;
+    const am: Ambiente = { id: uuid(), vistoria_id: id, nome, ordem: ordem++, observacao: '', complemento: '', faxina: null, faxina_texto: '' };
+    r.ambientes.push(am);
+    let ultimo: Item | null = null;
+    la.itens.forEach((li, k) => {
+      const n = String(li.nome ?? '').trim(); if (!n) return;
+      const pai: Item | null = li.subitem === true ? ultimo : null;
+      const it: Item = {
+        id: uuid(), ambiente_id: am.id, nome: n, ordem: k, descricao: '', estado: '', material: '', cor: '', pintura: '', situacao: '', reparo: '',
+        classificacao: '', quantidade: 1, cantos: 0, subitem: pai ? 1 : 0, pai_id: pai?.id ?? null, ficha: '{}', copiloto: '{}',
+        entrada_texto: String(li.texto ?? '').trim(), entrada_item_id: null,
+      };
+      if (!pai) ultimo = it;
+      r.itens.push(it);
+    });
+  }
   return r.ambientes.length;
 }
 
