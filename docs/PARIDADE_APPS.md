@@ -7,7 +7,14 @@ Regra definida pelo Tiago em 06/12/2026: **a partir de agora, tudo o que for fei
 
 ## 24/12/2026: iPhone v42, foto sem imagem
 - iPhone: se o quadro vier todo de uma cor só no instante do toque, o app pega o seguinte sozinho (até 8 vezes, menos de 1 s), sem perguntar nada. Continuou sem imagem: a foto é guardada com o aviso de sempre.
-- Android: não cabe igual. A foto vem do sensor pelo plugin, não de uma cópia da tela; a foto preta já é avisada na captura.
+- Android (mesma data, falta publicar): a foto da câmera do app que sai toda de uma cor só é refeita sozinha, sem perguntar e sem segurar o
+  disparador, com no máximo 2 novas tentativas. Só refaz com a câmera aberta e à vista, no mesmo item, na mesma lente, fora do vídeo e da
+  troca de lente, e até 5 s depois do toque (depois disso o celular já pode estar apontado para outra coisa). Saiu boa: entra no lugar da
+  vazia, com a mesma marcação e a hora do toque; a vazia fica guardada, escondida. Não saiu: a primeira fica, com o aviso de sempre.
+  Regra em `lib/dominio/foto_refeita.dart`, troca em `lib/dados/fila_fotos.dart`, testes em `test/foto_refeita_test.dart`.
+- Diferenças que ficam: o iPhone copia o quadro da tela (até 8 vezes, menos de 1 s) e descarta o quadro vazio antes de virar foto; o Android
+  tira outra foto do sensor, e só sabe que saiu vazia depois do preparo. Os dois registram `foto_quadro_vazio` (tentativas, se salvou, lente).
+- Câmera do celular e galeria: nada muda.
 
 ## Como aplicar
 

@@ -22,6 +22,14 @@ Anote no começo: modelo do celular, versão do Android e número da versão do 
 4b. Rajada interrompida (nunca perder foto). Faça outra rajada de 5 fotos e, com o "preparando…" ainda na
    tela, FECHE o app de vez (lista de apps recentes). Abra o app de novo, volte ao mesmo item e confira que
    **as 5 fotos estão lá** (as que faltavam terminam de ser preparadas sozinhas ao abrir).
+4c. Foto sem imagem refeita sozinha (24/12/2026). Na câmera do app, cubra a lente por completo com o dedo ou um pano grosso, tire uma
+   foto e descubra logo em seguida, com o celular apontado para o item:
+   - se a coberta saiu toda de uma cor só, aparece uma foto boa no lugar dela em poucos segundos, sem pergunta nenhuma, e o contador
+     continua em 1 (muitos sensores deixam grão no escuro: aí a foto conta como escura, fica guardada e só vem o aviso);
+   - repita SEM descobrir a lente: no fim fica UMA foto, com o aviso, e o app para de tentar;
+   - repita e, logo depois da foto coberta, toque no disparador 5 vezes seguidas: entram exatamente 5 fotos a mais;
+   - repita e troque de lente, passe para VÍDEO ou toque em "Pronto" logo em seguida: nada trava, e a foto coberta continua no item;
+   - tire uma foto num cômodo escuro, sem cobrir a lente: ela fica como saiu, e o app não tira outra.
 5. Toque no 0,6× (ou "Celular"). A câmera do celular abre SEM pedir a permissão das fotos de novo e sem
    abrir as configurações ("Informações do app"). Se aparecer a pergunta da bolha "Voltar rápido da
    câmera": toque em "Liberar", ligue "Mostrar sobre outros apps" e volte — a câmera do celular tem de

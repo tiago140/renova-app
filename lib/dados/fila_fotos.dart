@@ -20,6 +20,8 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../dominio/alerta_foto.dart';
+import '../dominio/foto_preta.dart' show mensagemFotoVazia;
+import '../dominio/mao_na_foto.dart' show RecusaFoto;
 import '../dominio/rajada.dart';
 import '../dominio/tremida.dart';
 import 'banco.dart';
@@ -54,6 +56,11 @@ class PedidoFoto {
   /// como `ms_livre`. Nulo numa foto retomada (o toque foi noutra sessão).
   final int? msLivre;
 
+  /// Foto sem imagem que esta veio substituir (id dela) e qual nova tentativa é (1 ou 2). Nulo e 0 = foto normal,
+  /// de um toque. Vão no bilhete: se o app fechar no meio, a troca termina na próxima abertura.
+  final String? refazId;
+  final int tentativa;
+
   const PedidoFoto({
     required this.id,
     required this.caminho,
@@ -67,6 +74,8 @@ class PedidoFoto {
     this.marcacao,
     this.movimento,
     this.msLivre,
+    this.refazId,
+    this.tentativa = 0,
   });
 
   Map<String, Object?> paraMapa() => {
@@ -80,6 +89,8 @@ class PedidoFoto {
         'marcacao': marcacao,
         'graus': graus,
         'capturada_em': capturadaEm.toUtc().toIso8601String(),
+        'refaz_id': ?refazId,
+        if (tentativa > 0) 'tentativa': tentativa,
       };
 
   /// Lê o bilhete. Bilhete estragado ou de outra versão devolve nulo.
@@ -98,6 +109,8 @@ class PedidoFoto {
       marcacao: m['marcacao'] as String?,
       graus: (m['graus'] as num?)?.toInt() ?? 0,
       capturadaEm: DateTime.tryParse('${m['capturada_em']}')?.toLocal() ?? DateTime.now(),
+      refazId: m['refaz_id'] as String?,
+      tentativa: (m['tentativa'] as num?)?.toInt() ?? 0,
     );
   }
 }
@@ -126,6 +139,8 @@ class FilaFotos {
     required this.cofre,
     required this.agrupar,
     required this.pasta,
+    this.esconder,
+    this.processar = processarFoto,
   });
 
   /// A fila do app: a pasta fica ao lado das vistorias, dentro do cofre.
@@ -134,6 +149,7 @@ class FilaFotos {
   factory FilaFotos.doCofre(CofreFotos cofre, Banco banco) => FilaFotos(
       cofre: cofre,
       agrupar: banco.agruparRepetida,
+      esconder: banco.ocultar,
       pasta: Directory(p.join(cofre.raiz.path, 'fotos_pendentes')));
 
   final CofreFotos cofre;
@@ -141,6 +157,12 @@ class FilaFotos {
   /// Agrupar repetidas (`Banco.agruparRepetida`): devolve o tamanho do grupo.
   /// Entra como função para a fila não depender do banco inteiro.
   final Future<int> Function(FotoSalva foto) agrupar;
+
+  /// Esconder a foto sem imagem que ganhou substituta (`Banco.ocultar`): sai da tela e do laudo, continua guardada.
+  final Future<void> Function(String fotoId)? esconder;
+
+  /// O preparo da foto (trocado só nos testes, que não têm o compressor nativo).
+  final Future<FotoProcessada> Function(String caminho, {int rotacao}) processar;
 
   /// `<app>/fotos_pendentes`: o cru e o bilhete de cada foto ainda não guardada.
   final Directory pasta;
@@ -156,6 +178,26 @@ class FilaFotos {
 
   /// Aviso curto ao vistoriador (snack-bar). Nunca trava nada.
   void Function(String aviso)? aoAvisar;
+
+  /// A foto saiu toda de uma cor só: quem está com a câmera aberta tira outra? Verdadeiro = vai tirar, e então a
+  /// nova entra com [entrar] (`refazId`) ou a câmera chama [desistirDeRefazer]; até lá o aviso espera. Falso ou
+  /// ninguém ouvindo = fica como sempre foi, guardada e com o aviso.
+  bool Function(PedidoFoto pedido)? aoSairSemImagem;
+
+  /// Avisos segurados enquanto a câmera tenta de novo, pelo id da primeira foto sem imagem.
+  final _avisosEmEspera = <String, void Function()>{};
+
+  /// A nova tentativa não deu (ou não coube mais): solta o aviso que a primeira foto teria dado.
+  void desistirDeRefazer(PedidoFoto pedido) {
+    _contarRefeita(pedido, salvou: false);
+    _avisosEmEspera.remove(pedido.refazId ?? pedido.id)?.call();
+  }
+
+  /// O mesmo registro do iPhone (`foto_quadro_vazio`): sem vistoria, item nem foto.
+  void _contarRefeita(PedidoFoto pedido, {required bool salvou}) =>
+      Telemetria.instancia.anotar('foto_quadro_vazio',
+          ms: DateTime.now().difference(pedido.capturadaEm).inMilliseconds,
+          extra: {'tentativas': pedido.tentativa, 'salvou': salvou, 'lente': pedido.lente, 'fila': naFila});
 
   /// Avisado a cada mudança no tamanho da fila (contador "preparando…").
   void Function()? aoMudar;
@@ -208,6 +250,8 @@ class FilaFotos {
     String? marcacao,
     Future<MovimentoDisparo?>? movimento,
     int? msLivre,
+    String? refazId,
+    int tentativa = 0,
   }) async {
     final id = _uuid.v4();
     await pasta.create(recursive: true);
@@ -225,6 +269,8 @@ class FilaFotos {
       capturadaEm: capturadaEm,
       movimento: movimento,
       msLivre: msLivre,
+      refazId: refazId,
+      tentativa: tentativa,
     );
     // O bilhete vai ANTES de o cru chegar: assim nunca existe foto na pasta sem
     // bilhete (que seria uma foto que ninguém sabe de que item é). O contrário
@@ -326,6 +372,8 @@ class FilaFotos {
       return fim;
     } finally {
       aoTerminar?.call(pedido, entrou, fim);
+      // A nova tentativa não entrou preparada: vale o aviso da primeira.
+      if (pedido.refazId != null && fim != FimDaFoto.guardada) desistirDeRefazer(pedido);
     }
   }
 
@@ -333,13 +381,18 @@ class FilaFotos {
     final cronometro = Stopwatch()..start();
     FotoSalva? guardada;
     try {
-      final proc = await processarFoto(pedido.caminho, rotacao: pedido.graus);
+      final proc = await processar(pedido.caminho, rotacao: pedido.graus);
+      final semImagem = proc.semImagem;
+      final novaTentativa = pedido.refazId != null;
       final medido = await pedido.movimento;
       final decisao = decidirTremida(
           nitidez: proc.nitidez, movimento: medido, recusadasSeguidas: tremidasSeguidas.de(pedido.itemId));
       final tremeu = decisao == DecisaoTremida.refazer || decisao == DecisaoTremida.perguntar;
-      final alerta = alertaDaFoto(recusa: proc.recusa, tremida: tremeu);
-      if (tremeu) {
+      final recusa = proc.recusa ?? (semImagem ? const RecusaFoto('Foto vazia', mensagemFotoVazia) : null);
+      final alerta = alertaDaFoto(recusa: recusa, tremida: tremeu);
+      if (semImagem) {
+        // Sem imagem não há o que medir: não conta como tremida.
+      } else if (tremeu) {
         tremidasSeguidas.recusou(pedido.itemId);
       } else {
         tremidasSeguidas.guardou(pedido.itemId);
@@ -359,8 +412,12 @@ class FilaFotos {
         // Preta/vazia não entra no agrupamento de repetidas (todas as pretas se pareceriam).
         assinatura: proc.hash == 0 || proc.preta || proc.vazia ? null : proc.hash,
         nitidez: proc.nitidez,
+        // Nova tentativa que também saiu sem imagem: guardada, mas quem aparece é a primeira.
+        oculta: semImagem && novaTentativa,
       );
       if (!await _soltarCru(pedido, guardada)) return FimDaFoto.adiada;
+      // Só depois de a boa estar conferida no disco a vazia sai da tela (nunca apagada).
+      if (novaTentativa && !semImagem) await _trocarPelaBoa(pedido);
       entrou(guardada);
       Telemetria.instancia.anotar('foto_gravada',
           ms: cronometro.elapsedMilliseconds,
@@ -374,15 +431,24 @@ class FilaFotos {
             // inteiro, que roda atrás e pode demorar sem atrapalhar a rajada.
             if (pedido.msLivre != null) 'ms_livre': pedido.msLivre,
             if (alerta != null) 'alerta': alerta.codigo,
+            if (novaTentativa) 'tentativa': pedido.tentativa,
           });
       if (alerta != null) {
-        Telemetria.instancia.anotar('foto_alerta', vistoria: pedido.vistoriaId, extra: {
-          'foto': pedido.id,
-          'item': pedido.itemId,
-          'motivo': alerta.codigo,
-          'nitidez': proc.nitidez,
-        });
-        aoAvisar?.call(alerta.aviso);
+        void avisar() {
+          Telemetria.instancia.anotar('foto_alerta', vistoria: pedido.vistoriaId, extra: {
+            'foto': pedido.refazId ?? pedido.id,
+            'item': pedido.itemId,
+            'motivo': alerta.codigo,
+            'nitidez': proc.nitidez,
+          });
+          aoAvisar?.call(alerta.aviso);
+        }
+
+        if (semImagem) {
+          _tentarDeNovo(pedido, avisar);
+        } else {
+          avisar();
+        }
       } else if (decisao == DecisaoTremida.avisar &&
           (medido != null || Desempenho.instancia.nivel == Nivel.lento)) {
         aoAvisar?.call('A foto pode ter saído tremida. Se quiser, tire outra.');
@@ -411,6 +477,23 @@ class FilaFotos {
       }
       return FimDaFoto.perdida;
     }
+  }
+
+  /// Foto sem imagem: pede outra à câmera e segura o aviso até saber no que deu. Sem câmera para tirar, avisa já.
+  void _tentarDeNovo(PedidoFoto pedido, void Function() avisar) {
+    _avisosEmEspera.putIfAbsent(pedido.refazId ?? pedido.id, () => avisar);
+    if (!(aoSairSemImagem?.call(pedido) ?? false)) desistirDeRefazer(pedido);
+  }
+
+  /// A nova saiu boa: entra no lugar da primeira. Não deu para esconder: ficam as duas à vista, nada se perde.
+  Future<void> _trocarPelaBoa(PedidoFoto pedido) async {
+    _avisosEmEspera.remove(pedido.refazId);
+    try {
+      await esconder?.call(pedido.refazId!);
+    } catch (e, pilha) {
+      RelatorioErros.instancia.registrar(e, pilha, origem: 'camera');
+    }
+    _contarRefeita(pedido, salvou: true);
   }
 
   /// Solta o cru e o bilhete — e SÓ depois de conferir, no disco, que a foto

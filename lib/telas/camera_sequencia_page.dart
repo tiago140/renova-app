@@ -22,6 +22,7 @@ import '../dados/relatorio_erros.dart';
 import '../dados/retorno_camera.dart';
 import '../dados/telemetria.dart';
 import '../dominio/conferencia.dart';
+import '../dominio/foto_refeita.dart';
 import '../dominio/lentes.dart';
 import '../dominio/orientacao.dart';
 import '../dominio/rajada.dart';
@@ -253,6 +254,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     _fila.aoAvisar = _avisoDaFila;
     _fila.aoTerminar = _aoTerminarFoto;
     _fila.aoMudar = _redesenharPelaFila;
+    _fila.aoSairSemImagem = _refazerSePuder;
     DitadoApp.instancia.addListener(_aoMudarDitado);
     // Sem a tela do item por baixo (grade de fotos, medidor): o ditado grava direto no item.
     unawaited(DitadoApp.garantirDestino(widget.servicos.banco, widget.alvo.itemId));
@@ -294,6 +296,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     if (_fila.aoAvisar == _avisoDaFila) _fila.aoAvisar = _avisoDeAntes;
     if (_fila.aoTerminar == _aoTerminarFoto) _fila.aoTerminar = _terminoDeAntes;
     if (_fila.aoMudar == _redesenharPelaFila) _fila.aoMudar = _mudancaDeAntes;
+    if (_fila.aoSairSemImagem == _refazerSePuder) _fila.aoSairSemImagem = null;
     // Fotos ainda sendo preparadas seguem por trás; avisa quem abriu quando acabarem.
     final aviso = widget.aoGuardarPendentes;
     if (_fila.ocupada && aviso != null) unawaited(_fila.aoEsvaziar().then((_) => aviso()));
@@ -343,10 +346,14 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   /// pronta depois de a câmera fechar ainda é avisada na tela do item.
   ScaffoldMessengerState? _mensageiro;
 
+  /// Com outra tela por cima (ver as fotos, escolher a marcação) o celular pode estar apontado para qualquer lado.
+  ModalRoute<Object?>? _rota;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _mensageiro = ScaffoldMessenger.maybeOf(context);
+    _rota = ModalRoute.of(context);
   }
 
   void _ligarSensores() {
@@ -766,7 +773,11 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     if (!mounted || pedido.itemId != widget.alvo.itemId) return;
     setState(() {
       if (_naFila > 0) _naFila--;
-      if (foto != null) _fotos = acrescentarFoto(_fotos, foto);
+      if (foto != null && !foto.oculta) {
+        // A refeita boa entra no lugar da que saiu sem imagem (o banco já escondeu a outra).
+        final sai = fim == FimDaFoto.guardada ? pedido.refazId : null;
+        _fotos = acrescentarFoto([for (final f in _fotos) if (f.id != sai) f], foto);
+      }
       // A miniatura crua só sai quando a última foto da rajada chega pronta.
       if (_naFila == 0) _ultimaCrua = null;
     });
@@ -850,10 +861,71 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       if (identical(_fotoEmCurso, emCurso)) _fotoEmCurso = null;
       emCurso.complete();
     }
+    _soltarToqueGuardado();
+  }
+
+  /// O toque dado enquanto a câmera devolvia a foto anterior vira foto agora, uma vez só.
+  void _soltarToqueGuardado() {
     if (_disparosGuardados > 0 && mounted) {
       _disparosGuardados--;
       unawaited(_disparar());
     }
+  }
+
+  // ---------- Foto sem imagem: tira outra sozinho (24/12/2026) ----------
+
+  bool _podeRefazer(PedidoFoto p) => deveRefazer(
+        tentativasFeitas: p.tentativa,
+        desdeOToque: DateTime.now().difference(p.capturadaEm),
+        cameraAberta: mounted && (_controle?.value.isInitialized ?? false) && (_rota?.isCurrent ?? true),
+        mesmoItem: p.itemId == widget.alvo.itemId,
+        mesmaLente: p.lente == (_lente?.rotulo ?? '1'),
+        modoVideo: _modoVideo,
+        trocandoDeLente: _abrindo,
+      );
+
+  /// A fila avisou que a foto saiu toda de uma cor só. Responde na hora se vai tirar outra.
+  bool _refazerSePuder(PedidoFoto p) {
+    if (!_podeRefazer(p)) return false;
+    unawaited(_refazer(p));
+    return true;
+  }
+
+  /// Tira outra no lugar de [p], sem clarão, sem contar foto nova e sem mexer na marcação sugerida. O disparador
+  /// segue livre: toque dado durante esta captura fica guardado, como na rajada, e vira foto logo depois.
+  Future<void> _refazer(PedidoFoto p) async {
+    bool ocupada() =>
+        _fotoEmCurso != null || _disparosGuardados > 0 || (_controle?.value.isTakingPicture ?? false);
+    var vez = false;
+    do {
+      vez = await esperarVezDeRefazer(pode: () => _podeRefazer(p), ocupada: ocupada);
+    } while (vez && ocupada()); // duas vazias esperando juntas: uma de cada vez
+    final c = _controle;
+    if (!vez || c == null) return _fila.desistirDeRefazer(p);
+    final graus = _graus;
+    final quando = DateTime.now();
+    final movimento = Future<MovimentoDisparo?>.delayed(depoisDoDisparo, () => _movimento.noDisparo(quando));
+    final emCurso = _fotoEmCurso = Completer<void>();
+    try {
+      final arquivo = await c.takePicture();
+      if (mounted) setState(() => _naFila++);
+      unawaited(_enfileirar(
+          caminhoDaCamera: arquivo.path,
+          graus: graus,
+          marcacao: p.marcacao,
+          lente: p.lente,
+          // A hora é a do toque: a foto ocupa o lugar da que saiu sem imagem na ordem do item.
+          quando: p.capturadaEm,
+          movimento: movimento,
+          refaz: p));
+    } catch (e, pilha) {
+      if (e is! CameraException) RelatorioErros.instancia.registrar(e, pilha, origem: 'camera');
+      _fila.desistirDeRefazer(p);
+    } finally {
+      if (identical(_fotoEmCurso, emCurso)) _fotoEmCurso = null;
+      emCurso.complete();
+    }
+    _soltarToqueGuardado();
   }
 
   /// Põe o arquivo cru na fila (um `rename` para a pasta do app + o bilhete).
@@ -865,7 +937,8 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     required String lente,
     required DateTime quando,
     required Future<MovimentoDisparo?> movimento,
-    required int msLivre,
+    int? msLivre,
+    PedidoFoto? refaz,
   }) async {
     try {
       final pedido = await _fila.entrar(
@@ -880,13 +953,20 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         marcacao: marcacao,
         movimento: movimento,
         msLivre: msLivre,
+        refazId: refaz == null ? null : refaz.refazId ?? refaz.id,
+        tentativa: refaz == null ? 0 : refaz.tentativa + 1,
       );
       // O cru mudou de pasta (fica guardado até a foto final estar conferida no
       // cofre): a miniatura instantânea passa a apontar para lá.
       if (mounted && _ultimaCrua == caminhoDaCamera) setState(() => _ultimaCrua = pedido.caminho);
     } catch (e, pilha) {
       RelatorioErros.instancia.registrar(e, pilha, origem: 'camera');
-      _avisar('O celular não conseguiu guardar esta foto. Tire de novo.');
+      // Na nova tentativa a primeira foto continua guardada: vale o aviso dela.
+      if (refaz == null) {
+        _avisar('O celular não conseguiu guardar esta foto. Tire de novo.');
+      } else {
+        _fila.desistirDeRefazer(refaz);
+      }
       if (mounted) {
         setState(() {
           if (_naFila > 0) _naFila--;

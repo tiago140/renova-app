@@ -9,6 +9,7 @@ import 'package:image/image.dart' as img;
 
 import '../dominio/estabilizador.dart';
 import '../dominio/foto_preta.dart';
+import '../dominio/foto_refeita.dart';
 import '../dominio/mao_na_foto.dart';
 import '../dominio/repetidas.dart';
 import 'cofre_fotos.dart' show ladoMiniatura;
@@ -38,8 +39,12 @@ class FotoProcessada {
   /// Mão ou dedo na frente da câmera (joinha): ver [maoNaFoto].
   final bool mao;
 
+  /// A foto inteira é de uma cor só (a câmera não entregou imagem). Ver [umaCorSo] em dominio/foto_refeita.dart:
+  /// só a câmera do app usa isto, para tirar outra sozinha.
+  final bool semImagem;
+
   const FotoProcessada(this.bytes, this.hash, this.nitidez,
-      {this.miniatura, this.sha256, this.brilho, this.claro, this.mao = false});
+      {this.miniatura, this.sha256, this.brilho, this.claro, this.mao = false, this.semImagem = false});
 
   /// A foto saiu preta (câmera tapada, no bolso): não deve entrar na vistoria.
   bool get preta => fotoPreta(media: brilho, p95: claro);
@@ -121,7 +126,7 @@ Future<FotoProcessada> processarFoto(String caminho, {int rotacao = 0, bool medi
   final temMao = await (maoEmParalelo ?? detectarMao(caminho));
   if (medir) Desempenho.instancia.registrar(relogio.elapsed);
   return FotoProcessada(bytes, a.hash, a.nitidez,
-      miniatura: mini, sha256: a.sha256, brilho: a.brilho, claro: a.claro, mao: temMao);
+      miniatura: mini, sha256: a.sha256, brilho: a.brilho, claro: a.claro, mao: temMao, semImagem: a.semImagem);
 }
 
 // ------------------------------------------------- custo de memória do preparo
@@ -217,11 +222,22 @@ const qualidadeMiniatura = 72;
 /// Puro (roda no isolate; testável): impressão digital e nitidez pela
 /// miniatura + SHA-256 da foto. Sem miniatura, só o SHA-256 (hash 0 = sem
 /// assinatura, a foto não entra no agrupamento de repetidas).
-({int hash, double nitidez, String sha256, double? brilho, int? claro}) analisarFoto(({Uint8List? mini, Uint8List foto}) e) {
+({int hash, double nitidez, String sha256, double? brilho, int? claro, bool semImagem}) analisarFoto(
+    ({Uint8List? mini, Uint8List foto}) e) {
   final sha = crypto.sha256.convert(e.foto).toString();
   final (hash, nit) = e.mini == null ? (0, 0.0) : assinaturaDaMiniatura(e.mini!);
   final luz = e.mini == null ? null : brilhoDaMiniatura(e.mini!);
-  return (hash: hash, nitidez: nit, sha256: sha, brilho: luz?.$1, claro: luz?.$2);
+  return (hash: hash, nitidez: nit, sha256: sha, brilho: luz?.$1, claro: luz?.$2, semImagem: e.mini != null && miniaturaDeUmaCorSo(e.mini!));
+}
+
+/// Puro (testável): a miniatura JPEG é toda de uma cor só? Inválida → falso (na dúvida, a foto tem imagem).
+bool miniaturaDeUmaCorSo(Uint8List jpeg) {
+  try {
+    final foto = img.decodeJpg(jpeg);
+    return foto != null && umaCorSo(foto.map((p) => (p.r.toInt(), p.g.toInt(), p.b.toInt())));
+  } catch (_) {
+    return false;
+  }
 }
 
 /// Puro (testável): brilho médio e percentil 95 de uma miniatura JPEG. Inválida → null (não recusa).
