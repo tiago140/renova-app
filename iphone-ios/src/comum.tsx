@@ -1,4 +1,5 @@
 // Peças usadas por várias telas do app de campo.
+import { registroDoItem } from './dominio/informativo';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { banco, copia, hashBytes, uuid, type Foto, type Item, type Registro } from './banco';
 import { agendarEnvio } from './servidor';
@@ -7,7 +8,7 @@ import { type Capturada } from './Camera';
 import { Icone } from './Icone';
 import { nomeCitado } from './dominio/conferencia';
 
-export type Tela = { t: 'inicio' } | { t: 'vistoria'; id: string; aba?: 'ambientes' | 'geral' } | { t: 'item'; id: string; item: string } | { t: 'reparos'; id: string };
+export type Tela = { t: 'inicio'; aba?: 'vistorias' | 'envio' } | { t: 'vistoria'; id: string; aba?: 'ambientes' | 'imovel' } | { t: 'item'; id: string; item: string } | { t: 'reparos'; id: string };
 export const TIPO_ROT: Record<string, string> = { entrada: 'Entrada', saida: 'Saída', revistoria: 'Revistoria', constatacao: 'Constatação' };
 export const Tipo = ({ t }: { t: string }) => <span className={`selo t-${t}`}>{(TIPO_ROT[t] ?? t).toUpperCase()}</span>;
 // ===== Mapa: escolhe entre Waze, Google Maps e Mapas da Apple (e lembra, se o vistoriador quiser) =====
@@ -161,9 +162,11 @@ export function Entrada({ valor, aoGravar, ...resto }: { valor: string; aoGravar
   return <input {...resto} value={t} onFocus={() => { foco.current = true; }} onChange={(e) => { const v = e.target.value; setT(v); clearTimeout(tm.current); tm.current = setTimeout(() => gravar(v), 600); }} onBlur={() => { foco.current = false; gravar(t); }} />;
 }
 
-/** Item pronto: na entrada, com texto e foto; na saída e na revistoria, com a situação marcada. */
-export const itemPronto = (r: Registro, i: Item) => (r.vistoria.tipo === 'entrada' || r.vistoria.tipo === 'constatacao'
+/** Observação do imóvel e termo de comparecimento: só registro, fora da comparação e das pendências. */
+export const registroDe = (r: Registro, i: Item) => registroDoItem(r.ambientes.find((a) => a.id === i.ambiente_id)?.nome ?? '', i.nome, i.situacao);
+/** Item pronto: na entrada, com texto e foto; na saída e na revistoria, com a situação marcada. Registro: com texto ou foto. */
+export const itemPronto = (r: Registro, i: Item) => (registroDe(r, i) ? !!i.descricao.trim() || r.fotos.some((f) => f.item_id === i.id && !f.oculta) : r.vistoria.tipo === 'entrada' || r.vistoria.tipo === 'constatacao'
   ? !!i.descricao.trim() && r.fotos.some((f) => f.item_id === i.id && !f.oculta) : !!i.situacao);
-export const contarProntos = (r: Registro) => ({ prontos: r.itens.filter((i) => itemPronto(r, i)).length, total: r.itens.length });
+export const contarProntos = (r: Registro) => { const l = r.itens.filter((i) => !registroDe(r, i)); return { prontos: l.filter((i) => itemPronto(r, i)).length, total: l.length }; };
 /** Último ambiente em que o vistoriador mexeu, por vistoria (só enquanto o app está aberto). */
 export const ultimoAmbiente = new Map<string, string>();

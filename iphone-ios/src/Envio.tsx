@@ -49,6 +49,9 @@ export function AbaEnvio({ d, abrir, entrar }: { d: DadosEnvio; abrir: (r: Regis
   const tentar = () => void enviarTudo({ dadosAgora: true });
   const parado = situacao === 'semInternet' || situacao === 'falha' || situacao === 'semLogin';
   const cor = situacao === 'completo' ? 'var(--ok)' : parado ? 'var(--aviso)' : 'var(--azul)';
+  // com esta tela aberta, insiste a cada 15 s (antes era a janela que abria ao concluir)
+  const temAbertas = abertas.length > 0;
+  useEffect(() => { if (!temAbertas) return; const t = setInterval(() => { if (!document.hidden) void enviarTudo(); }, 15000); return () => clearInterval(t); }, [temAbertas]);
   // a vistoria que está subindo agora é a primeira da fila; as outras esperam a vez
   return (<>
     {situacao === 'vazio' ? <div className="cartao vazio"><b>Nada para enviar</b><p>As fotos e os textos das vistorias aparecem aqui enquanto sobem para o sistema.</p></div>
@@ -60,8 +63,8 @@ export function AbaEnvio({ d, abrir, entrar }: { d: DadosEnvio; abrir: (r: Regis
     {abertas.length > 0 && <h3 className="sec">{parado ? 'ESPERANDO' : 'SUBINDO'} · {abertas.length}</h3>}
     {abertas.map((l, k) => { const p = l.total ? Math.floor((l.ok / l.total) * 100) : 0; return (
       <button key={l.r.vistoria.id} className="cartao env-linha" onClick={() => abrir(l.r)}>
-        <span className="linha"><b>{l.r.vistoria.endereco}</b><strong style={{ color: k && !parado ? 'var(--apagado)' : cor }}>{parado ? 'parada' : k ? 'na fila' : l.ok < l.total ? `${p}%` : 'textos'}</strong></span>
-        <small>{TIPO_ROT[l.r.vistoria.tipo]} · {l.ok} de {nFotos(l.total)} · {l.textos ? 'textos no sistema' : 'textos esperando'}</small>
+        <span className="linha"><b>{l.r.vistoria.endereco}</b><strong style={{ color: k && !parado ? 'var(--apagado)' : cor }}>{l.ok < l.total ? `${p}%` : l.total ? '99%' : 'textos'}</strong></span>
+        <small>{l.r.vistoria.status === 'emAndamento' ? 'Em andamento' : 'Finalizada'} · {l.ok} de {nFotos(l.total)} · {l.textos ? 'textos no sistema' : 'faltam os textos'}{parado ? ' · parada' : k ? ' · na fila' : ''}</small>
         <span className="barra-prog"><i style={{ width: `${l.total ? Math.max(l.ok ? 2 : 0, p) : 0}%`, background: cor }} /></span>
       </button>); })}
     {prontas.length > 0 && <h3 className="sec">JÁ NO SISTEMA</h3>}

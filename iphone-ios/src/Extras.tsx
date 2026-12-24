@@ -32,7 +32,7 @@ export function TelaReparos({ id, ir }: { id: string; ir: (t: Tela) => void }) {
   return (
     <div className="pag com-baixo">
       <header className="barra">
-        <button className="redondo" onClick={() => ir({ t: 'vistoria', id, aba: 'geral' })} aria-label="Voltar"><Icone n="voltar" /></button>
+        <button className="redondo" onClick={() => ir({ t: 'vistoria', id, aba: 'imovel' })} aria-label="Voltar"><Icone n="voltar" /></button>
         <div className="barra-t"><b>Sugestão de reparos</b><span><span className="selo laranja-s">{lista.filter((x) => !x.removido).length} REPAROS</span> {r.vistoria.endereco}</span></div>
         <button className={`redondo ${removidos ? 'sel' : ''}`} onClick={() => setRemovidos(!removidos)} aria-label="Mostrar os removidos"><Icone n="olho" /></button>
       </header>
@@ -132,7 +132,7 @@ export function MenuAmbiente({ r, am, aoFechar, salvar }: { r: Registro; am: Amb
   return (
     <div className="folha-fundo" onClick={aoFechar}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
       <span className="puxador" /><h3>Ambiente · {am.nome}</h3>
-      {travado && <p className="pq apagado">Este ambiente vem da entrada: o nome, a ordem e os itens não mudam. Só o complemento e a observação.</p>}
+      {travado && <p className="pq apagado">Este ambiente vem da entrada: o nome e os itens da entrada não mudam. Dá para adicionar itens, complemento e observação.</p>}
       <h4 className="rot">NOME</h4><input value={nome} disabled={travado} onChange={(e) => setNome(e.target.value)} />
       <h4 className="rot">COMPLEMENTO (OPCIONAL)</h4><input value={comp} placeholder="Ex.: suíte do casal, fundos" onChange={(e) => setComp(e.target.value)} />
       <h4 className="rot">OBSERVAÇÃO DO AMBIENTE (OPCIONAL)</h4><input value={obs} onChange={(e) => setObs(e.target.value)} />

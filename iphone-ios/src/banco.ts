@@ -14,6 +14,8 @@ export interface Item {
   id: string; ambiente_id: string; nome: string; ordem: number; descricao: string; estado: string; material: string; cor: string; pintura: string;
   situacao: string; reparo: string; classificacao: string; quantidade: number; cantos: number; subitem: number; pai_id: string | null;
   ficha: string; copiloto: string; entrada_texto: string; entrada_item_id: string | null;
+  /** Adicionado pelo vistoriador numa vistoria que veio da entrada (Tiago, 24/12/2026). */
+  extra?: number;
 }
 export interface Medidor { vistoria_id: string; tipo: 'agua' | 'energia' | 'gas'; numero: string; leitura: string; ligado: number; nao_possui: number }
 export interface Foto {

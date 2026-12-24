@@ -506,4 +506,8 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Selo RENOVA / PDF de terceiros e botão PDF no cartão | Falta | Feito (depende do campo `entrada` da agenda-app) |
 | PDF baixado sozinho (hoje e amanhã), leitor dentro do app sem internet, página do ambiente e do item, Baixar | Falta | Feito (`pdfEntrada.ts`, `VisorPdf.tsx`) |
 | PDF da entrada sai do celular sozinho quando a saída está inteira no servidor (fotos e textos); o original fica no sistema | Falta | Feito |
+| Vistoria em três telas: Vistoria, Imóvel (medidores, chaves, dados e registros) e Envio; chaves também junto do Finalizar | Falta | Feito |
+| Finalizar por botão simples; ao finalizar, sai da lista e fica só no Envio, com a porcentagem | Falta | Feito |
+| Saída e revistoria: adicionar item e subitem também em ambiente que veio da entrada (o que veio da entrada continua sem renomear nem apagar). Muda a regra de 16/12/2026 | Falta | Feito (campo `extra` no item) |
+| Registros: "Imóvel › Observação" e "Termo de comparecimento › Termo", sem reparo, sem comparação e fora das pendências; em branco não sai | Falta | Feito (`dominio/informativo.ts`). A impressão usa a mesma regra (`saida_pdf.py`, `eh_informativo`) e precisa ser publicada junto |
 | Saída montada pelo PDF no padrão da Renova | Já tinha | Feito só na saída; na revistoria falta |

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { banco, type Foto, type Item } from './banco';
 import { Camera } from './Camera';
-import { BotaoBaixo, Mini, itemPronto, ultimoAmbiente, guardarFoto, novoItem, useRegistro, type Tela } from './comum';
+import { BotaoBaixo, Mini, itemPronto, registroDe, ultimoAmbiente, guardarFoto, novoItem, useRegistro, type Tela } from './comum';
 import { Campo, DetalhesSheet } from './Detalhes';
 import { dominio, type Componente, type FichaVM } from './dominio';
 import { tipoSemReparoNoTexto, tirarReparoDaEntrada } from './dominio/semReparoEntrada';
@@ -19,7 +19,8 @@ import { usePdfDaEntrada } from './pdfEntrada';
 import { ditadoApp } from './ditadoApp';
 import { gruposRepetidas, representante, palavraDePreenchimento } from './qualidade';
 import { sb } from './servidor';
-import { ambienteNovoSemReparo, itemDaEntrada } from './estruturaEntrada';
+import { frasesDoTermo } from './dominio/informativo';
+import { ambienteDaEntrada, ambienteNovoSemReparo, itemDaEntrada } from './estruturaEntrada';
 
 /** Os três reparos que respondem por quase todos (87% em dezembro de 2026) ficam à mão; os outros, em "Outros". */
 const REPAROS_COMUNS = ['Fazer pintura', 'Fazer reparo', 'Fazer faxina'];
@@ -166,7 +167,9 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   const am = r?.ambientes.find((a) => a.id === it?.ambiente_id);
   useEffect(() => { if (it && am && r) pdfAcompanha(r.vistoria.agenda_id, am.nome, it.nome); }, [it?.id, am?.nome]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (it) ultimoAmbiente.set(id, it.ambiente_id); }, [id, it?.ambiente_id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const saida = !!r && r.vistoria.tipo !== 'entrada';
+  // Observação do imóvel e termo de comparecimento: só texto e foto, sem comparar com a entrada e sem reparo.
+  const registro = r && it ? registroDe(r, it) : null;
+  const saida = !!r && r.vistoria.tipo !== 'entrada' && !registro;
   const estrutura = useMemo(() => (r ? JSON.stringify([r.ambientes.map((a) => [a.id, a.ordem]), r.itens.map((i) => [i.id, i.ordem, i.pai_id])]) : ''), [r]);
   // ficha do item pelas regras do Android
   useEffect(() => {
@@ -185,7 +188,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   const doAmb = r.itens.filter((i) => i.ambiente_id === am.id).sort((a, b) => a.ordem - b.ordem); const ii = doAmb.findIndex((i) => i.id === it.id);
   const todos = ambs.flatMap((a) => r.itens.filter((i) => i.ambiente_id === a.id).sort((x, y) => x.ordem - y.ordem)); const ti = todos.findIndex((i) => i.id === it.id);
   const fotos = r.fotos.filter((f) => f.item_id === it.id && !f.oculta);
-  const conf = conferirFotos(texto, fotos.map((f) => f.marcacao), !!it.cantos && !saida);
+  const conf = conferirFotos(registro ? '' : texto, fotos.map((f) => f.marcacao), !!it.cantos && !saida);
   const repetidas = gruposRepetidas(fotos.filter((f) => f.midia === 'foto'));
   const fotosEntrada = (it.entrada_item_id && r.entrada_fotos?.[it.entrada_item_id]) || [];
   const auto = !saida && !!vm && (it.descricao.trim() === '' || it.descricao === vm.frase);
@@ -226,7 +229,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
     await muda({ ficha: novo.ficha, ...(saida ? {} : { descricao: t }) });
   }
   async function addSub(nome: string) {
-    const novo = novoItem(am!.id, nomeNumerado(nome, doAmb.map((i) => i.nome)), it!.ordem + 0.5, { subitem: 1, pai_id: it!.pai_id ?? it!.id });
+    const novo = novoItem(am!.id, nomeNumerado(nome, doAmb.map((i) => i.nome)), it!.ordem + 0.5, { subitem: 1, pai_id: it!.pai_id ?? it!.id, extra: 1 });
     await salvarTexto();
     await salvar((x) => { x.itens.push(novo); x.itens.filter((i) => i.ambiente_id === am!.id).sort((a, b) => a.ordem - b.ordem).forEach((i, k) => { i.ordem = k; }); });
     ir({ t: 'item', id, item: novo.id });
@@ -315,13 +318,13 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
     <div className="pag com-baixo" onTouchStart={aoTocar} onTouchEnd={aoSoltar}>
       <header className="barra">
         <button className="redondo" onClick={async () => { await salvarTexto(); ir({ t: 'vistoria', id, aba: 'ambientes' }); }} aria-label="Voltar"><Icone n="voltar" /></button>
-        <div className="barra-t"><b>{it.nome}</b><span className="c-azul">{num(it, ii)} · {am.nome} · {ii + 1} de {doAmb.length}</span></div>
+        <div className="barra-t"><b>{it.nome}</b><span className="c-azul">{num(it, ii)} · {am.nome}{registro ? '' : ` · ${ii + 1} de ${doAmb.length}`}</span></div>
         <span className="nav2"><button disabled={ti <= 0} onClick={() => irPara(todos[ti - 1])} aria-label="Item anterior"><Icone n="esq" /></button><button disabled={ti >= todos.length - 1} onClick={() => irPara(todos[ti + 1])} aria-label="Próximo item"><Icone n="dir" /></button>
           {aberta && <button className="tres" onClick={() => setMenu(true)} aria-label="Mais opções"><Icone n="pontos" /></button>}</span>
       </header>
       <div className="pontos">{doAmb.map((x, k) => <span key={x.id} className={k === ii ? 'at' : r.fotos.some((f) => f.item_id === x.id && !f.oculta) || x.descricao ? 'ok' : ''} />)}</div>
       {reaberto && <div className="faixa aviso"><b>O escritório pediu para refazer:</b> {reaberto}</div>}
-      {saida && <div className="cartao entrada"><p><b className="ent-r">{revist ? 'Origem' : 'Entrada'}:</b> {it.entrada_texto || (pdfE.tem ? 'está no PDF.' : `sem texto na ${revist ? 'origem' : 'entrada'}.`)} {(fotosEntrada.length > 0 || !pdfE.tem) && <button className="lnk ent-f" onClick={() => setFolha('entrada')}>{fotosEntrada.length ? `${fotosEntrada.length} ${fotosEntrada.length === 1 ? 'foto' : 'fotos'} ›` : 'sem fotos'}</button>}{pdfE.tem && v.agenda_id && <>{fotosEntrada.length > 0 && ' · '}<PdfInicial agendaId={v.agenda_id} tipo={v.tipo} endereco={v.endereco} className="lnk ent-f" rotulo="Ver no PDF ›" icone={false} ambiente={am.nome} item={it.nome} /></>}</p>
+      {saida && <div className="cartao entrada"><p><b className="ent-r">{revist ? 'Origem' : 'Entrada'}:</b> {it.entrada_texto || (pdfE.tem ? 'está no PDF.' : it.extra ? 'não consta. Item adicionado na vistoria.' : `sem texto na ${revist ? 'origem' : 'entrada'}.`)} {(fotosEntrada.length > 0 || (!pdfE.tem && !it.extra)) && <button className="lnk ent-f" onClick={() => setFolha('entrada')}>{fotosEntrada.length ? `${fotosEntrada.length} ${fotosEntrada.length === 1 ? 'foto' : 'fotos'} ›` : 'sem fotos'}</button>}{pdfE.tem && v.agenda_id && <>{fotosEntrada.length > 0 && ' · '}<PdfInicial agendaId={v.agenda_id} tipo={v.tipo} endereco={v.endereco} className="lnk ent-f" rotulo="Ver no PDF ›" icone={false} ambiente={am.nome} item={it.nome} /></>}</p>
         <TiraEntrada caminhos={fotosEntrada} abrir={() => setFolha('entrada')} /></div>}
       <div className={`texto-item ${grande ? 'aberto' : ''}`}>
         {saida && <div className="seg-saida">
@@ -335,16 +338,17 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
         </div>}
         {(!saida || it.situacao === 'alterado' || it.situacao === 'reprovado' || it.situacao === 'novo') && <div className="txt-caixa">
           <textarea rows={grande ? linhasDoTexto(texto) : 3} disabled={!aberta} value={texto} onChange={(e) => setTxt(e.target.value)} onBlur={async () => { await salvarTexto(); sugerirClassificacao(texto); }}
-            placeholder={revist ? 'O que ainda falta? Ex.: pintura com manchas, refazer a pintura' : saida ? 'O que mudou? Ex.: com manchas de sujeira, fazer pintura' : 'Material, cor, estado e o que tem neste item'} />
+            placeholder={registro === 'termo' ? 'Quem compareceu à vistoria: nome e em nome de quem' : registro ? 'O que precisa ficar registrado sobre o imóvel' : revist ? 'O que ainda falta? Ex.: pintura com manchas, refazer a pintura' : saida ? 'O que mudou? Ex.: com manchas de sujeira, fazer pintura' : 'Material, cor, estado e o que tem neste item'} />
           {palavraDePreenchimento(texto) && <p className="faixa ruim" style={{ margin: '6px 0 0' }}>"{texto.trim()}" não descreve o item. Escreva material, cor e estado: com esse texto a vistoria não conclui.</p>}
           {(grande || texto.length > 90 || texto.includes('\n')) && <button className="ver-mais" onClick={() => setGrande(!grande)}>{grande ? 'Ver menos' : 'Ver mais'}</button>}
+          {registro === 'termo' && aberta && !texto.trim() && <div className="chips" style={{ marginTop: 8 }}>{frasesDoTermo(new Date()).map(([k, t]) => <button key={k} className="chip" onClick={async () => { setTxt(t); await muda({ descricao: t }); }}>{k}</button>)}</div>}
           {parcial && <p className="parcial">{parcial}…</p>}
           {aberta && <div className="txt-ferr">
             <button className={ouvindo ? 'ouvindo' : ''} onClick={alternarDitado}><Icone n="mic" t={16} cor={ouvindo ? '#fff' : undefined} />{ouvindo ? 'Parar' : 'Ditar'}</button>
             <button className="nova" title="Nova: corrigir o texto" onClick={() => (texto.trim() ? chamarNova('corrigir') : setNova({ erro: 'Escreva ou dite o texto primeiro. A Nova corrige a escrita e confere com as fotos.' }))}>Corrigir</button>
-            {!saida && <button onClick={async () => { await salvarTexto(); setDetalhes('campos'); }}>Detalhes</button>}
+            {!saida && !registro && <button onClick={async () => { await salvarTexto(); setDetalhes('campos'); }}>Detalhes</button>}
             {saida && <button className="nova" title="Nova: comparar com a entrada" onClick={comparar}>Comparar</button>}
-            <button onClick={() => setMaisTexto(true)}>Mais</button>
+            {!registro && <button onClick={() => setMaisTexto(true)}>Mais</button>}
           </div>}
         </div>}
         {escritoNova && aberta && <div className="faixa-nova"><span><Icone n="brilho" t={16} cor="var(--laranja)" /> Escrito pela Nova. Confira o texto.</span>
@@ -356,15 +360,16 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
           {saida && todosEntrada() !== '{}' && <button className="linha-op" onClick={() => { setMaisTexto(false); abrirPecas(); }}><Icone n="ok" />Conferir peças</button>}
           <button className="linha-op" onClick={() => { setMaisTexto(false); setFolha('favoritas'); }}><Icone n="etiqueta" />Frases favoritas{favs.length ? ` · ${favs.length}` : ''}</button>
           {!saida && !auto && vm?.frase && texto.trim() !== vm.frase && <button className="linha-op" onClick={async () => { setMaisTexto(false); setTxt(vm.frase); await muda({ descricao: vm.frase }); }}><Icone n="sync" />Voltar ao texto dos campos</button>}
-          {!travado && <button className="linha-op" onClick={() => { setMaisTexto(false); setNomeNovo(''); setSubNovo(true); setFolha('renomear'); }}><Icone n="mais" />Adicionar subitem</button>}
-          {saida && !travado && subsLivres.length > 0 && <><h4 className="rot">SUBITENS COMUNS</h4><div className="chips">{subsLivres.map((n) => <button key={n} className="chip" onClick={() => { setMaisTexto(false); addSub(n); }}>{n}</button>)}</div></>}
+          {<button className="linha-op" onClick={() => { setMaisTexto(false); setNomeNovo(''); setSubNovo(true); setFolha('renomear'); }}><Icone n="mais" />Adicionar subitem</button>}
+          {saida && subsLivres.length > 0 && <><h4 className="rot">SUBITENS COMUNS</h4><div className="chips">{subsLivres.map((n) => <button key={n} className="chip" onClick={() => { setMaisTexto(false); addSub(n); }}>{n}</button>)}</div></>}
         </div></div>}
-        {semReparo && <p className="pq claro">Ambiente novo, criado só para descrever a alteração. Não leva reparo.</p>}
+        {semReparo && !registro && <p className="pq claro">Ambiente novo, criado só para descrever a alteração. Não leva reparo.</p>}
         {saida && !it.situacao && <p className="pq claro">Compare com a {revist ? 'origem' : 'entrada'} e escolha.</p>}
         {saida && it.classificacao && <p className="mono claro pq">{ARTIGO[it.classificacao]}</p>}
         {eq && !meuAmb && <div className="faixa aviso">Este ambiente {donoDe(eq, am.id) ? 'está com outro colega' : 'está livre: pegue-o na lista de ambientes'}. Aqui é só para ver.</div>}
       </div>
-      {campoPintura && aberta && <div className="cartao pint"><span className="rot-l">{campoPintura.rotulo}</span><Campo c={campoPintura} fichaId={vm!.fichaId} item={it.nome} definir={(x) => definir('pintura', x)} /></div>}
+      {registro === 'termo' && <p className="pq apagado">Fotografe o termo assinado. O texto e a foto saem na vistoria.</p>}
+      {campoPintura && !registro && aberta && <div className="cartao pint"><span className="rot-l">{campoPintura.rotulo}</span><Campo c={campoPintura} fichaId={vm!.fichaId} item={it.nome} definir={(x) => definir('pintura', x)} /></div>}
       {saida && !semReparo && (it.situacao === 'alterado' || it.situacao === 'reprovado') && (<>
         <div className="cartao pint"><span className="rot-l">{it.classificacao === 'manutencao' ? 'Reparo · a cargo do locador' : 'Reparo'}</span>
           {sugCl?.reparo && !it.reparo && aberta && !REPAROS_COMUNS.includes(sugCl.reparo) && <button className="chip azul" onClick={() => muda({ reparo: sugCl.reparoLocador ?? sugCl.reparo })}>Sugestão: {sugCl.reparoLocador ?? sugCl.reparo}</button>}
@@ -396,7 +401,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
             <button key={x.id} className={`linha-item ${x.id === it.id ? 'at' : ''} ${x.pai_id ? 'sub' : ''}`} onClick={() => irPara(x)}>
               <i className={`ponto ${itemPronto(r, x) ? 'ok' : nf || x.descricao ? 'meio-p' : ''}`} /><span className="mono">{num(x, k)}</span><b>{x.nome}</b>
               {saida && x.situacao ? <span className={x.situacao === 'alterado' || x.situacao === 'reprovado' ? 'c-ruim' : 'c-ok'}>{{ alterado: 'com alteração', igual: 'sem alteração', aprovado: 'aprovado', reprovado: 'reprovado', novo: 'item novo' }[x.situacao] ?? x.situacao}</span>
-                : x.descricao ? <span className="txt">{x.descricao}</span> : <i className="falta">{saida ? 'a verificar' : 'falta descrever'}</i>}
+                : x.descricao ? <span className="txt">{x.descricao}</span> : <i className="falta">{registroDe(r, x) ? 'em branco' : v.tipo !== 'entrada' ? 'a verificar' : 'falta descrever'}</i>}
               {nf > 0 && <span className="nf"><Icone n="camera" t={13} />{nf}</span>}
             </button>
           );
@@ -409,9 +414,9 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
         {!travado && <button onClick={() => { setMenu(false); setNomeNovo(it.nome); setSubNovo(false); setFolha('renomear'); }}>Renomear item</button>}
         {outrosIguais.length > 0 && !saida && <button onClick={() => { setMenu(false); setFolha('copiar'); }}>Copiar de outro ambiente</button>}
         {meusSubs.length > 1 && <button onClick={() => { setMenu(false); setFolha('reordenar-sub'); }}>Reordenar subitens</button>}
-        {!travado && <button onClick={() => { setMenu(false); setFolha('reordenar'); }}>Reordenar itens do ambiente</button>}
+        {!travado && !ambienteDaEntrada(r, am) && <button onClick={() => { setMenu(false); setFolha('reordenar'); }}>Reordenar itens do ambiente</button>}
         {!travado && <button className="c-ruim" onClick={() => { setMenu(false); setFolha('excluir'); }}>Excluir item</button>}
-        {travado && <p className="pq apagado" style={{ padding: '8px 12px' }}>Este item vem da entrada e não pode ser renomeado, reordenado nem apagado. Registre a alteração nele.</p>}
+        {travado && <p className="pq apagado" style={{ padding: '8px 12px' }}>Este item vem da entrada e não pode ser renomeado, reordenado nem apagado. Registre a alteração nele ou adicione um subitem.</p>}
       </div></div>}
 
       {folha === 'favoritas' && <div className="folha-fundo" onClick={() => setFolha(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
@@ -472,7 +477,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
       </div></div>}
 
       {detalhes && vm && <DetalhesSheet vm={vm} nomeItem={it.nome} quantidade={it.quantidade} abaInicial={detalhes} mudarQtd={(n) => muda({ quantidade: n })} definir={definir} mudarComponentes={mudarComponentes} aoFechar={() => setDetalhes(null)}
-        texto={texto} subitens={aberta && !travado ? { sugestoes: subsLivres, adicionar: (n) => { setDetalhes(null); addSub(n); }, outro: () => { setDetalhes(null); setNomeNovo(''); setSubNovo(true); setFolha('renomear'); } } : undefined} />}
+        texto={texto} subitens={aberta ? { sugestoes: subsLivres, adicionar: (n) => { setDetalhes(null); addSub(n); }, outro: () => { setDetalhes(null); setNomeNovo(''); setSubNovo(true); setFolha('renomear'); } } : undefined} />}
       {ver && <Visualizador fotos={fotos} inicial={ver} texto={texto} exigeCantos={!!it.cantos && !saida} editavel={aberta} aoFechar={() => setVer(null)}
         aoMarcar={(f, m) => salvar((x) => { const y = x.fotos.find((z) => z.id === f.id); if (y) y.marcacao = m; x.enviado_hash = null; })}
         aoApagar={(f) => salvar((x) => { const y = x.fotos.find((z) => z.id === f.id); if (y) y.oculta = 1; }, `Apagar foto de ${it.nome}`)}

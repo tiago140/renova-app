@@ -558,3 +558,11 @@ a.grande { text-decoration: none; }
 .pdf-zoom { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 2px; background: rgba(14,19,32,.92); border-radius: 24px; padding: 4px; } .pdf-tela.cheia .pdf-zoom { bottom: calc(env(safe-area-inset-bottom) + 14px); } .pdf-zoom button { width: 40px; height: 40px; border: 0; border-radius: 50%; background: #31436F; color: #fff; font-size: 21px; } .pdf-zoom span { min-width: 46px; text-align: center; font-size: 12.5px; font-weight: 700; }
 .pdf-bolha { position: fixed; right: 14px; bottom: calc(env(safe-area-inset-bottom) + 88px); z-index: 32; display: inline-flex; align-items: center; gap: 7px; border: 1px solid #5F82DC; border-radius: 24px; padding: 11px 15px; background: #31436F; color: #fff; font-weight: 700; font-size: 13.5px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
 .pdf-cartao { flex-direction: row; align-items: center; justify-content: space-between; background: var(--aviso-suave) !important; } .pdf-cartao .linha-ic { min-width: 0; flex: 1; } .pdf-cartao b { display: block; font-size: 14.5px; line-height: 1.3; } .pdf-cartao small { font-size: 12.5px; font-weight: 500; }
+
+/* Três telas da vistoria (24/12/2026) */
+.segmento.tres { grid-template-columns: 1fr 1fr 1fr; } .segmento.tres button { padding: 11px 4px; gap: 6px; min-width: 0; }
+.mais-item { justify-content: center; width: 100%; padding: 12px 0 4px; }
+.grade-amb.regs { margin-bottom: 8px; } .grade-amb.regs button { display: flex; align-items: center; gap: 8px; color: var(--realce); font-weight: 600; }
+.ic-reg { width: 32px; height: 32px; flex: none; display: grid; place-items: center; }
+.lc-t small.uma { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (max-width: 350px) { .segmento.tres button svg { display: none; } }
