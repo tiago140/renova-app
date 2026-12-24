@@ -278,9 +278,15 @@ extension _VistoriaConcluir on _VistoriaPageState {
       ),
     );
     if (!mounted || ir != true) return;
-    _atualizar(() => _abaGeral = true);
+    _atualizar(() {
+      _abaGeral = true;
+      _verDados = true;
+    });
     await WidgetsBinding.instance.endOfFrame;
-    if (mounted && _rolagemGeral.hasClients) _rolagemGeral.jumpTo(0);
+    if (mounted && _rolagemGeral.hasClients) _rolagemGeral.jumpTo(_rolagemGeral.position.maxScrollExtent);
+    await WidgetsBinding.instance.endOfFrame;
+    final alvo = _chaveDados.currentContext;
+    if (alvo != null && alvo.mounted) await Scrollable.ensureVisible(alvo, duration: const Duration(milliseconds: 200));
   }
 
   /// Alerta antes de concluir com fotos mínimas faltando. Devolve true para concluir.

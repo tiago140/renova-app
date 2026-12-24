@@ -152,6 +152,10 @@ class _VistoriaPageState extends State<VistoriaPage> {
   /// Mostra o que falta nos campos dos medidores (tentou concluir sem eles).
   bool _destacarMedidores = false;
 
+  /// "Dados do imóvel" aberto na tela Imóvel.
+  bool _verDados = false;
+  final _chaveDados = GlobalKey();
+
   /// Vistoria em equipe (null = um vistoriador só). Ver vistoria_equipe.dart.
   EquipeLocal? _equipe;
   bool _equipeOnline = true;
@@ -469,13 +473,21 @@ class _VistoriaPageState extends State<VistoriaPage> {
       bottomNavigationBar: v == null || _aba == _Aba.envio
           ? null
           // Finalizar fica no fim da tela Vistoria, longe de toques sem querer.
-          : BarraFlutuante(children: [
-              if (_emAjuste)
-                AcaoBarra(Icons.cloud_upload_rounded, 'Enviar ajustes', _enviarAjustes, destaque: true)
-              else
-                // Uma ação principal por tela: com medidor faltando, o laranja é o de fotografar o medidor.
-                AcaoBarra(Icons.add_home_work_rounded, 'Ambiente', _adicionarAmbiente, destaque: !(_abaGeral && _faltasMedidores.isNotEmpty)),
-            ]),
+          : _emAjuste
+              ? BarraFlutuante(
+                  children: [AcaoBarra(Icons.cloud_upload_rounded, 'Enviar ajustes', _enviarAjustes, destaque: true)])
+              // Uma ação principal por tela: em Vistoria, o ambiente novo; em Imóvel, a foto do medidor que falta.
+              : !_abaGeral
+                  ? BarraFlutuante(
+                      children: [AcaoBarra(Icons.add_home_work_rounded, 'Ambiente', _adicionarAmbiente, destaque: true)])
+                  : switch (_fotografarNoRodape) {
+                      final m? => BarraFlutuante(children: [
+                          AcaoBarra(Icons.photo_camera_rounded, 'Fotografar ${rotuloMedidor(m.tipo).toLowerCase()}',
+                              () => _fotografarMedidor(v, m),
+                              destaque: true)
+                        ]),
+                      null => null,
+                    },
     );
   }
 

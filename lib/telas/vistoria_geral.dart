@@ -35,48 +35,40 @@ class _DescritivoState extends State<_Descritivo> {
   @override
   Widget build(BuildContext context) {
     final v = widget.vistoria;
-    return Cartao(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        RolagemHorizontal(
-          child: Row(children: [
-            for (final t in _tipos)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ChoiceChip(
-                  label: Text(t),
-                  selected: v.tipoImovel == t,
-                  showCheckmark: false,
-                  onSelected: (_) => _salvar(tipo: v.tipoImovel == t ? '' : t),
-                ),
-              ),
-          ]),
-        ),
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(
-            child: TextField(
-              controller: _metragem,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(labelText: 'Metragem', suffixText: 'm²'),
-              onEditingComplete: _salvar,
-              onTapOutside: (_) => _salvar(),
-            ),
+    // Vai dentro do cartão "Dados do imóvel". Tudo quebra a linha: com letra grande nada sai da tela.
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const Rotulo('Tipo'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final t in _tipos)
+          ChoiceChip(
+            label: Text(t),
+            selected: v.tipoImovel == t,
+            showCheckmark: false,
+            onSelected: (_) => _salvar(tipo: v.tipoImovel == t ? '' : t),
           ),
-          const SizedBox(width: 12),
-          const Text('Faxinado?', style: TextStyle(fontWeight: FontWeight.w600)),
-          for (final (valor, rotulo) in [(true, 'Sim'), (false, 'Não')])
-            Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: ChoiceChip(
-                label: Text(rotulo),
-                selected: v.faxinado == valor,
-                showCheckmark: false,
-                onSelected: (_) => v.faxinado == valor ? _salvar(limparFaxinado: true) : _salvar(faxinado: valor),
-              ),
-            ),
-        ]),
       ]),
-    );
+      const SizedBox(height: 14),
+      const Rotulo('Imóvel entregue limpo?'),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final (valor, rotulo) in [(true, 'Sim, faxinado'), (false, 'Não, precisa de faxina')])
+          ChoiceChip(
+            label: Text(rotulo),
+            selected: v.faxinado == valor,
+            showCheckmark: false,
+            selectedColor: valor ? null : CoresRenova.pendente,
+            onSelected: (_) => v.faxinado == valor ? _salvar(limparFaxinado: true) : _salvar(faxinado: valor),
+          ),
+      ]),
+      const SizedBox(height: 14),
+      TextField(
+        controller: _metragem,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: const InputDecoration(labelText: 'Metragem', suffixText: 'm²'),
+        onEditingComplete: _salvar,
+        onTapOutside: (_) => _salvar(),
+      ),
+      const SizedBox(height: 10),
+    ]);
   }
 }
 
@@ -92,6 +84,12 @@ class _MedidorCard extends StatefulWidget {
   /// Mostra o que falta em todos os campos (tentou concluir ou veio de uma pendência).
   final bool mostrarErros;
 
+  /// O botão de fotografar está no rodapé da tela (uma ação principal por tela): o cartão não repete.
+  final bool botaoNoRodape;
+
+  /// Miniaturas das fotos deste medidor.
+  final Widget? tira;
+
   const _MedidorCard(
       {super.key,
       required this.medidor,
@@ -99,7 +97,9 @@ class _MedidorCard extends StatefulWidget {
       required this.aoMudar,
       required this.aoFotografar,
       this.entrada,
-      this.mostrarErros = false});
+      this.mostrarErros = false,
+      this.botaoNoRodape = false,
+      this.tira});
 
   @override
   State<_MedidorCard> createState() => _MedidorCardState();
@@ -205,19 +205,12 @@ class _MedidorCardState extends State<_MedidorCard> {
           Icon(icone, color: CoresRenova.laranja, size: 22),
           const SizedBox(width: 8),
           Expanded(child: Text(rotuloMedidor(m.tipo), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))),
-          Selo(
-            m.naoPossui
-                ? (fotosOk ? 'NÃO POSSUI' : 'FALTA A FOTO')
-                : !fotosOk || resumo == null
-                    ? (pronto && m.semAcesso ? 'SEM ACESSO' : 'FOTOS ${widget.fotos}/$fotosMinimasMedidor')
-                    : resumo.toUpperCase(),
-            cor: pronto ? CoresRenova.ok : CoresRenova.pendente,
-            icone: pronto ? Icons.check_rounded : (fotosOk ? Icons.edit_note_rounded : Icons.photo_camera_rounded),
-          ),
+          // O estado de cada um já está nos três botões; aqui só o que trava.
+          if (!fotosOk) Selo('FALTA A FOTO', cor: CoresRenova.pendente, icone: Icons.photo_camera_rounded),
         ]),
         if (widget.entrada case final e?) _comparacaoEntrada(e, m),
         const SizedBox(height: 6),
-        Wrap(spacing: 6, runSpacing: 0, children: [
+        Wrap(spacing: 6, runSpacing: 4, children: [
           for (final (valor, rotulo) in [(true, 'Ligado'), (false, 'Desligado')])
             ChoiceChip(
               visualDensity: VisualDensity.compact,
@@ -236,27 +229,23 @@ class _MedidorCardState extends State<_MedidorCard> {
             // "Não possui" dispensa tudo: o "Sem acesso" não faz sentido junto.
             onSelected: (_) => widget.aoMudar(_com(naoPossui: !m.naoPossui, limparLigado: true, semAcesso: false)),
           ),
+          if (!m.naoPossui)
+            ChoiceChip(
+              visualDensity: VisualDensity.compact,
+              label: const Text('Sem acesso'),
+              selected: m.semAcesso,
+              showCheckmark: false,
+              onSelected: (v) {
+                if (v) setState(() => _tocouMotivo = false);
+                widget.aoMudar(_com(semAcesso: v));
+              },
+            ),
         ]),
         // "Não possui" pede a prova: 1 foto do local onde o medidor deveria estar (Tiago, 30/11/2026).
         if (m.naoPossui) ...[
           const SizedBox(height: 4),
           Text('Foto do local onde não há medidor (quadro, cavalete ou área do gás).',
               style: TextStyle(color: CoresRenova.apagado, fontSize: 12)),
-          const SizedBox(height: 6),
-          SizedBox(
-            width: double.infinity,
-            child: fotosOk
-                ? OutlinedButton.icon(
-                    onPressed: widget.aoFotografar,
-                    icon: const Icon(Icons.photo_library_rounded),
-                    label: Text('${widget.fotos} ${widget.fotos == 1 ? 'foto' : 'fotos'} · ver ou tirar mais'),
-                  )
-                : FilledButton.icon(
-                    onPressed: widget.aoFotografar,
-                    icon: const Icon(Icons.photo_camera_rounded),
-                    label: const Text('Fotografar o local (obrigatório)'),
-                  ),
-          ),
         ],
         if (!m.naoPossui) ...[
           const SizedBox(height: 8),
@@ -293,18 +282,6 @@ class _MedidorCardState extends State<_MedidorCard> {
               ),
             ),
           ]),
-          const SizedBox(height: 6),
-          FilterChip(
-            visualDensity: VisualDensity.compact,
-            avatar: Icon(Icons.lock_outline_rounded, size: 18, color: m.semAcesso ? Colors.white : CoresRenova.tinta),
-            label: const Text('Sem acesso ao medidor'),
-            selected: m.semAcesso,
-            showCheckmark: false,
-            onSelected: (v) {
-              if (v) setState(() => _tocouMotivo = false);
-              widget.aoMudar(_com(semAcesso: v));
-            },
-          ),
           if (m.semAcesso) ...[
             const SizedBox(height: 8),
             const Rotulo('Motivo (obrigatório)'),
@@ -332,25 +309,87 @@ class _MedidorCardState extends State<_MedidorCard> {
               onTapOutside: (_) => _salvarCampo(motivo: true),
             ),
           ],
-          const SizedBox(height: 8),
+        ],
+        if (widget.tira case final t? when widget.fotos > 0) ...[const SizedBox(height: 10), t],
+        if (!fotosOk && !widget.botaoNoRodape) ...[
+          const SizedBox(height: 10),
           SizedBox(
             width: double.infinity,
-            child: fotosOk
-                ? OutlinedButton.icon(
-                    onPressed: widget.aoFotografar,
-                    icon: const Icon(Icons.photo_library_rounded),
-                    label: Text('${widget.fotos} fotos · ver ou tirar mais'),
-                  )
-                : FilledButton.icon(
-                    onPressed: widget.aoFotografar,
-                    icon: const Icon(Icons.photo_camera_rounded),
-                    label: Text('Fotografar (faltam ${fotosMinimasMedidor - widget.fotos})'),
-                  ),
+            child: FilledButton.icon(
+              onPressed: widget.aoFotografar,
+              icon: const Icon(Icons.photo_camera_rounded),
+              label: Text(m.naoPossui ? 'Fotografar o local' : 'Fotografar (faltam ${fotosMinimasMedidor - widget.fotos})'),
+            ),
           ),
         ],
       ]),
     );
   }
+}
+
+/// Miniaturas de um medidor; tocar abre as fotos (ver, marcar, tirar mais).
+class _TiraDoMedidor extends StatefulWidget {
+  final Servicos servicos;
+  final String itemId;
+  final int fotos;
+  final VoidCallback aoTocar;
+
+  const _TiraDoMedidor({super.key, required this.servicos, required this.itemId, required this.fotos, required this.aoTocar});
+
+  @override
+  State<_TiraDoMedidor> createState() => _TiraDoMedidorState();
+}
+
+class _TiraDoMedidorState extends State<_TiraDoMedidor> {
+  List<FotoSalva> _fotos = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _ler();
+  }
+
+  @override
+  void didUpdateWidget(_TiraDoMedidor antigo) {
+    super.didUpdateWidget(antigo);
+    if (antigo.fotos != widget.fotos) _ler();
+  }
+
+  Future<void> _ler() async {
+    final l = await widget.servicos.banco.fotosDoItem(widget.itemId);
+    if (mounted) setState(() => _fotos = l);
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 56,
+        child: ListView(scrollDirection: Axis.horizontal, children: [
+          for (final f in _fotos)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: GestureDetector(
+                onTap: widget.aoTocar,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: ImagemFoto(f, miniatura: true, width: 56, height: 56),
+                ),
+              ),
+            ),
+          Semantics(
+            button: true,
+            label: 'Ver ou tirar mais fotos',
+            child: InkWell(
+              onTap: widget.aoTocar,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 56,
+                decoration: BoxDecoration(color: CoresRenova.azulSuave, borderRadius: BorderRadius.circular(12)),
+                child: Icon(Icons.add_a_photo_rounded, size: 20, color: CoresRenova.azul),
+              ),
+            ),
+          ),
+        ]),
+      );
 }
 
 extension _VistoriaGeral on _VistoriaPageState {
@@ -379,6 +418,28 @@ extension _VistoriaGeral on _VistoriaPageState {
     await _carregar();
   }
 
+  Future<void> _fotografarMedidor(Vistoria v, Medidor m) async {
+    await Navigator.push(context, MaterialPageRoute(
+      builder: (_) => FotosItemPage(
+        servicos: widget.servicos,
+        alvo: AlvoFotos(
+          vistoriaId: v.id,
+          ambienteNome: 'Medidores',
+          itemId: m.itemId,
+          itemNome: 'Medidor de ${rotuloMedidor(m.tipo).toLowerCase()}',
+        ),
+      ),
+    ));
+    await _carregar();
+    // A Nova lê o nº e a leitura na foto e preenche o que está vazio (o vistoriador confere).
+    if (mounted) unawaited(_lerMedidorPelaFoto(m.tipo));
+  }
+
+  /// Na tela Imóvel com medidor faltando, o botão laranja do rodapé fotografa o medidor aberto.
+  Medidor? get _fotografarNoRodape => _abaGeral && _medidoresEmBotoes && _faltasMedidores.isNotEmpty
+      ? _medidores.where((m) => m.tipo == _medidorAberto).firstOrNull
+      : null;
+
   Widget _geral(Vistoria v) {
     final tempo = v.inicio == null ? '—' : Cronometro.formatar(Cronometro(inicio: v.inicio!, fim: v.fim).decorrido());
     Widget linha(IconData icone, String rotulo, String valor) => Padding(
@@ -394,37 +455,11 @@ extension _VistoriaGeral on _VistoriaPageState {
       controller: _rolagemGeral,
       padding: EdgeInsets.fromLTRB(16, 4, 16, 120 + MediaQuery.viewPaddingOf(context).bottom),
       children: [
-        Cartao(
-          child: Column(children: [
-            if (v.codigoRv != null) linha(Icons.tag_rounded, 'Código', v.codigoRv!),
-            // O tempo corre no topo da tela; aqui só o que não aparece lá.
-            if (v.inicio == null)
-              linha(Icons.event_rounded, 'Agendamento', formatarDataHora(v.agendadaPara))
-            else
-              linha(Icons.play_circle_outline_rounded, 'Início', '${formatarDataHora(v.inicio!)} · $tempo'),
-            linha(Icons.person_outline_rounded, 'Vistoriador', v.vistoriador.isEmpty ? '—' : v.vistoriador),
-            linha(Icons.apartment_rounded, 'Solicitante', v.solicitante.isEmpty ? '—' : v.solicitante),
-            InkWell(
-              onTap: () => _escolherGarantia(v),
-              child: linha(
-                Icons.verified_user_outlined,
-                'Garantia',
-                v.garantia.isEmpty
-                    ? 'não informada · tocar para escolher'
-                    : '${nomeDaGarantia(v.garantia)}${garantiaPedePinturaNova(v.garantia) ? ' · pintura nova' : ''}',
-              ),
-            ),
-            if (v.excecaoLocal || v.temLocal)
-              linha(Icons.my_location_rounded, 'Localização',
-                  v.excecaoLocal ? 'liberada pelo gestor' : 'raio de ${v.raioMetros} m'),
-          ]),
-        ),
         if (_emAjuste) ...[
-          const SizedBox(height: 12),
           Selo('Em ajuste: dados gerais e medidores ficam como foram enviados.',
               cor: CoresRenova.pendente, icone: Icons.lock_outline_rounded, quebra: true),
+          const SizedBox(height: 12),
         ],
-        const SizedBox(height: 16),
         // Junto dos medidores, logo no começo (Tiago, 19/12/2026): o medidor fica do lado de fora e pode ser fotografado antes de descobrir que não entra.
         if (_podeFrustrar(v)) ...[
           _cartaoFrustrada(v),
@@ -451,35 +486,91 @@ extension _VistoriaGeral on _VistoriaPageState {
                 _carregar();
                 if (desligou) await _alertarDesligado(v, novo);
               },
-              aoFotografar: () async {
-                await Navigator.push(context, MaterialPageRoute(
-                  builder: (_) => FotosItemPage(
-                    servicos: widget.servicos,
-                    alvo: AlvoFotos(
-                      vistoriaId: v.id,
-                      ambienteNome: 'Medidores',
-                      itemId: m.itemId,
-                      itemNome: 'Medidor de ${rotuloMedidor(m.tipo).toLowerCase()}',
-                    ),
-                  ),
-                ));
-                await _carregar();
-                // A Nova lê o nº e a leitura na foto e preenche o que está vazio (o vistoriador confere).
-                if (mounted) unawaited(_lerMedidorPelaFoto(m.tipo));
-              },
+              botaoNoRodape: _fotografarNoRodape != null,
+              tira: _TiraDoMedidor(
+                  key: ValueKey('tira ${m.itemId}'),
+                  servicos: widget.servicos,
+                  itemId: m.itemId,
+                  fotos: _marcacoes[m.itemId]?.length ?? 0,
+                  aoTocar: () => _fotografarMedidor(v, m)),
+              aoFotografar: () => _fotografarMedidor(v, m),
             ))),
           ),
-        const SizedBox(height: 16),
-        const Rotulo('Descritivo do imóvel'),
-        // Em ajuste só os itens pedidos mudam: o resto fica só leitura.
-        AbsorbPointer(absorbing: _emAjuste, child: Opacity(opacity: _emAjuste ? 0.55 : 1, child: _Descritivo(
-          key: ValueKey('desc-${v.id}'),
-          vistoria: v,
-          aoMudar: (tipo, metragem, faxinado) async {
-            await widget.servicos.banco.salvarDescritivo(v.id, tipoImovel: tipo, metragem: metragem, faxinado: faxinado);
-            _carregar();
-          },
-        ))),
+        const SizedBox(height: 2),
+        // O que quase não se mexe fica fechado numa linha (igual ao iPhone).
+        KeyedSubtree(
+          key: _chaveDados,
+          child: Cartao(
+            padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Semantics(
+                button: true,
+                expanded: _verDados,
+                child: InkWell(
+                  onTap: () => _atualizar(() => _verDados = !_verDados),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(children: [
+                      Icon(v.tipoImovel.isEmpty ? Icons.home_work_outlined : Icons.check_circle_rounded,
+                          color: v.tipoImovel.isEmpty ? CoresRenova.laranja : CoresRenova.ok),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Text('Dados do imóvel', style: TextStyle(fontWeight: FontWeight.w700)),
+                          Text(
+                              v.tipoImovel.isEmpty
+                                  ? 'falta o tipo do imóvel'
+                                  : [
+                                      v.tipoImovel,
+                                      if (v.metragem != null) formatarM2(v.metragem!),
+                                      if (v.garantia.isNotEmpty) nomeDaGarantia(v.garantia),
+                                    ].join(' · '),
+                              style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: v.tipoImovel.isEmpty ? CoresRenova.pendente : CoresRenova.apagado)),
+                        ]),
+                      ),
+                      Icon(_verDados ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: CoresRenova.apagado),
+                    ]),
+                  ),
+                ),
+              ),
+              if (_verDados) ...[
+                // Em ajuste só os itens pedidos mudam: o resto fica só leitura.
+                AbsorbPointer(absorbing: _emAjuste, child: Opacity(opacity: _emAjuste ? 0.55 : 1, child: _Descritivo(
+                  key: ValueKey('desc-${v.id}'),
+                  vistoria: v,
+                  aoMudar: (tipo, metragem, faxinado) async {
+                    await widget.servicos.banco.salvarDescritivo(v.id, tipoImovel: tipo, metragem: metragem, faxinado: faxinado);
+                    _carregar();
+                  },
+                ))),
+                if (v.codigoRv != null) linha(Icons.tag_rounded, 'Código', v.codigoRv!),
+                // O tempo corre no topo da tela; aqui só o que não aparece lá.
+                if (v.inicio == null)
+                  linha(Icons.event_rounded, 'Agendamento', formatarDataHora(v.agendadaPara))
+                else
+                  linha(Icons.play_circle_outline_rounded, 'Início', '${formatarDataHora(v.inicio!)} · $tempo'),
+                linha(Icons.person_outline_rounded, 'Vistoriador', v.vistoriador.isEmpty ? '—' : v.vistoriador),
+                linha(Icons.apartment_rounded, 'Solicitante', v.solicitante.isEmpty ? '—' : v.solicitante),
+                InkWell(
+                  onTap: () => _escolherGarantia(v),
+                  child: linha(
+                    Icons.verified_user_outlined,
+                    'Garantia',
+                    v.garantia.isEmpty
+                        ? 'não informada · tocar para escolher'
+                        : '${nomeDaGarantia(v.garantia)}${garantiaPedePinturaNova(v.garantia) ? ' · pintura nova' : ''}',
+                  ),
+                ),
+                if (v.excecaoLocal || v.temLocal)
+                  linha(Icons.my_location_rounded, 'Localização',
+                      v.excecaoLocal ? 'liberada pelo gestor' : 'raio de ${v.raioMetros} m'),
+                const SizedBox(height: 8),
+              ],
+            ]),
+          ),
+        ),
         const SizedBox(height: 16),
         const Rotulo('Registros'),
         _cartaoRegistro(v, TipoRegistro.observacao, Icons.edit_note_rounded, 'Observação do imóvel'),
@@ -677,7 +768,7 @@ extension _VistoriaGeral on _VistoriaPageState {
           style: TextStyle(color: CoresRenova.apagado, fontSize: 12.5),
         ),
         const SizedBox(height: 6),
-        Row(children: [
+        IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final m in _medidores)
             Expanded(
               child: () {
@@ -701,13 +792,17 @@ extension _VistoriaGeral on _VistoriaPageState {
                         border: Border.all(color: sel ? CoresRenova.azul : CoresRenova.linha, width: sel ? 2 : 1.2),
                       ),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(ok ? Icons.check_circle_rounded : _iconeMedidor(m.tipo), color: corBotao, size: 22),
+                        Icon(_iconeMedidor(m.tipo), color: corBotao, size: 22),
                         const SizedBox(height: 2),
-                        Text(rotuloMedidor(m.tipo), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                        // Três na mesma linha: a letra grande não cresce aqui (só onde há espaço).
+                        Text(rotuloMedidor(m.tipo),
+                            maxLines: 1,
+                            softWrap: false,
+                            textScaler: TextScaler.noScaling,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                         Text(texto,
                             textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                            textScaler: TextScaler.noScaling,
                             style: TextStyle(fontSize: 11.5, color: corBotao)),
                       ]),
                     ),
@@ -715,7 +810,7 @@ extension _VistoriaGeral on _VistoriaPageState {
                 );
               }(),
             ),
-        ]),
+        ])),
         if (pronto && _vistoria?.status == StatusVistoria.emAndamento && !_emAjuste) ...[
           const SizedBox(height: 8),
           Align(
