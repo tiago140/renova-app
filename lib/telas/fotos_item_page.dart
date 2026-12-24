@@ -15,7 +15,7 @@ import '../dados/retorno_camera.dart';
 import '../dados/telemetria.dart';
 import '../dominio/acesso_fotos.dart';
 import '../dominio/conferencia.dart';
-import '../dominio/galeria_camera.dart' show folgaTelemetria;
+import '../dominio/galeria_camera.dart' show ResultadoVarredura, deveOferecerGerenciarMidia, folgaTelemetria;
 import '../dominio/tremida.dart';
 import '../main.dart';
 import '../tema.dart';
@@ -303,6 +303,8 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
           _avisoFotos = null; // o aviso velho some: esta ida pode resolver
         });
       }
+      // O ditado abre sempre com a câmera do celular na frente: sem a permissão o Android não deixa, então pede antes.
+      await _liberarMicrofone();
       // Oferta da bolha "Voltar ao Renova". Nunca impede a câmera de abrir (ver [_oferecerBolha]).
       foiParaConfiguracoes = await _oferecerBolha(leitura);
     } catch (e, p) {
@@ -321,9 +323,9 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
         item: widget.alvo.itemNome));
     GaleriaCamera.telaImportando(widget.alvo.itemId, true);
     try {
-      await _importador.abrirCameraDoCelular();
-      // Microfone com a câmera do celular na frente: o Renova grava e transcreve no celular (Android 13+).
-      unawaited(DitadoApp.instancia.entrandoNaCameraDoCelular());
+      // Microfone com a câmera do celular na frente (abre sempre): o Renova grava e transcreve no celular (Android 13+).
+      await _importador.abrirCameraDoCelular(
+          antesDeAbrir: () => DitadoApp.instancia.entrandoNaCameraDoCelular(widget.alvo.itemId));
     } catch (_) {
       _saidaParaCamera = null;
       await GaleriaCamera.concluirSaida();
@@ -332,6 +334,52 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
       await RetornoCamera.parar();
       _avisar('Não foi possível abrir a câmera do celular.');
     }
+  }
+
+  static bool _microfoneAvisado = false;
+
+  /// Pede o microfone se faltar. Recusado: a câmera abre do mesmo jeito, só sem ditado. Bloqueado nas
+  /// configurações: avisa uma vez por abertura do app (o Android não mostra mais a pergunta).
+  Future<void> _liberarMicrofone() async {
+    await DitadoApp.garantirDestino(widget.servicos.banco, widget.alvo.itemId);
+    if (DitadoApp.instancia.chaveAtual != widget.alvo.itemId) return; // medidor, chaves: não há o que ditar
+    if ((await Aparelho.estadoLiberacoes())['microfone'] != false) return;
+    final r = await Aparelho.pedirLiberacao('microfone');
+    Telemetria.instancia.anotar('microfone_pedido', extra: {'resposta': r});
+    if (r == 'bloqueada' && !_microfoneAvisado) {
+      _microfoneAvisado = true;
+      _avisar('Microfone bloqueado neste celular: o ditado não abre com a câmera. Libere em Preparar o celular.');
+    }
+  }
+
+  /// Convite para ligar "Gerenciar mídia" (o Renova apaga da galeria sem perguntar). Uma vez por abertura do app,
+  /// só na volta da câmera e só com foto para apagar. Devolve se ele foi para a tela do sistema.
+  Future<bool> _oferecerGerenciarMidia(int esperando) async {
+    final gerenciar = (await Aparelho.estadoLiberacoes())['gerenciarMidia'];
+    if (!mounted ||
+        !deveOferecerGerenciarMidia(
+            gerenciarMidia: gerenciar, esperando: esperando, jaOfereceu: GaleriaCamera.jaOfereceuGerenciar)) {
+      return false;
+    }
+    GaleriaCamera.jaOfereceuGerenciar = true;
+    final liberar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Apagar da galeria sem perguntar'),
+        content: const Text('As fotos já estão guardadas no Renova. Ligue a chave "Renova Vistoria" na próxima tela e '
+            'elas saem da galeria sozinhas, sempre.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Agora não')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ligar')),
+        ],
+      ),
+    );
+    Telemetria.instancia.anotar('gerenciar_midia_convite', extra: {'resposta': liberar == true ? 'ligar' : 'agora_nao'});
+    if (liberar != true) return false;
+    GaleriaCamera.voltandoDaLiberacao = true;
+    final r = await Aparelho.pedirLiberacao('gerenciarMidia');
+    if (r != 'aberta') GaleriaCamera.voltandoDaLiberacao = false;
+    return r == 'aberta';
   }
 
   /// Oferta da bolha "Voltar ao Renova" por cima da câmera (sem ela, vale a notificação).
@@ -423,6 +471,18 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
     final desde = GaleriaCamera.janelaDe(GaleriaCamera.saidaPendente ??
         SaidaParaCamera(em: saida, vistoriaId: widget.alvo.vistoriaId, ambiente: '', itemId: '', item: ''));
     var total = await _passadaImportacao(desde, primeira: true);
+    // Apaga logo na volta, com ele ainda nesta tela. Antes só no fim (10 s ou mais depois), quando muitas vezes já
+    // estava na câmera de novo e o pedido do sistema não podia aparecer.
+    await _esperarImportacoes();
+    final naPrimeira = total;
+    ResultadoVarredura? r;
+    if (total > 0 && _saidaParaCamera == null) {
+      if (await _oferecerGerenciarMidia(total)) {
+        r = const ResultadoVarredura(); // foi ligar a chave: a volta ao app apaga
+      } else {
+        r = await GaleriaCamera.varrer(widget.servicos.banco, podePedirConfirmacao: true, voltaDaCamera: true);
+      }
+    }
     for (final espera in const [Duration(seconds: 3), Duration(seconds: 7)]) {
       await Future<void>.delayed(espera);
       if (_saidaParaCamera != null) return; // saiu de novo para a câmera: a próxima volta continua
@@ -433,7 +493,10 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
     await GaleriaCamera.concluirSaida();
     GaleriaCamera.telaImportando(widget.alvo.itemId, false);
     // O que ainda ficou na galeria (desta e de vistorias antigas): tenta de novo agora.
-    final r = await GaleriaCamera.varrer(widget.servicos.banco, podePedirConfirmacao: true, voltaDaCamera: true);
+    // Quem acabou de recusar não é perguntado de novo por nada: só se chegou foto nova depois.
+    if (r == null || r.gerenciarMidia == true || total > naPrimeira) {
+      r = await GaleriaCamera.varrer(widget.servicos.banco, podePedirConfirmacao: true, voltaDaCamera: true);
+    }
     GaleriaCamera.registrarTelemetria('volta_camera', 'listadas=$total $folgaTelemetria ${r.resumo}');
     if (r.sobraram > 0) {
       _avisar('As fotos já estão no Renova, mas ${r.sobraram} ainda ${r.sobraram == 1 ? 'ficou' : 'ficaram'} na galeria. '

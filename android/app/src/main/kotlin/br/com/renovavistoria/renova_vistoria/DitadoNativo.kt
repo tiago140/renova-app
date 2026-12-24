@@ -76,7 +76,17 @@ class DitadoNativo(private val ctx: Context, private val aoEvento: (String, Map<
         if (!disponivel(ctx)) return false
         if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false
         armado = true
-        return if (ouvirAgora) ligar() else true
+        if (ouvirAgora && !ligar()) tentarDeNovo(1)
+        return true
+    }
+
+    /** O microfone ainda estava com o reconhecedor do Google (acabou de ser solto): tenta mais 4 vezes, a cada 300 ms. */
+    private fun tentarDeNovo(vez: Int) {
+        handler.postDelayed({
+            if (armado && !ouvindo && !ligar()) {
+                if (vez < 4) tentarDeNovo(vez + 1) else aoEvento("ditadoParou", mapOf("motivo" to "nao_abriu"))
+            }
+        }, 300L)
     }
 
     /** Desarma de vez (o vistoriador tocou no microfone, ou o Renova voltou para a frente). */
@@ -117,6 +127,11 @@ class DitadoNativo(private val ctx: Context, private val aoEvento: (String, Map<
         try {
             rec.startRecording()
         } catch (e: Exception) {
+            rec.release()
+            return false
+        }
+        // startRecording pode não lançar e mesmo assim não gravar (microfone ocupado ou negado pelo sistema).
+        if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
             rec.release()
             return false
         }

@@ -141,6 +141,7 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         }
                         "ditadoNativoDisponivel" -> result.success(DitadoNativo.disponivel(this))
+                        "servicoNoAr" -> result.success(RetornoCameraService.instancia != null)
                         "ditadoNativoArmar" -> {
                             val ouvir = call.argument<Boolean>("ouvir") ?: true
                             val servico = RetornoCameraService.instancia

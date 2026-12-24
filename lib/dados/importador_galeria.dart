@@ -10,6 +10,7 @@ import 'banco.dart';
 import 'cofre_fotos.dart';
 import 'desempenho.dart';
 import 'processador_foto.dart';
+import 'relatorio_erros.dart';
 import 'retorno_camera.dart';
 import 'trava_app.dart';
 
@@ -100,8 +101,18 @@ class ImportadorGaleria {
 
   /// Abre o app de câmera do celular no modo foto (várias fotos seguidas), com a
   /// bolha (se liberada) e a notificação "Voltar ao Renova".
-  Future<void> abrirCameraDoCelular() async {
+  /// [antesDeAbrir] roda com o serviço no ar e o Renova ainda na tela (é aí que o microfone abre); nunca segura
+  /// nem impede a câmera (no máximo 1 s, e erro nela é ignorado).
+  Future<void> abrirCameraDoCelular({Future<void> Function()? antesDeAbrir}) async {
     await RetornoCamera.iniciar();
+    if (antesDeAbrir != null) {
+      try {
+        await RetornoCamera.esperarServico();
+        await antesDeAbrir().timeout(const Duration(seconds: 1), onTimeout: () {});
+      } catch (e, p) {
+        RelatorioErros.instancia.registrar(e, p, origem: 'ditado');
+      }
+    }
     TravaApp.instancia.saindoParaOutroApp();
     await const AndroidIntent(action: 'android.media.action.STILL_IMAGE_CAMERA').launch();
   }
@@ -112,7 +123,7 @@ class ImportadorGaleria {
   Future<int> apagarDaGaleria(Iterable<String> ids, {bool pedirConfirmacao = true}) =>
       apagar(ids, pedirConfirmacao: pedirConfirmacao);
 
-  static Future<int> apagar(Iterable<String> ids, {bool pedirConfirmacao = true}) async {
+  static Future<int> apagar(Iterable<String> ids, {bool pedirConfirmacao = true, bool semPerguntar = false}) async {
     final lista = ids.toSet().toList();
     if (lista.isEmpty) return 0;
     // 1) Direto: só vale para arquivo do próprio Renova ou Android antigo (o 11+ recusa foto de outro app).
@@ -120,16 +131,26 @@ class ImportadorGaleria {
     final restantes = [for (final i in lista) if (!feitas.contains(i)) i];
     if (restantes.isEmpty || !pedirConfirmacao) return feitas.length;
     TravaApp.instancia.saindoParaOutroApp();
-    // 2) O que sobrou: pedido do sistema. Com "Gerenciar mídia" ligado, apaga sem perguntar.
-    try {
-      // Prazo: se a tela fechar no meio, o plugin não responde e a varredura ficaria presa para sempre.
-      final apagadas = await PhotoManager.editor
-          .deleteWithIds(restantes)
-          .timeout(const Duration(minutes: 2), onTimeout: () => const <String>[]);
-      return feitas.length + apagadas.length;
-    } catch (_) {
-      return feitas.length;
+    // 2) O que sobrou: pedido do sistema. Com "Gerenciar mídia" ligado, apaga sem perguntar: vai em grupos, e um
+    // item problemático não segura os outros. Sem a liberação, um pedido só (uma pergunta só).
+    var saiu = feitas.length;
+    for (final grupo in emGrupos(restantes, semPerguntar ? 50 : restantes.length)) {
+      var respondidas = 0;
+      try {
+        // Prazo: se a tela fechar no meio, o plugin não responde e a varredura ficaria presa para sempre.
+        final r = await PhotoManager.editor
+            .deleteWithIds(grupo)
+            .timeout(semPerguntar ? const Duration(seconds: 20) : const Duration(minutes: 2),
+                onTimeout: () => const <String>[]);
+        respondidas = r.length;
+      } catch (e, p) {
+        RelatorioErros.instancia.registrar(e, p, origem: 'galeria');
+      }
+      // Quem diz se saiu é a galeria, não a resposta do pedido.
+      final ficaram = await Aparelho.quantasFicaram(grupo);
+      saiu += ficaram == null ? respondidas : grupo.length - ficaram;
     }
+    return saiu;
   }
 
   /// Só lista as fotos novas da CÂMERA desde [desde] ainda não importadas em nenhuma vistoria (rápido).

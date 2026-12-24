@@ -101,6 +101,11 @@ class GaleriaCamera {
       await varrer(banco, podePedirConfirmacao: true);
     });
     vigiaVolta = AppLifecycleListener(onResume: () {
+      if (voltandoDaLiberacao) {
+        voltandoDaLiberacao = false;
+        unawaited(varrer(banco, podePedirConfirmacao: true, voltaDaCamera: true));
+        return;
+      }
       final u = _ultimaVarredura;
       if (u != null && DateTime.now().difference(u) < const Duration(minutes: 1)) return;
       // A tela de fotos cuida da volta da câmera; aqui só o que sobrou.
@@ -159,6 +164,16 @@ class GaleriaCamera {
 
   static Future<ResultadoVarredura>? _varrendo;
   static bool _pediuNestaAbertura = false;
+  static bool _haMais = false;
+
+  /// Câmera do app aberta (quantas telas): a varredura não abre o pedido do sistema por cima dela.
+  static int cameraDoAppAberta = 0;
+
+  /// Convite para ligar "Gerenciar mídia" já apareceu nesta abertura do app.
+  static bool jaOfereceuGerenciar = false;
+
+  /// Foi ligar "Gerenciar mídia": na volta ao app, apaga na hora (sem esperar o intervalo da varredura).
+  static bool voltandoDaLiberacao = false;
 
   /// Tira da galeria toda foto/vídeo importado que ainda está lá (de qualquer vistoria), se o cofre conferir
   /// a impressão digital. [podePedirConfirmacao]: no que o caminho silencioso não conseguir, usa a
@@ -168,7 +183,13 @@ class GaleriaCamera {
       {bool podePedirConfirmacao = false, bool voltaDaCamera = false}) async {
     // Uma de cada vez. A volta da câmera espera a que estiver rodando e faz a dela (não herda uma sem direito de pedir).
     if (voltaDaCamera && _varrendo != null) await _varrendo;
-    return _varrendo ??= _varrer(banco, podePedirConfirmacao, voltaDaCamera).whenComplete(() => _varrendo = null);
+    return _varrendo ??= _varrer(banco, podePedirConfirmacao, voltaDaCamera).whenComplete(() {
+      _varrendo = null;
+      if (_haMais) {
+        _haMais = false;
+        unawaited(varrer(banco)); // "Gerenciar mídia" ligado e mais fotos na fila: segue até acabar
+      }
+    });
   }
 
   static Future<ResultadoVarredura> _varrer(Banco banco, bool podePedir, bool voltaDaCamera) async {
@@ -187,7 +208,10 @@ class GaleriaCamera {
       if (atuais.isEmpty) return const ResultadoVarredura();
       final registradas = await banco.fichasGaleriaRegistradas();
       final gerenciar = (await Aparelho.estadoLiberacoes())['gerenciarMidia'];
-      bool naTela() => WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+      bool naTela() =>
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          cameraDoAppAberta == 0 &&
+          !RetornoCamera.ativa;
       bool podeAgora() => podePedirExclusao(
           gerenciarMidia: gerenciar,
           naTela: naTela(),
@@ -198,8 +222,10 @@ class GaleriaCamera {
       var esperandoLiberacao = 0; // apagáveis, mas o celular não deixa agora: nem lê o arquivo
       final conferidas = <String>[];
       var fichaDiferente = 0, cofreNaoConferiu = 0, semConferencia = 0, foraDaCamera = 0;
-      // Até 300 por vez (cada uma lê o arquivo do cofre para conferir o SHA-256).
-      for (final atual in atuais.take(300)) {
+      // Até 300 leituras por vez (cada uma lê o arquivo do cofre para conferir o SHA-256). O limite conta só o que dá
+      // para apagar: antes, 300 fotos antigas sem ficha ocupavam a vez e as novas nunca chegavam a sair.
+      var lidas = 0, naProxima = 0;
+      for (final atual in atuais) {
         final f = porOrigem[atual.id];
         if (f == null) continue;
         final registrada = registradas[f.id];
@@ -213,7 +239,12 @@ class GaleriaCamera {
           esperandoLiberacao++;
           continue;
         }
+        if (previa == DecisaoVarredura.apagar && lidas >= 300) {
+          naProxima++;
+          continue;
+        }
         if (previa == DecisaoVarredura.apagar) {
+          lidas++;
           // Sem o arquivo porque o backup de 24 h venceu: o servidor já conferiu a foto antes de ela sair daqui.
           final hash = await hashDoArquivo(f.caminho) ?? (BackupFotos.semArquivos(f.vistoriaId) ? f.sha256 : null);
           decisao = decidirVarredura(
@@ -238,11 +269,13 @@ class GaleriaCamera {
       if (conferidas.isNotEmpty) {
         final pedir = podeAgora(); // de novo: a conferência demora e o vistoriador pode ter voltado para a câmera
         if (pedir && gerenciar != true) _pediuNestaAbertura = true;
-        apagadas = await ImportadorGaleria.apagar(conferidas, pedirConfirmacao: pedir);
+        apagadas = await ImportadorGaleria.apagar(conferidas, pedirConfirmacao: pedir, semPerguntar: gerenciar == true);
       }
+      _haMais = gerenciar == true && naProxima > 0 && apagadas > 0;
       final r = ResultadoVarredura(
         apagadas: apagadas,
-        sobraram: conferidas.length - apagadas + esperandoLiberacao,
+        sobraram: conferidas.length - apagadas + esperandoLiberacao + naProxima,
+        gerenciarMidia: gerenciar,
         naoConferidas: fichaDiferente + cofreNaoConferiu,
         fichaDiferente: fichaDiferente,
         semConferencia: semConferencia,

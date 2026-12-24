@@ -259,5 +259,52 @@ void main() {
       c.caiu(MotivoParada.semPermissao);
       expect(c.fotoTirada(t0), AcaoDitado.nada);
     });
+
+    test('câmera do app: parado, a foto não religa; ditando, a foto dá mais 5 s', () {
+      final c = ControleDitado()..tocar(t0);
+      expect(c.fotoTirada(t0.add(const Duration(seconds: 4)), religar: false), AcaoDitado.nada);
+      expect(c.conferir(t0.add(const Duration(seconds: 8))), AcaoDitado.nada);
+      expect(c.conferir(t0.add(const Duration(seconds: 9))), AcaoDitado.desligar);
+      expect(c.fotoTirada(t0.add(const Duration(seconds: 20)), religar: false), AcaoDitado.nada);
+      expect(c.ouvindo, isFalse);
+    });
+
+    test('câmera do celular: abre sempre, religa na foto e fecha na volta', () {
+      final c = ControleDitado();
+      final estava = c.irParaCameraDoCelular(t0);
+      expect(estava, isFalse);
+      expect(c.ouvindo, isTrue);
+      c.conferir(t0.add(const Duration(seconds: 6)));
+      expect(c.fotoTirada(t0.add(const Duration(seconds: 30))), AcaoDitado.ligar);
+      c.voltarDaCameraDoCelular(estavaLigado: estava);
+      expect(c.ouvindo, isFalse);
+      expect(c.armado, isFalse);
+    });
+
+    test('já estava ditando antes de ir: na volta continua', () {
+      final c = ControleDitado()..tocar(t0);
+      final estava = c.irParaCameraDoCelular(t0);
+      expect(estava, isTrue);
+      c.voltarDaCameraDoCelular(estavaLigado: estava);
+      expect(c.ouvindo, isTrue);
+    });
+  });
+
+  group('Gerenciar mídia', () {
+    test('grupos: todos os ids, na ordem, sem repetir', () {
+      final ids = [for (var i = 0; i < 120; i++) '$i'];
+      final g = emGrupos(ids, 50);
+      expect(g.map((x) => x.length), [50, 50, 20]);
+      expect(g.expand((x) => x), ids);
+      expect(emGrupos(const [], 50), isEmpty);
+    });
+    test('convite só com a chave desligada, com foto para apagar e uma vez', () {
+      bool o(bool? g, int n, bool ja) => deveOferecerGerenciarMidia(gerenciarMidia: g, esperando: n, jaOfereceu: ja);
+      expect(o(false, 3, false), isTrue);
+      expect(o(true, 3, false), isFalse);
+      expect(o(null, 3, false), isFalse);
+      expect(o(false, 0, false), isFalse);
+      expect(o(false, 3, true), isFalse);
+    });
   });
 }

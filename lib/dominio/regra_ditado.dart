@@ -46,7 +46,22 @@ class ControleDitado {
     return AcaoDitado.ligar;
   }
 
-  /// Ligar sem toque (o vistoriador deixou o ditado ligado na câmera e o app lembra).
+  /// Indo para a câmera do celular (Tiago, 24/12/2026): o microfone abre SEMPRE, com ou sem ter sido ligado antes.
+  /// Devolve se já estava ligado pelo vistoriador (na volta, só nesse caso continua).
+  bool irParaCameraDoCelular(DateTime agora) {
+    final antes = armado && ouvindo;
+    armar(agora);
+    return antes;
+  }
+
+  /// Voltou da câmera do celular: aberto sozinho na ida, fecha na volta.
+  void voltarDaCameraDoCelular({required bool estavaLigado}) {
+    if (estavaLigado) return;
+    armado = false;
+    ouvindo = false;
+  }
+
+  /// Ligar sem toque.
   AcaoDitado armar(DateTime agora) {
     armado = true;
     if (ouvindo) return AcaoDitado.nada;
@@ -73,8 +88,9 @@ class ControleDitado {
   }
 
   /// Foto tirada (câmera do app ou do celular): se estava armado e parado, liga de novo.
-  AcaoDitado fotoTirada(DateTime agora) {
-    if (!armado) return AcaoDitado.nada;
+  /// [religar] falso (câmera do app, Tiago, 24/12/2026): parado, continua parado; só o toque liga.
+  AcaoDitado fotoTirada(DateTime agora, {bool religar = true}) {
+    if (!armado || (!religar && !ouvindo)) return AcaoDitado.nada;
     if (ouvindo) {
       // Tirar foto também conta como atividade: dá mais 5 s para falar do que fotografou.
       ultimaFala = agora;

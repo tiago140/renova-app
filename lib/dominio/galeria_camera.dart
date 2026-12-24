@@ -288,7 +288,11 @@ class ResultadoVarredura {
   /// Fora da pasta da câmera (print, mensageiro): ficam na galeria.
   final int foraDaCamera;
 
+  /// "Gerenciar mídia" ligado? Nulo = o celular não respondeu.
+  final bool? gerenciarMidia;
+
   const ResultadoVarredura({
+    this.gerenciarMidia,
     this.apagadas = 0,
     this.sobraram = 0,
     this.naoConferidas = 0,
@@ -308,3 +312,14 @@ class ResultadoVarredura {
 /// e a cada envio concluído. Depois de [maxTentativasSemPedir] tentativas silenciosas sem sucesso, a próxima
 /// usa a confirmação do sistema (Android 11+), uma vez por abertura do app.
 const maxTentativasSemPedir = 2;
+
+/// Puro: divide [ids] em grupos de até [tamanho], na ordem.
+List<List<String>> emGrupos(List<String> ids, int tamanho) => [
+      for (var i = 0; i < ids.length; i += tamanho < 1 ? 1 : tamanho)
+        ids.sublist(i, (i + (tamanho < 1 ? 1 : tamanho)).clamp(0, ids.length)),
+    ];
+
+/// Puro: vale convidar o vistoriador a ligar "Gerenciar mídia"? Só quando o celular disse que está desligada
+/// ([gerenciarMidia] falso; nulo = não respondeu), com foto para apagar e uma vez por abertura do app.
+bool deveOferecerGerenciarMidia({required bool? gerenciarMidia, required int esperando, required bool jaOfereceu}) =>
+    gerenciarMidia == false && esperando > 0 && !jaOfereceu;

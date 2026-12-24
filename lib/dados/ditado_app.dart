@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 import '../dominio/regra_ditado.dart';
 import 'banco.dart';
 import 'ditado.dart';
-import 'preferencias.dart';
 import 'relatorio_erros.dart';
 import 'retorno_camera.dart';
 import 'telemetria.dart';
@@ -31,7 +30,8 @@ class DestinoDitado {
 
 /// Ditado do app inteiro (Tiago, 20/12/2026): um microfone só, fora das telas. Continua ligado na troca de
 /// tela (item, grade de fotos, câmera do app, câmera do celular 0,6×) e só para depois de 5 s sem fala
-/// ([ControleDitado]). Parado pelo silêncio, volta sozinho na próxima foto. Só o toque no microfone desarma.
+/// ([ControleDitado]). Regra de 24/12/2026: nas telas do Renova, inclusive na câmera do app, só liga com o toque;
+/// com a câmera do celular na frente, abre sempre e, parado pelo silêncio, volta sozinho a cada foto nova.
 ///
 /// Com a câmera do celular na frente (Android 13+), o áudio é gravado pelo próprio Renova e transcrito no
 /// celular ([PonteNativa], plano B), porque o reconhecedor do Google não recebe o microfone com outro app na
@@ -42,9 +42,6 @@ class DitadoApp extends ChangeNotifier {
   }
 
   static final instancia = DitadoApp._();
-
-  /// Preferência: o vistoriador deixou o ditado ligado na câmera (abre ouvindo nos próximos itens).
-  static const prefCamera = 'camera.ditar';
 
   final controle = ControleDitado();
   final _google = Ditado(silencioMaximo: const Duration(days: 365)); // quem desliga é a regra dos 5 s
@@ -127,25 +124,19 @@ class DitadoApp extends ChangeNotifier {
 
   // ---------- Ligar / desligar ----------
 
-  /// Toque no microfone. [lembrar]: na câmera, o app lembra a escolha para os próximos itens.
-  Future<bool> tocar({bool lembrar = false}) async {
+  /// Toque no microfone.
+  Future<bool> tocar() async {
     final acao = controle.tocar(DateTime.now());
-    if (lembrar) Preferencias.instancia.gravarBool(prefCamera, controle.armado);
     if (acao == AcaoDitado.ligar) return _abrir();
     await _fechar(MotivoParada.toque);
     return false;
   }
 
-  /// A câmera abriu: se o vistoriador deixou o ditado ligado na câmera, liga.
-  Future<void> armarSeLembrado() async {
-    if (!Preferencias.instancia.lerBool(prefCamera)) return;
-    if (controle.armar(DateTime.now()) == AcaoDitado.ligar) await _abrir();
-  }
-
-  /// Foto tirada (câmera do app). A câmera do celular avisa sozinha pelo serviço ("fotoNova").
-  void fotoTirada() {
+  /// Foto tirada. Na câmera do app ([religar] falso) só dá mais tempo a quem está ditando; a câmera do celular
+  /// avisa sozinha pelo serviço ("fotoNova") e religa.
+  void fotoTirada({bool religar = true}) {
     if (_pausadoParaVideo) return;
-    final acao = controle.fotoTirada(DateTime.now());
+    final acao = controle.fotoTirada(DateTime.now(), religar: religar);
     if (acao == AcaoDitado.ligar) {
       _telemetria('reinicio_foto');
       unawaited(_abrir());
@@ -172,39 +163,55 @@ class DitadoApp extends ChangeNotifier {
 
   // ---------- Câmera do celular ----------
 
-  /// Indo para a câmera do celular: com o ditado armado, passa para o plano B (o Renova grava o áudio). Se o
-  /// microfone estava aberto, continua aberto; se tinha parado pelo silêncio, liga na próxima foto.
-  Future<void> entrandoNaCameraDoCelular() async {
-    if (!controle.armado) return;
-    final estavaOuvindo = controle.ouvindo;
+  /// O vistoriador já estava ditando quando foi para a câmera do celular (na volta, continua).
+  bool _ligadoAntesDaIda = false;
+  bool _naCameraDoCelular = false;
+
+  /// Indo para a câmera do celular, com o serviço "Voltar ao Renova" já no ar e o Renova AINDA na tela: o
+  /// microfone abre SEMPRE (Tiago, 24/12/2026), mesmo que não tenha sido ligado antes. Antes, com ele desligado,
+  /// esta função não fazia nada. Aberto aqui, o Android mantém o microfone com a outra câmera na frente.
+  /// Para com 5 s de silêncio e volta em cada foto nova. Sem item para escrever (medidor, chaves), não abre.
+  Future<void> entrandoNaCameraDoCelular(String itemId) async {
+    if (_destino?.chave != itemId) return;
+    final antes = controle.irParaCameraDoCelular(DateTime.now());
+    if (!_naCameraDoCelular) _ligadoAntesDaIda = antes;
+    _naCameraDoCelular = true;
+    // O reconhecedor do Google segura o microfone: solta antes de o Renova gravar.
     await _pararMotor();
+    if (!_naCameraDoCelular) return; // já voltou
     if (await PonteNativa.ditadoNativoDisponivel()) {
       _nativo = true;
       _deslocamentoNativo = _maiorTrecho + 1;
-      if (await PonteNativa.armarDitadoNativo(ouvir: estavaOuvindo)) {
-        controle.ouvindo = estavaOuvindo;
-        if (estavaOuvindo) controle.ultimaFala = DateTime.now();
+      if (await PonteNativa.armarDitadoNativo()) {
+        controle.ouvindo = true;
+        controle.ultimaFala = DateTime.now();
         _telemetria('plano_b');
         notifyListeners();
         return;
       }
       _nativo = false;
+      _telemetria('plano_b_nao_abriu');
     }
-    // Android antigo: o reconhecedor do Google (pode não ouvir com outro app na frente); a foto nova da
-    // câmera do celular chega pelo serviço e religa ("fotoNova").
-    if (estavaOuvindo) await _abrirGoogle();
+    // Android 12 ou mais antigo: o reconhecedor do Google (pode não ouvir com outro app na frente); a foto nova
+    // da câmera do celular chega pelo serviço e religa ("fotoNova").
+    await _abrirGoogle();
   }
 
-  /// Voltou ao Renova: o plano B desliga e, se estava ouvindo, o reconhecedor do Google assume.
+  /// Voltou ao Renova. Aberto sozinho na ida: fecha (na tela do app só liga com o toque). Já estava ditando
+  /// antes: o reconhecedor do Google assume e continua.
   Future<void> voltouDaCameraDoCelular() async {
-    if (!_nativo) return;
+    if (!_naCameraDoCelular) return;
+    _naCameraDoCelular = false;
+    final nativo = _nativo;
     _nativo = false;
-    await PonteNativa.desarmarDitadoNativo();
-    if (controle.armado && controle.ouvindo) {
+    if (nativo) await PonteNativa.desarmarDitadoNativo();
+    controle.voltarDaCameraDoCelular(estavaLigado: _ligadoAntesDaIda);
+    if (!controle.ouvindo) {
+      await _pararMotor();
+      notifyListeners();
+    } else if (nativo) {
       controle.ultimaFala = DateTime.now();
       await _abrirGoogle();
-    } else {
-      notifyListeners();
     }
   }
 
@@ -329,6 +336,7 @@ class DitadoApp extends ChangeNotifier {
         } else if (motivo == 'sem_permissao') {
           controle.caiu(MotivoParada.semPermissao);
         } else if (motivo != 'renova') {
+          _telemetria('celular_$motivo');
           controle.caiu(MotivoParada.erro);
         }
         notifyListeners();

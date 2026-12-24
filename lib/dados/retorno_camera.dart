@@ -106,6 +106,18 @@ class RetornoCamera {
     await _invocar<void>('iniciar');
   }
 
+  /// Espera o serviço ficar no ar (o Android sobe ele logo depois do pedido). Com o serviço no ar e o Renova ainda
+  /// na tela, o microfone aberto continua valendo com a câmera do celular na frente. No máximo [limite].
+  static Future<bool> esperarServico({Duration limite = const Duration(milliseconds: 700)}) async {
+    if (!_android) return false;
+    final r = Stopwatch()..start();
+    while (r.elapsed < limite) {
+      if (await _invocar<bool>('servicoNoAr') ?? false) return true;
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
+    return false;
+  }
+
   static Future<void> parar() async {
     _vigia?.dispose();
     _vigia = null;
@@ -162,6 +174,10 @@ class Aparelho {
     }
     return saida;
   }
+
+  /// Quantos dos [ids] ainda estão na galeria; nulo = o Android não respondeu (não dá para afirmar que saiu).
+  static Future<int?> quantasFicaram(List<String> ids) async =>
+      (await _invocar<List<Object?>>('midiasExistentes', {'ids': ids}))?.length;
 
   /// Fichas da galeria (tamanho, datas, nome, pasta) dos ids pedidos que ainda estão lá. Fora do Android ou
   /// sem resposta: nenhuma (a varredura só não faz nada; nunca apaga às cegas).
