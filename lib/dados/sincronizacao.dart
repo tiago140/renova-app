@@ -652,7 +652,7 @@ class MotorEnvio {
           _pausaRedeAte = _pausaRedeDesde!.add(esperaRede(_falhasRede));
         }
         await fila.falhar(it.id, DateTime.now(), 'Sem internet agora; tenta de novo sozinho.', contar: false);
-        medida.registrarFalha('Sem internet agora', rede: true);
+        medida.registrarFalha('Sem internet agora');
       } else {
         medida.registrarFalha('Erro inesperado ao enviar');
         RelatorioErros.instancia.registrar(e, pilha, origem: 'nuvem');

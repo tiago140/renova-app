@@ -16,7 +16,6 @@ import 'importador_galeria.dart';
 import 'preferencias.dart';
 import 'relatorio_erros.dart';
 import 'retorno_camera.dart';
-import 'telemetria.dart';
 
 /// Saída para a câmera do celular, gravada no disco ANTES de abrir a câmera: se o celular fechar o Renova por
 /// trás (Xiaomi), na próxima abertura as fotos ainda entram no item certo e saem da galeria.
@@ -269,9 +268,8 @@ class GaleriaCamera {
     }
   }
 
-  /// Telemetria sem dado pessoal (contagens), em rv_app_desempenho (tipo `galeria_<evento>`). Não entra mais em
-  /// app_erros: telemetria não é erro e atrapalhava a conferência de erros novos da versão.
+  /// Telemetria sem dado pessoal (contagens), pelo canal que o app já usa (app_erros, origem "telemetria").
   static void registrarTelemetria(String evento, String resumo) {
-    Telemetria.instancia.anotar('galeria_$evento', extra: {'resumo': resumo});
+    RelatorioErros.instancia.registrar('telemetria galeria_$evento: $resumo', null, origem: 'telemetria');
   }
 }
