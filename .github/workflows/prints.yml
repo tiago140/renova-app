@@ -1,0 +1,24 @@
+name: Prints do modo escuro
+on: { push: { branches: [prints-escuro] } }
+permissions: { contents: write }
+jobs:
+  prints:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: |
+          cp test_prints/prints_test.dart /tmp/pt.dart
+          git checkout -q 717bb71d98acb82c066ae7e5c485b26a42321d3f -- lib test; flutter pub get
+          flutter analyze --no-fatal-infos | tail -5
+          flutter test | tail -5
+          flutter test test_prints/prints_test.dart --timeout 20m --dart-define=PRINTS=$PWD/build/p/depois --dart-define=ESCURO=true || true
+          flutter test test_prints/prints_test.dart --timeout 20m --dart-define=PRINTS=$PWD/build/p/claro_depois || true
+          git checkout -q b956a9462b459b0fe9c0845f39cace8a3465ba0d -- lib; cp /tmp/pt.dart test_prints/prints_test.dart
+          flutter test test_prints/prints_test.dart --timeout 20m --dart-define=PRINTS=$PWD/build/p/antes --dart-define=ESCURO=true || true
+          flutter test test_prints/prints_test.dart --timeout 20m --dart-define=PRINTS=$PWD/build/p/claro_antes || true
+          for d in build/p/*; do echo $d $(ls $d | wc -l); done
+      - uses: actions/upload-artifact@v4
+        with: { name: prints-escuro, path: build/p, retention-days: 7 }
