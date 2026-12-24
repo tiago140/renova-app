@@ -492,8 +492,8 @@ class _Resumo extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-            begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [CoresRenova.marinho, CoresRenova.marinho2]),
+        gradient: LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [CoresRenova.marca, CoresRenova.marca2]),
         borderRadius: BorderRadius.circular(26),
         boxShadow: const [BoxShadow(color: Color(0x400B1650), blurRadius: 24, offset: Offset(0, 10))],
       ),

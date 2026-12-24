@@ -66,28 +66,28 @@ class PaletaRenova {
     sombra: Color(0x140B1640),
   );
 
-  /// Escuro com o mesmo azul-marinho da marca: fundos azulados (não preto
-  /// puro), textos claros e as cores de estado mais claras para manter o
-  /// contraste (todas ≥ 4,5:1 sobre o cartão).
+  /// Escuro em azul-grafite, em três níveis (Tiago, 24/12/2026): fundo, cartão e campo, para uma peça não se
+  /// misturar com a outra. Textos claros e cores de estado com contraste ≥ 4,5:1 sobre o cartão. Os mesmos
+  /// valores do iPhone (iphone-ios/src/estilo.css, :root[data-tema="escuro"]).
   static const escura = PaletaRenova(
     brilho: Brightness.dark,
-    tinta: Color(0xFFE9ECF5),
-    apagado: Color(0xFFA3ABC4),
-    linha: Color(0xFF2C3452),
-    fundo: Color(0xFF0B1022),
-    painel: Color(0xFF161C33),
-    realce: Color(0xFFB4C5FF),
-    laranjaEscuro: Color(0xFFFFA36E),
-    laranjaSuave: Color(0xFF3B2516),
-    azul: Color(0xFF86A9F5),
-    azulSuave: Color(0xFF1D2748),
-    ok: Color(0xFF5FD394),
-    okSuave: Color(0xFF12301F),
-    aviso: Color(0xFFF2B65E),
-    avisoSuave: Color(0xFF342710),
-    pendente: Color(0xFFFF8A80),
-    pendenteSuave: Color(0xFF3A1A19),
-    sombra: Color(0x66000000),
+    tinta: Color(0xFFF1F4FA),
+    apagado: Color(0xFFAEB8CE),
+    linha: Color(0xFF35415F),
+    fundo: Color(0xFF0E1320),
+    painel: Color(0xFF182033),
+    realce: Color(0xFFA9C4FF),
+    laranjaEscuro: Color(0xFFFFAB7A),
+    laranjaSuave: Color(0xFF3D2819),
+    azul: Color(0xFF8DB4FF),
+    azulSuave: Color(0xFF1E2E50),
+    ok: Color(0xFF5FD39A),
+    okSuave: Color(0xFF143526),
+    aviso: Color(0xFFF5BE6B),
+    avisoSuave: Color(0xFF332919),
+    pendente: Color(0xFFFF948A),
+    pendenteSuave: Color(0xFF3F2024),
+    sombra: Color(0x59000000),
   );
 }
 
@@ -114,6 +114,11 @@ class CoresRenova {
   static const marinho = Color(0xFF0B1650);
   static const marinho2 = Color(0xFF16236B);
   static const laranja = Color(0xFFF26B1D);
+
+  /// Cartão em destaque (texto branco por cima): marinho no claro; no escuro, grafite azulado com borda.
+  static Color get marca => escuroAtivo ? const Color(0xFF1F2D50) : marinho;
+  static Color get marca2 => escuroAtivo ? const Color(0xFF2A3B66) : marinho2;
+  static Color get bordaMarca => escuroAtivo ? const Color(0xFF3B4C78) : Colors.transparent;
   static const escuro = Color(0xFF212226);
 
   /// Cores de estado fortes (fundo de selo/botão com texto branco), iguais nos dois temas.
@@ -242,7 +247,7 @@ ThemeData temaRenova([Brightness brilho = Brightness.light]) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: p.fundo,
+      fillColor: escuro ? const Color(0xFF232D45) : p.fundo,
       isDense: true,
       hintStyle: TextStyle(color: p.apagado),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -274,7 +279,7 @@ ThemeData temaRenova([Brightness brilho = Brightness.light]) {
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: escuro ? p.realce : CoresRenova.marinho)),
     chipTheme: ChipThemeData(
       backgroundColor: p.painel,
-      selectedColor: escuro ? const Color(0xFF3550A8) : CoresRenova.marinho,
+      selectedColor: escuro ? const Color(0xFF3A5FC0) : CoresRenova.marinho,
       side: BorderSide(color: p.linha),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       labelStyle: TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w500, color: p.tinta),
@@ -286,7 +291,7 @@ ThemeData temaRenova([Brightness brilho = Brightness.light]) {
       style: ButtonStyle(
         // Visual único com o iPhone (docs/VISUAL.md): trilho claro e a opção ativa em cartão branco.
         backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected)
-            ? (escuro ? p.azulSuave : Colors.white)
+            ? (escuro ? const Color(0xFF31436F) : Colors.white)
             : p.linha.withValues(alpha: 0.6)),
         foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.tinta : p.apagado),
         side: WidgetStateProperty.all(BorderSide(color: p.linha)),
@@ -301,7 +306,7 @@ ThemeData temaRenova([Brightness brilho = Brightness.light]) {
       behavior: SnackBarBehavior.floating,
       // Aviso flutuante: margem inferior para ficar acima da barra de ações do rodapé (botão laranja).
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-      backgroundColor: escuro ? const Color(0xFF2A3255) : CoresRenova.marinho,
+      backgroundColor: escuro ? const Color(0xFF31436F) : CoresRenova.marinho,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       contentTextStyle: const TextStyle(fontFamily: 'Poppins', color: Colors.white),
       actionTextColor: const Color(0xFFFFB27F),

@@ -282,6 +282,8 @@ void main() {
     tester.view.physicalSize = tamanho;
     tester.view.devicePixelRatio = dpr;
     // Tema do celular: claro (padrão) ou escuro.
+    // --dart-define=ESCURO=true: todas as telas no modo escuro, para revisar as cores.
+    escuro = escuro || const bool.fromEnvironment('ESCURO');
     final brilho = escuro ? Brightness.dark : Brightness.light;
     tester.platformDispatcher.platformBrightnessTestValue = brilho;
     CoresRenova.usar(brilho);

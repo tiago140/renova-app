@@ -484,9 +484,9 @@ extension _ItemWidgets on _AmbienteItemPageState {
       _BotaoDitar(ouvindo: _ouvindo, escuro: escuro, aoTocar: _alternarDitado);
 
   BoxDecoration get _fundoEscuro => BoxDecoration(
-    color: CoresRenova.marinho,
+    color: CoresRenova.marca,
     borderRadius: BorderRadius.circular(18),
-    border: Border.all(color: _ouvindo ? _vermelhoDitado : Colors.transparent, width: 2),
+    border: Border.all(color: _ouvindo ? _vermelhoDitado : CoresRenova.bordaMarca, width: 2),
     boxShadow: const [BoxShadow(color: Color(0x1F0B1650), blurRadius: 8, offset: Offset(0, 3))],
   );
 

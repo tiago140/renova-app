@@ -382,9 +382,9 @@ class _AgendaPageState extends State<AgendaPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: CoresRenova.marinho,
-                  child: Icon(Icons.person, color: Colors.white),
+                leading: CircleAvatar(
+                  backgroundColor: CoresRenova.marca2,
+                  child: const Icon(Icons.person, color: Colors.white),
                 ),
                 title: Text(
                   logado ? Sessao.nome : 'Renova Vistorias',
@@ -520,7 +520,10 @@ class _AgendaPageState extends State<AgendaPage> {
             Container(
               width: 44,
               height: 44,
-              decoration: BoxDecoration(color: CoresRenova.marinho, borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(
+                  color: CoresRenova.marca,
+                  border: Border.all(color: CoresRenova.bordaMarca),
+                  borderRadius: BorderRadius.circular(14)),
               child: const Icon(Icons.apartment_rounded, color: Colors.white),
             ),
             const SizedBox(width: 12),
@@ -725,7 +728,8 @@ class _AgendaPageState extends State<AgendaPage> {
   Widget _destaque(Vistoria v) {
     return Container(
       decoration: BoxDecoration(
-        color: CoresRenova.marinho,
+        color: CoresRenova.marca,
+        border: Border.all(color: CoresRenova.bordaMarca),
         borderRadius: BorderRadius.circular(24),
         boxShadow: sombraSuave,
       ),

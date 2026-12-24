@@ -221,7 +221,7 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
       {travaAnt && <TravaAnterior x={travaAnt.x} agendaId={travaAnt.a.id} abrir={() => ir({ t: 'vistoria', id: travaAnt.x.id })} voltar={() => setTravaAnt(null)}
         tentar={() => { const a = travaAnt.a; setTravaAnt(null); void iniciar(a); }} />}
       {travaGps && <div className="folha-fundo centro"><div className="dialogo">
-        <h2 style={{ color: 'var(--vermelho, #c0392b)' }}>{travaGps.motivo === 'fora' ? 'Você não está no endereço' : 'Ligue a localização'}</h2>
+        <h2 style={{ color: 'var(--pendente)' }}>{travaGps.motivo === 'fora' ? 'Você não está no endereço' : 'Ligue a localização'}</h2>
         <p>{travaGps.motivo === 'fora'
           ? `Você está a ${travaGps.metros! < 1000 ? `${travaGps.metros} m` : `${(travaGps.metros! / 1000).toFixed(1).replace('.', ',')} km`} do imóvel. Para iniciar, chegue a até ${travaGps.raio} m do endereço da vistoria.`
           : 'Não foi possível saber onde você está. Ligue a localização do celular para o Renova e tente de novo.'}</p>

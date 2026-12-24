@@ -332,7 +332,8 @@ class _Topo extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
     decoration: BoxDecoration(
-      color: CoresRenova.marinho,
+      color: CoresRenova.marca,
+      border: Border.all(color: CoresRenova.bordaMarca),
       borderRadius: BorderRadius.circular(24),
       boxShadow: sombraSuave,
     ),

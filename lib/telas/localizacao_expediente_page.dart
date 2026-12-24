@@ -111,8 +111,8 @@ class _Destaque extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-              begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [CoresRenova.marinho, CoresRenova.marinho2]),
+          gradient: LinearGradient(
+              begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [CoresRenova.marca, CoresRenova.marca2]),
           borderRadius: BorderRadius.circular(26),
         ),
         child: const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

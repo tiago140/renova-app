@@ -291,11 +291,18 @@ canvas.assinatura { width: 100%; height: 170px; background: #fff; border: 2px da
 select { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(--linha); font: 500 15px Poppins, sans-serif; background: #fff; color: var(--tinta); }
 .dialogo .dialogo, .dialogo .folha-fundo { position: static; }
 /* tema escuro e alto contraste (Perfil) */
-:root[data-tema="escuro"] { --tinta: #EEF1FA; --apagado: #A9B1C9; --linha: #2A3566; --fundo: #0A1030; --cartao: #131C4A; --azul-suave: #1B2A63; --ok-suave: #10331F; --aviso-suave: #3A2A0C; --pendente-suave: #3D1612; --laranja-suave: #3F2410; --ok: #5AD08F; --aviso: #F2B25C; --pendente: #FF8A7E; --azul: #8FB0FF; color-scheme: dark; }
+:root[data-tema="escuro"] {
+  /* Azul-grafite em três níveis (24/12/2026): fundo, cartão, campo. Os mesmos valores do Android (lib/tema.dart, PaletaRenova.escura). */
+  --fundo: #0E1320; --cartao: #182033; --painel: #182033; --campo: #232D45; --sel: #31436F; --linha: #35415F; --borda-marca: #3B4C78;
+  --tinta: #F1F4FA; --apagado: #AEB8CE; --realce: #A9C4FF; --azul: #8DB4FF; --azul-suave: #1E2E50;
+  --marinho: #1F2D50; --marinho2: #2A3B66; --laranja-suave: #3D2819; --laranja-escuro: #FFAB7A;
+  --ok: #5FD39A; --ok-suave: #143526; --aviso: #F5BE6B; --aviso-suave: #332919; --pendente: #FF948A; --pendente-suave: #3F2024;
+  --sombra: rgba(0, 0, 0, .35); color-scheme: dark;
+}
 :root[data-tema="escuro"] body, :root[data-tema="escuro"] .pag { background: var(--fundo); color: var(--tinta); }
 :root[data-tema="escuro"] .cartao, :root[data-tema="escuro"] .folha, :root[data-tema="escuro"] .dialogo, :root[data-tema="escuro"] .menu-pop, :root[data-tema="escuro"] .barra, :root[data-tema="escuro"] .segmento, :root[data-tema="escuro"] .redondo, :root[data-tema="escuro"] .chip, :root[data-tema="escuro"] input, :root[data-tema="escuro"] select, :root[data-tema="escuro"] textarea, :root[data-tema="escuro"] .busca { background: var(--cartao); color: var(--tinta); border-color: var(--linha); }
-:root[data-tema="escuro"] .chip.sel { background: #fff; color: #0B1650; border-color: #fff; } :root[data-tema="escuro"] .segmento button.sel { background: #24307A; color: #fff; }
-:root[data-tema="escuro"] .fav button:first-child, :root[data-tema="escuro"] .grande.claro, :root[data-tema="escuro"] .nova-alt, :root[data-tema="escuro"] .txt-ferr button:not(.nova):not(.ouvindo) { background: #1B2558; color: var(--tinta); border-color: var(--linha); }
+:root[data-tema="escuro"] .chip.sel { background: #3A5FC0; color: #fff; border-color: #5F82DC; } :root[data-tema="escuro"] .segmento button.sel { background: var(--sel); color: #fff; }
+:root[data-tema="escuro"] .fav button:first-child, :root[data-tema="escuro"] .grande.claro, :root[data-tema="escuro"] .nova-alt, :root[data-tema="escuro"] .txt-ferr button:not(.nova):not(.ouvindo) { background: var(--campo); color: var(--tinta); border-color: var(--linha); }
 :root[data-tema="escuro"] .linha-item b, :root[data-tema="escuro"] h1, :root[data-tema="escuro"] h2, :root[data-tema="escuro"] h3, :root[data-tema="escuro"] .barra-t b { color: var(--tinta); }
 :root[data-contraste="alto"] { --apagado: #2B3350; --linha: #6B7390; } :root[data-contraste="alto"][data-tema="escuro"] { --apagado: #E3E7F5; --linha: #8E97BD; }
 :root[data-contraste="alto"] .chip, :root[data-contraste="alto"] .cartao { border-width: 2px; border-style: solid; border-color: var(--linha); } :root[data-contraste="alto"] .falta { font-weight: 700; }
@@ -303,23 +310,23 @@ select { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(
 .cam-gal { color: #fff; font-weight: 600; font-size: 13px; }
 :root[data-tema="escuro"] .bt-cl, :root[data-tema="escuro"] .linha-menu, :root[data-tema="escuro"] .acoes-vist button { background: var(--cartao); color: var(--tinta); border-color: var(--linha); }
 :root[data-tema="escuro"] .bt-cl svg, :root[data-tema="escuro"] .redondo svg { fill: var(--tinta); }
-:root[data-tema="escuro"] .campo-ic, :root[data-tema="escuro"] .busca { background: #1B2558; color: var(--tinta); }
+:root[data-tema="escuro"] .campo-ic, :root[data-tema="escuro"] .busca { background: var(--campo); color: var(--tinta); }
 :root[data-tema="escuro"] .campo-ic input, :root[data-tema="escuro"] .busca input { background: transparent; border: 0; color: var(--tinta); }
 :root[data-tema="escuro"] .campo-ic svg, :root[data-tema="escuro"] .busca svg { fill: var(--apagado); }
 :root[data-tema="escuro"] .passo b, :root[data-tema="escuro"] .cartao b { color: var(--tinta); }
 /* faixa atrás do relógio/bateria do iPhone: o conteúdo não passa por baixo */
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--fundo); z-index: 30; }
-:root[data-tema="escuro"] .obs { background: #1B2558; color: var(--tinta); }
-:root[data-tema="escuro"] .codigo { background: #1B2558; color: var(--tinta); }
-:root[data-tema="escuro"] .segmento { background: #131C4A; }
+:root[data-tema="escuro"] .obs { background: var(--campo); color: var(--tinta); }
+:root[data-tema="escuro"] .codigo { background: var(--campo); color: var(--tinta); }
+:root[data-tema="escuro"] .segmento { background: var(--cartao); }
 :root[data-tema="escuro"] .segmento button { color: var(--tinta); }
 :root[data-tema="escuro"] .faixa-conf, :root[data-tema="escuro"] .aviso-l { background: var(--aviso-suave); color: var(--aviso); }
-:root[data-tema="escuro"] .cartao.ajuste { border-color: #6b2a23; }
+:root[data-tema="escuro"] .cartao.ajuste { border-color: #6B3A3A; }
 :root[data-tema="escuro"] .linha-item, :root[data-tema="escuro"] .lista-amb { background: transparent; color: var(--tinta); }
 :root[data-tema="escuro"] .tipo-card, :root[data-tema="escuro"] .cartao-ag { background: var(--cartao); }
-:root[data-tema="escuro"] .etapa, :root[data-tema="escuro"] .chaves.pend { background: #2A1D12; }
-:root[data-tema="escuro"] .selo.cinza { background: #24307A; color: var(--tinta); }
-:root[data-tema="escuro"] .nova-res { background: #1B2A63; color: var(--tinta); }
+:root[data-tema="escuro"] .etapa, :root[data-tema="escuro"] .chaves.pend { background: #2B2322; }
+:root[data-tema="escuro"] .selo.cinza { background: var(--sel); color: var(--tinta); }
+:root[data-tema="escuro"] .nova-res { background: var(--azul-suave); color: var(--tinta); }
 :root[data-tema="escuro"] .comp-l, :root[data-tema="escuro"] .linha-item b, :root[data-tema="escuro"] .fone { color: var(--tinta); }
 .cam-circ.rec { background: #E5322B; animation: pulsa 1.2s infinite; }
 .cam-ditado { position: absolute; left: 12px; right: 12px; top: calc(env(safe-area-inset-top, 0px) + 64px); background: rgba(7,11,31,.72); color: #fff; border-radius: 12px; padding: 8px 12px; font-size: 13px; z-index: 3; max-height: 30vh; overflow: hidden; }
@@ -406,19 +413,16 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 .barra-env span { display: block; height: 100%; border-radius: 6px; transition: width .3s; }
 
 /* Revisão do modo escuro (18/12/2026): peças que seguiam brancas ou azul-marinho sobre fundo azul-marinho. */
-:root[data-tema="escuro"] {
-  --painel: #131C4A; --realce: #9DB8FF; --marinho: #2B3A94; --marinho2: #3647A8; --sombra: rgba(0, 0, 0, .45);
-}
-:root[data-tema="escuro"] .bt-med { background: #1B2558; border-color: var(--linha); color: var(--tinta); }
-:root[data-tema="escuro"] .bt-med.sel { border-color: var(--azul); box-shadow: 0 0 0 2px #24307A; background: #24307A; }
+:root[data-tema="escuro"] .bt-med { background: var(--campo); border-color: var(--linha); color: var(--tinta); }
+:root[data-tema="escuro"] .bt-med.sel { border-color: var(--azul); box-shadow: 0 0 0 2px var(--sel); background: var(--sel); }
 :root[data-tema="escuro"] .bt-med b { color: var(--tinta); }
-:root[data-tema="escuro"] .faixa-nova { background: #1B2558; color: var(--tinta); }
-:root[data-tema="escuro"] .faixa-nova button { background: #24307A; color: var(--tinta); border-color: var(--linha); }
+:root[data-tema="escuro"] .faixa-nova { background: var(--campo); color: var(--tinta); }
+:root[data-tema="escuro"] .faixa-nova button { background: var(--sel); color: var(--tinta); border-color: var(--linha); }
 :root[data-tema="escuro"] .menu-pop, :root[data-tema="escuro"] select, :root[data-tema="escuro"] .txt-ferr button { background: var(--cartao); color: var(--tinta); border-color: var(--linha); }
-:root[data-tema="escuro"] .grande.cinza { background: #24307A; color: var(--tinta); }
-:root[data-tema="escuro"] .grande.marinho, :root[data-tema="escuro"] .hero, :root[data-tema="escuro"] .texto-item, :root[data-tema="escuro"] .login-topo, :root[data-tema="escuro"] .tile.marinho { border: 1px solid #3A4BB0; }
-:root[data-tema="escuro"] .toast { background: #24307A; color: #fff; border: 1px solid #3A4BB0; }
-:root[data-tema="escuro"] .barra-env { background: #1B2A63; }
+:root[data-tema="escuro"] .grande.cinza { background: var(--sel); color: var(--tinta); }
+:root[data-tema="escuro"] .grande.marinho, :root[data-tema="escuro"] .hero, :root[data-tema="escuro"] .texto-item, :root[data-tema="escuro"] .login-topo, :root[data-tema="escuro"] .tile.marinho { border: 1px solid var(--borda-marca); }
+:root[data-tema="escuro"] .toast { background: var(--sel); color: #fff; border: 1px solid var(--borda-marca); }
+:root[data-tema="escuro"] .barra-env { background: var(--azul-suave); }
 :root[data-tema="escuro"] .envio-painel { background: transparent; }
 
 /* Zoom nas fotos da entrada e da saída (19/12/2026): só pelos botões; a foto rola dentro da área */
@@ -479,3 +483,20 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 :root[data-tema="escuro"] .txt-ferr button:not(.nova):not(.ouvindo), :root[data-tema="escuro"] .txt-ferr button:not(.ouvindo) { background: rgba(255,255,255,.13); color: #fff; border-color: transparent; }
 .fotos-item { padding: 8px 10px; } .fotos-item .mini { width: 56px; height: 56px; }
 .linha-item { padding: 5px 6px; }
+
+/* ===== Modo escuro (Tiago, 24/12/2026): peças que ficavam como caixa sobre caixa ou sem leitura ===== */
+:root[data-tema="escuro"] .barra { background: transparent; }
+:root[data-tema="escuro"] .texto-item textarea { background: transparent; border-color: transparent; color: #fff; }
+:root[data-tema="escuro"] .texto-item textarea::placeholder { color: #A3AFCB; }
+:root[data-tema="escuro"] .barra .redondo, :root[data-tema="escuro"] .nav2 button { background: var(--campo); box-shadow: none; }
+:root[data-tema="escuro"] .linha-item.at { background: var(--azul-suave); }
+:root[data-tema="escuro"] .subitens .chip, :root[data-tema="escuro"] .rolagem .chip:not(.sel) { background: var(--campo); }
+:root[data-tema="escuro"] .chip.azul { color: var(--azul); }
+:root[data-tema="escuro"] .faixa-conf { border: 1px solid #4A3B22; }
+/* fundo branco nos dois temas: o texto também não muda */
+.cam-pronto, .zoomimg-bt, .zoomimg-bt .nivel { color: #0B1640; }
+.zoomimg-bt button { background: #EEF3FC; color: #182F50; }
+/* o cartão aberto cresce para baixo, nunca para os lados */
+.texto-item, .txt-caixa { min-width: 0; } .txt-caixa > * { max-width: 100%; }
+.texto-item textarea { border-radius: 0; } /* o canto arredondado cortava a primeira letra */
+:root[data-tema="escuro"] input::placeholder, :root[data-tema="escuro"] textarea::placeholder { color: #93A0BC; opacity: 1; }

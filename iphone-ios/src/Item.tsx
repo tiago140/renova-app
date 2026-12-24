@@ -124,6 +124,9 @@ function FotosEntrada({ caminhos, saida, aoFechar }: { caminhos: string[]; saida
   );
 }
 
+/** Altura do texto aberto ("Ver mais"): o que o texto pede, entre 5 e 14 linhas. */
+const linhasDoTexto = (t: string) => Math.min(14, Math.max(5, t.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 34)), 1)));
+
 export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (t: Tela) => void }) {
   const { r, salvar } = useRegistro(id);
   const [cam, setCam] = useState(false);
@@ -299,7 +302,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
       {saida && <div className="cartao entrada"><div className="linha"><span className="linha-ic pq"><Icone n="relogio" t={16} /><b>{revist ? 'ORIGEM' : 'ENTRADA'}</b></span>
         <button className="lnk" onClick={() => setFolha('entrada')}>fotos da {revist ? 'origem' : 'entrada'} · {fotosEntrada.length}</button></div><p>{it.entrada_texto || `Sem texto na ${revist ? 'origem' : 'entrada'}.`}</p>
         <TiraEntrada caminhos={fotosEntrada} abrir={() => setFolha('entrada')} /></div>}
-      <div className={`texto-item ${grande ? 'grande' : ''}`}>
+      <div className={`texto-item ${grande ? 'aberto' : ''}`}>
         {saida && <div className="seg-saida">
           {revist ? <>
             <button disabled={!aberta} className={it.situacao === 'aprovado' ? 'sel igual' : ''} onClick={() => muda({ situacao: 'aprovado', reparo: '', classificacao: '' })}><Icone n="ok" t={18} />Aprovado</button>
@@ -310,7 +313,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
           </>}
         </div>}
         {(!saida || it.situacao === 'alterado' || it.situacao === 'reprovado' || it.situacao === 'novo') && <div className="txt-caixa">
-          <textarea rows={grande ? 12 : 3} disabled={!aberta} value={texto} onChange={(e) => setTxt(e.target.value)} onBlur={async () => { await salvarTexto(); sugerirClassificacao(texto); }}
+          <textarea rows={grande ? linhasDoTexto(texto) : 3} disabled={!aberta} value={texto} onChange={(e) => setTxt(e.target.value)} onBlur={async () => { await salvarTexto(); sugerirClassificacao(texto); }}
             placeholder={revist ? 'O que ainda falta? Ex.: pintura com manchas, refazer a pintura' : saida ? 'O que mudou? Ex.: com manchas de sujeira, fazer pintura' : 'Material, cor, estado e o que tem neste item'} />
           {palavraDePreenchimento(texto) && <p className="faixa ruim" style={{ margin: '6px 0 0' }}>"{texto.trim()}" não descreve o item. Escreva material, cor e estado: com esse texto a vistoria não conclui.</p>}
           {(grande || texto.length > 90 || texto.includes('\n')) && <button className="ver-mais" onClick={() => setGrande(!grande)}>{grande ? 'Ver menos' : 'Ver mais'}</button>}
@@ -459,7 +462,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
             {nova.cmp && (() => { const c = nova.cmp!; const marc = nova.marc ?? []; return (<>
               {!c.pendencias.length && <p className="c-ok">Nenhuma diferença encontrada em relação à entrada.</p>}
               {c.pendencias.map((p, k) => { const sel = marc.includes(k); return (
-                <button key={k} className="nova-alt" style={{ width: '100%', textAlign: 'left', background: sel ? 'var(--ok-suave)' : '#fff' }} onClick={() => setNova({ ...nova, marc: sel ? marc.filter((x) => x !== k) : [...marc, k] })}>
+                <button key={k} className="nova-alt" style={{ width: '100%', textAlign: 'left', background: sel ? 'var(--ok-suave)' : 'var(--painel)' }} onClick={() => setNova({ ...nova, marc: sel ? marc.filter((x) => x !== k) : [...marc, k] })}>
                   {sel ? '☑' : '☐'} <b>{p.descricao}</b>{p.reparo && <> · {p.reparo}</>}<br /><span className="apagado">{CLASSIFICACOES.find(([x]) => x === p.classificacao)?.[1] ?? p.classificacao} · certeza {p.certeza}{p.artigo ? ` · ${p.artigo}` : ''}</span></button>); })}
               {c.avisos.map((a) => <div key={a} className="aviso-l">{a}</div>)}
               {aberta && c.pendencias.length > 0 && <button className="grande laranja" disabled={!marc.length} onClick={async () => {
@@ -477,7 +480,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
               <div className="nova-res">{final || 'A Nova não devolveu texto.'}</div>
               {escrita.length > 0 && <><h4 className="rot">O QUE MUDOU</h4>{escrita.slice(0, 8).map((a, k) => <div key={k} className="nova-alt">{a.para ? <><s>{a.de}</s> → <ins>{a.para}</ins></> : a.de}{a.motivo && <span className="apagado"> · {a.motivo}</span>}</div>)}</>}
               {fatos.length > 0 && <><h4 className="rot">CONFIRA: MUDA O FATO</h4>{fatos.map((a, k) => { const sel = (nova.aceitas ?? []).includes(a); return (
-                <button key={k} className="nova-alt" style={{ width: '100%', textAlign: 'left', background: sel ? 'var(--ok-suave)' : '#fff' }} onClick={() => setNova({ ...nova, aceitas: sel ? nova.aceitas!.filter((x) => x !== a) : [...(nova.aceitas ?? []), a] })}>
+                <button key={k} className="nova-alt" style={{ width: '100%', textAlign: 'left', background: sel ? 'var(--ok-suave)' : 'var(--painel)' }} onClick={() => setNova({ ...nova, aceitas: sel ? nova.aceitas!.filter((x) => x !== a) : [...(nova.aceitas ?? []), a] })}>
                   {sel ? '☑' : '☐'} Trocar <s>{a.de}</s> por <ins>{a.para}</ins>{a.motivo && <span className="apagado"> · {a.motivo}</span>}</button>); })}</>}
               {res.avisos.map((a) => <div key={a} className="aviso-l">{a}</div>)}
               {aberta && final && <button className="grande laranja" onClick={async () => { setTxt(final); await muda({ descricao: final }); setNova(null); sugerirClassificacao(final); }}>Usar este texto</button>}
