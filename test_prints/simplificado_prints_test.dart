@@ -228,6 +228,7 @@ void main() {
   testWidgets('telas simplificadas', (tester) async {
     final erros = <String>[];
     final cortados = <String>[];
+    final inicio = <String, int>{};
     var agora = '';
     final anterior = FlutterError.onError;
     FlutterError.onError = (d) => erros.add('$agora: ${d.exceptionAsString()}');
@@ -248,13 +249,11 @@ void main() {
       }
 
       await p('1_inicio', () => AgendaPage(servicos: servicos));
-      if (antes.isNotEmpty) {
-        // A finalizada saiu da lista, mas o Início diz que ela ainda está subindo.
-        expect(find.text('Rua Projetada, 40 · Sala 2'), findsNothing);
-        expect(find.textContaining('1 finalizada ainda subindo'), findsOneWidget);
-        expect(find.text('Continuar'), findsOneWidget);
-        expect(find.text('RENOVA'), findsOneWidget);
-      }
+      // Conferido no fim: com o relato de erros desviado, um expect aqui prenderia o teste até o tempo limite.
+      inicio['$agora finalizada na lista'] = find.text('Rua Projetada, 40 · Sala 2').evaluate().length;
+      inicio['$agora aviso de subindo'] = find.textContaining('1 finalizada ainda subindo').evaluate().length;
+      inicio['$agora continuar'] = find.text('Continuar').evaluate().length;
+      inicio['$agora em andamento repetida'] = find.text('Rua das Hortênsias, 88 · Apartamento 12').evaluate().length;
       await p('2_item', () => AmbienteItemPage(servicos: servicos, vistoria: entrada, ambiente: sala, itemIdInicial: paredes.id));
       await p('3_detalhes', () => AmbienteItemPage(servicos: servicos, vistoria: entrada, ambiente: sala, itemIdInicial: paredes.id),
           depois: () => tocar('Detalhes'));
@@ -267,6 +266,8 @@ void main() {
     File('$pasta/erros_de_desenho.txt').writeAsStringSync(erros.isEmpty ? 'nenhum\n' : erros.join('\n---\n'));
     File('$pasta/textos_com_reticencias.txt').writeAsStringSync(cortados.isEmpty ? 'nenhum\n' : '${cortados.join('\n')}\n');
 
+    // ignore: avoid_print
+    print('INICIO $inicio');
     if (antes.isEmpty) return;
     await tester.runAsync(() async {
       Directory(juntos).createSync(recursive: true);
@@ -284,6 +285,10 @@ void main() {
         File('$juntos/$nome').writeAsBytesSync(img.encodePng(tudo, level: 9));
       }
     });
+    // A finalizada saiu da lista, mas o Início diz que ela ainda está subindo; a em andamento aparece uma vez só.
+    for (final e in inicio.entries) {
+      expect(e.value, e.key.endsWith('na lista') ? 0 : 1, reason: e.key);
+    }
     expect(erros, isEmpty, reason: 'texto cortado ou vazando na versão de agora');
     // Só pode terminar em "…" o trecho da descrição do item (termina em ponto ou já vem com "…"), que abre num toque. Botão,
     // endereço, hora e campo aparecem inteiros.
