@@ -42,6 +42,9 @@ class AgendaPainelView extends StatefulWidget {
   /// Agendamentos com a vistoria em andamento (já estão no cartão grande).
   final Set<String> emAndamento;
 
+  /// Agendamentos já finalizados neste celular (saem da lista na hora, sem esperar a próxima leitura da agenda).
+  final Set<String> finalizadas;
+
   /// Quantas vistorias minhas há hoje (título do Início).
   final ValueChanged<int>? aoContarHoje;
 
@@ -55,6 +58,7 @@ class AgendaPainelView extends StatefulWidget {
       required this.aoAbrir,
       this.cabeca,
       this.emAndamento = const {},
+      this.finalizadas = const {},
       this.aoContarHoje,
       this.aoAtualizar,
       this.busca = ''});
@@ -475,10 +479,11 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     }
     bool serve(AgendaItem a) =>
         !widget.emAndamento.contains(a.id) && (b.isEmpty || semAcento(a.endereco).contains(b));
-    final feitas = minhasHoje.where((a) => _feitas.contains(a.id)).length;
+    final prontas = {..._feitas, ...widget.finalizadas};
+    final feitas = minhasHoje.where((a) => prontas.contains(a.id)).length;
     // A finalizada sai da lista: se ainda falta subir, está na aba Envio (e o Início avisa quantas são).
-    final fazer = [for (final a in deHoje) if (serve(a) && !_feitas.contains(a.id)) a];
-    final dias = agruparPorDia([for (final a in todas) if (!a.dia.isBefore(amanha) && serve(a) && !_feitas.contains(a.id)) a]);
+    final fazer = [for (final a in deHoje) if (serve(a) && !prontas.contains(a.id)) a];
+    final dias = agruparPorDia([for (final a in todas) if (!a.dia.isBefore(amanha) && serve(a) && !prontas.contains(a.id)) a]);
     final temAndamento = widget.emAndamento.isNotEmpty;
     // Sem nada em andamento, a primeira de hoje já vem aberta, pronta para iniciar.
     final primeira = !temAndamento && fazer.isNotEmpty ? fazer.first : null;

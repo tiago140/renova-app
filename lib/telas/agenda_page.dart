@@ -663,6 +663,7 @@ class _AgendaPageState extends State<AgendaPage> {
                       emAndamento: {
                         for (final v in _vistorias) if (v.status == StatusVistoria.emAndamento) ?v.agendaId
                       },
+                      finalizadas: {for (final v in _vistorias) if (concluidaNoApp(v)) ?v.agendaId},
                       aoContarHoje: (n) => setState(() => _hoje = n),
                       aoAtualizar: () => _carregar(remoto: true),
                       busca: _busca,

@@ -248,6 +248,13 @@ void main() {
       }
 
       await p('1_inicio', () => AgendaPage(servicos: servicos));
+      if (antes.isNotEmpty) {
+        // A finalizada saiu da lista, mas o Início diz que ela ainda está subindo.
+        expect(find.text('Rua Projetada, 40 · Sala 2'), findsNothing);
+        expect(find.textContaining('1 finalizada ainda subindo'), findsOneWidget);
+        expect(find.text('Continuar'), findsOneWidget);
+        expect(find.text('RENOVA'), findsOneWidget);
+      }
       await p('2_item', () => AmbienteItemPage(servicos: servicos, vistoria: entrada, ambiente: sala, itemIdInicial: paredes.id));
       await p('3_detalhes', () => AmbienteItemPage(servicos: servicos, vistoria: entrada, ambiente: sala, itemIdInicial: paredes.id),
           depois: () => tocar('Detalhes'));
@@ -278,8 +285,8 @@ void main() {
       }
     });
     expect(erros, isEmpty, reason: 'texto cortado ou vazando na versão de agora');
-    // Só pode terminar em "…" o começo do texto na lista de itens (duas colunas: nome e trecho) e a descrição recolhida em
-    // 3 linhas, que abre num toque. Botão, endereço e campo aparecem inteiros.
-    expect(cortados.where((t) => !t.contains('  ') && !t.contains('Paredes: ')), isEmpty, reason: 'texto escondido');
+    // Só pode terminar em "…" o trecho da descrição do item (termina em ponto ou já vem com "…"), que abre num toque. Botão,
+    // endereço, hora e campo aparecem inteiros.
+    expect(cortados.where((t) => !t.endsWith('.') && !t.endsWith('…')), isEmpty, reason: 'texto escondido');
   });
 }
