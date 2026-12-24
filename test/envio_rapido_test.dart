@@ -227,7 +227,7 @@ void main() {
         id: id, vistoriaId: vid, ambiente: 'Sala', item: 'Piso', itemId: 'i1', lente: '1',
         miniatura: Uint8List.fromList([1, 2])).then((_) {});
 
-    test('6 fotos: miniatura sobe junto, item miniatura confirmado, gravação em lote', () async {
+    test('6 fotos: as originais sobem antes das miniaturas, tudo confirmado, gravação em lote', () async {
       for (var i = 0; i < 6; i++) {
         await guardar('p$i');
       }
@@ -255,6 +255,8 @@ void main() {
       expect(pedidosFotos.fold<int>(0, (a, b) => a + b), 6);
       expect(pedidosFotos.length, lessThan(6)); // juntou
       expect(objetos.where((o) => o.endsWith('.mini.jpg')).length, 6); // cada miniatura uma vez só
+      final primeiraMini = objetos.indexWhere((o) => o.endsWith('.mini.jpg'));
+      expect(objetos.take(primeiraMini).where((o) => !o.contains('.mini.') && !o.contains('.ia.')).length, 6);
       expect(await banco.db.query('fila_envio', where: "estado != 'confirmado'"), isEmpty);
       expect(await banco.pendentesDeEnvio(vid), isEmpty);
       expect(medida.fotosTotal, 6);
@@ -314,6 +316,57 @@ void main() {
       // A miniatura segue pendente (nada perdido); o caminho antigo tenta de novo com espera.
       final mini = (await fila.item('miniatura:m1'))!;
       expect(mini.estado, isNot(EstadoFila.confirmado));
+    });
+
+    Future<List<String>> conferencia(Object Function() noServidor, {required bool apagarArquivo}) async {
+      for (var i = 0; i < 31; i++) {
+        await guardar('c$i');
+      }
+      final reenviadas = <String>[];
+      var conferiu = false;
+      final cliente = MockClient((r) async {
+        final conf = _conferirVistoria(r);
+        if (conf != null) return conf;
+        final p = r.url.path;
+        if (r.method == 'GET' && p.endsWith('app_fotos')) {
+          conferiu = true;
+          if (apagarArquivo) {
+            final l = await banco.db.query('foto', columns: ['caminho'], where: "id = 'c3'");
+            await File(l.first['caminho'] as String).delete();
+          }
+          return http.Response(jsonEncode(noServidor()), 200);
+        }
+        if (r.method == 'POST' && p.startsWith('/storage/v1/object/vistorias/')) {
+          final nome = p.split('/').last;
+          if (conferiu && !nome.contains('.mini.') && !nome.contains('.ia.')) reenviadas.add(nome);
+          return http.Response('{}', 200);
+        }
+        if (r.method == 'POST' && p.startsWith('/rest/v1/')) return http.Response('', 201);
+        return http.Response('não esperado', 400);
+      });
+      final motor = MotorEnvio(banco: banco, fila: fila, servidor: _servidor(cliente), medida: MedidaEnvio());
+      await motor.enfileirarTudo();
+      await motor.processar(paralelos: 6, limite: const Duration(seconds: 20));
+      expect(conferiu, isTrue);
+      return reenviadas;
+    }
+
+    test('conferência a cada 30: a foto que o servidor não tem sobe de novo, uma vez', () async {
+      final r = await conferencia(
+          () => [for (var i = 0; i < 31; i++) if (i != 3) {'id': 'c$i'}], apagarArquivo: false);
+      expect(r, ['c3.jpg']);
+      expect(await banco.pendentesDeEnvio(vid), isEmpty);
+    });
+
+    test('conferência: lista vazia do servidor não reenvia nada', () async {
+      expect(await conferencia(() => const [], apagarArquivo: false), isEmpty);
+    });
+
+    test('conferência: sem o arquivo no celular, não volta para a fila', () async {
+      final r = await conferencia(
+          () => [for (var i = 0; i < 31; i++) if (i != 3) {'id': 'c$i'}], apagarArquivo: true);
+      expect(r, isEmpty);
+      expect(await banco.pendentesDeEnvio(vid), isEmpty);
     });
 
     test('dados: mudança espera para juntar; finalizada e Sincronizar sobem já', () async {

@@ -32,6 +32,7 @@ import 'revisao_padrao.dart';
 import 'retorno_camera.dart' show Aparelho;
 import 'sessao.dart';
 import 'snapshot_vistoria.dart';
+import 'telemetria.dart';
 import 'versao_ia.dart';
 import '../dominio/modelos.dart' show StatusVistoria;
 
@@ -435,6 +436,70 @@ class MotorEnvio {
     }
   }
 
+  /// Fotos confirmadas por vistoria desde a última conferência no servidor.
+  final _desdeConferencia = <String, int>{};
+
+  /// Vistorias finalizadas já conferidas por inteiro, e fotos que já voltaram para a fila uma vez (não repete).
+  final _fechadasConferidas = <String>{};
+  final _voltaramParaFila = <String>{};
+
+  /// Pergunta ao servidor quais fotos ele tem, a cada [conferirACada] enviadas e quando a vistoria finalizada não tem
+  /// mais nada para subir. Foto dada por enviada aqui e que ele não tem volta para a fila, se o arquivo ainda está no
+  /// celular. Lista vazia é sinal de acesso vencido, não de foto perdida: não mexe em nada. Devolve quantas voltaram.
+  Future<int> conferirNoServidor() async {
+    var voltaram = 0;
+    try {
+      final finalizadas = await banco.db.rawQuery(
+          'SELECT v.id FROM vistoria v WHERE v.status IN (?, ?) '
+          'AND v.id NOT IN (SELECT vistoria_id FROM vistoria_remota) '
+          'AND EXISTS (SELECT 1 FROM foto f WHERE f.vistoria_id = v.id) '
+          'AND NOT EXISTS (SELECT 1 FROM foto f WHERE f.vistoria_id = v.id AND f.enviada_em IS NULL)',
+          [StatusVistoria.finalizadaAguardandoEnvio.name, StatusVistoria.enviada.name]);
+      final fechadas = {for (final l in finalizadas) l['id'] as String}..removeAll(_fechadasConferidas);
+      final alvos = {
+        for (final e in _desdeConferencia.entries)
+          if (e.value >= conferirACada) e.key,
+        // Só a que enviou alguma coisa nesta sessão: as antigas já foram conferidas quando fecharam.
+        ...fechadas.where(_desdeConferencia.containsKey),
+      };
+      for (final vid in alvos) {
+        final aqui = await banco.db.rawQuery(
+            'SELECT id, caminho FROM foto WHERE vistoria_id = ? AND enviada_em IS NOT NULL '
+            'AND id NOT IN (SELECT foto_id FROM foto_remota)',
+            [vid]);
+        if (aqui.isEmpty) continue;
+        final la = await servidor.fotosConfirmadas(vid);
+        _desdeConferencia[vid] = 0;
+        if (la.isEmpty) {
+          _desdeConferencia.remove(vid); // não pergunta de novo a cada rodada; volta a contar no próximo envio
+          continue;
+        }
+        var faltou = 0;
+        for (final f in aqui) {
+          final id = f['id'] as String;
+          if (la.contains(id) || !_voltaramParaFila.add(id)) continue;
+          final arquivo = File(f['caminho'] as String);
+          if (!await arquivo.exists() || await arquivo.length() == 0) continue;
+          faltou++;
+          await banco.db.update('foto', {'enviada_em': null}, where: 'id = ?', whereArgs: [id]);
+          await fila.garantir(TipoFila.foto, id, vid);
+          await fila.reabrir(idFila(TipoFila.foto, id));
+        }
+        voltaram += faltou;
+        if (fechadas.contains(vid) && faltou == 0) _fechadasConferidas.add(vid);
+        aoConferir?.call(vid, aqui.length, faltou);
+      }
+    } catch (_) {
+      // Sem internet ou servidor ocupado: a próxima rodada confere.
+    }
+    return voltaram;
+  }
+
+  static const conferirACada = 30;
+
+  /// Resultado de cada conferência (telemetria).
+  void Function(String vistoriaId, int conferidas, int faltavam)? aoConferir;
+
   /// Quanto falta da pausa de rede (nulo = sem pausa). Para os testes.
   @visibleForTesting
   Duration? get debugPausaRede => _pausaRedeAte?.difference(DateTime.now());
@@ -561,7 +626,9 @@ class MotorEnvio {
         final fezArquivos = incluirArquivos && podeSeguir()
             ? await _lote(const {TipoFila.foto, TipoFila.miniatura}, max(1, paralelos), podeSeguir)
             : false;
-        if (!fezDados && !fezArquivos) break;
+        // No ritmo de 30 em 30 e com a vistoria finalizada: o servidor diz o que tem; a que faltar volta para a fila.
+        final voltaram = await conferirNoServidor();
+        if (!fezDados && !fezArquivos && voltaram == 0) break;
       }
     } finally {
       medida.fecharRodada();
@@ -581,7 +648,7 @@ class MotorEnvio {
 
   /// Uma leva de até [teto] itens dos [tipos], com [trabalhadores] envios ao
   /// mesmo tempo. Devolve se enviou (ou tentou) algum.
-  Future<bool> _lote(Set<String> tipos, int trabalhadores, bool Function() podeSeguir, {int teto = 24}) async {
+  Future<bool> _lote(Set<String> tipos, int trabalhadores, bool Function() podeSeguir, {int teto = 40}) async {
     final aFazer = <ItemFila>[];
     final vistos = <String>{}; // cada item no máximo uma vez por leva
     var acabou = false;
@@ -742,16 +809,11 @@ class MotorEnvio {
     if (f == null) return fila.remover(it.id); // apagada no celular
     final agora = DateTime.now();
     if (f['enviada_em'] != null) return fila.confirmar(it.id, agora);
-    // Miniatura (ou o quadro do vídeo) e versão da IA sobem AO MESMO TEMPO que a foto: são pequenas e só
-    // "conforto". Falha delas nunca impede confirmar a foto (o item 'miniatura' da fila repete depois).
-    final conforto = await File(f['caminho'] as String).exists() ? _enviarConforto(f, it.refId) : Future.value(0);
-    var principal = 0, extra = 0;
-    try {
-      principal = await _enviarFotoPrincipal(it, f);
-    } finally {
-      extra = await conforto;
-    }
-    medida.registrarEnvio(principal + extra);
+    // A ORIGINAL primeiro (Tiago, 24/12/2026): a miniatura e a versão da IA são itens próprios da fila e só vão
+    // depois que não há mais foto original esperando. Antes subiam junto e disputavam a internet e o processador.
+    medida.registrarEnvio(await _enviarFotoPrincipal(it, f));
+    final vid = f['vistoria_id'] as String;
+    _desdeConferencia[vid] = (_desdeConferencia[vid] ?? 0) + 1;
   }
 
   /// Sobe a foto/vídeo, grava a linha dela no servidor (em lote) e confirma. Devolve os bytes enviados.
@@ -870,69 +932,6 @@ class MotorEnvio {
     return tamanho;
   }
 
-  /// Miniatura + versão da IA em paralelo com a foto principal. Nunca lança. Devolve os bytes que subiram.
-  /// O item 'miniatura' da fila (que continua existindo) é reservado e confirmado aqui; se algo falhar, volta
-  /// para a fila e o caminho antigo ([_enviarMiniatura]) tenta de novo depois.
-  Future<int> _enviarConforto(Map<String, Object?> f, String refId) async {
-    final miniId = idFila(TipoFila.miniatura, refId);
-    var reservado = false;
-    try {
-      final existente = await fila.item(miniId);
-      if (existente != null) {
-        if (!await fila.reservar(miniId, DateTime.now())) return 0; // outro envio já cuida dela
-        reservado = true;
-      }
-      final caminho = f['caminho'] as String;
-      final vid = f['vistoria_id'] as String;
-      final video = f['midia'] == 'video';
-      final mini = File(nomeMiniatura(caminho));
-      if (!await mini.exists()) {
-        // Vídeo: o quadro de 0,5 s vira a "cara" do vídeo no PDF e na web.
-        if (video) {
-          await CofreFotos.gerarQuadroDoVideo(caminho);
-        } else {
-          await CofreFotos.gerarMiniatura(caminho);
-        }
-      }
-      final destino = caminhoNoServidor(vid, refId);
-      var bytes = 0;
-      var falhou = false;
-      await Future.wait([
-        () async {
-          // Sem miniatura (não deu para gerar): segue, ela é refeita da foto quando der.
-          if (!await mini.exists()) return;
-          final dados = await mini.readAsBytes();
-          await servidor.enviarSimples(miniaturaNoServidor(destino), dados, 'image/jpeg');
-          bytes += dados.length;
-        }(),
-        () async {
-          if (video) return;
-          final dados = await gerarVersaoIa(caminho);
-          if (dados == null) return;
-          await servidor.enviarSimples(versaoIaNoServidor(destino), dados, 'image/jpeg');
-          bytes += dados.length;
-        }(),
-      ].map((e) => e.catchError((_) {
-            falhou = true;
-          })));
-      if (reservado) {
-        if (falhou) {
-          await fila.reabrir(miniId);
-        } else {
-          await fila.confirmar(miniId, DateTime.now());
-        }
-      }
-      return bytes;
-    } catch (_) {
-      if (reservado) {
-        try {
-          await fila.reabrir(miniId);
-        } catch (_) {}
-      }
-      return 0;
-    }
-  }
-
   Future<void> _enviarMiniatura(ItemFila it) async {
     final f = await _foto(it.refId);
     if (f == null) return fila.remover(it.id);
@@ -950,7 +949,9 @@ class MotorEnvio {
     // Miniatura é só conforto (pode ser refeita da foto): sem ela, segue.
     if (!await mini.exists()) return fila.confirmar(it.id, DateTime.now());
     final destino = miniaturaNoServidor(caminhoNoServidor(f['vistoria_id'] as String, it.refId));
-    await servidor.enviarSimples(destino, await mini.readAsBytes(), 'image/jpeg');
+    final dados = await mini.readAsBytes();
+    await servidor.enviarSimples(destino, dados, 'image/jpeg');
+    medida.registrarEnvio(dados.length, fotos: 0);
     if (f['midia'] != 'video') await _enviarVersaoIa(caminho, f['vistoria_id'] as String, it);
     await fila.confirmar(it.id, DateTime.now());
   }
@@ -1032,6 +1033,8 @@ class Sincronizacao with WidgetsBindingObserver {
       await MedidaEnvio.instancia.carregar();
       _motor = MotorEnvio(
           banco: _banco!, fila: FilaEnvio(_banco!.db), servidor: _servidor, aoMudar: _pedirEstado, juntarDados: true);
+      _motor!.aoConferir = (vid, conferidas, faltavam) => Telemetria.instancia
+          .anotar('conferencia_fotos', vistoria: vid, extra: {'conferidas': conferidas, 'faltavam': faltavam});
       CofreFotos.aoGuardar = fotoNova;
       WidgetsBinding.instance.addObserver(this);
       _login = Sessao.mudancas.listen((_) => unawaited(_rodada(forcarFila: true)), onError: (_) {});
