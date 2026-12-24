@@ -487,3 +487,13 @@ pelo `photo_manager` em `deleteWithIds`). O app só chegava nele uma vez por abe
 pergunta; sem ela, o Android pergunta uma vez a cada volta da câmera. Nunca com o Renova fora da tela. A foto só é
 apagada depois de conferida no Renova (SHA-256), como antes. A telemetria passou a dizer se a liberação está ligada.
 Falta: teste em aparelho.
+
+## 24/12/2026: modo escuro novo
+
+| Mudança | Android | iPhone |
+|---|---|---|
+| Paleta azul-grafite em três níveis, com texto e avisos mais legíveis | Feito (`PaletaRenova.escura`) | Feito (`estilo.css`) |
+| Bloco marinho com borda, para não sumir no fundo escuro | Feito (`CoresRenova.marca`, `bordaMarca`) | Feito (`--borda-marca`) |
+| Texto do item saía da tela em "Ver mais" | Não se aplica (só acontecia no iPhone) | Corrigido (classe do cartão era a mesma dos botões) |
+
+O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android em aparelho.

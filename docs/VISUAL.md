@@ -13,4 +13,11 @@ Pedido: "visual único, sempre prezando pela minimalidade, equilíbrio de cor, v
 9. Um ícone para cada coisa (energia, água e gás diferentes). Sem emoji.
 10. Alerta que pede ação nunca some por causa do visual.
 
+## Modo escuro (Tiago, 24/12/2026)
+
+Azul-grafite em três níveis, do fundo para a frente: fundo #0E1320, cartão #182033, campo #232D45. Selecionado #31436F
+(etiqueta #3A5FC0). Linha #35415F, texto #F1F4FA, apoio #AEB8CE, ligação #A9C4FF. Verde #5FD39A, aviso #F5BE6B,
+pendência #FF948A. O laranja da marca não muda. Bloco marinho ganha borda #3B4C78 no escuro. Sem cor fixa na tela: usar as
+variáveis (`estilo.css`) ou `CoresRenova` (`tema.dart`).
+
 Mudou em um app, muda no outro.
