@@ -650,6 +650,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const proximoItem = pendentesItens.find((i) => i.ambiente_id === ambPadrao) ?? pendentesItens[0];
   const chavesProntas = v.com_chaves === 0 ? !!String(v.motivo_sem_chaves ?? '').trim() : v.com_chaves === 1 && !!v.qtd_chaves && !!v.local_chaves && fotosDe(`chaves:${id}`).length > 0;
   const faltaImovel = medPend.length + (v.tipo_imovel ? 0 : 1);
+  const subidas = new Set((env.linhas.find((l) => l.r.vistoria.id === id)?.r ?? r).fotos.filter((f) => f.enviada_em).map((f) => f.id)); // relido a cada 5 s
   const cont = contarProntos(r);
   const chavesAbertas = verChaves ?? (!medPend.length && !chavesProntas && !proximoItem);
   const mSel = r.medidores.find((x) => x.tipo === medSel); const nSel = fotosDe(`medidor:${id}:${medSel}`).length;
@@ -738,7 +739,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         {ordenados.map((am, ai) => { const its = itensDe(am.id); const prontos = its.filter((x) => itemPronto(r, x)).length; const abertoA = am.id === ambSel; const nf0 = its.reduce((n, x) => n + fotosDe(x.id).length, 0); const falta = its.filter((x) => !itemPronto(r, x)); const tocado = prontos > 0 || nf0 > 0; const dono = eq ? donoDe(eq, am.id) : null; const meu = !eq || dono === eq.eu; const pp = eq ? podePegar(eq, am.id) : 'jaEMeu'; const mk = eq ? eq.membros.findIndex((m) => m.email === dono) : -1; return (
           <div key={am.id} className={`cartao amb ${abertoA ? 'aberto-a' : ''} ${meu ? '' : 'travado'}`}>
             <div className="amb-cab"><button className="amb-bt" aria-expanded={abertoA} onClick={() => setAmbAberto(abertoA ? null : am.id)}><AnelP n={prontos} de={its.length} />
-              <span className="lc-t"><b>{ai + 1}. {am.nome}{am.complemento ? ` – ${am.complemento}` : ''}</b><small>{!its.length ? 'sem itens' : prontos === its.length ? `pronto · ${nf0} ${nf0 === 1 ? 'foto' : 'fotos'}` : !tocado ? `não iniciado · ${its.length} ${its.length === 1 ? 'item' : 'itens'}` : abertoA ? `${prontos} de ${its.length} prontos` : `falta: ${falta.slice(0, 3).map((x) => x.nome).join(', ')}${falta.length > 3 ? ` e mais ${falta.length - 3}` : ''}`}</small></span>
+              <span className="lc-t"><b>{ai + 1}. {am.nome}{am.complemento ? ` – ${am.complemento}` : ''}</b><small>{!its.length ? 'sem itens' : prontos === its.length ? `pronto · ${fotosNoSistema(r, its.map((x) => x.id), subidas)}` : !tocado ? `não iniciado · ${its.length} ${its.length === 1 ? 'item' : 'itens'}` : abertoA ? `${prontos} de ${its.length} prontos` : `falta: ${falta.slice(0, 3).map((x) => x.nome).join(', ')}${falta.length > 3 ? ` e mais ${falta.length - 3}` : ''}`}</small></span>
               <span className={`seta-a ${abertoA ? 'cima' : ''}`}><Icone n="dir" cor="var(--apagado)" /></span></button>
               {aberta && meu && abertoA && <button className="lnk" onClick={() => setMenuAmb(am)} aria-label={`Opções de ${am.nome}`}><Icone n="pontos" /></button>}</div>
             {eq && <span className="eq-dono">
@@ -923,6 +924,8 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   );
 }
 const TempoTxt = ({ v }: { v: Vistoria }) => <>{useTempo(v.inicio, v.fim)}</>;
+/** Fotos do ambiente: se já estão todas no sistema ou quantas ainda sobem. */
+const fotosNoSistema = (r: Registro, ids: string[], subidas: Set<string>) => { const l = r.fotos.filter((f) => !f.oculta && ids.includes(f.item_id)); const falta = l.filter((f) => !subidas.has(f.id)).length; return !l.length ? '0 fotos' : falta ? `${l.length} ${l.length === 1 ? 'foto' : 'fotos'}, ${falta} subindo` : `${l.length} ${l.length === 1 ? 'foto' : 'fotos'} no sistema`; };
 /** Número do item na lista: subitem usa o número do pai (1.2.1), como na tela do item e na impressão. */
 const numeroNaLista = (its: Item[], k: number) => { const it = its[k]; const p = its.filter((x) => !x.pai_id); if (!it.pai_id) return `${p.indexOf(it) + 1}`; const pai = p.findIndex((x) => x.id === it.pai_id); return pai < 0 ? `${k + 1}` : `${pai + 1}.${its.filter((x) => x.pai_id === it.pai_id).indexOf(it) + 1}`; };
 /** Item a mais no ambiente, ou subitem de um item que já existe. */

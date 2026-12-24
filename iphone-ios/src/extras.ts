@@ -130,7 +130,7 @@ export async function limparAparelho(manual = false): Promise<{ vistorias: numbe
     if (!l.vistoria_id || (l.situacao != null && l.situacao !== 'liberada' && l.situacao !== 'encerrada')) continue;
     const r = await banco.ler(l.vistoria_id); if (!r || r.vistoria.status === 'emAndamento' || Object.keys(r.refazer?.liberados ?? {}).length) continue;
     const conf = new Set(l.fotos_confirmadas ?? []); const min = l.dias_minimos != null && l.dias_minimos >= 0 ? l.dias_minimos : 1;
-    if (!r.fotos.every((f) => f.enviada_em && conf.has(f.id)) || !r.enviado_hash) continue;
+    if (!r.fotos.every((f) => f.enviada_em && conf.has(f.id) && f.mini_enviada !== false) || !r.enviado_hash) continue;
     if (!manual && (l.dias_desde_liberacao == null || l.dias_desde_liberacao < min)) continue;
     if (!manual && Date.now() - confirmadaEm(r) < TEMPO_BACKUP) continue; // ainda no backup de 24 h
     for (const f of r.fotos) { await banco.apagarArquivo(f.id); await banco.apagarArquivo(`${f.id}.mini`); nf++; }

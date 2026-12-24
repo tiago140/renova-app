@@ -505,6 +505,9 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Início, Vistoria, Item, Detalhes e Medidores simplificados; aba Envio com o Desempenho | Falta | Feito |
 | Selo RENOVA / PDF de terceiros e botão PDF no cartão | Falta | Feito (depende do campo `entrada` da agenda-app) |
 | PDF baixado sozinho (hoje e amanhã), leitor dentro do app sem internet, página do ambiente e do item, Baixar | Falta | Feito (`pdfEntrada.ts`, `VisorPdf.tsx`) |
+| Envio: a original sobe primeiro (miniatura e versão da IA depois); de 2 a 5 envios juntos conforme a internet | Já sobe 8 a 10 por vez; conferir se a original vai antes das cópias | Feito |
+| Conferência no servidor a cada 30 fotos e ao finalizar; a que faltar volta para a fila | Falta | Feito (`conferirNoServidor`, evento `conferencia_fotos`) |
+| Ambiente pronto mostra se as fotos já estão no sistema | Falta | Feito |
 | PDF para na linha do item dentro do ambiente, e não só na página; aceita WC/banheiro e quarto/dormitório | Falta | Feito (`acharPonto` em `dominio/paginaDoItem.ts`) |
 | PDF da entrada sai do celular sozinho quando a saída está inteira no servidor (fotos e textos); o original fica no sistema | Falta | Feito |
 | Vistoria em três telas: Vistoria, Imóvel (medidores, dados e registros) e Envio; chaves só na Vistoria, junto do Finalizar | Falta | Feito |

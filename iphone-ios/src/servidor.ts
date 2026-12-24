@@ -239,7 +239,7 @@ export const confirmadaEm = (r: Registro) => Math.max(0, ...[r.enviado_em, ...r.
 export async function encerrarBackups(): Promise<void> {
   if (!navigator.onLine) return;
   for (const r of await banco.listar()) {
-    if (r.fotos_fora || !r.fotos.length || !todaNoSistema(r) || (await precisaDados(r))) continue;
+    if (r.fotos_fora || !r.fotos.length || !todaNoSistema(r) || r.fotos.some((f) => f.mini_enviada === false) || (await precisaDados(r))) continue;
     const em = confirmadaEm(r); if (!em || Date.now() - em < TEMPO_BACKUP) continue;
     try {
       const la = await fotosConfirmadas(r.vistoria.id);
@@ -270,7 +270,7 @@ async function hashDe(r: Registro): Promise<string> {
   return hash;
 }
 async function precisaDados(r: Registro) { return r.enviado_hash !== (await hashDe(r)); }
-/** Câmera aberta: o envio fica com duas fotos por vez (em vez de cinco), para não disputar o aparelho com quem está fotografando. */
+/** Câmera aberta: o envio fica com duas fotos por vez, para não disputar o aparelho com quem está fotografando. */
 let fotografando = false;
 export function avisarCamera(aberta: boolean) { fotografando = aberta; }
 
@@ -323,8 +323,11 @@ async function inteiro(b: Blob | undefined, completo = false): Promise<Blob | nu
   } catch { return null; }
 }
 const falhasFoto = new Map<string, number>();
-/** Quantos envios de foto ao mesmo tempo. */
-export const ENVIOS_SIMULTANEOS = (comVideo: boolean) => (comVideo ? 2 : 3);
+/** Quantos envios de foto ao mesmo tempo. Começa em 3; a cada 8 fotos sem falha sobe um (até 5) e cada falha baixa um (até 2).
+ *  Em 18/12/2026 eram 12 fotos com 3 arquivos cada (36 pedidos juntos) e o iPhone perdia fotos; aqui nunca passa de 5. */
+let vias = 3; let boasSeguidas = 0; const VIAS_MAX = 5;
+function ajustarVias(deuCerto: boolean) { if (!deuCerto) { vias = Math.max(2, vias - 1); boasSeguidas = 0; } else if (++boasSeguidas >= 8) { vias = Math.min(VIAS_MAX, vias + 1); boasSeguidas = 0; } }
+export const ENVIOS_SIMULTANEOS = (comVideo: boolean) => (comVideo ? 2 : vias);
 /** Erro passageiro (rede, servidor ocupado, pedido chegou vazio): vale tentar de novo na hora, com espera. */
 export const erroPassageiro = (msg: string) => /No content provided|Load failed|network|timed? ?out|Too many connections|Internal Server Error|schema cache|50[234]|fetch/i.test(msg);
 /** Espera o app voltar para a frente. Com o app escondido (câmera de 12 MP, outra tela, tela apagada) o iPhone congela a página
@@ -349,7 +352,7 @@ async function subirComNovaTentativa(caminho: string, corpo: ArrayBuffer | Blob,
     // O app foi escondido durante o envio: a tentativa não conta (o iPhone congelou o pedido no meio).
     if (ultimo.error && escondeu && erroPassageiro(ultimo.error.message) && interrompidas++ < 5) { anotar('foto_envio_interrompido', null, { erro: ultimo.error.message.slice(0, 80) }); vez--; continue; }
     if (!ultimo.error || /exists/i.test(ultimo.error.message) || !erroPassageiro(ultimo.error.message) || !navigator.onLine) return ultimo;
-    anotar('foto_nova_tentativa', null, { vez: vez + 1, erro: ultimo.error.message.slice(0, 80), conexoes: ENVIOS_SIMULTANEOS(false) });
+    ajustarVias(false); anotar('foto_nova_tentativa', null, { vez: vez + 1, erro: ultimo.error.message.slice(0, 80), conexoes: ENVIOS_SIMULTANEOS(false) });
     await new Promise((ok) => setTimeout(ok, vez === 0 ? 1000 : 3000));
   }
   return ultimo;
@@ -390,25 +393,44 @@ async function versaoIa(b: Blob): Promise<Blob | null> {
     return r && r.size ? r : null;
   } catch { return null; }
 }
-/** Fotos que já subiram sem a versão da IA (as de antes de 07/12/2026) e ainda estão no aparelho: sobe a versão agora,
- *  para a revisão da NOVA não precisar abrir a foto pesada. Até 150 por rodada, 3 por vez; falha não atrapalha o envio. */
+/** Miniatura e versão da IA das fotos que já subiram: vão depois das originais. Até 150 por rodada, 3 por vez; falha não
+ *  atrapalha o envio (tenta na próxima). Chegou foto nova para subir: para na hora e dá a vez à original. */
+let chegouMais = false;
 async function completarVersoesIa() {
   try {
     let feitas = 0;
     for (const r of await banco.listar()) {
-      const faltam = r.fotos.filter((f) => f.enviada_em && !f.ia && f.midia !== 'video'); if (!faltam.length) continue;
-      const prontas: string[] = []; let i = 0;
-      const um = async () => { while (i < faltam.length && feitas < 150) { const f = faltam[i++]; feitas++;
-        try { const b = await banco.arquivo(f.id); if (!b || !b.size) { prontas.push(f.id); continue; }
-          const ia = await versaoIa(b); if (!ia) continue;
-          const up = await sb.storage.from('vistorias').upload(caminhoNoServidor(f, pasta(r)).replace(/\.jpg$/, '.ia.jpg'), ia, { contentType: 'image/jpeg', upsert: true });
-          if (!up.error || /exists/i.test(up.error.message)) prontas.push(f.id);
+      if (r.fotos_fora) continue;
+      const faltam = r.fotos.filter((f) => f.enviada_em && ((!f.ia && f.midia !== 'video') || f.mini_enviada === false)); if (!faltam.length) continue;
+      const comIa = new Set<string>(); const comMini = new Set<string>(); let i = 0;
+      const subir = async (f: Foto, fim: string, b: ArrayBuffer) => { const up = await sb.storage.from('vistorias').upload(caminhoNoServidor(f, pasta(r)).replace(/\.(jpg|mp4)$/, fim), b, { contentType: 'image/jpeg', upsert: true }); return !up.error || /exists/i.test(up.error.message); };
+      const um = async () => { while (i < faltam.length && feitas < 150 && !chegouMais) { const f = faltam[i++]; feitas++;
+        try {
+          if (f.mini_enviada === false) { const m = await inteiro(await banco.arquivo(`${f.id}.mini`), true); if (!m || (await subir(f, '.mini.jpg', await m.arrayBuffer()))) comMini.add(f.id); }
+          if (!f.ia && f.midia !== 'video') { const b = await banco.arquivo(f.id); if (!b || !b.size) { comIa.add(f.id); continue; }
+            const ia = await versaoIa(b); if (ia && (await subir(f, '.ia.jpg', await ia.arrayBuffer()))) comIa.add(f.id); }
         } catch { /* tenta na próxima rodada */ } } };
       await Promise.all([um(), um(), um()]);
-      if (prontas.length) { const feito = new Set(prontas); await banco.mudar(r.vistoria.id, (x) => { for (const f of x.fotos) if (feito.has(f.id)) f.ia = true; }); anotar('versao_ia_completada', null, { fotos: prontas.length }); }
+      if (comIa.size || comMini.size) await banco.mudar(r.vistoria.id, (x) => { for (const f of x.fotos) { if (comIa.has(f.id)) f.ia = true; if (comMini.has(f.id)) f.mini_enviada = true; } });
+      if (chegouMais) break;
       if (feitas >= 150) { clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 20000); break; }
     }
   } catch { /* */ }
+}
+/** Conferência durante a vistoria (Tiago, 24/12/2026): a cada 30 fotos que sobem, e ao finalizar, pergunta ao servidor quais ele
+ *  tem mesmo. A que faltar volta para a fila com o vistoriador ainda no imóvel. Cada foto volta no máximo uma vez por sessão. */
+export const CONFERIR_A_CADA = 30;
+const desdeConferencia = new Map<string, number>(); const conferidaFechada = new Set<string>(); const voltouFila = new Set<string>();
+async function conferirNoServidor(vid: string): Promise<number> {
+  const r = await banco.ler(vid); if (!r || r.fotos_fora) return 0;
+  const fechada = r.vistoria.status !== 'emAndamento' && r.fotos.every((f) => !!f.enviada_em);
+  if ((desdeConferencia.get(vid) ?? 0) < CONFERIR_A_CADA && !(fechada && !conferidaFechada.has(vid))) return 0;
+  const antes = r.fotos.filter((f) => f.enviada_em).map((f) => f.id); if (!antes.length) return 0;
+  const la = await fotosConfirmadas(vid); const faltam = new Set(antes.filter((id) => !la.has(id) && !voltouFila.has(id)));
+  desdeConferencia.set(vid, 0); if (fechada && !faltam.size) conferidaFechada.add(vid);
+  anotar('conferencia_fotos', null, { conferidas: antes.length, faltavam: faltam.size, fechada });
+  if (faltam.size) { faltam.forEach((id) => voltouFila.add(id)); await banco.mudar(vid, (x) => { for (const f of x.fotos) if (faltam.has(f.id)) f.enviada_em = null; x.enviado_hash = null; }); }
+  return faltam.size;
 }
 /**
  * Lê de volta a linha da vistoria no servidor e confere que é a mesma que subiu
@@ -480,10 +502,10 @@ let forcarDados = false;
 let ultimoKbps = 0;
 export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
   if (opcoes?.dadosAgora) forcarDados = true;
-  if (rodando) { clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 1500); return; }
+  if (rodando) { chegouMais = true; clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 1500); return; }
   if (!navigator.onLine) { avisar({ erro: 'Sem internet: as fotos ficam guardadas no aparelho.', pendentes: await contarPendentes() }); return; }
   if (!(await sb.auth.getSession()).data.session) return;
-  rodando = true; const dadosAgora = forcarDados; forcarDados = false; let rodadaFalhou = false;
+  rodando = true; chegouMais = false; let voltaram = 0; const dadosAgora = forcarDados; forcarDados = false; let rodadaFalhou = false;
   ultimoDisparo = Date.now(); { const n = await contarPendentes(); avisar({ enviando: true, erro: null, pendentes: n, total: Math.max(n, 1) }); }
   let bytes = 0; const t0 = Date.now(); const avisos: string[] = [];
   let subiram = 0; let falharam = 0;
@@ -499,10 +521,11 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
       if (dadosAgora || r0.vistoria.status !== 'emAndamento' || !r0.enviado_em || Date.now() - Date.parse(r0.enviado_em) > 15000) { try { await enviarDados(vid); } catch { /* tenta de novo depois das fotos */ } }
       // fotos, 3 por vez
       const faltam = r0.fotos.filter((f) => !f.enviada_em).sort((a, b) => (a.oculta ?? 0) - (b.oculta ?? 0)); let falhas = 0; let ultimoErro = ''; const lote = criarLote(); const perdidas: string[] = []; const reduzidas: string[] = [];
-      let i = 0;
+      let i = 0; const comVideo = faltam.some((f) => f.midia === 'video');
       const trabalhador = async (n: number) => {
         while (i < faltam.length) {
-          if (n > 0 && fotografando) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
+          if (n >= ENVIOS_SIMULTANEOS(comVideo)) { await new Promise((ok) => setTimeout(ok, 400)); continue; }
+          if (n > 1 && fotografando) { await new Promise((ok) => setTimeout(ok, 1500)); continue; }
           const f = faltam[i++];
           try {
           const ehVideo = f.midia === 'video';
@@ -521,26 +544,21 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
             else { await banco.mudar(vid, (r) => { r.fotos = r.fotos.filter((y) => y.id !== f.id); }); perdidas.push(`${f.ambiente} · ${f.item}`); anotar('foto_perdida'); continue; }
           }
           const caminho = caminhoNoServidor(f, pasta(r0));
-          // versão da IA (~1024 px, `{foto}.ia.jpg`), igual ao Android: a NOVA lê esta em vez de abrir a foto inteira no servidor
-          const ia = ehVideo ? null : await versaoIa(new Blob([corpo as ArrayBuffer], { type: 'image/jpeg' }));
-          const iaBytes = ia ? await ia.arrayBuffer() : null; const miniBytes = mini && !ehVideo ? await mini.arrayBuffer() : mini;
           // 20/12/2026: a foto principal sobe sozinha e com nova tentativa (cópia nova dos bytes a cada vez); a miniatura e a versão
-          // da IA vão depois. Antes eram 12 fotos x 3 envios ao mesmo tempo: o iPhone mandava pedidos vazios ("No content provided"),
+          // da IA vão depois de todas as originais (completarVersoesIa, 24/12/2026): a original fica a salvo mais cedo. Antes eram 12 fotos x 3 envios ao mesmo tempo: o iPhone mandava pedidos vazios ("No content provided"),
           // caía a conexão ("Load failed") e o banco recusava ("Too many connections").
           const up = await subirComNovaTentativa(caminho, corpo, ehVideo ? 'video/mp4' : 'image/jpeg');
-          if (miniBytes) await sb.storage.from('vistorias').upload(caminho.replace(/\.(jpg|mp4)$/, '.mini.jpg'), miniBytes, { contentType: 'image/jpeg', upsert: true }).catch(() => null);
-          if (iaBytes) await sb.storage.from('vistorias').upload(caminho.replace(/\.jpg$/, '.ia.jpg'), iaBytes, { contentType: 'image/jpeg', upsert: true }).catch(() => null);
           if (up.error && !/exists/i.test(up.error.message)) throw up.error;
           // o servidor guardou o tamanho que saiu daqui? (sem resposta do servidor sobre isso, segue)
           const noServidor = await sb.storage.from('vistorias').info(caminho).then((x) => (x.data as { size?: number } | null)?.size, () => undefined);
           if (typeof noServidor === 'number' && noServidor !== tam) throw new Error(`tamanho diferente no servidor (${noServidor} de ${tam} bytes)`);
           bytes += tam;
-          subiram++;
+          ajustarVias(true); subiram++; desdeConferencia.set(vid, (desdeConferencia.get(vid) ?? 0) + 1);
           const agora = new Date().toISOString();
           // só vira "enviada" depois que o servidor confirmou a gravação (em lote; se o lote falhar, foto a foto)
           await lote.confirmar({ id: f.id, vistoria_id: vid, item_id: f.item_id, storage_path: caminho, sha256: f.sha256, bytes: tam,
             midia: f.midia, marcacao: f.marcacao, origem: f.origem, capturada_em: f.capturada_em, confirmada: true, confirmada_em: agora });
-          await banco.mudar(vid, (r) => { const x = r.fotos.find((y) => y.id === f.id); if (x) { x.enviada_em = agora; if (ia) x.ia = true; } });
+          await banco.mudar(vid, (r) => { const x = r.fotos.find((y) => y.id === f.id); if (x) { x.enviada_em = agora; if (mini) x.mini_enviada = false; } });
           if (!ehVideo) void copia.apagar(f.id); // já está no servidor: a cópia de segurança não é mais necessária
           falhasFoto.delete(f.id);
           avisar({ pendentes: Math.max(0, estado.pendentes - 1), bytesSeg: Math.round(bytes / Math.max(1, (Date.now() - t0) / 1000)) });
@@ -548,17 +566,19 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
             // o servidor recebeu a foto vazia: na volta seguinte dela usa a miniatura (ou tira a foto da vistoria), sem contar como falha de rede
             const msg = (e as Error).message; const n = (falhasFoto.get(f.id) ?? 0) + 1; falhasFoto.set(f.id, n);
             if ((/No content provided/i.test(msg) || (/tamanho diferente/.test(msg) && n >= 3)) && !arquivoRuim.has(f.id)) { arquivoRuim.add(f.id); anotar('foto_arquivo_ruim', null, { midia: f.midia ?? 'foto', n }); faltam.push(f); continue; }
-            falhas++; falharam++; ultimoErro = (e as Error).message; anotar('foto_nao_subiu', null, { erro: ultimoErro.slice(0, 120) }); if (!navigator.onLine || falhas >= 6) throw e;
+            ajustarVias(false); falhas++; falharam++; ultimoErro = (e as Error).message; anotar('foto_nao_subiu', null, { erro: ultimoErro.slice(0, 120) }); if (!navigator.onLine || falhas >= 6) throw e;
           }
         }
       };
-      // 20/12/2026: 3 envios ao mesmo tempo (com vídeo na fila, 2). Com 12 o iPhone perdia o corpo dos pedidos e o banco recusava conexões.
-      await Promise.all(Array.from({ length: ENVIOS_SIMULTANEOS(faltam.some((f) => f.midia === 'video')) }, (_, n) => trabalhador(n)));
+      // De 2 a 5 envios ao mesmo tempo, conforme a internet (com vídeo na fila, 2). Com 12 o iPhone perdia o corpo dos pedidos e o banco recusava conexões.
+      await Promise.all(Array.from({ length: Math.min(VIAS_MAX, faltam.length) }, (_, n) => trabalhador(n)));
       if (falhas) { rodadaFalhou = true; avisar({ erro: `${falhas} foto(s) não subiram agora (${ultimoErro}). Tento de novo sozinho.` }); tentarDeNovo(); }
       if (perdidas.length) avisos.push(`${perdidas.length} foto(s) ficaram vazias no aparelho e saíram da vistoria: ${[...new Set(perdidas)].join('; ')}. Tire de novo se precisar.`);
       if (reduzidas.length) avisos.push(`${reduzidas.length} foto(s) subiram em tamanho menor (o original se perdeu no aparelho): ${[...new Set(reduzidas)].join('; ')}.`);
       await enviarDados(vid);
+      try { voltaram += await conferirNoServidor(vid); } catch { /* sem resposta: confere na próxima */ }
     }
+    if (voltaram) { clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 1000); }
     await completarVersoesIa();
     await conferirPedidosDoPainel();
     avisar({ ultima: new Date().toISOString() });
@@ -569,7 +589,7 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
     tentarDeNovo();
   } finally {
     const kbps = Math.round(bytes / 1024 / Math.max(1, (Date.now() - t0) / 1000));
-    if (subiram || falharam) anotar('envio_rodada', Date.now() - t0, { fotos: subiram, falhas: falharam, mb: Math.round(bytes / 104857.6) / 10, kbps, fotografando });
+    if (subiram || falharam) anotar('envio_rodada', Date.now() - t0, { fotos: subiram, falhas: falharam, mb: Math.round(bytes / 104857.6) / 10, kbps, fotografando, vias });
     if (bytes > 0) ultimoKbps = kbps;
     if (!rodadaFalhou) falhasSeguidas = 0;
     rodando = false;
