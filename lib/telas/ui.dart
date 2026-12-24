@@ -205,10 +205,13 @@ class Cabecalho extends StatelessWidget {
             children: [
               Text(
                 titulo,
-                maxLines: 2, // endereço inteiro (Tiago, 24/12/2026)
+                // Endereço inteiro (Tiago, 24/12/2026): divide a linha com os botões, então a letra grande não cresce
+                // aqui, e o endereço comprido desce de linha e diminui um pouco em vez de terminar em "…".
+                maxLines: 3,
+                textScaler: TextScaler.noScaling,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: titulo.length > 34 ? 15.5 : 18,
                   fontWeight: FontWeight.w700,
                   color: CoresRenova.tinta,
                   height: 1.2,

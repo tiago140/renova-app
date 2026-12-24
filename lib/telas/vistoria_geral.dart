@@ -255,8 +255,9 @@ class _MedidorCardState extends State<_MedidorCard> {
                 controller: _numero,
                 textCapitalization: TextCapitalization.characters,
                 decoration: InputDecoration(
-                  labelText: obrigatorio ? 'Nº do medidor *' : 'Nº do medidor',
-                  hintText: numeroEntrada.isNotEmpty ? 'Entrada: $numeroEntrada' : (obrigatorio ? 'Obrigatório' : 'Se der para ver'),
+                  // Meia largura: rótulo curto, que cabe também com letra grande.
+                  labelText: obrigatorio ? 'Número *' : 'Número',
+                  hintText: numeroEntrada.isNotEmpty ? 'Entrada: $numeroEntrada' : null,
                   errorText: erroNumero,
                   errorMaxLines: 2,
                 ),
@@ -272,7 +273,6 @@ class _MedidorCardState extends State<_MedidorCard> {
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
                   labelText: obrigatorio ? 'Leitura *' : 'Leitura',
-                  hintText: obrigatorio ? 'Obrigatória' : 'Se der para ver',
                   errorText: erroLeitura,
                   errorMaxLines: 2,
                 ),

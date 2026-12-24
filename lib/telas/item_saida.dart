@@ -361,11 +361,17 @@ extension _ItemSaida on _AmbienteItemPageState {
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(icone, size: 17, color: marcado ? CoresRenova.marinho : Colors.white),
             const SizedBox(width: 6),
+            // Os dois botões dividem a linha: a letra grande não cresce aqui, e em tela estreita encolhe em vez de cortar.
             Flexible(
-              child: Text(rotulo,
-                  overflow: TextOverflow.ellipsis,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(rotulo,
+                  maxLines: 1,
+                  softWrap: false,
+                  textScaler: TextScaler.noScaling,
                   style: TextStyle(
                       fontWeight: FontWeight.w700, color: marcado ? CoresRenova.marinho : Colors.white, fontSize: 13)),
+              ),
             ),
           ]),
         ),

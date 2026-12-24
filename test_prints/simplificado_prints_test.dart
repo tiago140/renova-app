@@ -143,6 +143,15 @@ void main() {
     await banco.salvarItem(paredesSaida.copyWith(
         situacao: 'alterado', descricao: 'Com manchas de sujeira e furos de bucha, fazer pintura na mesma cor.', reparo: 'Fazer pintura', classificacao: 'dano'));
 
+    // Medidores da saída resolvidos, para a tela Vistoria abrir.
+    for (final (n, t) in TipoMedidor.values.indexed) {
+      final m = Medidor(vistoriaId: saida.id, tipo: t, naoPossui: true);
+      await banco.salvarMedidor(m);
+      await cofre.guardar(
+          dados: _foto(n + 5), id: 'm$n', vistoriaId: saida.id, ambiente: 'Medidores', item: 'Medidor', itemId: m.itemId,
+          lente: '1', assinatura: (n + 9) * 0x1111111111, nitidez: 100);
+    }
+
     // Finalizada que ainda não subiu (fictícia).
     final pronta = await banco.criarVistoria(
         endereco: 'Rua Projetada, 40 · Sala 2', tipo: TipoVistoria.constatacao, agendadaPara: as(7, 30), agendaId: 'ag-0');
@@ -269,5 +278,8 @@ void main() {
       }
     });
     expect(erros, isEmpty, reason: 'texto cortado ou vazando na versão de agora');
+    // Só pode terminar em "…" o começo do texto na lista de itens (duas colunas: nome e trecho) e a descrição recolhida em
+    // 3 linhas, que abre num toque. Botão, endereço e campo aparecem inteiros.
+    expect(cortados.where((t) => !t.contains('  ') && !t.contains('Paredes: ')), isEmpty, reason: 'texto escondido');
   });
 }
