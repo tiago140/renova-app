@@ -426,7 +426,10 @@ async function conferirNoServidor(vid: string): Promise<number> {
   const fechada = r.vistoria.status !== 'emAndamento' && r.fotos.every((f) => !!f.enviada_em);
   if ((desdeConferencia.get(vid) ?? 0) < CONFERIR_A_CADA && !(fechada && !conferidaFechada.has(vid))) return 0;
   const antes = r.fotos.filter((f) => f.enviada_em).map((f) => f.id); if (!antes.length) return 0;
-  const la = await fotosConfirmadas(vid); const faltam = new Set(antes.filter((id) => !la.has(id) && !voltouFila.has(id)));
+  const la = await fotosConfirmadas(vid); const faltam = new Set<string>();
+  if (!la.size) { anotar('conferencia_sem_resposta', null, { conferidas: antes.length }); return 0; } // lista vazia é sinal de acesso vencido, não de foto perdida
+  // só volta para a fila a foto que ainda está inteira no aparelho: sem o arquivo, reenviar tiraria a foto da vistoria
+  for (const id of antes) if (!la.has(id) && !voltouFila.has(id)) { if ((await banco.bytes(id).catch(() => null))?.byteLength) faltam.add(id); else anotar('conferencia_sem_arquivo'); }
   desdeConferencia.set(vid, 0); if (fechada && !faltam.size) conferidaFechada.add(vid);
   anotar('conferencia_fotos', null, { conferidas: antes.length, faltavam: faltam.size, fechada });
   if (faltam.size) { faltam.forEach((id) => voltouFila.add(id)); await banco.mudar(vid, (x) => { for (const f of x.fotos) if (faltam.has(f.id)) f.enviada_em = null; x.enviado_hash = null; }); }
