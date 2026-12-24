@@ -502,26 +502,28 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 
 | Mudança | Android | iPhone |
 |---|---|---|
-| Início, Vistoria, Item, Detalhes e Medidores simplificados; aba Envio com o Desempenho | Falta | Feito |
+| Início, Vistoria, Item, Detalhes e Medidores simplificados; aba Envio com o Desempenho | Aba Envio feita no código; Início, Item, Detalhes e Medidores ainda com o desenho antigo | Feito |
 | Selo RENOVA / PDF de terceiros e botão PDF no cartão | Falta | Feito (depende do campo `entrada` da agenda-app) |
 | PDF baixado sozinho (hoje e amanhã), leitor dentro do app sem internet, página do ambiente e do item, Baixar | Falta | Feito (`pdfEntrada.ts`, `VisorPdf.tsx`) |
-| Envio: a original sobe primeiro (miniatura e versão da IA depois); de 2 a 5 envios juntos conforme a internet | Já sobe 8 a 10 por vez; conferir se a original vai antes das cópias | Feito |
-| Conferência no servidor a cada 30 fotos e ao finalizar; a que faltar volta para a fila | Falta | Feito (`conferirNoServidor`, evento `conferencia_fotos`) |
-| Ambiente pronto mostra se as fotos já estão no sistema | Falta | Feito |
-| Termo de comparecimento assinado na tela (nome, CPF conferido, assinatura, data, hora, localização), guardado em `snapshot.termo` com SHA-256; saída e revistoria, fora de equipe | Falta | Feito (`Termo.tsx`, `dominio/termo.ts`). Impressão: `termo_comparecimento` e `pagina_termo` |
+| Envio: a original sobe primeiro (miniatura e versão da IA depois); de 2 a 5 envios juntos conforme a internet | Feito no código (24/12); falta testar em aparelho. Sobem 8 (dados móveis) ou 10 (Wi-Fi) por vez, menos quando a internet cai | Feito |
+| Conferência no servidor a cada 30 fotos e ao finalizar; a que faltar volta para a fila | Feito no código (24/12); falta testar em aparelho (`conferirNoServidor`, evento `conferencia_fotos`) | Feito (`conferirNoServidor`, evento `conferencia_fotos`) |
+| Ambiente pronto mostra se as fotos já estão no sistema | Feito no código (24/12); falta testar em aparelho | Feito |
+| Termo de comparecimento assinado na tela (nome, CPF conferido, assinatura, data, hora, localização), guardado em `snapshot.termo` com SHA-256; saída e revistoria, fora de equipe | Feito no código (24/12); falta testar em aparelho (`termo_page.dart`, `dominio/termo.dart`), mesmo formato e mesmo hash | Feito (`Termo.tsx`, `dominio/termo.ts`). Impressão: `termo_comparecimento` e `pagina_termo` |
 | PDF para na linha do item dentro do ambiente, e não só na página; aceita WC/banheiro e quarto/dormitório | Falta | Feito (`acharPonto` em `dominio/paginaDoItem.ts`) |
 | PDF da entrada sai do celular sozinho quando a saída está inteira no servidor (fotos e textos); o original fica no sistema | Falta | Feito |
-| Vistoria em três telas: Vistoria, Imóvel (medidores, dados e registros) e Envio; chaves só na Vistoria, junto do Finalizar | Falta | Feito |
-| Finalizar por botão simples; ao finalizar, sai da lista e fica só no Envio, com a porcentagem | Falta | Feito |
-| Saída e revistoria: adicionar item e subitem também em ambiente que veio da entrada (o que veio da entrada continua sem renomear nem apagar). Muda a regra de 16/12/2026 | Falta | Feito (campo `extra` no item) |
-| Registros: "Imóvel › Observação" e "Termo de comparecimento › Termo", sem reparo, sem comparação e fora das pendências; em branco não sai | Falta | Feito (`dominio/informativo.ts`). A impressão usa a mesma regra (`saida_pdf.py`, `eh_informativo`) e precisa ser publicada junto |
+| Vistoria em três telas: Vistoria, Imóvel (medidores, dados e registros) e Envio; chaves só na Vistoria, junto do Finalizar | Feito no código (24/12); falta testar em aparelho | Feito |
+| Finalizar por botão simples; ao finalizar, sai da lista e fica só no Envio, com a porcentagem | Botão e ida ao Envio feitos no código; no Início a finalizada ainda aparece na lista | Feito |
+| Saída e revistoria: adicionar item e subitem também em ambiente que veio da entrada (o que veio da entrada continua sem renomear nem apagar). Muda a regra de 16/12/2026 | Feito no código (24/12); falta testar em aparelho (`item.extra`) | Feito (campo `extra` no item) |
+| Registros: "Imóvel › Observação" e "Termo de comparecimento › Termo", sem reparo, sem comparação e fora das pendências; em branco não sai | Feito no código (24/12); falta testar em aparelho (`dominio/informativo.dart`) | Feito (`dominio/informativo.ts`). A impressão usa a mesma regra (`saida_pdf.py`, `eh_informativo`) e precisa ser publicada junto |
 | Saída e revistoria sem a "Sugestão de reparos": o reparo e o responsável (locatário ou locador) já ficam em cada item. Entrada e constatação continuam com ela | Feito no código; falta compilar, testar em aparelho e publicar | Feito (v39) |
-| Voltar vai para a última tela, no ponto em que estava (ambiente aberto e altura da rolagem) | Já é assim pelo sistema (pilha de telas); conferir as abas quando entrarem | Feito (`navegacao.ts`) |
-| Tamanho das letras: cresce só onde sobra espaço; abas, topo, botões lado a lado, chips e linhas curtas ficam no normal (Tiago, 24/12/2026) | A conferir | Feito (`--letra` em `estilo.css`) |
+| Voltar vai para a última tela, no ponto em que estava (ambiente aberto e altura da rolagem) | Já é assim pelo sistema (pilha de telas); ao finalizar, Voltar do Envio leva ao começo | Feito (`navegacao.ts`) |
+| Tamanho das letras: cresce só onde sobra espaço; abas, topo, botões lado a lado, chips e linhas curtas ficam no normal (Tiago, 24/12/2026) | Só as três abas da vistoria ficam no normal; o resto a conferir | Feito (`--letra` em `estilo.css`) |
 | Visor da câmera sem azul e no enquadramento da câmera do iPhone (o visor 15% maior da v39 saiu na v40: dava diferença de zoom) | Não cabe: usa a câmera do celular | Feito |
-| Microfone da câmera só liga com toque; para com 5 s de silêncio ou ao fechar a câmera | Regra própria: com a câmera do celular aberta, o microfone abre sempre (Tiago, 24/12/2026). Falta | Feito (`ditadoApp.ts`) |
-| Topo da vistoria preso até as abas; solta com o PDF em meia tela | Falta | Feito (`.topo-fixo`) |
-| Vídeo de até 20 segundos | Falta (hoje 15 s, `duracaoMaxVideo`) | Feito (`VIDEO_MAX_S`; antes 2 min) |
-| Vídeo tocado logo ao abrir a câmera: espera a câmera ficar pronta; a capa nunca derruba o vídeo | Conferir `_gravarVideo` (erro de tela fechada visto na 362) | Feito (uma abertura de câmera por vez) |
-| Velocidade da câmera: troca de lente sem espera fixa e sem tela preta; tocar em VÍDEO não fecha a câmera (só liga o microfone); foto tocada durante a troca não se perde | A conferir na câmera do app | Feito (v41, `Camera.tsx`) |
+| Microfone da câmera só liga com toque; para com 5 s de silêncio ou ao fechar a câmera | Feito no código (24/12); falta testar em aparelho. Câmera do app: só com toque, para com 5 s. Câmera do celular: abre sempre, volta a cada foto nova e fecha na volta. Não abre em medidor nem chaves (não há texto) | Feito (`ditadoApp.ts`) |
+| Topo da vistoria preso até as abas; solta com o PDF em meia tela | O topo já é fixo no Android; falta só o PDF em meia tela | Feito (`.topo-fixo`) |
+| Vídeo de até 20 segundos | Feito no código (24/12); falta testar em aparelho | Feito (`VIDEO_MAX_S`; antes 2 min) |
+| Vídeo tocado logo ao abrir a câmera: espera a câmera ficar pronta; a capa nunca derruba o vídeo | Feito no código (24/12); falta testar em aparelho. Tocar em gravar com a câmera abrindo grava assim que ela abre; microfone negado grava sem som e avisa | Feito (uma abertura de câmera por vez) |
+| Velocidade da câmera: troca de lente sem espera fixa e sem tela preta; tocar em VÍDEO não fecha a câmera (só liga o microfone); foto tocada durante a troca não se perde | Feito no código (24/12); falta testar em aparelho. A última imagem fica na tela durante a troca; toque durante a troca vira foto. Tocar em VÍDEO ainda reabre a câmera: o plugin fixa a qualidade do vídeo ao abrir | Feito (v41, `Camera.tsx`) |
 | Saída montada pelo PDF no padrão da Renova | Já tinha | Feito só na saída; na revistoria falta |
+| Galeria: apaga logo na volta da câmera, só com o SHA-256 conferido; em grupos de 50 com "Gerenciar mídia"; foto antiga sem ficha não ocupa mais a vez das novas; convite para ligar a chave uma vez por abertura do app | Feito no código (24/12); falta testar em aparelho | Não cabe: o iPhone não deixa página da web apagar da galeria |
+| Falhas de envio contam por queda, com contador de 24 h (#25) | Feito no código | Feito no código; falta publicar |

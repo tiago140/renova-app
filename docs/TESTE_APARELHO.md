@@ -71,3 +71,21 @@ Anote no começo: modelo do celular, versão do Android e número da versão do 
    - confira no painel, em `app_erros`, a linha de origem `sessao` com `motivo: rede` (e nenhuma com
      `motivo: recusado`).
 15. Diga "funcionou" ou conte em qual passo parou e o que apareceu na tela.
+
+## Roteiro curto da versão de 24/12/2026 (câmera, microfone, galeria e envio)
+
+Só um aparelho de verdade responde por isto. Faça num Samsung (tem a 0,6 dentro do app) e num Xiaomi ou Motorola (não tem).
+
+A. Câmera do app: abra, feche e abra no item seguinte, bem rápido, 5 vezes. Nunca pode ficar preta.
+B. Samsung: troque 0,6 e 1 várias vezes. A imagem anterior fica na tela até a outra aparecer. Toque no disparador no meio
+   da troca: a foto tem de entrar.
+C. VÍDEO: toque em VÍDEO e em gravar logo em seguida. Grava sozinho quando a câmera abre, para em 20 segundos e tem som.
+D. Baixe a barra de notificações com a câmera aberta e suba: a câmera não pode reiniciar.
+E. Microfone na câmera do app: só liga com o toque. Depois de 5 segundos calado, desliga, e tirar foto não liga de novo.
+F. Microfone com a câmera do celular, SEM ter ligado antes: toque em Celular, fale logo, fique calado 10 segundos, tire
+   uma foto e fale de novo. Volte: as duas falas têm de estar no item e o microfone, desligado.
+G. Galeria: na primeira volta aparece "Apagar da galeria sem perguntar". Ligue a chave, volte e confira na galeria. Repita
+   mais duas idas: nada pode perguntar e nada pode sobrar. Em outro aparelho, toque em "Agora não": o Android pergunta a cada volta.
+H. Envio: finalize uma vistoria com mais de 30 fotos. O app vai para o Envio e a porcentagem sobe. Desligue a internet no
+   meio e ligue de novo: continua sozinho.
+I. Saída: acrescente um item num ambiente que veio da entrada, escreva a Observação do imóvel e assine o Termo (tela Imóvel).
