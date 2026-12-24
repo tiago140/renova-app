@@ -523,4 +523,5 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Topo da vistoria preso até as abas; solta com o PDF em meia tela | Falta | Feito (`.topo-fixo`) |
 | Vídeo de até 20 segundos | Falta (hoje 15 s, `duracaoMaxVideo`) | Feito (`VIDEO_MAX_S`; antes 2 min) |
 | Vídeo tocado logo ao abrir a câmera: espera a câmera ficar pronta; a capa nunca derruba o vídeo | Conferir `_gravarVideo` (erro de tela fechada visto na 362) | Feito (uma abertura de câmera por vez) |
+| Velocidade da câmera: troca de lente sem espera fixa e sem tela preta; tocar em VÍDEO não fecha a câmera (só liga o microfone); foto tocada durante a troca não se perde | A conferir na câmera do app | Feito (v41, `Camera.tsx`) |
 | Saída montada pelo PDF no padrão da Renova | Já tinha | Feito só na saída; na revistoria falta |

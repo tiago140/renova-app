@@ -16,7 +16,7 @@ type Modo = 'foto' | '12mp' | 'video';
 const VIDEO_MAX_S = 20;
 // A câmera fica aberta entre uma foto e outra (até 5 min sem uso, ou até o app sair da tela):
 // no iPhone, cada abertura nova da câmera pode pedir a permissão de novo.
-let guardada: { s: MediaStream; id: string; audio: boolean } | null = null; let soltar: ReturnType<typeof setTimeout> | undefined;
+let guardada: { s: MediaStream; id: string } | null = null; let soltar: ReturnType<typeof setTimeout> | undefined;
 /** Gira a foto (graus no sentido horário: 90, -90 ou 180) e devolve um JPEG novo. */
 export async function girar(b: Blob, graus: number): Promise<Blob> {
   const img = await createImageBitmap(b); const lado = graus % 180 !== 0;
@@ -51,6 +51,11 @@ async function noPadrao(f: Blob): Promise<Blob> {
     const b = await new Promise<Blob | null>((ok) => c.toBlob((r) => ok(r), 'image/jpeg', QUALIDADE)); c.width = c.height = 0;
     return b && b.size ? b : f;
   } catch { return f; }
+}
+
+/** Zoom que o iPhone libera nesta câmera (só registro: diz se dá para trocar de lente sem fechar a câmera). */
+function faixaDeZoom(s: MediaStream): string {
+  try { const z = (s.getVideoTracks()[0]?.getCapabilities?.() as { zoom?: { min: number; max: number } } | undefined)?.zoom; return z ? `${z.min}-${z.max}` : ''; } catch { return ''; }
 }
 
 interface Lente { id: string; nome: string; rotulo: string }
@@ -131,47 +136,49 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   const trocas = useRef(0); const quedas = useRef(0);
   // Uma abertura por vez: trocar para VÍDEO e o vigia reabrindo ao mesmo tempo deixavam a câmera sem imagem (24/12/2026).
   const abrindo = useRef(0); const vez = useRef<Promise<void>>(Promise.resolve()); const modoAgora = useRef<Modo>(modo); modoAgora.current = modo;
-  function abrir(id: string, comAudio = modoAgora.current === 'video', nova = false): Promise<void> {
+  function abrir(id: string, nova = false): Promise<void> {
     abrindo.current++;
-    const p = vez.current.then(() => abrirJa(id, comAudio, nova));
+    const p = vez.current.then(() => abrirJa(id, nova));
     vez.current = comPrazo(p, 12000).then(() => { abrindo.current--; }); return p; // o iPhone às vezes não responde: não prende a fila
   }
   /** `nova`: não reaproveita a câmera que ficou aberta do item anterior. */
-  async function abrirJa(id: string, comAudio = modo === 'video', nova = false): Promise<void> {
+  async function abrirJa(id: string, nova = false): Promise<void> {
     clearTimeout(soltar);
     setErro('');
     const t0 = performance.now();
     try {
-      let s: MediaStream; let reusada = false;
+      let s: MediaStream; let reusada = false; let esperou = false;
       const tr0 = guardada?.s.getVideoTracks()[0];
       const viva = !nova && !!tr0 && tr0.readyState === 'live' && !tr0.muted;
-      if (viva && (guardada!.id === id || !id) && (guardada!.audio || !comAudio)) { s = guardada!.s; reusada = true; }
+      if (viva && (guardada!.id === id || !id)) { s = guardada!.s; reusada = true; }
       else {
         const tinha = !!guardada; soltarCamera();
-        if (tinha) await new Promise((ok) => setTimeout(ok, 200)); // o iPhone precisa de um instante para liberar a câmera
-        s = await navigator.mediaDevices.getUserMedia({
-          audio: comAudio,
+        const pedir = () => navigator.mediaDevices.getUserMedia({
           video: { ...(id ? { deviceId: { exact: id } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 4032 }, height: { ideal: 3024 } },
         });
-        guardada = { s, id: id || s.getVideoTracks()[0]?.getSettings().deviceId || '', audio: comAudio };
+        // Troca de lente: pede a outra na hora (24/12/2026: "velocidade sempre"). Só espera se o iPhone recusar ou entregar sem imagem.
+        const depois = async () => { esperou = true; await new Promise((ok) => setTimeout(ok, 200)); return pedir(); };
+        s = await pedir().catch((e) => { if (!tinha) throw e; return depois(); });
+        if (tinha && !esperou && s.getVideoTracks()[0]?.muted) { s.getTracks().forEach((t) => t.stop()); s = await depois(); }
+        guardada = { s, id: id || s.getVideoTracks()[0]?.getSettings().deviceId || '' };
       }
       stream.current = s;
-      if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => {}); }
+      if (video.current) { video.current.srcObject = s; await video.current.play().catch(() => {}); descongelar(); }
       // troca de item: a câmera reaproveitada às vezes volta preta no iPhone. Sem imagem, abre de novo na hora.
-      if (reusada && !(await temImagem())) { anotar('camera_preta', performance.now() - t0); return abrirJa(id, comAudio, true); }
+      if (reusada && !(await temImagem())) { anotar('camera_preta', performance.now() - t0); return abrirJa(id, true); }
       const st = s.getVideoTracks()[0]?.getSettings();
       setRes(st?.width ? `${st.width}×${st.height}` : '');
       const ls = await lentesTraseiras();
       setLentes(ls);
       // Quais iPhones liberam a 0,5 para o app; sem ela, aviso claro (uma vez por abertura do app).
       const tem05 = ls.some((l) => l.rotulo === '0,5');
-      if (!avisouSem05) { avisouSem05 = true; anotar('camera_lentes', null, { traseiras: ls.length, libera_05: tem05, rotulos: ls.map((l) => l.rotulo).join(' ') }); if (!tem05 && !comAudio) avisar(AVISO_SEM_05); }
+      if (!avisouSem05) { avisouSem05 = true; anotar('camera_lentes', null, { traseiras: ls.length, libera_05: tem05, rotulos: ls.map((l) => l.rotulo).join(' ') }); if (!tem05) avisar(AVISO_SEM_05); }
       // A lente é a que o vistoriador escolheu (0,5 enquanto ele não escolher outra). O app nunca fica em outra por conta própria,
       // nem na câmera "automática" do iPhone, que troca de lente sozinha.
       const quer = localStorage.getItem('campo-lente-rotulo') ?? '0,5';
       const pref = ls.find((l) => l.rotulo === quer) ?? (ls.some((l) => l.id === st?.deviceId) ? undefined : ls.find((l) => l.rotulo === '1x'));
-      if (pref && pref.id !== st?.deviceId && trocas.current < 2) { trocas.current++; setLente(pref.id); localStorage.setItem('campo-lente', pref.id); return abrirJa(pref.id, comAudio); }
-      anotar('camera_abriu', performance.now() - t0, { reusada, nova, lente: ls.find((l) => l.id === st?.deviceId)?.rotulo ?? '?', res: st?.width ? `${st.width}x${st.height}` : '' });
+      if (pref && pref.id !== st?.deviceId && trocas.current < 2) { trocas.current++; setLente(pref.id); localStorage.setItem('campo-lente', pref.id); return abrirJa(pref.id); }
+      anotar('camera_abriu', performance.now() - t0, { reusada, nova, esperou, zoom: faixaDeZoom(s), lente: ls.find((l) => l.id === st?.deviceId)?.rotulo ?? '?', res: st?.width ? `${st.width}x${st.height}` : '' });
       trocas.current = 0; quedas.current = 0;
       if (st?.deviceId) { setLente(st.deviceId); localStorage.setItem('campo-lente', st.deviceId); }
     } catch (e) {
@@ -183,11 +190,10 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
         if (document.visibilityState !== 'visible') {
           await new Promise<void>((ok) => { const f = () => { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', f); ok(); } }; document.addEventListener('visibilitychange', f); });
         } else await new Promise((ok) => setTimeout(ok, 800));
-        return abrirJa(id, comAudio, true);
+        return abrirJa(id, true);
       }
       if (++quedas.current <= 4) {
-        if (comAudio) return abrirJa(id, false, true);
-        if (id) { localStorage.removeItem('campo-lente'); return abrirJa('', false, true); }
+        if (id) { localStorage.removeItem('campo-lente'); return abrirJa('', true); }
       }
       quedas.current = 0;
       setErro(`Não consegui abrir a câmera (${(e as Error).name}). Libere a câmera em Ajustes › Safari › Câmera, ou use a "Câmera do iPhone".`);
@@ -196,13 +202,41 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   useEffect(() => { avisarCamera(true); return () => avisarCamera(false); }, []);
   useEffect(() => { abrir(lente); return () => { gravador.current?.stop(); clearTimeout(soltar); soltar = setTimeout(soltarCamera, 5 * 60000); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function trocar(l: Lente) { setLente(l.id); localStorage.setItem('campo-lente', l.id); localStorage.setItem('campo-lente-rotulo', l.rotulo); await abrir(l.id); }
+  // A última imagem fica na tela até a outra lente aparecer: sem tela preta no meio da troca.
+  const parada = useRef<HTMLCanvasElement>(null);
+  function congelar() {
+    const v = video.current, c = parada.current; if (!v?.videoWidth || !c) return;
+    const k = 540 / Math.min(v.videoWidth, v.videoHeight); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+    try { c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height); c.hidden = false; setTimeout(() => { c.hidden = true; }, 5000); } catch { /* sem imagem: segue sem ela */ }
+  }
+  function descongelar() {
+    const v = video.current, c = parada.current; if (!v || !c || c.hidden) return;
+    const tirar = () => { c.hidden = true; };
+    if ('requestVideoFrameCallback' in v) v.requestVideoFrameCallback(tirar); else setTimeout(tirar, 120);
+  }
+  async function trocar(l: Lente) { if (l.id === lente && !abrindo.current) return; congelar(); setLente(l.id); localStorage.setItem('campo-lente', l.id); localStorage.setItem('campo-lente-rotulo', l.rotulo); await abrir(l.id); }
+
+  // Som do vídeo, separado da câmera: antes, tocar em VÍDEO fechava e abria a câmera só para ligar o microfone.
+  const som = useRef<Promise<MediaStream | null> | null>(null);
+  function ligarSom(): Promise<MediaStream | null> {
+    if (som.current) return som.current;
+    const p = comPrazo(navigator.mediaDevices.getUserMedia({ audio: true }), 8000);
+    som.current = p; void p.then((x) => { if (!x) { if (som.current === p) som.current = null; } else if (som.current !== p) x.getTracks().forEach((t) => t.stop()); });
+    return p;
+  }
+  function desligarSom() { const p = som.current; som.current = null; void p?.then((x) => x?.getTracks().forEach((t) => t.stop())); }
+  useEffect(() => {
+    if (modo === 'video') void ligarSom();
+    const f = () => { if (document.visibilityState === 'hidden') desligarSom(); else if (modoAgora.current === 'video') void ligarSom(); };
+    document.addEventListener('visibilitychange', f);
+    return () => { document.removeEventListener('visibilitychange', f); setTimeout(desligarSom, 1500); }; // espera o vídeo em curso terminar de gravar
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function mudarModo(m: Modo) {
     if (gravando) return;
     if (m === 'video') ditadoApp.parar(); // o vídeo usa o microfone
     modoAgora.current = m; setModo(m); localStorage.setItem('campo-modo', m);
-    if ((m === 'video') !== (modo === 'video')) await abrir(lente, m === 'video');
+    if (m === 'video') void ligarSom(); else desligarSom(); // a câmera continua aberta: só o microfone entra e sai (24/12/2026)
   }
 
   /** Capa do vídeo, já pequena. Sem imagem na hora, devolve nulo: a capa nunca pode derrubar o vídeo. */
@@ -240,9 +274,12 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   async function gravar() {
     setErro('');
     if (!(await prontaParaGravar())) { anotar('video_erro', null, { erro: 'camera nao ficou pronta', fase: 'inicio' }); reabrir(); avisar('A câmera ainda está abrindo. Toque de novo para gravar.'); return; }
-    const s = stream.current!;
+    let mic = (await ligarSom())?.getAudioTracks()[0];
+    if (mic?.readyState === 'ended') { som.current = null; mic = (await ligarSom())?.getAudioTracks()[0]; }
+    if (!mic) avisar('Gravando sem som. Libere o microfone nos Ajustes do iPhone.');
+    const s = new MediaStream([stream.current!.getVideoTracks()[0], ...(mic ? [mic] : [])]);
     const tipo = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported?.(t));
-    const capa = await quadro();
+    const capaJa = quadro(); // em paralelo: não atrasa o começo da gravação
     const partes: Blob[] = [];
     const g = new MediaRecorder(s, { ...(tipo ? { mimeType: tipo } : {}), videoBitsPerSecond: 2_500_000 });
     g.ondataavailable = (e) => { if (e.data.size) partes.push(e.data); };
@@ -253,7 +290,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       if (!blob.size) { anotar('video_erro', null, { erro: 'vazio', fase: 'fim' }); setErro('O vídeo não gravou. Grave de novo.'); aoFim.current?.(); aoFim.current = null; return; }
       setOcupado(true);
       try {
-        const mini = await miniatura(capa ?? (await quadro()) ?? (await capaLisa())).catch(() => capaLisa());
+        const mini = await miniatura((await capaJa) ?? (await quadro()) ?? (await capaLisa())).catch(() => capaLisa());
         const rot = lentes.find((x) => x.id === s.getVideoTracks()[0]?.getSettings().deviceId)?.rotulo ?? '1x';
         await aoTirar({ blob, mini, lente: rot, largura: video.current?.videoWidth ?? 0, altura: video.current?.videoHeight ?? 0, midia: 'video' });
         setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mini); });
@@ -281,12 +318,13 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   async function disparar() {
     if (modo === '12mp') { ditadoApp.parar(); nativa.current?.click(); return; } // a câmera do iPhone toma o microfone
     if (modo === 'video') return video_();
+    if (abrindo.current && !(await prontaParaGravar())) return; // tocou durante a troca de lente: a foto sai assim que a câmera abrir
     ditadoApp.fotoTirada(); // com o microfone aberto, mais 5 s para falar da foto
     return tirar();
   }
 
   // Câmera travada (acontece no iPhone quando o microfone do ditado entra ou sai): retoma a imagem sozinha; se não voltar, reabre.
-  const reabrir = () => { if (abrindo.current) return; anotar('camera_reabriu'); abrir(localStorage.getItem('campo-lente') ?? '', modoAgora.current === 'video', true); };
+  const reabrir = () => { if (abrindo.current) return; anotar('camera_reabriu'); abrir(localStorage.getItem('campo-lente') ?? '', true); };
   const parado = useRef({ t: -1, desde: 0 }); const mudo = useRef(0);
   useEffect(() => {
     const v = video.current; if (!v) return;
@@ -397,6 +435,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   return (
     <div className="cam">
       <video ref={video} playsInline muted autoPlay className="cam-video" />
+      <canvas ref={parada} className="cam-video" hidden />
       <div className="cam-grade" />
       <div className="cam-topo">
         <button className="cam-circ" onClick={aoFechar} aria-label="Fechar">✕</button>
