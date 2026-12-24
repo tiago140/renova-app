@@ -32,6 +32,7 @@ import '../tema.dart';
 import 'fotos_item_page.dart';
 import 'marcacao_sheet.dart';
 import 'visor_camera.dart';
+import 'visor_pdf.dart';
 import 'visualizador_fotos_page.dart';
 
 part 'camera_tela.dart';
@@ -258,6 +259,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     // Na câmera do app o microfone só liga com o toque (Tiago, 24/12/2026).
     // Com esta câmera aberta, a galeria espera: o pedido do sistema para apagar tiraria a câmera da frente.
     GaleriaCamera.cameraDoAppAberta++;
+    VisorPdf.entrouTelaCheia();
   }
 
   @override
@@ -284,6 +286,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     // sistema) terminam e são guardados antes; a próxima câmera só abre depois desta soltar.
     if (c != null) unawaited(_vezDaCamera.fazer(() => _terminarESoltar(c)));
     GaleriaCamera.cameraDoAppAberta--;
+    VisorPdf.saiuTelaCheia();
     final banco = widget.servicos.banco;
     Future<void>.delayed(const Duration(seconds: 2), () => GaleriaCamera.varrer(banco));
     // Devolve os avisos da fila a quem cuidava antes (o app mostra na tela do

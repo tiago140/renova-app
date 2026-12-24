@@ -29,6 +29,7 @@ import 'telas/login_page.dart';
 import 'telas/agenda_page.dart';
 import 'telas/preparar_celular_page.dart';
 import 'telas/trava_tela.dart';
+import 'telas/visor_pdf.dart';
 import 'tema.dart';
 
 /// O que as telas usam: banco local, cofre das fotos, modelos do painel e
@@ -139,7 +140,7 @@ class RenovaApp extends StatelessWidget {
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-                child: filho!,
+                child: ComPdfDaVistoria(child: filho!),
               ),
             );
             if (a.altoContraste) {

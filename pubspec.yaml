@@ -65,6 +65,12 @@ dependencies:
   image_picker: ^1.2.4
   # Mão/joinha na foto: reconhecedor de imagens do celular (sem internet). Versão fixa (12/11/2026).
   google_mlkit_image_labeling: 1.0.3
+  # PDF da vistoria inicial dentro do app, sem internet e com o texto (para ir até o item). Versões fixas, todas com mais
+  # de duas semanas em 24/12/2026: as mais novas ficam de fora até serem conferidas.
+  pdfrx: 3.2.0
+  pdfrx_engine: 0.10.0
+  pdfium_flutter: 0.4.4
+  pdfium_dart: 0.4.4
 
 dev_dependencies:
   flutter_test:

@@ -23,6 +23,8 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      # A trava de versões tem que bater com o repositório: nada sobe de versão sem ninguém ver.
+      - run: git diff --exit-code pubspec.lock
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
         if: ${{ !cancelled() }}

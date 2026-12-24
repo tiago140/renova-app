@@ -467,6 +467,14 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     }
   }
 
+  /// Saída e revistoria com a vistoria inicial em PDF: fica à mão, e abre sem internet depois de baixado.
+  List<Widget> _cartaoPdf() {
+    final v = _vistoria;
+    final id = v?.agendaId;
+    if (v == null || id == null || !_saida) return const [];
+    return [CartaoPdfInicial(agendaId: id, revistoria: v.tipo == TipoVistoria.revistoria, endereco: v.endereco)];
+  }
+
   Widget _listaAmbientes() {
     if (_saida && _ambientes.isEmpty && _resumo == null) return _montarSaida();
     if (_ambientes.isEmpty) {
@@ -498,6 +506,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
           _cartaoFrustrada(_vistoria!),
           const SizedBox(height: 12),
         ],
+        if (_busca.isEmpty) ..._cartaoPdf(),
         if (_busca.isEmpty && _vistoria?.status == StatusVistoria.emAndamento && !_medidoresOk) _lembreteMedidores(),
         if (_busca.isEmpty && _equipe != null) _faixaEquipe(),
         if (_busca.isEmpty && _vistoria?.status == StatusVistoria.emAndamento) _barraPendentes(),
@@ -540,6 +549,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
               return b.agendadaPara.compareTo(a.agendadaPara);
             });
           return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
+            ..._cartaoPdf(),
             if (indicada != null) ...[_cartaoIndicada(indicada, rev), const SizedBox(height: 14)],
             Cartao(
               cor: Color.alphaBlend(CoresRenova.pendente.withValues(alpha: 0.07), CoresRenova.painel),
@@ -835,7 +845,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
   /// Laudo em PDF: na saída, a entrada (Guess ou outra empresa) com todos os
   /// ambientes e itens; na revistoria, a saída, só com os apontamentos e as faxinas.
   /// Entrada em PDF da rescisão: "Montar pelo PDF" (a leitura que o servidor já fez monta ambientes, itens, medidores
-  /// e chaves) ou "Abrir o PDF" (no leitor de PDF do celular, à parte). Os dois sempre disponíveis. Tiago 06/11/2026.
+  /// e chaves) ou "Abrir o PDF" (no próprio app, junto com a vistoria: visor_pdf.dart). Os dois sempre disponíveis. Tiago 06/11/2026.
   /// Revistoria (Tiago 08/11/2026): o PDF é o da SAÍDA e monta só os itens apontados e as faxinas; no app o
   /// vistoriador ainda pode incluir outros itens.
   ///
@@ -869,7 +879,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
             ListTile(
               leading: Icon(Icons.picture_as_pdf_rounded, color: CoresRenova.azul),
               title: const Text('Abrir o PDF'),
-              subtitle: Text('Ver o laudo de $nome no leitor de PDF do celular'),
+              subtitle: Text('Ver o laudo de $nome aqui no app, junto com a vistoria'),
               onTap: () => Navigator.pop(ctx, 'abrir'),
             ),
           ListTile(leading: const Icon(Icons.close_rounded), title: const Text('Agora não'), onTap: () => Navigator.pop(ctx)),
@@ -878,8 +888,8 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     );
     if (!mounted || escolha == null) return;
     if (escolha == 'abrir') {
-      final ok = await launchUrl(Uri.parse(e.url!), mode: LaunchMode.externalApplication).catchError((_) => false);
-      if (!ok) _avisar('Não foi possível abrir o PDF. Tente de novo com internet.');
+      final v = _vistoria;
+      if (v?.agendaId case final id?) abrirPdfInicial(agendaId: id, revistoria: rev, endereco: v!.endereco);
       return;
     }
     try {

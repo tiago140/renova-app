@@ -10,6 +10,7 @@ import '../dados/copiloto_regras.dart';
 import '../dados/desfazer.dart';
 import '../dados/ditado_app.dart';
 import '../dados/ia_remota.dart';
+import '../dados/pdf_entrada.dart';
 import '../dados/preferencias.dart';
 import '../dados/registro_copiloto.dart';
 import '../dados/sessao.dart';
@@ -43,6 +44,7 @@ import 'ficha_campos.dart';
 import 'fotos_item_page.dart';
 import 'nuvem_widgets.dart';
 import 'ui.dart';
+import 'visor_pdf.dart';
 
 part 'item_widgets.dart';
 part 'item_saida.dart';
@@ -175,6 +177,18 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   List<FotoSalva> _fotosEntrada = const [];
   List<String> _avisosIa = const [];
 
+  /// Há PDF da vistoria inicial para esta agenda (o item ganha "Ver no PDF").
+  bool _temPdf = false;
+
+  Future<void> _verSeTemPdf() async {
+    final id = widget.vistoria.agendaId;
+    if (id == null || !_saida) return;
+    try {
+      final s = await situacaoDoPdf(id);
+      if (mounted && s.tem != _temPdf) setState(() => _temPdf = s.tem);
+    } catch (_) {}
+  }
+
   final _prefs = Preferencias.instancia;
 
   /// Mesmo tipo de item já preenchido em outros ambientes (para copiar e para
@@ -246,6 +260,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
       if (mounted) setState(() {});
     });
     _carregar(widget.itemIdInicial);
+    _verSeTemPdf();
   }
 
   @override
@@ -307,6 +322,8 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   Future<void> _preencher() async {
     final item = _item;
     if (item == null) return;
+    // PDF da entrada aberto (ou minimizado): vai junto para este item.
+    VisorPdf.acompanhar(widget.vistoria.agendaId, widget.ambiente.nome, item.nome);
     _destinoDitado();
     _quantidade = item.quantidade;
     _material = item.material;

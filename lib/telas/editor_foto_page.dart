@@ -13,6 +13,7 @@ import '../dados/sincronizacao.dart';
 import '../dominio/conferencia.dart';
 import '../main.dart';
 import '../tema.dart';
+import 'visor_pdf.dart';
 
 part 'editor_foto_modelo.dart';
 part 'editor_foto_salvar.dart';
@@ -106,11 +107,13 @@ class _EditorFotoPageState extends State<EditorFotoPage> {
   @override
   void initState() {
     super.initState();
+    VisorPdf.entrouTelaCheia();
     _carregar();
   }
 
   @override
   void dispose() {
+    VisorPdf.saiuTelaCheia();
     _desenho.dispose();
     super.dispose();
   }

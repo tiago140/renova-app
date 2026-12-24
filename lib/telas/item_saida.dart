@@ -445,6 +445,23 @@ extension _ItemSaida on _AmbienteItemPageState {
             ),
           ),
         ]),
+        if (_temPdf)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: InkWell(
+              onTap: () => abrirPdfInicial(
+                  agendaId: widget.vistoria.agendaId!,
+                  revistoria: _revistoria,
+                  endereco: widget.vistoria.endereco,
+                  ambiente: widget.ambiente.nome,
+                  item: item.nome),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text('Ver no PDF ›',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: CoresRenova.azul)),
+              ),
+            ),
+          ),
         const SizedBox(height: 3),
         ConstrainedBox(
           constraints: BoxConstraints(maxHeight: alturaMax),
@@ -455,7 +472,9 @@ extension _ItemSaida on _AmbienteItemPageState {
                     ? texto
                     : _estruturaTravada && item.entradaItemId == null
                         ? 'Não consta na $origem: item adicionado na vistoria.'
-                        : 'Sem texto na $origem.',
+                        : _temPdf
+                            ? 'Está no PDF.'
+                            : 'Sem texto na $origem.',
                 style: TextStyle(fontSize: 12.5, height: 1.35, color: CoresRenova.tinta),
               ),
             ),

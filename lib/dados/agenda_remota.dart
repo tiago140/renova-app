@@ -35,6 +35,9 @@ enum TipoAgenda {
   String get codigo => name.toUpperCase();
 }
 
+/// De quem é a vistoria inicial: feita pela Renova (a saída já abre montada) ou PDF de outra empresa.
+enum SeloEntrada { renova, terceiros }
+
 /// Uma vistoria da agenda do painel, como o app mostra.
 class AgendaItem {
   final String id;
@@ -75,6 +78,12 @@ class AgendaItem {
   /// Do próprio vistoriador (ou da equipe dele). false = vem da agenda geral do gestor: só consulta.
   final bool minha;
 
+  /// Vistoria inicial (entrada, ou saída na revistoria) anexada ao agendamento: há PDF, de quem é e se o servidor já leu
+  /// e a saída abre montada (aí o PDF só baixa quando for aberto).
+  final bool temPdfEntrada;
+  final SeloEntrada? seloEntrada;
+  final bool entradaMontar;
+
   const AgendaItem({
     required this.id,
     required this.dia,
@@ -97,6 +106,9 @@ class AgendaItem {
     this.aceite = 'aceita',
     this.garantia = '',
     this.minha = true,
+    this.temPdfEntrada = false,
+    this.seloEntrada,
+    this.entradaMontar = false,
   });
 
   /// Ainda não aceita: aparece em "Novas vistorias para aceitar" e não pode ser iniciada.
@@ -150,6 +162,9 @@ class AgendaItem {
     aceite: _txt(j['aceite']).toLowerCase() == 'pendente' ? 'pendente' : 'aceita',
     garantia: _txt(j['garantia']).toLowerCase(),
     minha: j['minha'] != false,
+    temPdfEntrada: j['entrada'] is Map && j['entrada']['pdf'] == true,
+    seloEntrada: j['entrada'] is Map ? SeloEntrada.values.asNameMap()[_txt(j['entrada']['selo'])] : null,
+    entradaMontar: j['entrada'] is Map && j['entrada']['montar'] == true,
   );
 
   Map<String, dynamic> toJson() => {
@@ -174,6 +189,8 @@ class AgendaItem {
     if (aceite != 'aceita') 'aceite': aceite,
     if (garantia.isNotEmpty) 'garantia': garantia,
     if (!minha) 'minha': false,
+    if (temPdfEntrada || seloEntrada != null)
+      'entrada': {'pdf': temPdfEntrada, 'selo': seloEntrada?.name, 'montar': entradaMontar},
   };
 }
 

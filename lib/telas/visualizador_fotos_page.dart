@@ -9,6 +9,7 @@ import '../main.dart';
 import '../tema.dart';
 import 'editor_foto_page.dart';
 import 'nuvem_widgets.dart';
+import 'visor_pdf.dart';
 
 /// Visualizador: foto grande, zoom com os dedos e deslizar entre as fotos do
 /// item; vídeos tocam aqui mesmo. Caneta no topo abre o editor (círculo, seta,
@@ -31,7 +32,14 @@ class _VisualizadorFotosPageState extends State<VisualizadorFotosPage> {
   final _zoom = TransformationController();
 
   @override
+  void initState() {
+    super.initState();
+    VisorPdf.entrouTelaCheia();
+  }
+
+  @override
   void dispose() {
+    VisorPdf.saiuTelaCheia();
     _paginas.dispose();
     _zoom.dispose();
     super.dispose();

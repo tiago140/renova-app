@@ -10,6 +10,7 @@ import '../dados/agenda_remota.dart';
 import '../dados/avisos_renova.dart';
 import '../dados/novidades_agenda.dart';
 import '../dados/painel_remoto.dart';
+import '../dados/pdf_entrada.dart';
 import '../dados/sobreposicao_agenda.dart';
 import '../dados/preferencias.dart';
 import '../dados/retorno_camera.dart';
@@ -36,6 +37,7 @@ import 'preparar_celular_page.dart';
 import 'refazer_page.dart';
 import 'localizacao_expediente_page.dart';
 import 'ui.dart';
+import 'visor_pdf.dart';
 import 'vistoria_page.dart';
 
 /// Tela 1 — Início (agenda), igual ao app atual: cards com hora/data,
@@ -296,6 +298,7 @@ class _AgendaPageState extends State<AgendaPage> {
     if (!_precisaAjuste(v)) return _abrirId(v.id);
     await Navigator.push(
         context, MaterialPageRoute(builder: (_) => RefazerPage(servicos: widget.servicos, vistoriaId: v.id)));
+    VisorPdf.fechar();
     _carregar();
   }
 
@@ -317,6 +320,7 @@ class _AgendaPageState extends State<AgendaPage> {
         builder: (_) => VistoriaPage(servicos: widget.servicos, vistoriaId: id),
       ),
     );
+    VisorPdf.fechar(); // saiu da vistoria: o PDF dela não fica por cima do Início
     _carregar();
   }
 
@@ -662,8 +666,13 @@ class _AgendaPageState extends State<AgendaPage> {
     return e.registrada && e.total > 0 && e.confirmadas >= e.total && e.pendentes == 0 && e.enviando == 0;
   }
 
-  /// Envio andou: a vistoria que terminou de subir sai da agenda.
+  /// Envio andou: a vistoria que terminou de subir sai da agenda, e o PDF da entrada dela sai do celular.
+  int _faltavam = -1;
   void _aoMudarNuvem() {
+    final e = Sincronizacao.instancia.estado.value;
+    final faltam = e.pendentes + e.enviando;
+    if (faltam == 0 && _faltavam != 0) unawaited(PdfEntrada.apagarEnviados(widget.servicos.banco).catchError((_) => <String>[]));
+    _faltavam = faltam;
     if (mounted) setState(() {});
   }
 

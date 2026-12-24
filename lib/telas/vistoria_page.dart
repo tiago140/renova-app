@@ -4,7 +4,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../dados/agenda_remota.dart';
 import '../dados/alerta_fornecimento.dart';
@@ -26,6 +25,7 @@ import '../dados/leitor_laudo.dart';
 import '../dados/localizacao.dart';
 import '../dados/mapa.dart';
 import '../dados/painel_remoto.dart';
+import '../dados/pdf_entrada.dart';
 import '../dados/rastreio.dart';
 import '../dados/registro_copiloto.dart';
 import '../dados/relatorio_erros.dart';
@@ -73,6 +73,7 @@ import 'termo_page.dart';
 import 'revisao_geral_page.dart';
 import 'localizacao_expediente_page.dart';
 import 'ui.dart';
+import 'visor_pdf.dart';
 
 part 'vistoria_geral.dart';
 part 'vistoria_ambientes.dart';
@@ -229,8 +230,15 @@ class _VistoriaPageState extends State<VistoriaPage> {
     }
     await _carregar();
     _ligarEntradaZip();
+    if (_saida) unawaited(_baixarPdfDaEntrada());
     // Equipe: traz a estrutura combinada e quem está com cada ambiente.
     if (_equipe != null) unawaited(_sincronizarEquipe(avisar: false));
+  }
+
+  /// O PDF da vistoria inicial vem junto com a vistoria, para abrir no imóvel mesmo sem sinal (Tiago, 24/12/2026).
+  Future<void> _baixarPdfDaEntrada() async {
+    final agenda = await AgendaRemota.lerCache();
+    await PdfEntrada.preparar(widget.servicos.banco, agenda?.itens ?? const []);
   }
 
   /// Toda vistoria confere de novo se alguma liberação do celular foi desligada.

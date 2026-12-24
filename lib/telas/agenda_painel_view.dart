@@ -8,6 +8,7 @@ import '../dados/equipe_vistoria.dart';
 import '../dados/mapa.dart';
 import '../dados/novidades_agenda.dart';
 import '../dados/painel_remoto.dart';
+import '../dados/pdf_entrada.dart';
 import '../dados/sessao.dart';
 import '../dados/sincronizacao.dart';
 import '../dados/sobreposicao_agenda.dart';
@@ -236,6 +237,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
       });
       _avisarAceitesRecusados([...antes, ...r.itens]);
       _preBaixarEntradas(r.itens);
+      if (!r.doCache) unawaited(PdfEntrada.preparar(widget.servicos.banco, r.itens));
     } on ErroAgenda catch (e) {
       if (!mounted) return;
       setState(() {
