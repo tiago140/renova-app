@@ -569,3 +569,6 @@ a.grande { text-decoration: none; }
 .ic-reg { width: 32px; height: 32px; flex: none; display: grid; place-items: center; }
 .lc-t small.uma { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 350px) { .segmento.tres button svg { display: none; } }
+/* Termo de comparecimento */
+.termo-texto { font-size: 13px; line-height: 1.45; color: var(--tinta); background: var(--fundo); border-radius: 14px; padding: 11px 13px; flex: none; }
+canvas.termo-cv { height: auto; aspect-ratio: 3 / 1; flex: none; } .assinatura-ver { width: 100%; background: #fff; border-radius: 14px; } .assinatura-ver path { fill: none; stroke: #0B1650; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

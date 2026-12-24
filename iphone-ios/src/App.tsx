@@ -23,6 +23,8 @@ import { adaptarEmAndamento, ambienteDaEntrada, estruturaTravada, montarDoIndice
 import { aquecerDominio, dominio, type Pendencia, type ReparoL } from './dominio';
 import { espacoLivre } from './banco';
 import { AbaEnvio, useDadosEnvio } from './Envio';
+import { TermoFolha } from './Termo';
+import { resumoDoTermo } from './dominio/termo';
 import { REGISTROS, type TipoRegistro } from './dominio/informativo';
 import { CartaoPdfInicial, PdfInicial, SeloEntrada } from './VistoriaInicial';
 import { apagarPdfsEnviados, prepararPdfs, usePdfDaEntrada } from './pdfEntrada';
@@ -490,7 +492,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
     }).catch(() => { ligouEstrutura.current = ''; });
   }, [r?.vistoria.id, r?.vistoria.status]); // eslint-disable-line react-hooks/exhaustive-deps
   // Três telas (Tiago, 24/12/2026): Vistoria (ambientes, chaves e finalizar), Imóvel (medidores, dados e registros) e Envio.
-  const [aba, setAba] = useState<'ambientes' | 'imovel' | 'envio'>(abaInicial ?? 'ambientes'); const env = useDadosEnvio(); const [novoItemEm, setNovoItemEm] = useState<Ambiente | null>(null);
+  const [aba, setAba] = useState<'ambientes' | 'imovel' | 'envio'>(abaInicial ?? 'ambientes'); const env = useDadosEnvio(); const [novoItemEm, setNovoItemEm] = useState<Ambiente | null>(null); const [verTermo, setVerTermo] = useState(false);
   const [menuV, setMenuV] = useState(false); const [ambAberto, setAmbAberto] = useState<string | null | undefined>(undefined); const [verChaves, setVerChaves] = useState<boolean | null>(null); const [verDados, setVerDados] = useState(false);
   useEffect(() => { window.scrollTo(0, 0); }, [aba]);
   const [verEquipe, setVerEquipe] = useState(false);
@@ -514,6 +516,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   if (antes) return <div className="pag"><Barra r={r} voltar={() => ir({ t: 'inicio' })} /><TravaAnterior x={antes} agendaId={agendaDaqui} abrir={() => ir({ t: 'vistoria', id: antes.id })} tentar={verAntes} voltar={() => ir({ t: 'inicio' })} /></div>;
   const v = r.vistoria; const eq = r.equipe ?? null; const lider = !eq || ehLider(eq);
   const emAjuste = Object.keys(r.refazer?.liberados ?? {}).length > 0;
+  const termoNaTela = (v.tipo === 'saida' || v.tipo === 'revistoria') && !eq;
   const aberta = v.status === 'emAndamento' && !(eq && !lider && eq.parte_concluida);
   const fotosDe = (itemId: string) => r.fotos.filter((f) => f.item_id === itemId && !f.oculta);
   const faltaMed = (t: string) => { const m = r.medidores.find((x) => x.tipo === t)!; const f = fotosDe(`medidor:${id}:${t}`).length;
@@ -534,7 +537,10 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
     <div className="chips"><button className="chip c-ruim" onClick={() => setFrustrar(true)}>Visita frustrada</button></div></div> : null;
   /** Observação do imóvel e termo de comparecimento: criados só no primeiro toque, para não sair em branco na vistoria. */
   async function abrirRegistro(t: TipoRegistro) {
-    const alvo = r!.itens.find((i) => registroDe(r!, i) === t); if (alvo) return ir({ t: 'item', id, item: alvo.id });
+    const alvo = r!.itens.find((i) => registroDe(r!, i) === t);
+    // saída e revistoria: o termo é assinado na tela; o item só com texto e foto fica para entrada, equipe e quem já o tinha feito
+    if (t === 'termo' && termoNaTela && !alvo) { setNovoAmb(false); setVerTermo(true); return; }
+    if (alvo) return ir({ t: 'item', id, item: alvo.id });
     const n = REGISTROS[t]; let novo = '';
     await salvar((x) => {
       let am = x.ambientes.find((a) => a.nome.trim().toLowerCase() === n.ambiente.toLowerCase());
@@ -820,9 +826,9 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         </div>
           </>}
         </div>
-        {(['observacao', 'termo'] as const).map((t) => { const i = r.itens.find((x) => registroDe(r, x) === t); const nf = i ? fotosDe(i.id).length : 0; const tem = !!i && itemPronto(r, i);
-          return <button key={t} className="cartao linha-curta" disabled={!i && !aberta} onClick={() => abrirRegistro(t)}><span className="ic-reg"><Icone n={t === 'termo' ? 'documento' : 'lapis'} cor={tem ? 'var(--ok)' : 'var(--azul)'} /></span>
-            <span className="lc-t"><b>{t === 'termo' ? 'Termo de comparecimento' : 'Observação do imóvel'}</b><small className="uma">{tem ? `${i!.descricao || 'registrado'}${nf ? ` · ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : ''}` : t === 'termo' ? 'quem compareceu à vistoria e a foto do termo' : 'só se precisar registrar algo do imóvel'}</small></span><Icone n="dir" cor="var(--apagado)" /></button>; })}
+        {(['observacao', 'termo'] as const).map((t) => { const i = r.itens.find((x) => registroDe(r, x) === t); const nf = i ? fotosDe(i.id).length : 0; const tem = (!!i && itemPronto(r, i)) || (t === 'termo' && !!r.termo);
+          return <button key={t} className="cartao linha-curta" disabled={!i && !aberta && !(t === 'termo' && r.termo)} onClick={() => abrirRegistro(t)}><span className="ic-reg"><Icone n={t === 'termo' ? 'documento' : 'lapis'} cor={tem ? 'var(--ok)' : 'var(--azul)'} /></span>
+            <span className="lc-t"><b>{t === 'termo' ? 'Termo de comparecimento' : 'Observação do imóvel'}</b><small className="uma">{t === 'termo' && r.termo && !i ? resumoDoTermo(r.termo) : tem ? `${i!.descricao || 'registrado'}${nf ? ` · ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : ''}` : t === 'termo' ? (termoNaTela ? 'nome, CPF e assinatura na tela' : 'quem compareceu à vistoria e a foto do termo') : 'só se precisar registrar algo do imóvel'}</small></span><Icone n="dir" cor="var(--apagado)" /></button>; })}
       </>)}
       {aberta && abaEf === 'ambientes' && (!r.ambientes.length ? <BotaoBaixo onClick={() => setNovoAmb(true)}><Icone n="casa" />Adicionar ambiente</BotaoBaixo>
         : proximoItem ? <BotaoBaixo onClick={() => ir({ t: 'item', id, item: proximoItem.id })}><span className="bb-t">Continuar: {proximoItem.nome} · {r.ambientes.find((a) => a.id === proximoItem.ambiente_id)?.nome}</span></BotaoBaixo>
@@ -876,6 +882,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         aoMarcar={async () => {}} aoEditar={async () => {}}
         aoApagar={(f) => salvar((x) => { const y = x.fotos.find((z) => z.id === f.id); if (y) y.oculta = 1; }, 'Apagar foto')} />}
       {novoItemEm && <NovoItem r={r} am={novoItemEm} aoFechar={() => setNovoItemEm(null)} adicionar={(n, pai) => addItem(novoItemEm, n, pai)} />}
+      {verTermo && <TermoFolha r={r} editavel={aberta} salvar={salvar} aoFechar={() => setVerTermo(false)} />}
       {menuAmb && <MenuAmbiente r={r} am={menuAmb} salvar={salvar} aoFechar={() => setMenuAmb(null)} />}
       {buscaItem != null && <div className="folha-fundo" onClick={() => setBuscaItem(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
         <span className="puxador" /><label className="busca"><Icone n="busca" /><input autoFocus placeholder="Buscar item ou ambiente" value={buscaItem} onChange={(e) => setBuscaItem(e.target.value)} /></label>

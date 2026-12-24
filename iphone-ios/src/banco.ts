@@ -25,6 +25,8 @@ export interface Foto {
 }
 export interface Registro {
   vistoria: Vistoria; ambientes: Ambiente[]; itens: Item[]; medidores: Medidor[]; fotos: Foto[];
+  /** Termo de comparecimento assinado na tela (dominio/termo.ts). */
+  termo?: import('./dominio/termo').Termo | null;
   atualizado_em: string; enviado_hash?: string | null; enviado_em?: string | null; dono: string;
   equipe?: import('./equipe').Equipe | null;
   /** Saída/revistoria: fotos da vistoria de origem por item (caminho no servidor), para comparar. */
@@ -183,6 +185,7 @@ export function snapshot(r: Registro) {
     ambientes: [...r.ambientes].sort((a, b) => a.ordem - b.ordem),
     itens: r.itens,
     medidores: r.medidores,
+    ...(r.termo ? { termo: r.termo } : {}),
     fotos: r.fotos.map(({ enviada_em: _e, mini_enviada: _m, hash: _h, ia: _i, ...f }) => ({ ...f, storage_path: caminhoNoServidor(f, pasta(r)) })),
   };
 }

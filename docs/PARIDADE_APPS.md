@@ -508,6 +508,7 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Envio: a original sobe primeiro (miniatura e versão da IA depois); de 2 a 5 envios juntos conforme a internet | Já sobe 8 a 10 por vez; conferir se a original vai antes das cópias | Feito |
 | Conferência no servidor a cada 30 fotos e ao finalizar; a que faltar volta para a fila | Falta | Feito (`conferirNoServidor`, evento `conferencia_fotos`) |
 | Ambiente pronto mostra se as fotos já estão no sistema | Falta | Feito |
+| Termo de comparecimento assinado na tela (nome, CPF conferido, assinatura, data, hora, localização), guardado em `snapshot.termo` com SHA-256; saída e revistoria, fora de equipe | Falta | Feito (`Termo.tsx`, `dominio/termo.ts`). Impressão: `termo_comparecimento` e `pagina_termo` |
 | PDF para na linha do item dentro do ambiente, e não só na página; aceita WC/banheiro e quarto/dormitório | Falta | Feito (`acharPonto` em `dominio/paginaDoItem.ts`) |
 | PDF da entrada sai do celular sozinho quando a saída está inteira no servidor (fotos e textos); o original fica no sistema | Falta | Feito |
 | Vistoria em três telas: Vistoria, Imóvel (medidores, dados e registros) e Envio; chaves só na Vistoria, junto do Finalizar | Falta | Feito |
