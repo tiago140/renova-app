@@ -5,6 +5,10 @@ Regra definida pelo Tiago em 06/12/2026: **a partir de agora, tudo o que for fei
 - App Android: `app/` (Flutter), distribuído por apk.
 - Renova App do iPhone: `campo/` (webapp), publicado em portal.renovavistoria.com.br/iphone/.
 
+## 24/12/2026: iPhone v42, foto sem imagem
+- iPhone: se o quadro vier todo de uma cor só no instante do toque, o app pega o seguinte sozinho (até 8 vezes, menos de 1 s), sem perguntar nada. Continuou sem imagem: a foto é guardada com o aviso de sempre.
+- Android: não cabe igual. A foto vem do sensor pelo plugin, não de uma cópia da tela; a foto preta já é avisada na captura.
+
 ## Como aplicar
 
 1. Toda mudança de função, regra, texto ou visual em um dos apps entra no outro na mesma entrega.

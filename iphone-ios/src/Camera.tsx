@@ -53,6 +53,17 @@ async function noPadrao(f: Blob): Promise<Blob> {
   } catch { return f; }
 }
 
+/** Quadro sem imagem: a câmera às vezes entrega tudo de uma cor só (203 fotos assim entre 09 e 23/12/2026). Cena de verdade,
+ *  mesmo escura ou parede lisa, sempre varia um pouco de ponto a ponto. Na dúvida, diz que tem imagem. */
+export function quadroVazio(c: HTMLCanvasElement): boolean {
+  try {
+    const p = document.createElement('canvas'); p.width = 24; p.height = 24; const x = p.getContext('2d', { willReadFrequently: true })!; x.drawImage(c, 0, 0, 24, 24);
+    const d = x.getImageData(0, 0, 24, 24).data; p.width = p.height = 0;
+    for (let i = 4; i < d.length; i += 4) if (Math.abs(d[i] - d[0]) > 1 || Math.abs(d[i + 1] - d[1]) > 1 || Math.abs(d[i + 2] - d[2]) > 1) return false;
+    return true;
+  } catch { return false; }
+}
+
 /** Zoom que o iPhone libera nesta câmera (só registro: diz se dá para trocar de lente sem fechar a câmera). */
 function faixaDeZoom(s: MediaStream): string {
   try { const z = (s.getVideoTracks()[0]?.getCapabilities?.() as { zoom?: { min: number; max: number } } | undefined)?.zoom; return z ? `${z.min}-${z.max}` : ''; } catch { return ''; }
@@ -367,10 +378,15 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       const pose = giroDaFoto(); const giro = pose && window.innerHeight >= window.innerWidth ? pose : 0; const lado = giro % 180 !== 0;
       // Mesmo padrão do app Android (20/12/2026): o quadro inteiro da câmera, sem corte, reduzido para o lado menor de 1600 px, JPEG 80.
       const esc = Math.min(1, LADO_MENOR / Math.min(vw, vh)); const sw = Math.round(vw * esc), sh = Math.round(vh * esc);
-      const c = document.createElement('canvas'); c.width = lado ? sh : sw; c.height = lado ? sw : sh;
-      const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.translate(c.width / 2, c.height / 2); x.rotate((giro * Math.PI) / 180); x.drawImage(v, -sw / 2, -sh / 2, sw, sh);
-      const k = Math.min(1, 360 / Math.max(c.width, c.height)); const m = document.createElement('canvas'); m.width = Math.round(c.width * k); m.height = Math.round(c.height * k);
-      m.getContext('2d')!.drawImage(c, 0, 0, m.width, m.height);
+      // Desenha o quadro que está na tela agora: a foto e a miniatura.
+      const copiar = (): [HTMLCanvasElement, HTMLCanvasElement] => {
+        const c = document.createElement('canvas'); c.width = lado ? sh : sw; c.height = lado ? sw : sh;
+        const x = c.getContext('2d')!; x.imageSmoothingQuality = 'high'; x.translate(c.width / 2, c.height / 2); x.rotate((giro * Math.PI) / 180); x.drawImage(v, -sw / 2, -sh / 2, sw, sh);
+        const k = Math.min(1, 360 / Math.max(c.width, c.height)); const m = document.createElement('canvas'); m.width = Math.round(c.width * k); m.height = Math.round(c.height * k);
+        m.getContext('2d')!.drawImage(c, 0, 0, m.width, m.height);
+        return [c, m];
+      };
+      let [c, m] = copiar(); const fonte = stream.current;
       const rot = lentes.find((l) => l.id === t.getSettings().deviceId)?.rotulo ?? '1x';
       const largura = c.width, altura = c.height;
       navigator.vibrate?.(30);
@@ -379,6 +395,18 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       fila.current++; setNaFila(fila.current);
       (async () => {
         try {
+          // Quadro sem imagem: pega o seguinte sozinho, até 8 vezes (menos de 1 s). A foto boa não passa por espera nenhuma,
+          // e a que continuar sem imagem é guardada do mesmo jeito, com o aviso de sempre.
+          if (quadroVazio(m)) {
+            let n = 0, vazio = true;
+            while (vazio && n < 8 && stream.current === fonte && video.current === v && v.videoWidth === vw) {
+              n++; await new Promise((ok) => setTimeout(ok, 100));
+              if (stream.current !== fonte || v.videoWidth !== vw) break;
+              const [c2, m2] = copiar(); vazio = quadroVazio(m2);
+              if (vazio) { c2.width = c2.height = 0; m2.width = m2.height = 0; } else { c.width = c.height = 0; m.width = m.height = 0; c = c2; m = m2; }
+            }
+            anotar('foto_quadro_vazio', Date.now() - disparo, { tentativas: n, salvou: !vazio, lente: rot, mudo: !!t.muted, fila: fila.current });
+          }
           const [blob, mini] = await Promise.all([comPrazo(paraBlob(c, QUALIDADE), 10000), comPrazo(paraBlob(m, 0.7), 5000)]);
           const tJpeg = Date.now() - disparo;
           c.width = c.height = 0; m.width = m.height = 0; // devolve a memória já
