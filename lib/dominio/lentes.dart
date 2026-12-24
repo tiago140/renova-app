@@ -149,3 +149,16 @@ GrandeAngular avaliarGrandeAngular(List<CameraTraseira> traseiras) {
 /// sozinhas para o item.
 const avisoSemGrandeAngular = 'Este celular não libera a lente 0,5 para outros apps. Para grande-angular, use o botão '
     'Câmera do celular: as fotos entram sozinhas na vistoria.';
+
+/// Zoom mínimo e máximo da câmera principal, guardados entre aberturas do app: sem isso a câmera abria a principal
+/// só para medir e depois trocava para a grande-angular (duas aberturas no lugar de uma).
+String zoomParaGuardar(double minimo, double maximo) => '$minimo|$maximo';
+
+/// Lê o que [zoomParaGuardar] gravou; nulo = nada guardado ou estragado (mede de novo).
+({double minimo, double maximo})? zoomGuardado(String? texto) {
+  final p = (texto ?? '').split('|');
+  if (p.length != 2) return null;
+  final a = double.tryParse(p[0]), b = double.tryParse(p[1]);
+  if (a == null || b == null || !a.isFinite || !b.isFinite || a <= 0 || b < a) return null;
+  return (minimo: a, maximo: b);
+}

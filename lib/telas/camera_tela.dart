@@ -123,7 +123,7 @@ class TelaCamera extends StatelessWidget {
     this.pausado = false,
     this.aoPausar,
     this.aoDescartar,
-    this.duracaoMaxima = const Duration(seconds: 15),
+    this.duracaoMaxima = const Duration(seconds: 20),
     this.temProximo = false,
     this.armado = false,
     this.firmeza = 1,

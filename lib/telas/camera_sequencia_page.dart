@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:uuid/uuid.dart';
@@ -13,6 +15,7 @@ import '../dados/desempenho.dart';
 import '../dados/ditado_app.dart';
 import '../dados/faststart.dart';
 import '../dados/fila_fotos.dart';
+import '../dados/galeria_camera.dart';
 import '../dados/preferencias.dart';
 import '../dados/processador_foto.dart';
 import '../dados/relatorio_erros.dart';
@@ -23,6 +26,7 @@ import '../dominio/lentes.dart';
 import '../dominio/orientacao.dart';
 import '../dominio/rajada.dart';
 import '../dominio/tremida.dart';
+import '../dominio/vez_da_camera.dart';
 import '../main.dart';
 import '../tema.dart';
 import 'fotos_item_page.dart';
@@ -33,16 +37,27 @@ import 'visualizador_fotos_page.dart';
 part 'camera_tela.dart';
 
 const maxVideosPorItem = 3;
-const duracaoMaxVideo = Duration(seconds: 15);
+const duracaoMaxVideo = Duration(seconds: 20); // Tiago, 24/12/2026 (antes 15 s)
 
 /// Câmeras do aparelho, consultadas uma vez por sessão do app (reabrir a
 /// câmera não pergunta de novo ao sistema). Lista vazia não fica guardada.
 final _camerasDaSessao = UmaVezPorSessao<List<CameraDescription>>(availableCameras, valido: (l) => l.isNotEmpty);
 
-/// Opções de lente (0,6× / 1× / 2×…) já descobertas nesta sessão, por câmera
-/// principal e modo (foto/vídeo): na reabertura a câmera já abre direto na
-/// lente certa, sem abrir a principal só para medir o zoom.
-final _lentesDaSessao = <String, List<OpcaoLente>>{};
+/// Abrir e soltar câmera, de qualquer tela, sempre em fila (ver [VezDaCamera]).
+final _vezDaCamera = VezDaCamera();
+
+/// Solta a câmera sem nunca lançar nem travar a fila.
+Future<void> _soltarCamera(CameraController? c) async {
+  if (c == null) return;
+  try {
+    // Câmera que nem chegou a abrir: soltar dá "releaseFlutterSurfaceTexture" no CameraX. Não é perda de nada.
+    await c.dispose().timeout(const Duration(seconds: 4));
+  } catch (_) {}
+}
+
+/// Zoom mínimo e máximo já medidos, por par de câmeras (principal|grande-angular). Fica guardado no celular: a
+/// câmera abre direto na lente certa, sem abrir a principal antes só para medir.
+String _chaveZoom(String par) => 'camera.zoom.$par';
 
 /// "Pré-aquecer": a tela do item chama ao abrir, para a câmera abrir mais
 /// rápido no "Fotografar" (lista de câmeras e grande-angular já prontas).
@@ -93,7 +108,7 @@ Future<String?> abrirCameraDireto(
 /// Câmera em sequência do item: fica aberta, 1 toque = 1 foto, sem "Usar Foto".
 /// A tela não gira; a foto é gravada na posição em que o celular estava.
 /// Orienta as fotos em X e o que o texto cita, mas deixa tirar quantas fotos
-/// quiser e nunca troca de item sozinha. Modo vídeo: até 3 de 15 s por item.
+/// quiser e nunca troca de item sozinha. Modo vídeo: até 3 de 20 s por item.
 /// Grande-angular (0,5/0,6×) pelo zoom < 1 ou pela outra câmera traseira que o
 /// aparelho libera; quando não libera, o botão 0,6× devolve 'celular' (a tela
 /// de fotos abre a câmera do próprio celular com a volta rápida).
@@ -240,11 +255,9 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     DitadoApp.instancia.addListener(_aoMudarDitado);
     // Sem a tela do item por baixo (grade de fotos, medidor): o ditado grava direto no item.
     unawaited(DitadoApp.garantirDestino(widget.servicos.banco, widget.alvo.itemId));
-    if (!_modoVideo) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(DitadoApp.instancia.armarSeLembrado());
-      });
-    }
+    // Na câmera do app o microfone só liga com o toque (Tiago, 24/12/2026).
+    // Com esta câmera aberta, a galeria espera: o pedido do sistema para apagar tiraria a câmera da frente.
+    GaleriaCamera.cameraDoAppAberta++;
   }
 
   @override
@@ -263,18 +276,16 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     DitadoApp.instancia.cancelarPausaDeVideo();
     final c = _controle;
     _controle = null;
-    if (c != null) {
-      // Solta a câmera por trás (a volta para o item não espera). Com vídeo
-      // gravando (ex.: "voltar" do sistema), primeiro termina e guarda o vídeo.
-      if (c.value.isRecordingVideo) {
-        unawaited(_pararVideo(c).whenComplete(c.dispose));
-      } else {
-        _limiteVideo?.cancel();
-        unawaited(c.dispose().catchError((_) {}));
-      }
-    } else {
-      _limiteVideo?.cancel();
-    }
+    _limiteVideo?.cancel();
+    _fimCongelado?.cancel();
+    _congelado?.dispose();
+    _congelado = null;
+    // Solta a câmera por trás (a volta para o item não espera). Foto a caminho e vídeo gravando (ex.: "voltar" do
+    // sistema) terminam e são guardados antes; a próxima câmera só abre depois desta soltar.
+    if (c != null) unawaited(_vezDaCamera.fazer(() => _terminarESoltar(c)));
+    GaleriaCamera.cameraDoAppAberta--;
+    final banco = widget.servicos.banco;
+    Future<void>.delayed(const Duration(seconds: 2), () => GaleriaCamera.varrer(banco));
     // Devolve os avisos da fila a quem cuidava antes (o app mostra na tela do
     // item). Se outra câmera já assumiu, não mexe no que é dela.
     if (_fila.aoAvisar == _avisoDaFila) _fila.aoAvisar = _avisoDeAntes;
@@ -286,27 +297,44 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     super.dispose();
   }
 
+  /// Termina o que está em curso nesta câmera (foto a caminho, vídeo começando ou gravando) e só então solta.
+  Future<void> _terminarESoltar(CameraController c) async {
+    try {
+      await _fotoEmCurso?.future.timeout(const Duration(seconds: 5));
+    } catch (_) {}
+    try {
+      await _inicioEmCurso?.timeout(const Duration(seconds: 5));
+      await _paradaVideo?.timeout(const Duration(seconds: 15));
+      if (c.value.isRecordingVideo) await _pararVideo(c);
+    } catch (_) {}
+    await _soltarCamera(c);
+  }
+
+  /// A câmera foi solta porque o app saiu da tela: reabre na volta.
+  bool _soltaPorSair = false;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
     final c = _controle;
-    if (estado == AppLifecycleState.inactive && c != null) {
-      // A câmera precisa ser liberada quando o app sai da frente. Com vídeo
-      // gravando, primeiro termina e guarda o vídeo; só então solta a câmera.
+    // Só perdeu o foco (barra de notificações, janela do sistema): a câmera fica aberta. Antes ela fechava e
+    // reabria a cada vez. Com vídeo gravando, termina e guarda.
+    if (estado == AppLifecycleState.inactive && c != null && c.value.isRecordingVideo) {
+      unawaited(_pararVideo());
+      return;
+    }
+    if ((estado == AppLifecycleState.hidden || estado == AppLifecycleState.paused) && c != null) {
       _controle = null;
-      _soltando = () async {
-        if (c.value.isRecordingVideo) await _pararVideo(c);
-        await c.dispose();
-      }();
-    } else if (estado == AppLifecycleState.resumed && c == null && _principal != null) {
-      final ultra = _lente?.modo == ModoLente.cameraUltraWide ? _ultraWide : null;
-      (_soltando ?? Future<void>.value()).whenComplete(() {
-        if (mounted && _controle == null) _abrir(ultra ?? _principal!, _lente);
-      });
+      _soltaPorSair = true;
+      if (mounted) setState(() {});
+      unawaited(_vezDaCamera.fazer(() => _terminarESoltar(c)));
+    } else if (estado == AppLifecycleState.resumed && _soltaPorSair && _principal != null) {
+      _soltaPorSair = false;
+      if (_controle == null && !_abrindo) unawaited(_abrir(_cameraDa(_lente), _lente));
     }
   }
 
-  /// Câmera sendo liberada (app saiu da frente); reabrir espera terminar.
-  Future<void>? _soltando;
+  CameraDescription _cameraDa(OpcaoLente? lente) =>
+      lente?.modo == ModoLente.cameraUltraWide && _ultraWide != null ? _ultraWide! : _principal!;
 
   /// Avisos da tela de baixo (o do app inteiro): uma foto tremida que só fica
   /// pronta depois de a câmera fechar ainda é avisada na tela do item.
@@ -377,18 +405,25 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
           traseiras.first;
       _ultraWide = traseiras.where((c) => c.lensType == CameraLensType.ultraWide).firstOrNull ??
           (_grande.modo == ModoGrande.outraCamera ? porId(_grande.idCamera) : null);
-      final chaveLentes = '${_principal!.name}|${_ultraWide?.name ?? ''}|$_modoVideo';
-      final lembradas = _lentesDaSessao[chaveLentes];
-      if (lembradas != null && lembradas.isNotEmpty) {
-        // Reabertura: já sabe as lentes; abre direto na primeira (sem abrir a principal antes).
+      final chaveZoom = _chaveZoom('${_principal!.name}|${_ultraWide?.name ?? ''}');
+      final medido = zoomGuardado(Preferencias.instancia.lerTexto(chaveZoom));
+      if (medido != null) {
+        final lembradas = opcoesDeLente(
+          temUltraWideSeparada: _ultraWide != null,
+          zoomMinimo: medido.minimo,
+          zoomMaximo: medido.maximo,
+          rotuloGrande: _ultraWide != null ? _grande.rotulo : rotuloFator(medido.minimo),
+        );
+        // Já sabe as lentes deste celular; abre direto na primeira (sem abrir a principal antes).
         _lentes = lembradas;
         if (widget.pedirGrandeAngular && !_temGrande(lembradas) && Platform.isAndroid) {
           if (mounted) Navigator.pop(context, 'celular');
           return;
         }
         final primeira = lembradas.first;
-        await _abrir(primeira.modo == ModoLente.cameraUltraWide ? _ultraWide! : _principal!, primeira);
-        if (mounted) setState(() => _lente = primeira);
+        await _abrir(_cameraDa(primeira), primeira);
+        // Não abriu: mede de novo na próxima (a informação guardada pode estar velha).
+        if (_erro != null) unawaited(Preferencias.instancia.remover(chaveZoom));
         _talvezAvisarSemGrande();
         return;
       }
@@ -411,7 +446,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         rotuloGrande: _ultraWide != null ? _grande.rotulo : rotuloFator(zoomMinimo),
       );
       final temGrande = _temGrande(_lentes);
-      if (zoomConhecido) _lentesDaSessao[chaveLentes] = _lentes;
+      if (zoomConhecido) Preferencias.instancia.gravarTexto(chaveZoom, zoomParaGuardar(zoomMinimo, zoomMaximo));
       // Quais modelos liberam a 0,5 para outros apps (uma vez por abertura do app e combinação de lentes).
       final previa = c.value.previewSize;
       Telemetria.instancia.anotar('camera_lentes', vistoria: widget.alvo.vistoriaId, extra: {
@@ -428,7 +463,6 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         // O aparelho disse que tinha, mas a câmera do app não alcança: daqui em
         // diante o 0,6× vai direto para a câmera do celular.
         await Aparelho.marcarSemGrandeAngular();
-        _lentesDaSessao.clear();
         if (mounted) Navigator.pop(context, 'celular');
         return;
       }
@@ -438,7 +472,6 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     } on CameraException catch (e) {
       // A lista guardada pode estar velha (câmera sumiu/trocou): consulta de novo na próxima.
       _camerasDaSessao.esquecer();
-      _lentesDaSessao.clear();
       if (mounted) setState(() => _erro = e.description ?? e.code);
     }
   }
@@ -448,7 +481,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
 
   /// Celular que não libera a 0,5 para outros apps: aviso claro e curto, com o caminho que funciona.
   void _talvezAvisarSemGrande() {
-    if (_avisouSemGrande || !_semGrande || _modoVideo) return;
+    if (!mounted || _avisouSemGrande || !_semGrande || _modoVideo) return;
     _avisouSemGrande = true;
     _avisar(avisoSemGrandeAngular, segundos: 7);
   }
@@ -457,76 +490,213 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       lentes.isNotEmpty && (lentes.first.zoom < 1 || lentes.first.modo == ModoLente.cameraUltraWide);
 
   /// Foto: resolução alta, sem áudio. Vídeo: 720p já compactado (1 Mbps de
-  /// vídeo + AAC 96 kbps, ~2 MB por 15 s), para não pesar na nuvem (egress,
+  /// vídeo + AAC 96 kbps, ~2,7 MB por 20 s), para não pesar na nuvem (egress,
   /// 30/10/2026); depois de gravar ganha faststart (ver [aplicarFaststart]).
+  ///
+  /// Uma abertura por vez no app inteiro. Se chegar outro pedido enquanto esta espera, esta desiste e vale o mais
+  /// novo. O visor fica com a última imagem até a nova câmera aparecer, e o toque dado nesse meio-tempo não se
+  /// perde: vira foto (ou vídeo) assim que ela abre.
   Future<void> _abrir(CameraDescription desc, OpcaoLente? lente) async {
-    final antigo = _controle;
-    _controle = null;
-    if (mounted) setState(() {});
-    // Câmera anterior que nem chegou a abrir: soltar dá "releaseFlutterSurfaceTexture" no CameraX (app_erros).
-    // Não é perda de nada; segue abrindo a nova.
+    final pedido = ++_pedidoAbertura;
+    final relogio = Stopwatch()..start();
+    _aberturas++;
+    _cameraPedida = desc;
+    _lentePedida = lente;
     try {
-      await antigo?.dispose();
-    } catch (_) {}
-    final c = _modoVideo
-        ? CameraController(desc, ResolutionPreset.high,
-            enableAudio: true, videoBitrate: 1000000, audioBitrate: 96000, imageFormatGroup: ImageFormatGroup.jpeg)
-        // Foto: sensor inteiro na maior resolução, proporção nativa 4:3 (ver presetCaptura), em toda lente e nível.
-        : CameraController(desc, presetCaptura(), enableAudio: false, imageFormatGroup: ImageFormatGroup.jpeg);
-    try {
-      await c.initialize();
-      // A captura fica sempre "em pé"; a rotação real vem do sensor (ver _disparar).
-      await c.lockCaptureOrientation(DeviceOrientation.portraitUp);
-      await c.setFlashMode(_flash.paraCamera(video: _modoVideo)).catchError((_) {});
-      // Estabilização da prévia recorta as bordas: desligada nas fotos (o enquadramento do visor = o da foto).
-      if (!_modoVideo) {
-        await c.setVideoStabilizationMode(VideoStabilizationMode.off, allowFallback: true).catchError((_) {});
-      }
-      if (lente != null && lente.modo == ModoLente.zoom) await c.setZoomLevel(lente.zoom);
-      _zoom = lente != null && lente.modo == ModoLente.zoom ? lente.zoom : 1;
+      await _congelar();
       try {
-        _zoomMin = await c.getMinZoomLevel();
-        _zoomMax = math.min(await c.getMaxZoomLevel(), 10);
-      } on CameraException {
-        _zoomMin = _zoomMax = _zoom;
-      }
-      // Foco e exposição contínuos: o disparo nunca espera "travar" o foco.
-      unawaited(c.setFocusMode(FocusMode.auto).catchError((_) {}));
-      unawaited(c.setExposureMode(ExposureMode.auto).catchError((_) {}));
-    } on CameraException catch (e) {
-      await c.dispose();
-      if (mounted) setState(() => _erro = e.description ?? e.code);
+        await _fotoEmCurso?.future.timeout(const Duration(seconds: 5));
+      } catch (_) {}
+      final antigo = _controle;
+      _controle = null;
+      if (mounted) setState(() {});
+      await _vezDaCamera.fazer(() async {
+        await _soltarCamera(antigo);
+        if (!mounted || pedido != _pedidoAbertura) return;
+        final c = await _montar(desc);
+        if (!mounted || pedido != _pedidoAbertura) return _soltarCamera(c);
+        if (c == null) return; // o motivo já está em _erro
+        setState(() {
+          _controle = c;
+          _erro = null;
+          if (_lentePedida != null) _lente = _lentePedida;
+        });
+        // A imagem parada fica POR BAIXO do visor até o primeiro quadro da câmera nova chegar.
+        _fimCongelado?.cancel();
+        _fimCongelado = Timer(const Duration(milliseconds: 700), _descongelar);
+        unawaited(_ajustesFinos(c));
+        Telemetria.instancia.anotar('camera_abriu', ms: relogio.elapsedMilliseconds, extra: {
+          'lente': _lente?.rotulo ?? '1',
+          'video': _modoVideo,
+          'com_imagem': _congelado != null,
+        });
+      });
+    } finally {
+      _aberturas--;
+    }
+    if (!mounted || _abrindo) return;
+    if (_controle == null) {
+      // Não abriu: o erro está na tela; toque guardado não vira foto sozinho depois.
+      _disparosGuardados = 0;
+      _videoPedido = false;
+      _descongelar();
       return;
     }
-    if (!mounted) return c.dispose();
-    setState(() {
-      _controle = c;
-      _erro = null;
-    });
+    if (_modoVideo && _videoPedido) {
+      _videoPedido = false;
+      unawaited(_gravarVideo());
+    } else if (!_modoVideo && _disparosGuardados > 0) {
+      _disparosGuardados--;
+      unawaited(_disparar());
+    }
+  }
+
+  /// Aberturas pedidas e ainda não terminadas; o número do último pedido (o que vale) e o que ele quer.
+  int _aberturas = 0;
+  int _pedidoAbertura = 0;
+  CameraDescription? _cameraPedida;
+  OpcaoLente? _lentePedida;
+  bool get _abrindo => _aberturas > 0;
+
+  /// Tocou em gravar enquanto a câmera abria: grava assim que ela abrir.
+  bool _videoPedido = false;
+
+  /// Cria e abre. Nulo = não abriu (motivo em [_erro]). Só espera o indispensável para a foto sair certa
+  /// (orientação e zoom da lente); o resto vai em [_ajustesFinos].
+  Future<CameraController?> _montar(CameraDescription desc) async {
+    CameraController nova({required bool som}) => _modoVideo
+        ? CameraController(desc, ResolutionPreset.high,
+            enableAudio: som, videoBitrate: 1000000, audioBitrate: 96000, imageFormatGroup: ImageFormatGroup.jpeg)
+        // Foto: sensor inteiro na maior resolução, proporção nativa 4:3 (ver presetCaptura), em toda lente e nível.
+        : CameraController(desc, presetCaptura(), enableAudio: false, imageFormatGroup: ImageFormatGroup.jpeg);
+    var c = nova(som: true);
+    try {
+      try {
+        await c.initialize();
+      } on CameraException catch (e) {
+        // Microfone negado: o plugin recusa a câmera inteira. Grava sem som e avisa, em vez de não gravar.
+        if (!_modoVideo || !e.code.startsWith('AudioAccessDenied')) rethrow;
+        await _soltarCamera(c);
+        c = nova(som: false);
+        await c.initialize();
+        _avisar('Microfone sem permissão: o vídeo sai sem som. Libere em Preparar o celular.', segundos: 5);
+      }
+      final lente = _lentePedida;
+      _zoom = lente != null && lente.modo == ModoLente.zoom ? lente.zoom : 1;
+      await Future.wait([
+        // A captura fica sempre "em pé"; a rotação real vem do sensor (ver _disparar).
+        c.lockCaptureOrientation(DeviceOrientation.portraitUp),
+        if (_zoom != 1) c.setZoomLevel(_zoom),
+        c.setFlashMode(_flash.paraCamera(video: _modoVideo)).catchError((_) {}),
+      ]);
+      return c;
+    } catch (e) {
+      await _soltarCamera(c);
+      if (mounted) setState(() => _erro = e is CameraException ? (e.description ?? e.code) : 'A câmera não respondeu.');
+      return null;
+    }
+  }
+
+  /// O que não precisa segurar o visor nem o disparo. Câmera trocada no meio: ignora.
+  Future<void> _ajustesFinos(CameraController c) async {
+    // Foco e exposição contínuos: o disparo nunca espera "travar" o foco.
+    unawaited(c.setFocusMode(FocusMode.auto).catchError((_) {}));
+    unawaited(c.setExposureMode(ExposureMode.auto).catchError((_) {}));
+    // Estabilização da prévia recorta as bordas: desligada nas fotos (o enquadramento do visor = o da foto).
+    if (!_modoVideo) {
+      unawaited(c.setVideoStabilizationMode(VideoStabilizationMode.off, allowFallback: true).catchError((_) {}));
+    }
+    var minimo = _zoom, maximo = _zoom;
+    try {
+      minimo = await c.getMinZoomLevel();
+      maximo = math.min(await c.getMaxZoomLevel(), 10);
+    } catch (_) {}
+    if (_controle != c) return;
+    _zoomMin = minimo;
+    _zoomMax = maximo;
+  }
+
+  // ---------- Última imagem durante a troca ----------
+
+  final _chaveVisor = GlobalKey();
+  ui.Image? _congelado;
+  double _proporcaoCongelado = 3 / 4;
+  Timer? _fimCongelado;
+
+  /// Guarda o que está no visor para a troca não piscar preto. Não deu em 150 ms: segue sem.
+  Future<void> _congelar() async {
+    final c = _controle;
+    if (!mounted || c == null || !c.value.isInitialized) return;
+    try {
+      final caixa = _chaveVisor.currentContext?.findRenderObject();
+      if (caixa is! RenderRepaintBoundary) return;
+      final proporcao = proporcaoDoVisor(c.value.previewSize);
+      var tarde = false;
+      final imagem = await caixa.toImage(pixelRatio: 0.75).then<ui.Image?>((i) {
+        if (!tarde) return i;
+        i.dispose();
+        return null;
+      }).timeout(const Duration(milliseconds: 150), onTimeout: () {
+        tarde = true;
+        return null;
+      });
+      if (imagem == null) return;
+      if (!mounted) return imagem.dispose();
+      _fimCongelado?.cancel();
+      _congelado?.dispose();
+      _congelado = imagem;
+      _proporcaoCongelado = proporcao;
+    } catch (_) {}
+  }
+
+  void _descongelar() {
+    if (_congelado == null || !mounted) return;
+    final i = _congelado;
+    setState(() => _congelado = null);
+    // Só solta depois do quadro que tirou a imagem da tela.
+    WidgetsBinding.instance.addPostFrameCallback((_) => i?.dispose());
   }
 
   Future<void> _trocarLente(OpcaoLente lente) async {
-    if (_gravandoVideo) return;
-    final precisa = lente.modo == ModoLente.cameraUltraWide ? _ultraWide! : _principal!;
-    if (_controle?.description != precisa) {
+    if (_gravandoVideo || _inicioEmCurso != null || _principal == null) return;
+    final precisa = _cameraDa(lente);
+    // O botão responde na hora; a câmera vem logo atrás.
+    if (mounted) setState(() => _lente = lente);
+    if (_abrindo && _cameraPedida == precisa) {
+      _lentePedida = lente; // a que está abrindo já é a certa: só muda o zoom
+      return;
+    }
+    final c = _controle;
+    if (c == null || _abrindo || c.description != precisa) {
       await _abrir(precisa, lente);
     } else if (lente.modo == ModoLente.zoom) {
-      await _controle!.setZoomLevel(lente.zoom);
       _zoom = lente.zoom;
+      await c.setZoomLevel(lente.zoom).catchError((_) {});
     }
-    if (mounted) setState(() => _lente = lente);
   }
+
+  /// Ditado sendo pausado para o vídeo (o vídeo só começa depois).
+  Future<void>? _pausaDoDitado;
 
   Future<void> _trocarModo(bool video) async {
     if (video == _modoVideo) return;
+    await _esperarDisparos();
     if (_gravandoVideo) await _pararVideo();
     // Modo vídeo usa o microfone: o ditado pausa e volta ao voltar para foto.
-    if (video) await DitadoApp.instancia.pausarParaVideo();
+    if (video) _pausaDoDitado = DitadoApp.instancia.pausarParaVideo();
     if (!video) unawaited(DitadoApp.instancia.retomarAposVideo());
     if (!mounted) return;
     setState(() => _modoVideo = video);
-    final ultra = _lente?.modo == ModoLente.cameraUltraWide ? _ultraWide : null;
-    if (_principal != null) await _abrir(ultra ?? _principal!, _lente);
+    _videoPedido = false;
+    if (_principal != null) await _abrir(_cameraDa(_lente), _lente);
+  }
+
+  /// Foto a caminho e toques guardados terminam antes de fechar ou mudar de modo (no máximo 4 s).
+  Future<void> _esperarDisparos() async {
+    final fim = DateTime.now().add(const Duration(seconds: 4));
+    while (mounted && (_fotoEmCurso != null || _disparosGuardados > 0) && DateTime.now().isBefore(fim)) {
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+    }
   }
 
   // ---------- Foto ----------
@@ -540,6 +710,11 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   /// quem tocou duas vezes tem pressa, e nenhum toque é ignorado.
   void _tocarDisparador() {
     if (_modoVideo) {
+      if (_abrindo) {
+        HapticFeedback.selectionClick();
+        _videoPedido = !_videoPedido; // grava assim que a câmera abrir (segundo toque desiste)
+        return;
+      }
       _gravandoVideo ? _pararVideo() : _gravarVideo();
       return;
     }
@@ -605,13 +780,20 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     });
   }
 
+  /// Foto pedida à câmera e ainda não devolvida: ninguém solta a câmera antes disso (a foto se perderia).
+  Completer<void>? _fotoEmCurso;
+
   /// Disparo livre (rajada): grava o arquivo cru e devolve o controle na hora.
   /// Tudo o que custa caro — girar, reduzir, miniatura, olhar se saiu
   /// preta/vazia/com mão, gravar no cofre, agrupar repetidas — vai para a
   /// [FilaFotos], que trabalha atrás sem segurar o visor.
   Future<void> _disparar() async {
     final c = _controle;
-    if (c == null || !c.value.isInitialized) return;
+    if (_abrindo || c == null || !c.value.isInitialized) {
+      // Trocando de lente ou abrindo: o toque fica guardado e vira foto assim que a câmera abrir.
+      if (_abrindo && !_modoVideo && cabeMaisUmDisparo(_disparosGuardados)) _disparosGuardados++;
+      return;
+    }
     if (c.value.isTakingPicture) {
       // Toque enquanto a câmera devolve a foto anterior: guarda e vira foto
       // assim que ela devolver. Nenhum toque da rajada se perde.
@@ -620,8 +802,8 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     }
     final toque = Stopwatch()..start();
     HapticFeedback.lightImpact();
-    // Foto tirada: o ditado parado pelo silêncio volta sozinho (regra do Tiago, 20/12/2026).
-    DitadoApp.instancia.fotoTirada();
+    // Ditando: a foto dá mais 5 s para falar do que fotografou. Parado, só volta com o toque (Tiago, 24/12/2026).
+    DitadoApp.instancia.fotoTirada(religar: false);
     final marcacao = _marcacao;
     final lente = _lente?.rotulo ?? '1';
     final graus = _graus;
@@ -637,6 +819,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       // o item continua o mesmo até o vistoriador tocar em "Próximo item".
       _marcacao = proximaMarcacao(_conferencia(), _marcacoes);
     });
+    final emCurso = _fotoEmCurso = Completer<void>();
     try {
       final arquivo = await c.takePicture();
       // Aqui o botão já está livre: a câmera aceita o próximo disparo.
@@ -651,14 +834,18 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
           quando: quando,
           movimento: movimento,
           msLivre: msLivre));
-    } on CameraException catch (e) {
+    } catch (e, pilha) {
+      if (e is! CameraException) RelatorioErros.instancia.registrar(e, pilha, origem: 'camera');
       if (mounted) {
         setState(() {
-          _marcacoes.removeLast();
+          if (_marcacoes.isNotEmpty) _marcacoes.removeLast();
           if (_naFila > 0) _naFila--;
         });
       }
-      _avisar('Foto não tirada: ${e.description ?? e.code}');
+      _avisar('Foto não tirada: ${e is CameraException ? (e.description ?? e.code) : 'a câmera não respondeu'}');
+    } finally {
+      if (identical(_fotoEmCurso, emCurso)) _fotoEmCurso = null;
+      emCurso.complete();
     }
     if (_disparosGuardados > 0 && mounted) {
       _disparosGuardados--;
@@ -764,7 +951,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
       _avisar('Este item não tem descrição para ditar.');
       return;
     }
-    await DitadoApp.instancia.tocar(lembrar: true);
+    await DitadoApp.instancia.tocar();
   }
 
   // ---------- Vídeo ----------
@@ -776,28 +963,41 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
         _ => DeviceOrientation.portraitUp,
       };
 
-  Future<void> _gravarVideo() async {
+  /// Vídeo começando (a câmera ainda não confirmou): fechar ou sair espera isto antes de soltar a câmera.
+  Future<void>? _inicioEmCurso;
+
+  Future<void> _gravarVideo() =>
+      _inicioEmCurso ??= _comecarVideo().whenComplete(() => _inicioEmCurso = null);
+
+  Future<void> _comecarVideo() async {
     final c = _controle;
     if (c == null || !c.value.isInitialized || c.value.isRecordingVideo) return;
     if (_videos >= maxVideosPorItem) {
       _avisar('Limite de $maxVideosPorItem vídeos por item. Exclua um para gravar outro.');
       return;
     }
-    // O vídeo grava o som: o ditado pausa e volta quando o vídeo termina.
-    await DitadoApp.instancia.pausarParaVideo();
     try {
+      // O vídeo grava o som: o ditado solta o microfone antes e volta quando o vídeo termina.
+      await _pausaDoDitado;
+      await DitadoApp.instancia.pausarParaVideo();
       await c.lockCaptureOrientation(_orientacaoAparelho);
       await c.startVideoRecording();
       HapticFeedback.mediumImpact();
-      setState(() {
-        _gravandoVideo = true;
-        _pausadoVideo = false;
-        _inicioVideo = DateTime.now();
-        _acumuladoVideo = Duration.zero;
-        _retomadoEm = _inicioVideo;
-      });
+      final agora = DateTime.now();
+      _gravandoVideo = true;
+      _pausadoVideo = false;
+      _inicioVideo = agora;
+      _acumuladoVideo = Duration.zero;
+      _retomadoEm = agora;
+      // A tela fechou enquanto o vídeo começava: quem solta a câmera termina e guarda (ver _terminarESoltar).
+      if (!mounted) return;
+      setState(() {});
+      _limiteVideo?.cancel();
       _limiteVideo = Timer.periodic(const Duration(milliseconds: 250), (t) {
-        if (!mounted) return;
+        if (!mounted) {
+          t.cancel();
+          return;
+        }
         if (_decorridoVideo >= duracaoMaxVideo) {
           t.cancel();
           _pararVideo();
@@ -805,8 +1005,9 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
           setState(() {});
         }
       });
-    } on CameraException catch (e) {
-      _avisar('Vídeo não iniciado: ${e.description ?? e.code}');
+    } catch (e, pilha) {
+      if (e is! CameraException) RelatorioErros.instancia.registrar(e, pilha, origem: 'camera');
+      _avisar('Vídeo não iniciado: ${e is CameraException ? (e.description ?? e.code) : 'tente de novo'}');
     }
   }
 
@@ -864,23 +1065,25 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
 
   /// Câmera que parou de responder: solta e abre de novo (a gravação em curso se perde).
   Future<void> _reiniciarCamera() async {
-    final antigo = _controle;
-    _controle = null;
-    if (mounted) setState(() {});
-    unawaited(antigo?.dispose().catchError((_) {}));
-    if (_principal != null && mounted) {
-      final ultra = _lente?.modo == ModoLente.cameraUltraWide ? _ultraWide : null;
-      await _abrir(ultra ?? _principal!, _lente);
-    }
+    if (_principal != null && mounted) await _abrir(_cameraDa(_lente), _lente);
   }
 
   /// Próximo item, Pronto, Fechar ou Foto durante a gravação: termina e guarda o vídeo na hora e segue.
   Future<void> _terminarEDepois(VoidCallback seguir) async {
+    _videoPedido = false;
+    await _esperarDisparos();
+    await _inicioEmCurso;
     if (_gravandoVideo) await _pararVideo();
     if (mounted) seguir();
   }
 
-  Future<void> _pararVideo([CameraController? controle]) async {
+  /// Parada em curso: um segundo pedido (sair do app no meio) espera a mesma, em vez de parar duas vezes.
+  Future<void>? _paradaVideo;
+
+  Future<void> _pararVideo([CameraController? controle]) =>
+      _paradaVideo ??= _encerrarVideo(controle).whenComplete(() => _paradaVideo = null);
+
+  Future<void> _encerrarVideo(CameraController? controle) async {
     final c = controle ?? _controle;
     if (_paradaEmCurso && controle == null) return;
     _limiteVideo?.cancel();
@@ -945,7 +1148,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   Future<void> _escolherMarcacao() async {
     final escolha = await escolherMarcacao(context,
         texto: widget.alvo.texto, exigeCantos: widget.alvo.exigeCantos, atual: _marcacao);
-    if (escolha != null) setState(() => _marcacao = escolha.valor);
+    if (escolha != null && mounted) setState(() => _marcacao = escolha.valor);
   }
 
   void _verFotos() {
@@ -964,26 +1167,38 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   /// transparente, no mesmo quadro, para repetir o mesmo ângulo (toque: próxima; segurar: esconde).
   Widget? _previa() {
     final c = _controle;
-    if (c == null || !c.value.isInitialized) return null;
+    final parada = _congelado;
+    final imagemParada = parada == null
+        ? null
+        : Center(child: AspectRatio(aspectRatio: _proporcaoCongelado, child: RawImage(image: parada, fit: BoxFit.cover)));
+    if (c == null || !c.value.isInitialized) return imagemParada;
     final refs = widget.alvo.referencias;
     final i = refs.isEmpty ? 0 : _ref % refs.length;
     final previa = Center(
       child: AspectRatio(
         aspectRatio: proporcaoDoVisor(c.value.previewSize),
-        child: CameraPreview(
-          c,
-          child: refs.isNotEmpty && _fantasma
-              ? IgnorePointer(
-                  child: Opacity(opacity: 0.38, child: Image.file(File(refs[i]), fit: BoxFit.cover, gaplessPlayback: true)),
-                )
-              : null,
+        child: RepaintBoundary(
+          key: _chaveVisor,
+          child: CameraPreview(
+            c,
+            child: refs.isNotEmpty && _fantasma
+                ? IgnorePointer(
+                    child: Opacity(opacity: 0.38, child: Image.file(File(refs[i]), fit: BoxFit.cover, gaplessPlayback: true)),
+                  )
+                : null,
+          ),
         ),
       ),
     );
-    if (refs.isEmpty) return previa;
+    if (refs.isEmpty && imagemParada == null) return previa;
     return Stack(fit: StackFit.expand, children: [
+      ?imagemParada,
       previa,
-      Align(
+      if (refs.isNotEmpty) _botaoEntrada(refs, i),
+    ]);
+  }
+
+  Widget _botaoEntrada(List<String> refs, int i) => Align(
         alignment: const Alignment(0, -0.62),
         child: GestureDetector(
           onTap: () => setState(() {
@@ -1005,9 +1220,7 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
             ),
           ),
         ),
-      ),
-    ]);
-  }
+      );
 
   Widget? _miniatura() {
     final ultima = _fotos.where((f) => !f.ehVideo).lastOrNull;
