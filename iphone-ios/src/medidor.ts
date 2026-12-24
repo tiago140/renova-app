@@ -25,12 +25,14 @@ export function descricaoAparelho(): string {
 }
 
 // ---------- contador local (para a tela "Desempenho do envio"; não sai do aparelho) ----------
-export interface ResumoLocal { fotos: number; falhas: number; mb: number; kbps: number; travadas: number; errosJs: number; ultimaRodadaMs: number; ultimaRodadaFotos: number; ultimoSucesso: string | null; recentes: { em: string; tipo: string; texto: string }[] }
+export interface ResumoLocal { fotos: number; falhas: number; mb: number; kbps: number; travadas: number; errosJs: number; ultimaRodadaMs: number; ultimaRodadaFotos: number; ultimoSucesso: string | null; falhasRecentes: string[]; recentes: { em: string; tipo: string; texto: string }[] }
 const CHAVE_LOCAL = 'campo-desempenho';
-const vazio = (): ResumoLocal => ({ fotos: 0, falhas: 0, mb: 0, kbps: 0, travadas: 0, errosJs: 0, ultimaRodadaMs: 0, ultimaRodadaFotos: 0, ultimoSucesso: null, recentes: [] });
+const vazio = (): ResumoLocal => ({ fotos: 0, falhas: 0, mb: 0, kbps: 0, travadas: 0, errosJs: 0, ultimaRodadaMs: 0, ultimaRodadaFotos: 0, ultimoSucesso: null, falhasRecentes: [], recentes: [] });
 let local: ResumoLocal = (() => { try { return { ...vazio(), ...(JSON.parse(localStorage.getItem(CHAVE_LOCAL) ?? '{}') as Partial<ResumoLocal>) }; } catch { return vazio(); } })();
 const guardarLocal = () => { try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify(local)); } catch { /* sem espaço: segue só na memória */ } };
 export const resumoLocal = (): ResumoLocal => local;
+/** Falhas (rodadas com falha) nas últimas 24 horas. */
+export const falhas24h = (agora = Date.now()) => (local.falhasRecentes ?? []).filter((t) => agora - Date.parse(t) < 86400000).length;
 /** Média móvel da velocidade (a primeira medida vira a média). */
 export const mediaMovel = (atual: number, nova: number, peso = 0.3) => (nova <= 0 ? atual : atual <= 0 ? nova : atual * (1 - peso) + nova * peso);
 function contar(tipo: string, ms: number | null, extra: Record<string, unknown> | null) {
@@ -38,7 +40,9 @@ function contar(tipo: string, ms: number | null, extra: Record<string, unknown> 
     const ex = extra ?? {}; const agora = new Date().toISOString();
     if (tipo === 'envio_rodada') {
       const fotos = Number(ex.fotos) || 0; const falhas = Number(ex.falhas) || 0;
-      local.fotos += fotos; local.falhas += falhas; local.mb += Number(ex.mb) || 0;
+      local.fotos += fotos; local.mb += Number(ex.mb) || 0;
+      // Uma rodada com falha conta UMA vez (uma queda de rede derrubava várias fotos de uma vez e inflava o número).
+      if (falhas > 0) { local.falhas += 1; local.falhasRecentes = [...(local.falhasRecentes ?? []), agora].slice(-500); }
       local.kbps = mediaMovel(local.kbps, Number(ex.kbps) || 0); local.ultimaRodadaMs = ms ?? 0; local.ultimaRodadaFotos = fotos;
       if (fotos > 0 && falhas === 0) local.ultimoSucesso = agora;
     } else if (tipo === 'tela_travou') local.travadas++;

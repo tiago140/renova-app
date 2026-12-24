@@ -59,7 +59,7 @@ Entrou nos dois apps (11/12/2026). Falta publicar: portal para o iPhone e APK no
 | Envio: 1ª foto sai na hora, dados a cada 15 s, backoff curto, 3 envios com câmera aberta | Feito | Feito (branch `claude/imobiliaria-cartao-agenda`); falta APK |
 | Envio: gravação das fotos em lote (cai para individual se falhar) | Feito | Feito; falta APK |
 | Envio: miniatura e versão da IA junto com a foto | Já era assim | Feito; falta APK |
-| Resumo de sincronização por aparelho (`app_sync_estado`, ver `docs/SYNC_ESTADO.md` quando o Android entrar; depende da tabela no servidor) | Feito | Feito; falta APK |
+| Resumo de sincronização por aparelho (`app_sync_estado`, ver `docs/SYNC_ESTADO.md`). Tabela criada no banco em 11/12/2026 (script `supabase/sql/app_sync_estado.sql` no `renova-backend`) | Feito e publicado | Feito e publicado (APK 227 em diante) |
 | Telas: botões do item sem corte, avisos acima da barra, barra inferior em pílula, cartão azul com "Ver mais", Geral sem texto repetido, chips com degradê, agenda mais baixa, Saiba mais na localização | Feito | Feito; falta APK |
 | Contador de desempenho e de erros (tela "Envio para a nuvem": velocidade, tempo por foto, fotos, falhas, últimos erros, copiar resumo) | Feito (Perfil > Desempenho do envio) | Feito; falta APK |
 | "Cancelar vistoria" no cartão da agenda | Não existe no webapp do iPhone | Existe |
@@ -82,6 +82,15 @@ O celular do vistoriador mandou 154 fotos, mas o resumo da vistoria (itens, text
 ### 12/12/2026: nunca duas vistorias para a mesma agenda
 - Android (`banco.criarVistoria` com trava por agenda + `_iniciar` ignora toque repetido) e iPhone (`App.tsx`, `iniciar` guarda a criação em andamento). Motivo: Eduardo gerou 16 vistorias da mesma agenda em 7 minutos.
 - Falta: trava no servidor (SQL, aguarda "pode aplicar"); apk novo e portal do iPhone nesta entrega.
+
+### Falhas de envio por queda e telemetria fora de `app_erros` (24/12/2026)
+
+| Mudança | Android | iPhone |
+| --- | --- | --- |
+| Falha de envio conta por queda de rede (falhas de rede seguidas em 20 s contam uma vez), não por foto | Feito (`MedidaEnvio.registrarFalha(rede: true)`) | Feito: uma rodada com falha conta uma vez (`medidor.ts`) |
+| Contador "falhas de envio (24 h)" na tela de desempenho; total só no resumo copiado | Feito | Feito |
+| Telemetria da galeria (`galeria_*`) e do ditado fora de `app_erros`, em `rv_app_desempenho` | Feito | Não se aplica: o iPhone já mandava para `rv_app_desempenho` |
+| Falta | APK novo, só depois do teste em aparelho (`docs/TESTE_APARELHO.md`) | Publicar o portal |
 
 ### A conferir tela a tela
 
@@ -189,7 +198,7 @@ Servidor (aplicado em 19/12/2026, `renova-backend/supabase/sql/fotos_conferencia
 | Folga antes da saída para a câmera do celular passa de 2 min para 1 min (60 s), decisão do Tiago: foto tirada mais de 1 min antes de sair do Renova (ex.: foto pessoal) nunca entra na vistoria nem sai da galeria. Telemetria `volta_camera` e `recuperacao` passam a trazer `folga=60s` | Feito (`folgaAntesDaSaida` em `lib/dominio/galeria_camera.dart` + teste) | Não cabe: o iPhone não importa da Fototeca por janela de horário nem apaga de lá; a foto da "Câmera do iPhone" entra só quando o vistoriador a entrega pelo seletor |
 | Número do build = execução do CI + 300 (passa do 234, maior versão já na loja e nos aparelhos); o mesmo número vai no versionCode do AAB e do APK e no VERSAO (apk-N) que a versão mínima compara. `app_versao_minima` continua 0 | Feito (`.github/workflows/apk.yml`, passo "Número do build" e conferência do versionCode) | Não se aplica: o iPhone é webapp publicado pelo portal, com a versão própria (`medidor.ts`) |
 | Ícone novo: logo da Renova branco sobre azul-marinho #0F1F36, com o logo inteiro dentro da área segura; nome sob o ícone "Renova Vistoria" | Feito: ícone adaptativo (fundo `@color/ic_icone_fundo`, frente `ic_launcher_foreground` em todas as densidades), ícone temático do Android 13+ (`monochrome`) e ícone antigo (Android 7 ou anterior); `android:label` já era "Renova Vistoria". A tela de abertura não mudou | Feito: `icon-180/192/512.png` (quadrado cheio, o iOS arredonda), nome "Renova Vistoria" no `manifest.webmanifest`, `apple-mobile-web-app-title` e `<title>` (ícones com `?v=4`). Quem já tem o atalho na tela inicial do iPhone precisa remover e adicionar de novo para ver o nome e o ícone novos |
-| Telemetria do microfone (religou na foto, parou por silêncio, reaberturas do reconhecimento) | Feito (`ditado_app.dart`, `app_erros` origem "telemetria") | Feito (`ditadoApp.ts`, `rv_app_desempenho`) |
+| Telemetria do microfone (religou na foto, parou por silêncio, reaberturas do reconhecimento) | Feito (`ditado_app.dart`, `rv_app_desempenho` tipo `ditado`; saiu de `app_erros` em 24/12/2026) | Feito (`ditadoApp.ts`, `rv_app_desempenho`) |
 
 Observação sobre "No content provided" no iPhone (levantamento de 20/12/2026 em `rv_app_desempenho`, sem dado pessoal): as 4.414 ocorrências de 07 a 18/12 vieram de um único aparelho, com as mesmas fotos tentadas de novo a cada rodada (a versão anterior a 19/12 não marcava a foto como ruim). Depois da publicação de 19/12 não houve mais uso do iPhone até esta entrega, então a correção ainda não foi vista em campo. A prova vem pelos eventos `foto_nova_tentativa`, `foto_envio_interrompido`, `foto_arquivo_ruim` e `foto_subiu_miniatura` da versão v31.
 
