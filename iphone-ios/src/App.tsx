@@ -491,7 +491,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   }, [r?.vistoria.id, r?.vistoria.status]); // eslint-disable-line react-hooks/exhaustive-deps
   // Três telas (Tiago, 24/12/2026): Vistoria (ambientes, chaves e finalizar), Imóvel (medidores, chaves, dados e registros) e Envio.
   const [aba, setAba] = useState<'ambientes' | 'imovel' | 'envio'>(abaInicial ?? 'ambientes'); const env = useDadosEnvio(); const [novoItemEm, setNovoItemEm] = useState<Ambiente | null>(null);
-  const [menuV, setMenuV] = useState(false); const [ambAberto, setAmbAberto] = useState<string | null | undefined>(undefined); const [verChaves, setVerChaves] = useState<boolean | null>(null);
+  const [menuV, setMenuV] = useState(false); const [ambAberto, setAmbAberto] = useState<string | null | undefined>(undefined); const [verChaves, setVerChaves] = useState<boolean | null>(null); const [verDados, setVerDados] = useState(false);
   useEffect(() => { window.scrollTo(0, 0); }, [aba]);
   const [verEquipe, setVerEquipe] = useState(false);
   const temEquipe = !!r?.equipe;
@@ -805,22 +805,24 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
           );
         })}
         {cartaoChaves}
-        <h3 className="sec">DADOS DO IMÓVEL</h3>
-        <div className="cartao"><h4 className="rot" style={{ marginTop: 0 }}>TIPO</h4><div className="chips">{['apartamento', 'casa', 'sobrado', 'kitnet', 'comercial', 'galpão', 'terreno'].map((t) => <button key={t} disabled={!aberta || !lider} className={`chip ${v.tipo_imovel === t ? 'sel' : ''}`} onClick={() => salvar((x) => { x.vistoria.tipo_imovel = t; })}>{t}</button>)}</div>
+        <div className="cartao chaves">
+          <button className="amb-bt" aria-expanded={verDados} onClick={() => setVerDados(!verDados)}><AnelP n={v.tipo_imovel ? 1 : 0} de={1} /><span className="lc-t"><b>Dados do imóvel</b><small>{v.tipo_imovel ? `${v.tipo_imovel}${v.observacoes ? ' · com observações' : ''}` : 'falta o tipo do imóvel'}</small></span><span className={`seta-a ${verDados ? 'cima' : ''}`}><Icone n="dir" cor="var(--apagado)" /></span></button>
+          {verDados && <>
+        <h4 className="rot">TIPO</h4><div className="chips">{['apartamento', 'casa', 'sobrado', 'kitnet', 'comercial', 'galpão', 'terreno'].map((t) => <button key={t} disabled={!aberta || !lider} className={`chip ${v.tipo_imovel === t ? 'sel' : ''}`} onClick={() => salvar((x) => { x.vistoria.tipo_imovel = t; })}>{t}</button>)}</div>
           {v.tipo !== 'entrada' && <><h4 className="rot">IMÓVEL ENTREGUE LIMPO?</h4><div className="chips">{[[1, 'Sim, faxinado'], [0, 'Não, precisa de faxina']].map(([k, t]) => <button key={k} disabled={!aberta || !lider} className={`chip ${v.faxinado === k ? (k ? 'sel' : 'sel ruim') : ''}`} onClick={() => salvar((x) => { x.vistoria.faxinado = k as number; })}>{t}</button>)}</div></>}
-          <h4 className="rot">OBSERVAÇÕES GERAIS</h4><textarea rows={2} disabled={!aberta || !lider} defaultValue={v.observacoes} onBlur={(e) => { const t = e.target.value; if (t !== v.observacoes) salvar((x) => { x.vistoria.observacoes = t; }); }} placeholder="O que vale para o imóvel todo" /></div>
-        <h3 className="sec">REGISTROS</h3>
-        {(['observacao', 'termo'] as const).map((t) => { const i = r.itens.find((x) => registroDe(r, x) === t); const nf = i ? fotosDe(i.id).length : 0; const tem = !!i && itemPronto(r, i);
-          return <button key={t} className="cartao linha-curta" disabled={!i && !aberta} onClick={() => abrirRegistro(t)}><span className="ic-reg"><Icone n={t === 'termo' ? 'documento' : 'lapis'} cor={tem ? 'var(--ok)' : 'var(--azul)'} /></span>
-            <span className="lc-t"><b>{t === 'termo' ? 'Termo de comparecimento' : 'Observação do imóvel'}</b><small className="uma">{tem ? `${i!.descricao || 'registrado'}${nf ? ` · ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : ''}` : t === 'termo' ? 'quem compareceu à vistoria e a foto do termo' : 'só se precisar registrar algo do imóvel'}</small></span><Icone n="dir" cor="var(--apagado)" /></button>; })}
-        <h3 className="sec">AGENDAMENTO</h3>
-        <div className="cartao info">
+          <h4 className="rot">OBSERVAÇÕES GERAIS</h4><textarea rows={2} disabled={!aberta || !lider} defaultValue={v.observacoes} onBlur={(e) => { const t = e.target.value; if (t !== v.observacoes) salvar((x) => { x.vistoria.observacoes = t; }); }} placeholder="O que vale para o imóvel todo" />
+        <div className="info dados-ag">
           <div><Icone n="relogio" t={18} /><span>Início</span><b>{new Date(v.inicio).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '')}</b></div>
           <div><Icone n="pessoa" t={18} /><span>Vistoriador</span><b>{v.vistoriador.split('@')[0]}</b></div>
           <div><Icone n="predio" t={18} /><span>Solicitante</span><b>{v.solicitante || '—'}</b></div>
           <div><Icone n="escudo" t={18} /><span>Garantia</span><b>{v.garantia || 'não informada'}</b></div>
           {v.codigo_rv && <div><Icone n="info" t={18} /><span>Código</span><b>{v.codigo_rv}</b></div>}
         </div>
+          </>}
+        </div>
+        {(['observacao', 'termo'] as const).map((t) => { const i = r.itens.find((x) => registroDe(r, x) === t); const nf = i ? fotosDe(i.id).length : 0; const tem = !!i && itemPronto(r, i);
+          return <button key={t} className="cartao linha-curta" disabled={!i && !aberta} onClick={() => abrirRegistro(t)}><span className="ic-reg"><Icone n={t === 'termo' ? 'documento' : 'lapis'} cor={tem ? 'var(--ok)' : 'var(--azul)'} /></span>
+            <span className="lc-t"><b>{t === 'termo' ? 'Termo de comparecimento' : 'Observação do imóvel'}</b><small className="uma">{tem ? `${i!.descricao || 'registrado'}${nf ? ` · ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : ''}` : t === 'termo' ? 'quem compareceu à vistoria e a foto do termo' : 'só se precisar registrar algo do imóvel'}</small></span><Icone n="dir" cor="var(--apagado)" /></button>; })}
       </>)}
       {aberta && abaEf === 'ambientes' && (!r.ambientes.length ? <BotaoBaixo onClick={() => setNovoAmb(true)}><Icone n="casa" />Adicionar ambiente</BotaoBaixo>
         : proximoItem ? <BotaoBaixo onClick={() => ir({ t: 'item', id, item: proximoItem.id })}><span className="bb-t">Continuar: {proximoItem.nome} · {r.ambientes.find((a) => a.id === proximoItem.ambiente_id)?.nome}</span></BotaoBaixo>

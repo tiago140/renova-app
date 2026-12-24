@@ -563,6 +563,7 @@ a.grande { text-decoration: none; }
 .segmento.tres { grid-template-columns: 1fr 1fr 1fr; } .segmento.tres button { padding: 11px 4px; gap: 6px; min-width: 0; }
 .mais-item { justify-content: center; width: 100%; padding: 12px 0 4px; }
 .grade-amb.regs { margin-bottom: 8px; } .grade-amb.regs button { display: flex; align-items: center; gap: 8px; color: var(--realce); font-weight: 600; }
+.dados-ag { border-top: 1px solid var(--linha); padding-top: 10px; margin-top: 4px; }
 .ic-reg { width: 32px; height: 32px; flex: none; display: grid; place-items: center; }
 .lc-t small.uma { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 @media (max-width: 350px) { .segmento.tres button svg { display: none; } }
