@@ -13,6 +13,8 @@ import { Visualizador } from './Fotos';
 import { Icone } from './Icone';
 import { CLASSIFICACOES, REPAROS, nomeNumerado } from './modelos';
 import { comFatos, compararNova, juntarDitado, pedirNova, temDitado, type Alteracao, type RespostaComparacao, type RespostaNova } from './nova';
+import { PdfInicial } from './VistoriaInicial';
+import { usePdfDaEntrada } from './pdfEntrada';
 import { ditadoApp } from './ditadoApp';
 import { gruposRepetidas, representante, palavraDePreenchimento } from './qualidade';
 import { sb } from './servidor';
@@ -149,6 +151,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   const [sugCl, setSugCl] = useState<{ classificacao: string | null; estrutura: boolean; avaliarFissura?: boolean; reparoLocador: string | null; reparo: string } | null>(null);
   const [pecas, setPecas] = useState<{ entrada: Componente[]; apontamentos: string[]; atuais: { presentes: number; queimadas: number; estado: string; marca: string }[] } | null>(null);
   const [nomeNovo, setNomeNovo] = useState(''); const [subNovo, setSubNovo] = useState(false);
+  const pdfE = usePdfDaEntrada(r && r.vistoria.tipo !== 'entrada' ? r.vistoria.agenda_id : null);
   const [grande, setGrande] = useState(false); const [maisTexto, setMaisTexto] = useState(false); const [verReparos, setVerReparos] = useState(false); const [verResp, setVerResp] = useState(false);
   const toque = useRef<{ x: number; y: number; h: number } | null>(null);
   useEffect(() => ditadoApp.assinar(() => { redesenharDitado((n) => n + 1); if (ditadoApp.aviso) { setNova({ erro: ditadoApp.aviso }); ditadoApp.aviso = ''; } }), []);
@@ -316,7 +319,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
       </header>
       <div className="pontos">{doAmb.map((x, k) => <span key={x.id} className={k === ii ? 'at' : r.fotos.some((f) => f.item_id === x.id && !f.oculta) || x.descricao ? 'ok' : ''} />)}</div>
       {reaberto && <div className="faixa aviso"><b>O escritório pediu para refazer:</b> {reaberto}</div>}
-      {saida && <div className="cartao entrada"><p><b className="ent-r">{revist ? 'Origem' : 'Entrada'}:</b> {it.entrada_texto || `sem texto na ${revist ? 'origem' : 'entrada'}.`} <button className="lnk ent-f" onClick={() => setFolha('entrada')}>{fotosEntrada.length ? `${fotosEntrada.length} ${fotosEntrada.length === 1 ? 'foto' : 'fotos'} ›` : 'sem fotos'}</button></p>
+      {saida && <div className="cartao entrada"><p><b className="ent-r">{revist ? 'Origem' : 'Entrada'}:</b> {it.entrada_texto || (pdfE.tem ? 'está no PDF.' : `sem texto na ${revist ? 'origem' : 'entrada'}.`)} {(fotosEntrada.length > 0 || !pdfE.tem) && <button className="lnk ent-f" onClick={() => setFolha('entrada')}>{fotosEntrada.length ? `${fotosEntrada.length} ${fotosEntrada.length === 1 ? 'foto' : 'fotos'} ›` : 'sem fotos'}</button>}{pdfE.tem && v.agenda_id && <>{fotosEntrada.length > 0 && ' · '}<PdfInicial agendaId={v.agenda_id} tipo={v.tipo} endereco={v.endereco} className="lnk ent-f" rotulo="Ver no PDF ›" icone={false} ambiente={am.nome} item={it.nome} /></>}</p>
         <TiraEntrada caminhos={fotosEntrada} abrir={() => setFolha('entrada')} /></div>}
       <div className={`texto-item ${grande ? 'aberto' : ''}`}>
         {saida && <div className="seg-saida">

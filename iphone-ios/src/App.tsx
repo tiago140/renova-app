@@ -23,7 +23,8 @@ import { adaptarEmAndamento, ambienteDaEntrada, estruturaTravada, montarDoIndice
 import { aquecerDominio, dominio, type Pendencia, type ReparoL } from './dominio';
 import { espacoLivre } from './banco';
 import { AbaEnvio, useDadosEnvio } from './Envio';
-import { PdfInicial, SeloEntrada } from './VistoriaInicial';
+import { CartaoPdfInicial, PdfInicial, SeloEntrada } from './VistoriaInicial';
+import { prepararPdfs, usePdfDaEntrada } from './pdfEntrada';
 import { montarDoLaudo } from './estruturaEntrada';
 import { entradaPdf } from './servidor';
 import { textoDePreenchimento } from './qualidade';
@@ -164,7 +165,7 @@ function Inicio({ email, ir, sair: sairApp }: { email: string; ir: (t: Tela) => 
     banco.listar().then(async (l) => { setLocais(l); const fechadas = l.filter((r) => r.vistoria.status !== 'emAndamento').map((r) => r.vistoria.id); const s = await situacoes(fechadas); setSit(s);
       for (const id of fechadas) if ((s[id]?.refazer_pendentes ?? 0) > 0) await buscarRefazer(id); if (fechadas.some((id) => (s[id]?.refazer_pendentes ?? 0) > 0)) setLocais(await banco.listar()); });
     frustradasPendentes().then(setFrust);
-    try { const a = await buscarAgenda(); setAg(a); const n = await novasNaAgenda(a.itens); setNovos(n.novos); if (n.chegaram.length) setChegou(n.chegaram.map((i) => `${i.tipo} · ${i.endereco}`)); } catch (e) { setErro((e as Error).message); }
+    try { const a = await buscarAgenda(); setAg(a); if (!a.doCache) banco.listar().then((l) => prepararPdfs(a.itens, new Set(l.filter((x) => x.vistoria.status === 'emAndamento').map((x) => String(x.vistoria.agenda_id ?? '')).filter(Boolean)))).catch(() => {}); const n = await novasNaAgenda(a.itens); setNovos(n.novos); if (n.chegaram.length) setChegou(n.chegaram.map((i) => `${i.tipo} · ${i.endereco}`)); } catch (e) { setErro((e as Error).message); }
     avisosRenova().then(setAvisos);
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
@@ -367,7 +368,7 @@ export function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, no
       {erro && <span className="faixa ruim">{erro}</span>}
       <div className="bts-ag">
         <BotaoMapa className="bt-cl" lat={a.lat} lng={a.lng} endereco={[a.endereco, a.bairro, a.cidade].filter(Boolean).join(', ')} />
-        {a.entrada?.pdf && !pendente && <PdfInicial agendaId={a.id} tipo={t} />}
+        {a.entrada?.pdf && !pendente && <PdfInicial agendaId={a.id} tipo={t} endereco={a.endereco} />}
         {pendente
           ? <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); setErro(''); try { await aceitar(a.id); aceitou(); } catch (e) { setErro((e as Error).message); } finally { setOcupado(false); } }}><Icone n="ok" />Aceitar</button>
           : local && todaNoSistema(local) ? <span className="selo verde no-sistema"><Icone n="nuvem" t={16} />No sistema</span>
@@ -522,7 +523,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const [regraMed, setRegraMed] = useState(false);
   useEffect(() => { regrasInicio().then((x) => setRegraMed(x.medidor)).catch(() => {}); }, []);
   // Aberta antes e ainda sem foto: também espera a anterior ser finalizada.
-  const [antes, setAntes] = useState<Anterior | null>(null); const vazia = !!r && r.vistoria.status === 'emAndamento' && !r.fotos.length; const agendaDaqui = r?.vistoria.agenda_id ?? null;
+  const [antes, setAntes] = useState<Anterior | null>(null); const pdfE = usePdfDaEntrada(r?.vistoria.agenda_id); const vazia = !!r && r.vistoria.status === 'emAndamento' && !r.fotos.length; const agendaDaqui = r?.vistoria.agenda_id ?? null;
   const verAntes = useCallback(() => { if (vazia) vistoriaSemFinalizar(agendaDaqui, id).then(setAntes); else setAntes(null); }, [vazia, agendaDaqui, id]);
   useEffect(() => { verAntes(); }, [verAntes]);
   if (!r) return <div className="carregando">Abrindo…</div>;
@@ -653,6 +654,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
       {menuV && <div className="folha-fundo" onClick={() => setMenuV(false)}><div className="folha" onClick={(e) => e.stopPropagation()} data-sem-arrasto>
         <span className="puxador" /><h3>{v.endereco}</h3>
         <BotaoMapa className="linha-op" lat={v.latitude} lng={v.longitude} endereco={v.endereco} />
+        {pdfE.tem && v.agenda_id && <PdfInicial agendaId={v.agenda_id} tipo={v.tipo} endereco={v.endereco} className="linha-op" rotulo={`PDF da ${v.tipo === 'revistoria' ? 'saída' : 'entrada'}`} />}
         {!travaMed && <button className="linha-op" onClick={() => { setMenuV(false); setBuscaItem(''); }}><Icone n="busca" />Buscar item</button>}
         <button className="linha-op" onClick={() => { setMenuV(false); setAba('geral'); }}><Icone n="velocimetro" />Medidores e chaves</button>
         <button className="linha-op" onClick={() => { setMenuV(false); setAba('dados'); }}><Icone n="predio" />Dados do imóvel e observações</button>
@@ -674,6 +676,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         {(() => { if (!r || v.tipo !== 'entrada' || !aberta) return null; const alvos = r.itens.filter((i) => !i.descricao.trim() && r.fotos.some((f) => f.item_id === i.id && !f.oculta && f.midia === 'foto') && (!eq || donoDe(eq, i.ambiente_id) === eq.eu)); if (!alvos.length) return null;
           return <button className="cartao lote" onClick={() => setLote({ fase: 'perguntar', total: alvos.length, feitos: 0, escritos: 0, falhas: [] })}><Icone n="brilho" cor="var(--laranja)" /><b>Descrever com a Nova · {alvos.length} {alvos.length === 1 ? 'item' : 'itens'}</b><span className="pq apagado">A Nova escreve pelas fotos os itens em branco.</span></button>; })()}
         {cartaoFrustrada}
+        {v.agenda_id && v.tipo !== 'entrada' && <CartaoPdfInicial agendaId={v.agenda_id} tipo={v.tipo} endereco={v.endereco} />}
         <button className="cartao linha-curta" onClick={() => setAba('geral')}><AnelP n={prontosGeral} de={4} /><span className="lc-t"><b>Medidores e chaves</b><small>{faltaGeral}</small></span><Icone n="dir" cor="var(--apagado)" /></button>
         {!r.ambientes.length && v.tipo !== 'entrada' && v.entrada_id && aberta && <div className="cartao" style={{ background: 'var(--laranja-suave, #FFF4EC)' }}>
           <b>Indicada pelo painel</b><p className="pq">Esta vistoria tem uma {v.tipo === 'revistoria' ? 'saída' : 'entrada'} de origem que ainda não foi baixada. Com internet, toque para trazer os ambientes, os textos e as fotos.</p>

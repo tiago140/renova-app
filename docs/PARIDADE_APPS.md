@@ -497,3 +497,12 @@ Falta: teste em aparelho.
 | Texto do item saía da tela em "Ver mais" | Não se aplica (só acontecia no iPhone) | Corrigido (classe do cartão era a mesma dos botões) |
 
 O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android em aparelho.
+
+## 24/12/2026: telas simples, aba Envio, selo e PDF da vistoria inicial
+
+| Mudança | Android | iPhone |
+|---|---|---|
+| Início, Vistoria, Item, Detalhes e Medidores simplificados; aba Envio com o Desempenho | Falta | Feito |
+| Selo RENOVA / PDF de terceiros e botão PDF no cartão | Falta | Feito (depende do campo `entrada` da agenda-app) |
+| PDF baixado sozinho (hoje e amanhã), leitor dentro do app sem internet, página do ambiente e do item, Baixar | Falta | Feito (`pdfEntrada.ts`, `VisorPdf.tsx`) |
+| Saída montada pelo PDF no padrão da Renova | Já tinha | Feito só na saída; na revistoria falta |
