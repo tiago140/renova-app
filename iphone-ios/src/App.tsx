@@ -471,7 +471,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const [etapa, setEtapa] = useState<null | { t: 'tipo' } | { t: 'chaves' } | { t: 'semMedidor' } | { t: 'confira'; lista: Pendencia[] } | { t: 'aprovados'; lista: Item[] } | { t: 'fora'; msg: string } | { t: 'assinar' } | { t: 'desenhar' }>(null);
   const pulos = useRef<Set<string>>(new Set());
   const [nReparos, setNReparos] = useState(0);
-  useEffect(() => { if (r) dominio<ReparoL[]>('reparos', estruturaDe(r)).then((l) => setNReparos(l.length)).catch(() => {}); }, [r]);
+  useEffect(() => { if (r && r.vistoria.tipo !== 'saida' && r.vistoria.tipo !== 'revistoria') dominio<ReparoL[]>('reparos', estruturaDe(r)).then((l) => setNReparos(l.length)).catch(() => {}); }, [r]);
   // Saída com entrada enviada como arquivo: monta a estrutura (se está vazia) ou liga a saída já começada à entrada,
   // sem apagar nada. Uma vez por vistoria; precisa de internet.
   const [msgEstrutura, setMsgEstrutura] = useState('');
@@ -698,7 +698,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         {!travaMed && <button className="linha-op" onClick={() => { setMenuV(false); setBuscaItem(''); }}><Icone n="busca" />Buscar item</button>}
         {aberta && !travaMed && <button className="linha-op" onClick={() => { setMenuV(false); abrirRegistro('observacao'); }}><Icone n="lapis" />Observação do imóvel</button>}
         {aberta && !travaMed && <button className="linha-op" onClick={() => { setMenuV(false); abrirRegistro('termo'); }}><Icone n="documento" />Termo de comparecimento</button>}
-        <button className="linha-op" onClick={() => ir({ t: 'reparos', id })}><Icone n="ajustes" />Sugestão de reparos · {nReparos}</button>
+        {v.tipo !== 'saida' && v.tipo !== 'revistoria' && <button className="linha-op" onClick={() => ir({ t: 'reparos', id })}><Icone n="ajustes" />Sugestão de reparos · {nReparos}</button>}
         {aberta && !travaMed && <button className="linha-op" onClick={() => { setMenuV(false); setNovoAmb(true); }}><Icone n="casa" />Adicionar ambiente</button>}
         <p className="pq apagado">Tempo de vistoria: <TempoTxt v={v} /></p>
       </div></div>}

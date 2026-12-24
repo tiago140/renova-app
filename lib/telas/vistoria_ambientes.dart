@@ -516,7 +516,8 @@ extension _VistoriaAmbientes on _VistoriaPageState {
           _cartaoChaves(_vistoria!),
           const SizedBox(height: 12),
         ],
-        if (_busca.isEmpty && !_emAjuste) _cartaoReparos(),
+        // Saída e revistoria: o reparo e o responsável já estão em cada item (Tiago, 24/12/2026).
+        if (_busca.isEmpty && !_emAjuste && !_saida) _cartaoReparos(),
       ],
     );
   }

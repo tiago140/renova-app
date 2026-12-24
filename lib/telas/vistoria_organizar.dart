@@ -289,7 +289,7 @@ extension _VistoriaOrganizar on _VistoriaPageState {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('Reordenar ambientes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            Text('Segure e arraste. A Sugestão de reparos fica sempre por último.',
+            Text(_saida ? 'Segure e arraste.' : 'Segure e arraste. A Sugestão de reparos fica sempre por último.',
                 style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
             const SizedBox(height: 8),
             Flexible(
@@ -317,7 +317,7 @@ extension _VistoriaOrganizar on _VistoriaPageState {
                 ],
               ),
             ),
-            ListTile(
+            if (!_saida) ListTile(
               enabled: false,
               leading: const Icon(Icons.build_rounded, color: CoresRenova.laranja),
               title: Text('${ordem.length + 1}. Sugestão de reparos'),

@@ -515,4 +515,5 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Finalizar por botão simples; ao finalizar, sai da lista e fica só no Envio, com a porcentagem | Falta | Feito |
 | Saída e revistoria: adicionar item e subitem também em ambiente que veio da entrada (o que veio da entrada continua sem renomear nem apagar). Muda a regra de 16/12/2026 | Falta | Feito (campo `extra` no item) |
 | Registros: "Imóvel › Observação" e "Termo de comparecimento › Termo", sem reparo, sem comparação e fora das pendências; em branco não sai | Falta | Feito (`dominio/informativo.ts`). A impressão usa a mesma regra (`saida_pdf.py`, `eh_informativo`) e precisa ser publicada junto |
+| Saída e revistoria sem a "Sugestão de reparos": o reparo e o responsável (locatário ou locador) já ficam em cada item. Entrada e constatação continuam com ela | Feito no código; falta compilar, testar em aparelho e publicar | Feito no código; falta publicar |
 | Saída montada pelo PDF no padrão da Renova | Já tinha | Feito só na saída; na revistoria falta |
