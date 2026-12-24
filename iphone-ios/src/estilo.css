@@ -21,7 +21,7 @@ input:focus, textarea:focus { border-color: var(--azul); }
 textarea { resize: none; }
 p { margin: 0; } h1, h2, h3, h4 { margin: 0; }
 .carregando { padding: 60px; text-align: center; color: var(--apagado); }
-.pag { min-height: 100vh; padding: calc(env(safe-area-inset-top) + 8px) max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 12px; }
+.pag { min-height: 100vh; padding: calc(env(safe-area-inset-top) + 8px) max(16px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 24px) max(16px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 12px; }
 .pag.com-baixo { padding-bottom: calc(env(safe-area-inset-bottom) + 110px); }
 .pilha { display: flex; flex-direction: column; gap: 10px; }
 .linha { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -170,8 +170,7 @@ p { margin: 0; } h1, h2, h3, h4 { margin: 0; }
 
 /* câmera (sempre escura, como no Android) */
 .cam { position: fixed; inset: 0; background: #000; z-index: 60; overflow: hidden; }
-.cam-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; } /* em pé, 15% maior (Tiago, 24/12/2026): só o visor; a foto gravada continua inteira */
-@media (orientation: portrait) { .cam-video { transform: translateY(-4.4vh) scale(1.15); } }
+.cam-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; } /* visor = quadro inteiro da câmera, no mesmo enquadramento da câmera do iPhone; ampliar o visor dava diferença de zoom (24/12/2026) */
 .cam-grade { position: absolute; inset: 0; pointer-events: none; background:
   linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255,255,255,.25) calc(33.33% - .5px), rgba(255,255,255,.25) calc(33.33% + .5px), transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.25) calc(66.66% - .5px), rgba(255,255,255,.25) calc(66.66% + .5px), transparent calc(66.66% + .5px)),
   linear-gradient(to bottom, transparent calc(33.33% - .5px), rgba(255,255,255,.25) calc(33.33% - .5px), rgba(255,255,255,.25) calc(33.33% + .5px), transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.25) calc(66.66% - .5px), rgba(255,255,255,.25) calc(66.66% + .5px), transparent calc(66.66% + .5px)); }
@@ -582,3 +581,5 @@ canvas.termo-cv { height: auto; aspect-ratio: 3 / 1; flex: none; } .assinatura-v
 /* letras grandes: o texto quebra em duas linhas em vez de sair do botão */
 .seg-saida button { white-space: normal; line-height: 1.2; } .seg-saida button svg { flex: none; } .folha h3 { overflow-wrap: anywhere; }
 :root[data-letras="extra"] .segmento.tres button svg { display: none; }
+/* endereço inteiro no topo da vistoria: até duas linhas, para não esconder o apartamento */
+.topo-fixo .barra-t b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; overflow-wrap: anywhere; }

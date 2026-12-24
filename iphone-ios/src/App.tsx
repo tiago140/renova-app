@@ -953,7 +953,7 @@ function NovoItem({ r, am, aoFechar, adicionar }: { r: Registro; am: Ambiente; a
     <span className="puxador" /><h3>Adicionar em {am.nome}</h3>
     <div className="segmento suave"><button className={sub ? '' : 'sel'} onClick={() => setSub(false)}>Item</button><button className={sub ? 'sel' : ''} disabled={!principais.length} onClick={() => setSub(true)}>Subitem</button></div>
     {sub && <><h4 className="rot">SUBITEM DE</h4><div className="chips">{principais.map((i) => <button key={i.id} className={`chip ${i.id === pai ? 'sel' : ''}`} onClick={() => setPai(i.id)}>{i.nome}</button>)}</div></>}
-    <h4 className="rot">NOME</h4><input value={nome} placeholder={sub ? 'Ex.: tomada, interruptor, maçaneta' : 'Ex.: ar-condicionado, armário, varal'} onChange={(e) => setNome(e.target.value)} />
+    <h4 className="rot">NOME</h4><input value={nome} placeholder={sub ? 'Ex.: tomada, interruptor, maçaneta' : 'Ex.: armário, varal'} onChange={(e) => setNome(e.target.value)} />
     {sug.length > 0 && <><h4 className="rot">MAIS USADOS</h4><div className="chips">{sug.map((n) => <button key={n} className="chip" disabled={indo} onClick={() => vai(n)}>{n}</button>)}</div></>}
     <button className="grande laranja" disabled={!nome.trim() || indo} onClick={() => vai(nome)}>Adicionar {sub ? 'subitem' : 'item'}</button>
   </div></div>;
