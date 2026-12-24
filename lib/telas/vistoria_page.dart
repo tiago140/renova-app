@@ -214,10 +214,16 @@ class _VistoriaPageState extends State<VistoriaPage> {
   Future<void> _conferirLiberacoes() async {
     final faltam = await liberacoesFaltando();
     if (faltam.isEmpty || !mounted) return;
+    final navegador = Navigator.of(context);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       duration: const Duration(seconds: 8),
       content: Text('Falta liberar: ${faltam.join(', ')}.'),
-      action: SnackBarAction(label: 'Liberar', onPressed: () => abrirPrepararCelular(context)),
+      // O aviso continua na tela depois que a vistoria fecha: o botão usa o navegador, não esta tela.
+      action: SnackBarAction(
+          label: 'Liberar',
+          onPressed: () {
+            if (navegador.mounted) abrirPrepararCelular(navegador.context);
+          }),
     ));
   }
 
@@ -288,7 +294,11 @@ class _VistoriaPageState extends State<VistoriaPage> {
     return itens.isNotEmpty && itens.every(_pronto);
   }
 
-  void _avisar(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  /// Tela já fechada (a resposta chegou depois): não há onde avisar.
+  void _avisar(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
 
   Future<bool> _confirmar(String pergunta) async =>
       await showDialog<bool>(

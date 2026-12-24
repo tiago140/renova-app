@@ -108,7 +108,11 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
   /// Itens como o vistoriador deve ver agora (com as respostas que o servidor ainda não refletiu).
   List<AgendaItem> get _visiveis => aplicarRespostas(_itens, _respostas);
 
-  void _avisar(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  /// Tela já fechada (a resposta chegou depois): não há onde avisar.
+  void _avisar(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
 
   Future<void> _responder(AgendaItem a, {required bool aceitar, String? motivo}) async {
     setState(() => _respondendo.add(a.id));

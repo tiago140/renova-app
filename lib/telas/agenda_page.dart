@@ -283,7 +283,11 @@ class _AgendaPageState extends State<AgendaPage> {
         ),
       );
 
-  void _avisar(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  /// Tela já fechada (a resposta chegou depois): não há onde avisar.
+  void _avisar(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
 
   Future<void> _abrir(Vistoria v) async {
     if (travadaAposLiberar(v, _situacoes[v.id], master: _perfilApp?.master ?? false, gestor: _perfilApp?.gestor ?? false)) {

@@ -872,7 +872,11 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
           ),
       ];
 
-  void _avisar(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  /// Tela já fechada (a resposta chegou depois): não há onde avisar.
+  void _avisar(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
 
   // ---------- Voz ----------
 
