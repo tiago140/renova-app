@@ -383,7 +383,6 @@ extension _ItemDetalhes on _AmbienteItemPageState {
               valueListenable: _versao,
               builder: (_, _, _) {
                 final comps = _componentes;
-                final texto = _descricao.text.trim();
                 final f = _fichaCampos(ctx);
                 final campos = _usaFicha ? f.visiveis : const <Campo>[];
                 return Column(children: [
@@ -401,18 +400,11 @@ extension _ItemDetalhes on _AmbienteItemPageState {
                   ),
                   Expanded(
                     child: ListView(controller: rolagem, padding: const EdgeInsets.fromLTRB(16, 0, 16, 30), children: [
-                      if (texto.isNotEmpty)
-                        Container(
-                          width: double.infinity,
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-                          decoration:
-                              BoxDecoration(border: Border.all(color: CoresRenova.linha), borderRadius: BorderRadius.circular(16)),
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('O texto fica assim', style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
-                            Text(texto, style: const TextStyle(fontSize: 14.5, height: 1.4)),
-                          ]),
-                        ),
+                      // Ouve o próprio texto: a frase é montada um quadro depois do toque, e aqui não pode ficar para trás.
+                      ValueListenableBuilder(
+                        valueListenable: _descricao,
+                        builder: (_, _, _) => TextoComoFica(_descricao.text.trim()),
+                      ),
                       if (_avisoFicha.isNotEmpty) _avisoDaFicha(),
                       if (_fotografarDefeito.isNotEmpty) _pedidoFotoDefeito(ctx),
                       if (_usaFicha && _modelos.isNotEmpty) _linhaCopiar(item),
@@ -786,4 +778,24 @@ class LinhaDetalhe extends StatelessWidget {
           if (aberta) Padding(padding: const EdgeInsets.only(bottom: 14), child: corpo),
         ]),
       );
+}
+
+/// "O texto fica assim": a frase do item, em cima dos Detalhes.
+class TextoComoFica extends StatelessWidget {
+  final String texto;
+  const TextoComoFica(this.texto, {super.key});
+
+  @override
+  Widget build(BuildContext context) => texto.isEmpty
+      ? const SizedBox.shrink()
+      : Container(
+          width: double.infinity,
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+          decoration: BoxDecoration(border: Border.all(color: CoresRenova.linha), borderRadius: BorderRadius.circular(16)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('O texto fica assim', style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
+            Text(texto, style: const TextStyle(fontSize: 14.5, height: 1.4)),
+          ]),
+        );
 }
