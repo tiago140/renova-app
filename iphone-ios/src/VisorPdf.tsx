@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { Icone } from './Icone';
 import { pegarPdf, salvarPdf } from './pdfEntrada';
 import type { Documento } from './leitorPdf';
+import type { Linha } from './dominio/paginaDoItem';
 
 type Modo = 'meia' | 'cheia' | 'min';
 export interface PdfAberto { agendaId: string; titulo: string; nomeArquivo: string; ambiente?: string; item?: string; modo: Modo }
@@ -30,11 +31,12 @@ export function PdfDaVistoria() { const x = usePdfAberto(); return x ? <Visor ke
 
 function Visor({ x }: { x: PdfAberto }) {
   const { agendaId, ambiente, item, modo } = x;
-  const [doc, setDoc] = useState<Documento | null>(null); const [blob, setBlob] = useState<Blob | null>(null); const [erro, setErro] = useState(''); const [txts, setTxts] = useState<string[] | null>(null);
+  const [doc, setDoc] = useState<Documento | null>(null); const [blob, setBlob] = useState<Blob | null>(null); const [erro, setErro] = useState(''); const [txts, setTxts] = useState<{ linhas: Linha[]; paginas: string[] } | null>(null);
   const [prop, setProp] = useState(1.414); const [zoom, setZoom] = useState(1); const [pg, setPg] = useState(1); const [aviso, setAviso] = useState('');
   const [digitando, setDigitando] = useState(false);
   const rola = useRef<HTMLDivElement>(null); const base = Math.min(window.innerWidth, 900) - 16; const pos = useRef(0);
-  const irPara = useCallback((n: number) => { const r = rola.current; const e = r?.querySelector<HTMLElement>(`[data-n="${n}"]`); if (r && e) { r.scrollTop = e.offsetTop - 8; pos.current = r.scrollTop; setPg(n); } }, []);
+  /** `y` = altura do item na página: a linha fica um pouco abaixo do topo, com o título do ambiente à vista quando couber. */
+  const irPara = useCallback((n: number, y = 0) => { const r = rola.current; const e = r?.querySelector<HTMLElement>(`[data-n="${n}"]`); if (r && e) { r.scrollTop = e.offsetTop - 8 + (y ? Math.max(0, y * e.offsetHeight - 56) : 0); pos.current = r.scrollTop; setPg(n); } }, []);
   const trocar = (m: Modo) => mudar({ ...x, modo: m });
   const escondido = modo === 'min' || (modo === 'meia' && digitando);
   useEffect(() => {
@@ -46,7 +48,7 @@ function Visor({ x }: { x: PdfAberto }) {
       try {
         const l = await import('./leitorPdf'); d = await l.abrirDocumento(b); if (!vivo) return void d.destroy();
         const p1 = (await d.getPage(1)).getViewport({ scale: 1 }); setProp(p1.height / p1.width); setDoc(d);
-        const t = await l.textos(d); if (vivo) setTxts(t);
+        const t = await l.linhasDoPdf(d); if (vivo) setTxts({ linhas: t, paginas: l.textosDasPaginas(d, t) });
       } catch { if (vivo) setErro('Não foi possível mostrar este PDF aqui. Use Baixar para abrir em outro aplicativo.'); }
     })();
     return () => { vivo = false; void d?.destroy(); };
@@ -55,9 +57,9 @@ function Visor({ x }: { x: PdfAberto }) {
   useEffect(() => {
     if (!txts || !ambiente) return;
     import('./leitorPdf').then((l) => {
-      const a = l.acharPagina(txts, ambiente, item ?? '');
-      if (a) { irPara(a.pagina); setAviso(`${ambiente}${a.exato && item ? ` › ${item}` : ''}: página ${a.pagina}`); }
-      else setAviso(txts.every((t) => t.trim().length < 20) ? 'Este PDF é uma imagem: procure pelas páginas.' : `"${ambiente}" não aparece com este nome no PDF.`);
+      const ponto = l.acharPonto(txts.linhas, ambiente, item ?? ''); const a = ponto ?? l.acharPagina(txts.paginas, ambiente, item ?? '');
+      if (a) { irPara(a.pagina, ponto?.y ?? 0); setAviso(`${ambiente}${a.exato && item ? ` › ${item}` : ''}: página ${a.pagina}`); }
+      else setAviso(txts.paginas.every((t) => t.trim().length < 20) ? 'Este PDF é uma imagem: procure pelas páginas.' : `"${ambiente}" não aparece com este nome no PDF.`);
     }).catch(() => {});
   }, [txts, ambiente, item, irPara]);
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(''), 4000); return () => clearTimeout(t); }, [aviso]);
