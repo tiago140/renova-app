@@ -9,6 +9,7 @@ import 'ditado.dart';
 import 'preferencias.dart';
 import 'relatorio_erros.dart';
 import 'retorno_camera.dart';
+import 'telemetria.dart';
 
 /// Para onde vai o que for falado: o texto de UM item.
 class DestinoDitado {
@@ -356,6 +357,6 @@ class DitadoApp extends ChangeNotifier {
         .map((e) => '${e.key}=${e.value}')
         .join(' ');
     _contagens.clear();
-    RelatorioErros.instancia.registrar('telemetria ditado: $resumo', null, origem: 'telemetria');
+    Telemetria.instancia.anotar('ditado', extra: {'resumo': resumo});
   }
 }
