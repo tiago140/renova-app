@@ -3,7 +3,7 @@
 // montada, e o PDF baixa ao ser aberto pela primeira vez.
 import { useEffect, useState } from 'react';
 import { banco } from './banco';
-import { entradaPdf, type AgendaItem, type EntradaDaAgenda } from './servidor';
+import { entradaPdf, linhasDoEnvio, todaNoSistema, type AgendaItem, type EntradaDaAgenda } from './servidor';
 
 interface Info { em: number; bytes: number }
 const chaveInfo = 'pdfs-entrada';
@@ -31,13 +31,25 @@ export async function pegarPdf(agendaId: string): Promise<Blob | null> {
   if (g && (!navigator.onLine || (i && Date.now() - i.em < VALE))) return g;
   try { return (await baixarPdf(agendaId)) ?? g; } catch { return g; }
 }
+/** Agendas cuja vistoria já está concluída e inteira no servidor (todas as fotos confirmadas e os textos). */
+const jaEnviadas = async () => new Set((await linhasDoEnvio()).filter((l) => l.textos && l.ok >= l.total && todaNoSistema(l.r) && l.r.vistoria.agenda_id).map((l) => String(l.r.vistoria.agenda_id)));
+/** Regra do Tiago (24/12/2026): a vistoria de saída subiu, o PDF da entrada sai do celular sozinho. Só a cópia do celular: o
+ *  original continua no sistema. Com pedido de ajuste do escritório, baixa de novo ao abrir. Devolve as agendas limpas. */
+export async function apagarPdfsEnviados(): Promise<string[]> {
+  const info = await lerInfo(); const ids = Object.keys(info); if (!ids.length) return [];
+  const prontas = await jaEnviadas(); const fora = ids.filter((id) => prontas.has(id)); if (!fora.length) return [];
+  for (const id of fora) { await banco.apagarArquivo(k(id)); delete info[id]; }
+  await banco.guardarChave(chaveInfo, info); window.dispatchEvent(new Event('campo-pdf'));
+  return fora;
+}
 let rodando = false;
 /** Com internet: deixa no celular os PDFs de hoje e de amanhã, um por vez, e apaga os que já não servem. */
 export async function prepararPdfs(itens: AgendaItem[], emUso: Set<string>): Promise<void> {
   if (rodando || !navigator.onLine) return; rodando = true;
   try {
     const dia = (d: number) => { const x = new Date(Date.now() + d * 864e5); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
-    const alvo = itens.filter((a) => a.minha && a.entrada?.pdf && !a.entrada.montar && (emUso.has(a.id) || a.dia === dia(0) || a.dia === dia(1)));
+    await apagarPdfsEnviados(); const prontas = await jaEnviadas();
+    const alvo = itens.filter((a) => a.minha && !prontas.has(a.id) && a.entrada?.pdf && !a.entrada.montar && (emUso.has(a.id) || a.dia === dia(0) || a.dia === dia(1)));
     const info = await lerInfo(); const vivos = new Set([...itens.map((a) => a.id), ...emUso]);
     for (const id of Object.keys(info)) if (!vivos.has(id)) { await banco.apagarArquivo(k(id)); delete info[id]; }
     await banco.guardarChave(chaveInfo, info);

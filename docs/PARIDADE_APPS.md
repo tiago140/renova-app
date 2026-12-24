@@ -505,4 +505,5 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Início, Vistoria, Item, Detalhes e Medidores simplificados; aba Envio com o Desempenho | Falta | Feito |
 | Selo RENOVA / PDF de terceiros e botão PDF no cartão | Falta | Feito (depende do campo `entrada` da agenda-app) |
 | PDF baixado sozinho (hoje e amanhã), leitor dentro do app sem internet, página do ambiente e do item, Baixar | Falta | Feito (`pdfEntrada.ts`, `VisorPdf.tsx`) |
+| PDF da entrada sai do celular sozinho quando a saída está inteira no servidor (fotos e textos); o original fica no sistema | Falta | Feito |
 | Saída montada pelo PDF no padrão da Renova | Já tinha | Feito só na saída; na revistoria falta |

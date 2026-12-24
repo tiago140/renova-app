@@ -24,7 +24,7 @@ import { aquecerDominio, dominio, type Pendencia, type ReparoL } from './dominio
 import { espacoLivre } from './banco';
 import { AbaEnvio, useDadosEnvio } from './Envio';
 import { CartaoPdfInicial, PdfInicial, SeloEntrada } from './VistoriaInicial';
-import { prepararPdfs, usePdfDaEntrada } from './pdfEntrada';
+import { apagarPdfsEnviados, prepararPdfs, usePdfDaEntrada } from './pdfEntrada';
 import { PdfDaVistoria, fecharPdf } from './VisorPdf';
 import { montarDoLaudo } from './estruturaEntrada';
 import { entradaPdf } from './servidor';
@@ -47,6 +47,8 @@ export default function App() {
     return () => { clearInterval(t); window.removeEventListener('online', ir); document.removeEventListener('visibilitychange', ir); };
   }, [email]);
   useEffect(() => { window.scrollTo(0, 0); if (tela.t === 'inicio') fecharPdf(); }, [tela]);
+  // terminou de subir: o PDF da entrada das vistorias já completas no servidor sai do celular
+  useEffect(() => { let antes = -1; return ouvirEnvio((e) => { const n = e.enviando ? e.pendentes + 1 : e.pendentes; if (n === 0 && antes !== 0) apagarPdfsEnviados().catch(() => {}); antes = n; }); }, []);
   if (email === undefined) return <div className="carregando">Abrindo…</div>;
   if (!email) return <Login aoEntrar={setEmail} />;
   return (<>
