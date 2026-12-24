@@ -86,7 +86,7 @@ void main() {
       expect(acharPagina(p, 'Garagem', 'Piso'), isNull);
     });
     test('pedaços na mesma altura viram uma linha, da esquerda para a direita', () {
-      expect(juntarLinhas(3, 800, const [(x: 90, y: 401, t: 'Teto'), (x: 50, y: 400, t: '1.1'), (x: 50, y: 80, t: 'SALA')]),
+      expect(juntarLinhas(3, 800, const [(x: 90, y: 400, t: 'Teto'), (x: 50, y: 400, t: '1.1'), (x: 50, y: 80, t: 'SALA')]),
           const <LinhaPdf>[(p: 3, y: .1, t: 'SALA'), (p: 3, y: .5, t: '1.1 Teto')]);
     });
   });

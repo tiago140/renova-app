@@ -528,8 +528,8 @@ class SeloDaEntrada extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => selo == SeloEntrada.renova
-      ? Selo('RENOVA', cor: CoresRenova.ok, icone: Icons.verified_user_rounded)
-      : Selo('PDF de terceiros', cor: CoresRenova.aviso, icone: Icons.picture_as_pdf_rounded);
+      ? Selo('RENOVA', cor: CoresRenova.ok, icone: Icons.verified_user_rounded, quebra: true)
+      : Selo('PDF de terceiros', cor: CoresRenova.aviso, icone: Icons.picture_as_pdf_rounded, quebra: true);
 }
 
 /// Na tela da vistoria: a entrada é de terceiros (ou ainda não foi lida), então não há itens para comparar; o PDF fica à

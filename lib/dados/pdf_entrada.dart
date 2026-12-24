@@ -55,7 +55,10 @@ class PdfEntrada {
 
   /// Baixa e guarda. O que já estava guardado só é trocado depois de o novo chegar inteiro.
   static Future<File?> baixar(String agendaId) =>
-      _baixando[agendaId] ??= _baixar(agendaId).whenComplete(() => _baixando.remove(agendaId));
+      _baixando[agendaId] ??= _baixar(agendaId).whenComplete(() {
+        // Entre chaves: devolver o que saiu do mapa faria o pedido esperar por ele mesmo.
+        _baixando.remove(agendaId);
+      });
 
   static Future<File?> _baixar(String agendaId) async {
     final url = linkDeTeste != null ? await linkDeTeste!(agendaId) : (await AgendaRemota.entradaPdf(agendaId))?.url;
