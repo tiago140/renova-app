@@ -14,7 +14,7 @@ const marcacoesDe = (r: Registro) => { const m: Record<string, (string | null)[]
 export const estruturaDe = (r: Registro) => ({ ambientes: r.ambientes, itens: r.itens, marcacoes: marcacoesDe(r) });
 
 // ---------- Sugestão de reparos ----------
-export function TelaReparos({ id, ir }: { id: string; ir: (t: Tela) => void }) {
+export function TelaReparos({ id, ir, voltar }: { id: string; ir: (t: Tela) => void; voltar: () => void }) {
   const { r, salvar } = useRegistro(id);
   const [lista, setLista] = useState<ReparoL[]>([]);
   const [removidos, setRemovidos] = useState(false);
@@ -32,7 +32,7 @@ export function TelaReparos({ id, ir }: { id: string; ir: (t: Tela) => void }) {
   return (
     <div className="pag com-baixo">
       <header className="barra">
-        <button className="redondo" onClick={() => ir({ t: 'vistoria', id, aba: 'imovel' })} aria-label="Voltar"><Icone n="voltar" /></button>
+        <button className="redondo" onClick={voltar} aria-label="Voltar"><Icone n="voltar" /></button>
         <div className="barra-t"><b>Sugestão de reparos</b><span><span className="selo laranja-s">{lista.filter((x) => !x.removido).length} REPAROS</span> {r.vistoria.endereco}</span></div>
         <button className={`redondo ${removidos ? 'sel' : ''}`} onClick={() => setRemovidos(!removidos)} aria-label="Mostrar os removidos"><Icone n="olho" /></button>
       </header>

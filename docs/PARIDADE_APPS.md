@@ -516,4 +516,9 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Saída e revistoria: adicionar item e subitem também em ambiente que veio da entrada (o que veio da entrada continua sem renomear nem apagar). Muda a regra de 16/12/2026 | Falta | Feito (campo `extra` no item) |
 | Registros: "Imóvel › Observação" e "Termo de comparecimento › Termo", sem reparo, sem comparação e fora das pendências; em branco não sai | Falta | Feito (`dominio/informativo.ts`). A impressão usa a mesma regra (`saida_pdf.py`, `eh_informativo`) e precisa ser publicada junto |
 | Saída e revistoria sem a "Sugestão de reparos": o reparo e o responsável (locatário ou locador) já ficam em cada item. Entrada e constatação continuam com ela | Feito no código; falta compilar, testar em aparelho e publicar | Feito no código; falta publicar |
+| Voltar vai para a última tela, no ponto em que estava (ambiente aberto e altura da rolagem) | Já é assim pelo sistema (pilha de telas); conferir as abas quando entrarem | Feito (`navegacao.ts`) |
+| Tamanho das letras vale para o app todo | A conferir | Feito (`--letra` em `estilo.css`) |
+| Visor da câmera 15% maior e sem azul; a foto gravada não muda | Não cabe: usa a câmera do celular | Feito |
+| Microfone da câmera só liga com toque; para com 5 s de silêncio ou ao fechar a câmera | Regra própria: com a câmera do celular aberta, o microfone abre sempre (Tiago, 24/12/2026). Falta | Feito (`ditadoApp.ts`) |
+| Topo da vistoria preso até as abas; solta com o PDF em meia tela | Falta | Feito (`.topo-fixo`) |
 | Saída montada pelo PDF no padrão da Renova | Já tinha | Feito só na saída; na revistoria falta |

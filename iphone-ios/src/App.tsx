@@ -29,6 +29,7 @@ import { REGISTROS, type TipoRegistro } from './dominio/informativo';
 import { CartaoPdfInicial, PdfInicial, SeloEntrada } from './VistoriaInicial';
 import { apagarPdfsEnviados, prepararPdfs, usePdfDaEntrada } from './pdfEntrada';
 import { PdfDaVistoria, fecharPdf } from './VisorPdf';
+import { useNavegacao } from './navegacao';
 import { montarDoLaudo } from './estruturaEntrada';
 import { entradaPdf } from './servidor';
 import { textoDePreenchimento } from './qualidade';
@@ -38,7 +39,7 @@ import { AMBIENTES, CLASSIFICACOES, ESTADOS, PINTURA, REPAROS, itensDoAmbiente, 
 
 export default function App() {
   const [email, setEmail] = useState<string | null | undefined>(undefined);
-  const [tela, setTela] = useState<Tela>({ t: 'inicio' });
+  const { tela, ir: setTela, voltar, lembrarInicio } = useNavegacao();
   useEffect(() => { emailAtual().then(setEmail); pedirArmazenamentoPersistente(); aplicarAparencia(); }, []);
   useEffect(() => { if (!email) return; aquecerDominio(); baixarTrocas(); enviarAssinaturas(); enviarFrustradas(); conferirFotosDoAparelho(true); limparAparelho().catch(() => {}); setInterval(() => { limparAparelho().catch(() => {}); }, 3600e3); rastrear(); if (notificacoes() === 'granted') inscreverPush(); return () => pararRastreio(); }, [email]);
   useEffect(() => {
@@ -49,16 +50,16 @@ export default function App() {
     window.addEventListener('online', ir); document.addEventListener('visibilitychange', ir);
     return () => { clearInterval(t); window.removeEventListener('online', ir); document.removeEventListener('visibilitychange', ir); };
   }, [email]);
-  useEffect(() => { window.scrollTo(0, 0); if (tela.t === 'inicio') fecharPdf(); }, [tela]);
+  useEffect(() => { if (tela.t === 'inicio') { fecharPdf(); comoEstava.clear(); } }, [tela]);
   // terminou de subir: o PDF da entrada das vistorias já completas no servidor sai do celular
   useEffect(() => { let antes = -1; return ouvirEnvio((e) => { const n = e.enviando ? e.pendentes + 1 : e.pendentes; if (n === 0 && antes !== 0) apagarPdfsEnviados().catch(() => {}); antes = n; }); }, []);
   if (email === undefined) return <div className="carregando">Abrindo…</div>;
   if (!email) return <Login aoEntrar={setEmail} />;
   return (<>
-    {tela.t === 'vistoria' ? <TelaVistoria key={tela.id} id={tela.id} abaInicial={tela.aba} ir={setTela} />
-      : tela.t === 'reparos' ? <TelaReparos key={tela.id} id={tela.id} ir={setTela} />
-      : tela.t === 'item' ? <TelaItem key={tela.item} id={tela.id} itemId={tela.item} ir={setTela} />
-      : <Inicio email={email} abaInicial={tela.aba} ir={setTela} sair={async () => { await sair(); setEmail(null); }} />}
+    {tela.t === 'vistoria' ? <TelaVistoria key={tela.id} id={tela.id} aba={tela.aba ?? 'ambientes'} ir={setTela} voltar={voltar} />
+      : tela.t === 'reparos' ? <TelaReparos key={tela.id} id={tela.id} ir={setTela} voltar={voltar} />
+      : tela.t === 'item' ? <TelaItem key={tela.item} id={tela.id} itemId={tela.item} ir={setTela} voltar={voltar} />
+      : <Inicio email={email} abaInicial={tela.aba} aoTrocarAba={lembrarInicio} ir={setTela} sair={async () => { await sair(); setEmail(null); }} />}
     <PdfDaVistoria />
   </>);
 }
@@ -68,7 +69,9 @@ export function aplicarAparencia() {
   const d = document.documentElement; const tema = localStorage.getItem('campo-tema') ?? 'claro';
   const escuro = tema === 'escuro' || (tema === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches);
   d.dataset.tema = escuro ? 'escuro' : 'claro'; d.dataset.contraste = localStorage.getItem('campo-contraste') === '1' ? 'alto' : '';
-  d.style.fontSize = { normal: '', grande: '112%', extra: '125%' }[localStorage.getItem('campo-letras') ?? 'normal'] ?? '';
+  // todo tamanho do estilo.css multiplica por --letra (antes só mudava o que estava em rem, e quase nada estava)
+  d.dataset.letras = localStorage.getItem('campo-letras') ?? 'normal';
+  d.style.setProperty('--letra', { normal: '1', grande: '1.12', extra: '1.25' }[localStorage.getItem('campo-letras') ?? 'normal'] ?? '1');
 }
 // ---------- comuns ----------
 
@@ -143,7 +146,7 @@ function Login({ aoEntrar }: { aoEntrar: (e: string) => void }) {
 }
 
 // ---------- Início: No celular / Agenda ----------
-function Inicio({ email, abaInicial, ir, sair: sairApp }: { email: string; abaInicial?: 'vistorias' | 'envio'; ir: (t: Tela) => void; sair: () => void }) {
+function Inicio({ email, abaInicial, aoTrocarAba, ir, sair: sairApp }: { email: string; abaInicial?: 'vistorias' | 'envio'; aoTrocarAba: (a: 'vistorias' | 'envio') => void; ir: (t: Tela) => void; sair: () => void }) {
   // Duas abas (Tiago, 24/12/2026): Vistorias (a do momento em destaque, as outras em uma linha) e Envio.
   const [aba, setAba] = useState<'vistorias' | 'envio'>(abaInicial ?? 'vistorias');
   const [verDias, setVerDias] = useState(false); const [aberta, setAberta] = useState<string | null>(null);
@@ -180,7 +183,7 @@ function Inicio({ email, abaInicial, ir, sair: sairApp }: { email: string; abaIn
   useEffect(() => { carregar(); }, [carregar]);
   // com o app aberto: confere a agenda e os avisos do escritório a cada minuto e ao voltar para o app
   useEffect(() => { const f = () => { if (document.visibilityState === 'visible' && navigator.onLine) carregar(); }; const t = setInterval(f, 60000); document.addEventListener('visibilitychange', f); return () => { clearInterval(t); document.removeEventListener('visibilitychange', f); }; }, [carregar]);
-  useEffect(() => { window.scrollTo(0, 0); }, [aba]);
+  const abaVista = useRef(aba); useEffect(() => { aoTrocarAba(aba); if (abaVista.current !== aba) { abaVista.current = aba; window.scrollTo(0, 0); } }, [aba, aoTrocarAba]);
   const env = useDadosEnvio();
   const andamento = locais.filter((r) => r.vistoria.status === 'emAndamento').sort((a, b) => b.atualizado_em.localeCompare(a.atualizado_em));
   // 100% no servidor: some da tela na hora (backup invisível de 24 h em servidor.ts). Só volta com pedido de ajuste do escritório.
@@ -459,7 +462,9 @@ async function criarVistoria(a: AgendaItem, email: string) {
 
 // ---------- Vistoria: Ambientes / Geral e medidores ----------
 const MED: Record<string, { nome: string; ic: string }> = { energia: { nome: 'Energia', ic: 'raio' }, agua: { nome: 'Água', ic: 'gota' }, gas: { nome: 'Gás', ic: 'chama' } };
-function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambientes' | 'imovel'; ir: (t: Tela) => void }) {
+/** Como a vistoria estava ao abrir um item (ambiente aberto, chaves, dados): o Voltar devolve igual. */
+const comoEstava = new Map<string, { amb?: string | null; chaves: boolean | null; dados: boolean }>();
+function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 'imovel' | 'envio'; ir: (t: Tela) => void; voltar: () => void }) {
   const { r, salvar, recarregar, desfazer, pilha } = useRegistro(id);
   const [puxando, setPuxando] = useState(false); const [msgOrigem, setMsgOrigem] = useState('');
   const [lote, setLote] = useState<null | { fase: 'perguntar' | 'rodando' | 'fim'; total: number; feitos: number; escritos: number; falhas: string[] }>(null); const loteCancel = useRef(false);
@@ -492,9 +497,8 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
     }).catch(() => { ligouEstrutura.current = ''; });
   }, [r?.vistoria.id, r?.vistoria.status]); // eslint-disable-line react-hooks/exhaustive-deps
   // Três telas (Tiago, 24/12/2026): Vistoria (ambientes, chaves e finalizar), Imóvel (medidores, dados e registros) e Envio.
-  const [aba, setAba] = useState<'ambientes' | 'imovel' | 'envio'>(abaInicial ?? 'ambientes'); const env = useDadosEnvio(); const [novoItemEm, setNovoItemEm] = useState<Ambiente | null>(null); const [verTermo, setVerTermo] = useState(false);
-  const [menuV, setMenuV] = useState(false); const [ambAberto, setAmbAberto] = useState<string | null | undefined>(undefined); const [verChaves, setVerChaves] = useState<boolean | null>(null); const [verDados, setVerDados] = useState(false);
-  useEffect(() => { window.scrollTo(0, 0); }, [aba]);
+  const env = useDadosEnvio(); const [novoItemEm, setNovoItemEm] = useState<Ambiente | null>(null); const [verTermo, setVerTermo] = useState(false);
+  const [menuV, setMenuV] = useState(false); const [ambAberto, setAmbAberto] = useState<string | null | undefined>(comoEstava.get(id)?.amb); const [verChaves, setVerChaves] = useState<boolean | null>(comoEstava.get(id)?.chaves ?? null); const [verDados, setVerDados] = useState(comoEstava.get(id)?.dados ?? false);
   const [verEquipe, setVerEquipe] = useState(false);
   const temEquipe = !!r?.equipe;
   useEffect(() => {
@@ -513,7 +517,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const verAntes = useCallback(() => { if (vazia) vistoriaSemFinalizar(agendaDaqui, id).then(setAntes); else setAntes(null); }, [vazia, agendaDaqui, id]);
   useEffect(() => { verAntes(); }, [verAntes]);
   if (!r) return <div className="carregando">Abrindo…</div>;
-  if (antes) return <div className="pag"><Barra r={r} voltar={() => ir({ t: 'inicio' })} /><TravaAnterior x={antes} agendaId={agendaDaqui} abrir={() => ir({ t: 'vistoria', id: antes.id })} tentar={verAntes} voltar={() => ir({ t: 'inicio' })} /></div>;
+  if (antes) return <div className="pag"><Barra r={r} voltar={voltar} /><TravaAnterior x={antes} agendaId={agendaDaqui} abrir={() => ir({ t: 'vistoria', id: antes.id })} tentar={verAntes} voltar={voltar} /></div>;
   const v = r.vistoria; const eq = r.equipe ?? null; const lider = !eq || ehLider(eq);
   const emAjuste = Object.keys(r.refazer?.liberados ?? {}).length > 0;
   const termoNaTela = (v.tipo === 'saida' || v.tipo === 'revistoria') && !eq;
@@ -528,6 +532,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const medSemFoto = (['energia', 'agua', 'gas'] as const).filter((t) => !fotosDe(`medidor:${id}:${t}`).length);
   const travaMed = regraMed && lider && aberta && !emAjuste && medSemFoto.length > 0;
   const abaEf = travaMed ? 'imovel' : aba;
+  const setAba = (a: typeof aba) => { if (a !== abaEf) ir({ t: 'vistoria', id, aba: a }); };
   // Visita frustrada de dentro da vistoria: só enquanto ela ainda não começou por dentro (nenhuma foto de ambiente
   // e nenhum item escrito). Foto de medidor ou de chaves não impede (Tiago, 07/12/2026): o medidor fica do lado de fora
   // e o vistoriador fotografa antes de descobrir que não entra. Em equipe e em ajuste não aparece.
@@ -653,6 +658,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   const ultimo = ultimoAmbiente.get(id);
   const ambPadrao = (ultimo && pendentesItens.some((i) => i.ambiente_id === ultimo) ? ultimo : pendentesItens[0]?.ambiente_id) ?? ultimo ?? ordenados[0]?.id ?? null;
   const ambSel = ambAberto === undefined ? ambPadrao : ambAberto;
+  comoEstava.set(id, { amb: ambSel, chaves: verChaves, dados: verDados });
   const proximoItem = pendentesItens.find((i) => i.ambiente_id === ambPadrao) ?? pendentesItens[0];
   const chavesProntas = v.com_chaves === 0 ? !!String(v.motivo_sem_chaves ?? '').trim() : v.com_chaves === 1 && !!v.qtd_chaves && !!v.local_chaves && fotosDe(`chaves:${id}`).length > 0;
   const faltaImovel = medPend.length + (v.tipo_imovel ? 0 : 1);
@@ -678,8 +684,8 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
   );
   return (
     <div className="pag com-baixo">
-      <header className="barra">
-        <button className="redondo" onClick={() => ir({ t: 'inicio' })} aria-label="Voltar"><Icone n="voltar" /></button>
+      <div className="topo-fixo"><header className="barra">
+        <button className="redondo" onClick={voltar} aria-label="Voltar"><Icone n="voltar" /></button>
         <div className="barra-t"><b>{v.endereco}</b><span><Tipo t={v.tipo} />{cont.total ? `${cont.prontos} de ${cont.total} itens` : 'sem ambientes'}</span></div>
         <button className="redondo" onClick={() => setMenuV(true)} aria-label="Mais opções"><Icone n="pontos" /></button>
       </header>
@@ -687,7 +693,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
         <button role="tab" aria-selected={abaEf === 'ambientes'} disabled={travaMed} className={abaEf === 'ambientes' ? 'sel' : ''} onClick={() => setAba('ambientes')}><Icone n="casa" t={18} />Vistoria</button>
         <button role="tab" aria-selected={abaEf === 'imovel'} className={abaEf === 'imovel' ? 'sel' : ''} onClick={() => setAba('imovel')}><Icone n="predio" t={18} />Imóvel{aberta && lider && faltaImovel > 0 && <i className="bolha parada" aria-label={`faltam ${faltaImovel}`}>{faltaImovel}</i>}</button>
         <button role="tab" aria-selected={abaEf === 'envio'} disabled={travaMed} className={abaEf === 'envio' ? 'sel' : ''} onClick={() => setAba('envio')}><Icone n="subir" t={18} />Envio</button>
-      </div>
+      </div></div>
       {abaEf === 'ambientes' && cont.total > 0 && <span className="barra-prog azul" role="progressbar" aria-valuenow={cont.prontos} aria-valuemax={cont.total}><i style={{ width: `${Math.round((cont.prontos / cont.total) * 100)}%` }} /></span>}
       {abaEf !== 'envio' && <FaixaDeEnvio id={id} soProblema aoTocar={() => setAba('envio')} />}
       {abaEf === 'envio' && <AbaEnvio d={env} abrir={(x) => (x.vistoria.id === id ? setAba('ambientes') : ir({ t: 'vistoria', id: x.vistoria.id }))} entrar={() => location.reload()} />}

@@ -80,14 +80,13 @@ export async function miniatura(b: Blob, lado = 360): Promise<Blob> {
 export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }: { titulo: string; aoTirar: (c: Capturada) => Promise<void>; aoFechar: () => void; contagem: number; proximo?: () => void;
   /** Ditar enquanto fotografa: texto atual do item e onde gravar o texto novo. Sem isto, o botão do microfone não aparece. */
   ditado?: { texto: string; aoMudar: (t: string) => void } }) {
-  // Ditado do app inteiro (ditadoApp, 20/12/2026): não para ao fechar a câmera; para com 5 s de silêncio e volta na próxima foto.
+  // Ditado do app inteiro (ditadoApp, 20/12/2026): só liga no toque do microfone; para com 5 s de silêncio ou ao fechar a câmera.
   const [, redesenhar] = useState(0);
   useEffect(() => ditadoApp.assinar(() => { redesenhar((n) => n + 1); if (ditadoApp.aviso) { avisar(ditadoApp.aviso); ditadoApp.aviso = ''; } setTimeout(() => video.current?.play().catch(() => {}), 600); }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const ouvindo = ditadoApp.ouvindo; const parcial = ditadoApp.parcial; const falado = ditado?.texto ?? '';
-  useEffect(() => { if (ditado) { const t = setTimeout(() => ditadoApp.armarSeLembrado(), 400); return () => clearTimeout(t); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => ditadoApp.cancelarPausa(), []);
+  useEffect(() => () => ditadoApp.parar(), []); // fechou a câmera: o microfone desliga
   useEffect(() => { navigator.storage?.estimate?.().then((e) => { const livre = (e.quota ?? 0) - (e.usage ?? 0); if (e.quota && livre < 200 * 1048576) avisar(`Pouco espaço no iPhone para o app (${Math.round(livre / 1048576)} MB). Deixe o app aberto com internet para enviar as fotos e libere espaço no Perfil.`); }).catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  function alternarDitado(manual = true) { ditadoApp.tocar(manual); }
+  function alternarDitado() { ditadoApp.tocar(); }
   const [ultima, setUltima] = useState('');
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -192,7 +191,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
 
   async function mudarModo(m: Modo) {
     if (gravando) return;
-    if (m === 'video') ditadoApp.pausar(); else ditadoApp.retomar(); // o vídeo usa o microfone: o ditado pausa e volta na foto
+    if (m === 'video') ditadoApp.parar(); // o vídeo usa o microfone
     setModo(m); localStorage.setItem('campo-modo', m);
     if ((m === 'video') !== (modo === 'video')) await abrir(lente, m === 'video');
   }
@@ -244,9 +243,9 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
   }
 
   async function disparar() {
-    if (modo === '12mp') { ditadoApp.soltarMicrofone(); nativa.current?.click(); return; } // a câmera do iPhone toma o microfone; volta com a foto
+    if (modo === '12mp') { ditadoApp.parar(); nativa.current?.click(); return; } // a câmera do iPhone toma o microfone
     if (modo === 'video') return video_();
-    ditadoApp.fotoTirada(); // foto tirada: o ditado parado pelo silêncio volta sozinho
+    ditadoApp.fotoTirada(); // com o microfone aberto, mais 5 s para falar da foto
     return tirar();
   }
 
@@ -343,7 +342,6 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
 
   async function daNativa(fs: FileList | null, reduzir = false) {
     if (!fs?.length) return;
-    if (!reduzir) ditadoApp.fotoTirada(); // voltou da câmera do iPhone com foto: o ditado liga de novo
     setOcupado(true);
     try {
       for (const f0 of Array.from(fs)) {
@@ -367,7 +365,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
       <div className="cam-topo">
         <button className="cam-circ" onClick={aoFechar} aria-label="Fechar">✕</button>
         <div className="cam-tit"><b>{titulo}</b><span>Fotos: {contagem}{res ? ` · ${res}` : ''}</span></div>
-        {ditado ? <button className={`cam-circ ${ouvindo ? 'rec' : ''}`} onClick={() => alternarDitado(true)} aria-label={ouvindo ? 'Parar o ditado' : 'Ditar enquanto fotografa'}>🎙</button> : <span className="cam-esp" />}
+        {ditado ? <button className={`cam-circ ${ouvindo ? 'rec' : ''}`} onClick={() => alternarDitado()} aria-label={ouvindo ? 'Parar o ditado' : 'Ditar enquanto fotografa'}>🎙</button> : <span className="cam-esp" />}
       </div>
       {ditado && (ouvindo || falado) && <div className="cam-ditado">{ouvindo && <b>● Ouvindo… </b>}{falado.slice(-160)}{parcial && <i> {parcial}…</i>}</div>}
       {flash && <div className="cam-flash" />}

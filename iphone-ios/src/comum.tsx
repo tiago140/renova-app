@@ -8,7 +8,7 @@ import { type Capturada } from './Camera';
 import { Icone } from './Icone';
 import { nomeCitado } from './dominio/conferencia';
 
-export type Tela = { t: 'inicio'; aba?: 'vistorias' | 'envio' } | { t: 'vistoria'; id: string; aba?: 'ambientes' | 'imovel' } | { t: 'item'; id: string; item: string } | { t: 'reparos'; id: string };
+export type Tela = { t: 'inicio'; aba?: 'vistorias' | 'envio' } | { t: 'vistoria'; id: string; aba?: 'ambientes' | 'imovel' | 'envio' } | { t: 'item'; id: string; item: string } | { t: 'reparos'; id: string };
 export const TIPO_ROT: Record<string, string> = { entrada: 'Entrada', saida: 'Saída', revistoria: 'Revistoria', constatacao: 'Constatação' };
 export const Tipo = ({ t }: { t: string }) => <span className={`selo t-${t}`}>{(TIPO_ROT[t] ?? t).toUpperCase()}</span>;
 // ===== Mapa: escolhe entre Waze, Google Maps e Mapas da Apple (e lembra, se o vistoriador quiser) =====

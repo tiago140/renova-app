@@ -134,7 +134,7 @@ function FotosEntrada({ caminhos, saida, aoFechar }: { caminhos: string[]; saida
 /** Altura do texto aberto ("Ver mais"): o que o texto pede, entre 5 e 14 linhas. */
 const linhasDoTexto = (t: string) => Math.min(14, Math.max(5, t.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 34)), 1)));
 
-export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (t: Tela) => void }) {
+export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: string; ir: (t: Tela) => void; voltar: () => void }) {
   const { r, salvar } = useRegistro(id);
   const [cam, setCam] = useState(false);
   const [subs, setSubs] = useState<string[]>([]);
@@ -317,7 +317,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   return (
     <div className="pag com-baixo" onTouchStart={aoTocar} onTouchEnd={aoSoltar}>
       <header className="barra">
-        <button className="redondo" onClick={async () => { await salvarTexto(); ir({ t: 'vistoria', id, aba: 'ambientes' }); }} aria-label="Voltar"><Icone n="voltar" /></button>
+        <button className="redondo" onClick={async () => { await salvarTexto(); voltar(); }} aria-label="Voltar"><Icone n="voltar" /></button>
         <div className="barra-t"><b>{it.nome}</b><span className="c-azul">{num(it, ii)} · {am.nome}{registro ? '' : ` · ${ii + 1} de ${doAmb.length}`}</span></div>
         <span className="nav2"><button disabled={ti <= 0} onClick={() => irPara(todos[ti - 1])} aria-label="Item anterior"><Icone n="esq" /></button><button disabled={ti >= todos.length - 1} onClick={() => irPara(todos[ti + 1])} aria-label="Próximo item"><Icone n="dir" /></button>
           {aberta && <button className="tres" onClick={() => setMenu(true)} aria-label="Mais opções"><Icone n="pontos" /></button>}</span>
@@ -444,7 +444,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
         <div className="linha"><button className="bt-lar" onClick={() => setFolha(null)}>Cancelar</button><button className="bt-lar c-ruim" onClick={async () => {
           const ids = new Set([it.id, ...(it.pai_id ? [] : r.itens.filter((i) => i.pai_id === it.id).map((i) => i.id))]);
           await salvar((x) => { x.itens = x.itens.filter((i) => !ids.has(i.id)); x.fotos.forEach((f) => { if (ids.has(f.item_id)) f.oculta = 1; }); }, `Excluir ${it.nome}`);
-          ir({ t: 'vistoria', id, aba: 'ambientes' });
+          voltar();
         }}>Excluir</button></div>
       </div></div>}
       {folha === 'copiar' && <div className="folha-fundo" onClick={() => setFolha(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
