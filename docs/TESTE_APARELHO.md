@@ -89,3 +89,24 @@ G. Galeria: na primeira volta aparece "Apagar da galeria sem perguntar". Ligue a
 H. Envio: finalize uma vistoria com mais de 30 fotos. O app vai para o Envio e a porcentagem sobe. Desligue a internet no
    meio e ligue de novo: continua sozinho.
 I. Saída: acrescente um item num ambiente que veio da entrada, escreva a Observação do imóvel e assine o Termo (tela Imóvel).
+
+## Roteiro das telas simples e do PDF da entrada (24/12/2026)
+
+Precisa de uma saída de teste na agenda de hoje com o PDF da entrada anexado (de preferência de outra empresa).
+
+J. Início: abra com internet. Aparecem as abas Vistorias e Envio; a primeira de hoje vem aberta e as outras, em uma linha.
+   Toque numa linha: abre o cartão. A saída com PDF tem o selo "PDF de terceiros" (ou "RENOVA") e o botão PDF.
+K. PDF sem internet: espere um minuto no Wi-Fi, ligue o modo avião, FECHE o app e abra de novo. Toque em PDF no cartão: abre
+   em tela cheia. O "voltar" do celular fecha o PDF, e não o app.
+L. PDF no item: em modo avião, abra um item da saída e toque em "Ver no PDF". O PDF ocupa a metade de cima e para na linha do
+   item; a metade de baixo continua funcionando. Troque de item com as setas: o PDF vai junto.
+M. O PDF não atrapalha: toque no texto. Com o teclado aberto o PDF some; ao fechar o teclado, volta na mesma página. Abra a
+   câmera do app: o PDF não pode aparecer por cima. Minimize: vira o botão "PDF · pág. N".
+N. PDF grande (mais de 100 páginas): role até o fim e volte. Não pode travar nem fechar o app. Repita no celular mais fraco.
+O. Finalize a saída com o modo avião LIGADO: ela sai da lista do Início, o Início mostra "1 finalizada ainda subindo" e ela
+   está na aba Envio. O PDF ainda abre pelo item. Desligue o modo avião e espere chegar a 100%: a linha some e, em modo avião,
+   o PDF não abre mais (só a cópia do celular saiu; no sistema ele continua).
+P. Item: Pintura muda a frase com um toque. Detalhes é uma lista só; "?" explica as opções. "Mais" tem frases favoritas,
+   subitem e descrever pelas fotos.
+Q. Imóvel: o botão laranja de baixo fotografa o medidor aberto. "Dados do imóvel" abre com um toque.
+R. Perfil › Tamanho das letras › A++: volte por Início, Item, Detalhes e Imóvel. Nenhum botão, hora ou endereço cortado.
