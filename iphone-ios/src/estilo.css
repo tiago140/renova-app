@@ -542,3 +542,4 @@ a.grande { text-decoration: none; }
 .det-q { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--azul-suave); color: var(--azul); font-weight: 700; flex: none; } .det-aj { background: var(--fundo); border-radius: 12px; padding: 10px 12px; font-size: 13px; color: var(--apagado); display: flex; flex-direction: column; gap: 4px; }
 .det-l .rolagem { flex-wrap: wrap; overflow: visible; padding-right: 0; -webkit-mask-image: none; mask-image: none; } .det-l .rolagem.cores { flex-wrap: nowrap; overflow-x: auto; } .pint .rolagem { flex-wrap: wrap; overflow: visible; padding: 0; -webkit-mask-image: none; mask-image: none; }
 .pint .chip { padding: 8px 11px; font-size: 13px; } .pint .rolagem, .pint .chips { gap: 7px; }
+@media (max-width: 350px) { .seg-saida button svg { display: none; } .seg-saida button { font-size: 13.5px; padding: 12px 4px; } }
