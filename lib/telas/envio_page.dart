@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../dados/banco.dart';
+import '../dados/fila_envio.dart';
 import '../dados/sessao.dart';
 import '../dados/sincronizacao.dart';
+import '../dados/snapshot_vistoria.dart' show prepararTabelasRemotas;
 import '../dominio/modelos.dart';
 import '../dominio/resumo_envio.dart';
 import '../tema.dart';
@@ -23,30 +26,46 @@ class AbaEnvio extends StatefulWidget {
   const AbaEnvio({super.key, required this.banco, this.aoAbrir});
 
   /// As vistorias que este celular mandou ou está mandando: as que ainda sobem e as que terminaram hoje.
+  ///
+  /// Uma finalizada entra mesmo que nada dela tenha chegado à fila de envio, e a foto que ainda não está na fila conta como
+  /// faltando: é aqui que ela aparece depois de sair do Início, então nunca pode ficar de fora (24/12/2026).
   static Future<List<LinhaEnvio>> ler(Banco banco) async {
+    await FilaEnvio.preparar(banco.db);
+    await prepararTabelasRemotas(banco.db);
     final l = await banco.db.rawQuery('''
       SELECT v.id, v.endereco, v.status, v.fim,
         (SELECT COUNT(*) FROM fila_envio q WHERE q.vistoria_id = v.id AND q.tipo = 'foto') AS total,
         (SELECT COUNT(*) FROM fila_envio q WHERE q.vistoria_id = v.id AND q.tipo = 'foto' AND q.estado = 'confirmado') AS ok,
+        (SELECT COUNT(*) FROM foto f WHERE f.vistoria_id = v.id) AS fotos,
+        (SELECT COUNT(*) FROM foto f WHERE f.vistoria_id = v.id AND f.enviada_em IS NULL) AS sem_envio,
         (SELECT COUNT(*) FROM fila_envio q WHERE q.vistoria_id = v.id AND q.tipo = 'dados' AND q.estado = 'confirmado') AS dados
       FROM vistoria v
-      WHERE EXISTS (SELECT 1 FROM fila_envio q WHERE q.vistoria_id = v.id)
+      WHERE NOT EXISTS (SELECT 1 FROM vistoria_remota r WHERE r.vistoria_id = v.id)
+        AND (EXISTS (SELECT 1 FROM fila_envio q WHERE q.vistoria_id = v.id)
+             OR v.status = '${StatusVistoria.finalizadaAguardandoEnvio.name}')
       ORDER BY v.fim IS NULL, v.fim, v.inicio''');
     final hoje = DateTime.now();
+    ({int total, int ok}) conta(Map<String, Object?> m) {
+      final total = math.max(m['total'] as int, m['fotos'] as int);
+      final falta = math.max((m['total'] as int) - (m['ok'] as int), m['sem_envio'] as int);
+      return (total: total, ok: math.max(0, total - falta));
+    }
+
     return [
       for (final m in l)
         if (() {
+          final c = conta(m);
           final aberta = m['status'] == StatusVistoria.emAndamento.name;
           final fim = DateTime.tryParse('${m['fim']}')?.toLocal();
-          final falta = (m['ok'] as int) < (m['total'] as int) || (m['dados'] as int) == 0;
+          final falta = c.ok < c.total || (m['dados'] as int) == 0;
           return falta || aberta || (fim != null && fim.year == hoje.year && fim.month == hoje.month && fim.day == hoje.day);
         }())
           LinhaEnvio(
             id: m['id'] as String,
             endereco: '${m['endereco'] ?? ''}',
             emAndamento: m['status'] == StatusVistoria.emAndamento.name,
-            total: m['total'] as int,
-            ok: m['ok'] as int,
+            total: conta(m).total,
+            ok: conta(m).ok,
             textos: (m['dados'] as int) > 0,
           ),
     ];

@@ -15,19 +15,23 @@ import '../dados/sobreposicao_agenda.dart';
 import '../dados/preferencias.dart';
 import '../dados/retorno_camera.dart';
 import '../dados/localizacao.dart';
+import '../dados/mapa.dart';
 import '../dados/rastreio.dart';
 import '../dados/sessao.dart';
 import '../dados/sincronizacao.dart';
+import '../dominio/arrumar_inicio.dart';
 import '../dominio/coerencia.dart';
-import '../dominio/cronometro.dart';
 import '../dominio/modelos.dart';
 import '../dominio/organizacao.dart';
+import '../dominio/resumo_envio.dart';
 import '../dominio/revisao.dart';
 import '../main.dart';
 import '../tema.dart';
 import 'agenda_painel_view.dart';
 import 'cartao_vistoria.dart';
+import 'envio_page.dart';
 import 'equipe_page.dart';
+import 'inicio_widgets.dart';
 import 'login_page.dart';
 import 'meu_dia_page.dart';
 import 'nuvem_widgets.dart';
@@ -53,12 +57,17 @@ class AgendaPage extends StatefulWidget {
 
 class _AgendaPageState extends State<AgendaPage> {
   List<Vistoria> _vistorias = const [];
-  Map<String, int> _fotos = const {};
 
   /// Revisão no painel (última cópia salva) e pedidos de refazer guardados no celular.
   Map<String, SituacaoRevisao> _situacoes = const {};
   Map<String, List<PedidoRefazer>> _pedidos = const {};
-  bool _painel = false;
+  /// As duas abas do Início (igual ao iPhone): Vistorias e Envio.
+  bool _abaEnvio = false;
+  int? _hoje;
+
+  /// O que falta subir (bolha da aba Envio) e os itens das vistorias em andamento (barra do cartão grande).
+  List<LinhaEnvio> _envio = const [];
+  Map<String, ({int prontos, int total})> _contagens = const {};
   int _versaoPainel = 0;
   final _buscaControle = TextEditingController();
   String _busca = '';
@@ -244,10 +253,36 @@ class _AgendaPageState extends State<AgendaPage> {
   Future<void> _lerLocal() async {
     final banco = widget.servicos.banco;
     final lista = await banco.vistorias();
-    final fotos = {for (final v in lista) v.id: await banco.totalFotos(v.id)};
     final situacoes = await banco.situacoes();
     final pedidos = await banco.pedidosPorVistoria();
-    if (mounted) setState(() => (_vistorias = lista, _fotos = fotos, _situacoes = situacoes, _pedidos = pedidos));
+    final contagens = {
+      for (final v in lista)
+        if (v.status == StatusVistoria.emAndamento)
+          v.id: contarProntos((await banco.itensDaVistoria(v.id)).values.expand((l) => l),
+              saida: v.tipo == TipoVistoria.saida || v.tipo == TipoVistoria.revistoria),
+    };
+    final envio = await AbaEnvio.ler(banco);
+    if (mounted) {
+      setState(() =>
+          (_vistorias = lista, _situacoes = situacoes, _pedidos = pedidos, _contagens = contagens, _envio = envio));
+    }
+  }
+
+  bool _lendoEnvio = false;
+  Future<void> _lerEnvio() async {
+    if (_lendoEnvio) return;
+    _lendoEnvio = true;
+    try {
+      // Fotos subindo mudam o estado várias vezes por segundo: uma leitura por segundo basta.
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (!mounted) return;
+      final l = await AbaEnvio.ler(widget.servicos.banco);
+      if (mounted) setState(() => _envio = l);
+    } catch (_) {
+      // Banco fechando: fica o que estava.
+    } finally {
+      _lendoEnvio = false;
+    }
   }
 
   /// Vistoria criada antes de o painel gerar o código: pega o código RV da agenda salva.
@@ -400,14 +435,16 @@ class _AgendaPageState extends State<AgendaPage> {
                 ),
                 subtitle: Text(logado ? (Sessao.email ?? '') : 'Sem login — só vistorias deste celular'),
               ),
-              ListTile(
-                leading: const Icon(Icons.event_note_rounded),
-                title: const Text('Agenda do painel'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() => _painel = true);
-                },
-              ),
+              if (logado)
+                ListTile(
+                  leading: const Icon(Icons.insights_rounded),
+                  title: const Text('Meu dia'),
+                  subtitle: const Text('Quantas saíram sozinhas e o que segurou as outras'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const MeuDiaPage()));
+                  },
+                ),
               if (logado)
                 ListenableBuilder(
                   listenable: Rastreio.instancia,
@@ -519,74 +556,23 @@ class _AgendaPageState extends State<AgendaPage> {
     },
   );
 
-  Widget _cabecalho() => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-    child: Column(
-      children: [
-        Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                  color: CoresRenova.marca,
-                  border: Border.all(color: CoresRenova.bordaMarca),
-                  borderRadius: BorderRadius.circular(14)),
-              child: const Icon(Icons.apartment_rounded, color: Colors.white),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'R E N O V A',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: CoresRenova.azul,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                  Text(
-                    _painel ? 'Agenda do painel' : 'Suas vistorias',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: CoresRenova.tinta),
-                  ),
-                ],
-              ),
-            ),
-            BotaoRedondo(Icons.person_outline_rounded, 'Perfil', _perfil),
-          ],
-        ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: SegmentedButton<bool>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: false, icon: Icon(Icons.phone_android_rounded, size: 18), label: Text('No celular')),
-              ButtonSegment(value: true, icon: Icon(Icons.event_note_rounded, size: 18), label: Text('Agenda')),
-            ],
-            selected: {_painel},
-            onSelectionChanged: (s) => setState(() => _painel = s.first),
-          ),
-        ),
-        const SizedBox(height: 8),
-      ],
-    ),
-  );
-
-  /// Início do dia: Em andamento no topo, depois Hoje, Amanhã, Próximos e as
-  /// Concluídas (recolhidas). A busca filtra pelo endereço.
-  List<Widget> _listaDoDia() {
-    final grupos = agruparAgenda(_vistorias, DateTime.now(), busca: _busca);
-    final andamento = grupos[GrupoAgenda.andamento]!;
-    // Concluídas com pedido de refazer saem do fim recolhido e sobem para o topo.
-    final refazer = grupos[GrupoAgenda.concluidas]!.where(_precisaAjuste).toList();
-    grupos[GrupoAgenda.concluidas]!.removeWhere(_precisaAjuste);
-    Widget card(Vistoria v) => Padding(padding: const EdgeInsets.only(bottom: 10), child: _card(v));
+  /// O que vem das vistorias do celular, acima da agenda: ajustes pedidos, em andamento e as que não estão na agenda.
+  /// As finalizadas ficam no Envio; enquanto alguma não está inteira no sistema, uma linha aqui leva até ela.
+  List<Widget> _cabeca(Set<String> naAgenda) {
+    final faltando = {for (final l in _envio) if (!l.completa) l.id};
+    final i = arrumarInicio(_vistorias,
+        naAgenda: naAgenda, pedeAjuste: _precisaAjuste, inteiraNoSistema: (v) => !faltando.contains(v.id), busca: _busca);
+    Widget com(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 10), child: w);
+    Widget curta(Vistoria v, String apoio) => LinhaCurta(
+          hora: formatarHora(v.agendadaPara),
+          titulo: v.endereco,
+          apoio: '${rotuloTipo(v.tipo)} · $apoio',
+          cor: corDoTipo(v.tipo),
+          aviso: _mudanca(v) == null ? null : Selo('MUDOU', cor: CoresRenova.aviso, icone: Icons.campaign_rounded),
+          aoTocar: () => _abrir(v),
+        );
     return [
-      if (_vistorias.length >= 4)
+      if (_busca.isNotEmpty || _vistorias.where((v) => v.status == StatusVistoria.emAndamento).length >= 4)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: TextField(
@@ -609,54 +595,22 @@ class _AgendaPageState extends State<AgendaPage> {
             onChanged: (t) => setState(() => _busca = t),
           ),
         ),
-      if (refazer.isNotEmpty) ...[
-        Rotulo('Ajustes pedidos pelo escritório · ${refazer.length}'),
-        for (final v in refazer) card(v),
-        const SizedBox(height: 8),
+      if (i.ajustes.isNotEmpty) ...[
+        Rotulo('O escritório pediu ajuste · ${i.ajustes.length}'),
+        for (final v in i.ajustes) com(_card(v)),
       ],
-      if (andamento.isNotEmpty) ...[
-        _destaque(andamento.first),
-        const SizedBox(height: 12),
-        if (andamento.length > 1) Rotulo('Também em andamento · ${andamento.length - 1}'),
-        for (final v in andamento.skip(1)) card(v),
-        const SizedBox(height: 8),
-      ],
-      for (final g in [GrupoAgenda.hoje, GrupoAgenda.amanha, GrupoAgenda.proximos])
-        if (grupos[g]!.isNotEmpty) ...[
-          Rotulo('${rotuloGrupo(g)} · ${grupos[g]!.length}'),
-          for (final v in grupos[g]!) card(v),
-          const SizedBox(height: 8),
+      if (i.subindo.isNotEmpty) LinhaSubindo(quantas: i.subindo.length, aoTocar: () => setState(() => _abaEnvio = true)),
+      if (i.andamento.isNotEmpty) ...[
+        com(_destaque(i.andamento.first)),
+        if (i.andamento.length > 1) ...[
+          Rotulo('Também em andamento · ${i.andamento.length - 1}'),
+          for (final v in i.andamento.skip(1)) com(curta(v, contagemDeItens(_contagens[v.id] ?? (prontos: 0, total: 0)))),
         ],
-      if (Sessao.logado)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Cartao(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            aoTocar: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MeuDiaPage())),
-            child: Row(children: [
-              Icon(Icons.insights_rounded, color: CoresRenova.laranja),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Meu dia', style: TextStyle(fontWeight: FontWeight.w700)),
-                  Text('Quantas saíram sozinhas e o que segurou as outras', style: TextStyle(fontSize: 12.5)),
-                ]),
-              ),
-              Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
-            ]),
-          ),
-        ),
-      // Concluídas (Tiago, 22/12/2026): a que está 100% no servidor some da tela na hora; as fotos ficam num backup
-      // invisível por 24 h (LimpezaLocal). Só as que ainda têm algo a enviar aparecem.
-      if (_naoEnviadas(grupos[GrupoAgenda.concluidas]!) case final faltam when faltam.isNotEmpty) ...[
-        Rotulo('Concluídas, enviando · ${faltam.length}'),
-        for (final v in faltam) card(v),
       ],
-      if (_busca.isNotEmpty && grupos.values.every((l) => l.isEmpty))
-        Padding(
-          padding: EdgeInsets.only(top: 8),
-          child: Text('Nenhuma vistoria com esse endereço.', style: TextStyle(color: CoresRenova.apagado)),
-        ),
+      if (i.foraDaAgenda.isNotEmpty) ...[
+        const Rotulo('Só neste celular'),
+        for (final v in i.foraDaAgenda) com(curta(v, formatarData(v.agendadaPara).substring(0, 5))),
+      ],
     ];
   }
 
@@ -673,122 +627,86 @@ class _AgendaPageState extends State<AgendaPage> {
     final faltam = e.pendentes + e.enviando;
     if (faltam == 0 && _faltavam != 0) unawaited(PdfEntrada.apagarEnviados(widget.servicos.banco).catchError((_) => <String>[]));
     _faltavam = faltam;
-    if (mounted) setState(() {});
+    unawaited(_lerEnvio());
   }
-
-  List<Vistoria> _naoEnviadas(List<Vistoria> l) => [for (final v in l) if (!_toda(v)) v];
 
   @override
   Widget build(BuildContext context) {
+    final e = Sincronizacao.instancia.estado.value;
+    final parado = !Sessao.logado || e.semRede || (e.erros > 0 && e.enviando == 0);
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            _cabecalho(),
-            const FaixaDeEnvio(),
-            if (_avisosDesligados) _faixaAvisos(),
+            TopoInicio(
+              agora: DateTime.now(),
+              envio: _abaEnvio,
+              hoje: _hoje,
+              faltam: faltamNoEnvio(_envio),
+              parado: parado,
+              aoTrocar: (v) => setState(() => _abaEnvio = v),
+              aoPerfil: _perfil,
+            ),
+            if (!_abaEnvio) FaixaDeEnvio(soProblema: true, aoTocar: () => setState(() => _abaEnvio = true)),
+            if (_avisosDesligados && !_abaEnvio) _faixaAvisos(),
             Expanded(
-              child: _painel
-                  ? AgendaPainelView(key: ValueKey(_versaoPainel), servicos: widget.servicos, aoAbrir: _abrirDaAgenda)
-                  : RefreshIndicator(
-                      onRefresh: () => _carregar(remoto: true),
-                      color: CoresRenova.laranja,
-                      child: ListView(
-                        padding: EdgeInsets.fromLTRB(16, 4, 16, 140 + MediaQuery.viewPaddingOf(context).bottom),
-                        children: [
-                          if (_vistorias.isEmpty) ...[
-                            const Rotulo('Vistorias'),
-                            Cartao(
-                              child: Column(
-                                children: [
-                                  Icon(Icons.event_available_rounded, size: 48, color: CoresRenova.azul),
-                                  SizedBox(height: 8),
-                                  Text('Nenhuma vistoria no celular', style: TextStyle(fontWeight: FontWeight.w700)),
-                                  Text(
-                                    'As vistorias chegam pela Agenda do sistema: abra a aba "Agenda".',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(color: CoresRenova.apagado),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ] else
-                            ..._listaDoDia(),
-                        ],
-                      ),
+              child: Stack(children: [
+                // A lista fica viva por baixo do Envio: voltar a ela não recarrega nem pisca.
+                Positioned.fill(
+                  child: Offstage(
+                    offstage: _abaEnvio,
+                    child: AgendaPainelView(
+                      key: ValueKey(_versaoPainel),
+                      servicos: widget.servicos,
+                      aoAbrir: _abrirDaAgenda,
+                      cabeca: _cabeca,
+                      emAndamento: {
+                        for (final v in _vistorias) if (v.status == StatusVistoria.emAndamento) ?v.agendaId
+                      },
+                      aoContarHoje: (n) => setState(() => _hoje = n),
+                      aoAtualizar: () => _carregar(remoto: true),
+                      busca: _busca,
                     ),
+                  ),
+                ),
+                if (_abaEnvio) Positioned.fill(child: AbaEnvio(banco: widget.servicos.banco, aoAbrir: _abrirDaAgenda)),
+              ]),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: BarraFlutuante(
-        children: [
-          AcaoBarra(Icons.sync_rounded, 'Sincronizar', () {
-            _carregar(remoto: true);
-            setState(() {
-              _painel = true;
-              _versaoPainel++;
-            });
-          }),
+      // Na lista, puxar para baixo atualiza. Aqui embaixo, só o que a tela pede.
+      bottomNavigationBar: _abaEnvio
+          ? BarraFlutuante(children: [
+              AcaoBarra(Icons.sync_rounded, 'Sincronizar agora', () {
+                unawaited(Sincronizacao.instancia.tentarAgora());
+                _carregar(remoto: true);
+                setState(() => _versaoPainel++);
+              }),
+            ])
           // Vistoriador padrão não cria vistoria: elas chegam pela agenda do sistema.
-          if (_podeCriar) AcaoBarra(Icons.add_rounded, 'Nova vistoria', _nova, destaque: true, flex: 2),
-        ],
-      ),
+          : _podeCriar
+              ? BarraFlutuante(children: [AcaoBarra(Icons.add_rounded, 'Nova vistoria', _nova, destaque: true)])
+              : null,
     );
   }
 
   /// Vistoria em andamento: cartão grande para continuar de onde parou.
-  Widget _destaque(Vistoria v) {
-    return Container(
-      decoration: BoxDecoration(
-        color: CoresRenova.marca,
-        border: Border.all(color: CoresRenova.bordaMarca),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: sombraSuave,
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Text(
-                'EM ANDAMENTO',
-                style: TextStyle(color: Color(0xFFAEB8E0), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1),
-              ),
-              if (v.codigoRv != null) ...[const SizedBox(width: 8), SeloCodigo(v.codigoRv!, claro: true)],
-              const Spacer(),
-              if (v.inicio != null) _TempoAndamento(inicio: v.inicio!, fim: v.fim),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            v.endereco,
-            style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w700, height: 1.25),
-          ),
-          // O escritório mudou o agendamento depois que a vistoria começou.
-          if (_mudanca(v) case final m?) ...[
-            const SizedBox(height: 6),
-            Selo(m.texto, cor: CoresRenova.aviso, fundo: Colors.white, icone: Icons.campaign_rounded, quebra: true),
-          ],
-          const SizedBox(height: 4),
-          Text(
-            '${rotuloTipo(v.tipo)} · ${_fotos[v.id] ?? 0} fotos no celular',
-            style: const TextStyle(color: Color(0xFFC9D0EA), fontSize: 13),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () => _abrir(v),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Continuar de onde parei'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _destaque(Vistoria v) => HeroVistoria(
+        tipo: rotuloTipo(v.tipo),
+        cor: corDoTipo(v.tipo),
+        hora: formatarHora(v.agendadaPara),
+        endereco: v.endereco,
+        imobiliaria: v.solicitante,
+        contagem: _contagens[v.id] ?? (prontos: 0, total: 0),
+        // O escritório mudou o agendamento depois que a vistoria começou.
+        aviso: switch (_mudanca(v)) {
+          final m? => Selo(m.texto, cor: CoresRenova.aviso, icone: Icons.campaign_rounded, quebra: true),
+          null => null,
+        },
+        aoContinuar: () => _abrir(v),
+        aoMapa: () => abrirMapa(lat: v.latitude, lng: v.longitude, endereco: v.endereco),
+      );
 
   /// Selo da situação da revisão no painel ("Em revisão", "Liberada pela Nova"…).
   Widget? _seloSituacao(SituacaoRevisao? s) {
@@ -872,56 +790,6 @@ class _AgendaPageState extends State<AgendaPage> {
       ]),
     );
   }
-}
-
-/// Cronômetro da vistoria em andamento: só este texto se redesenha a cada
-/// segundo (antes a tela inteira era refeita).
-class _TempoAndamento extends StatefulWidget {
-  final DateTime inicio;
-  final DateTime? fim;
-
-  const _TempoAndamento({required this.inicio, this.fim});
-
-  @override
-  State<_TempoAndamento> createState() => _TempoAndamentoState();
-}
-
-class _TempoAndamentoState extends State<_TempoAndamento> {
-  Timer? _relogio;
-
-  @override
-  void initState() {
-    super.initState();
-    _ligar();
-  }
-
-  @override
-  void didUpdateWidget(_TempoAndamento antigo) {
-    super.didUpdateWidget(antigo);
-    if (antigo.fim != widget.fim) _ligar();
-  }
-
-  /// Vistoria encerrada (com fim) não precisa de relógio.
-  void _ligar() {
-    _relogio?.cancel();
-    _relogio = widget.fim != null ? null : Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _relogio?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Text(
-    'Tempo ${Cronometro.formatar(Cronometro(inicio: widget.inicio, fim: widget.fim).decorrido())}',
-    style: const TextStyle(
-      color: Colors.white,
-      fontWeight: FontWeight.w700,
-      fontFeatures: [FontFeature.tabularFigures()],
-    ),
-  );
 }
 
 class _NovaVistoria {

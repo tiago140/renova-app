@@ -237,6 +237,7 @@ void main() {
     await _montar(tester);
     await tester.tap(find.text('Detalhes').first);
     await _esperarBanco(tester);
+    await tester.pump(const Duration(milliseconds: 400));
     final opcoes = ['nova', 'velha', 'em bom estado'];
     for (var i = 0; i < 30; i++) {
       // O último é o dos Detalhes, por cima; o primeiro é o cartão Pintura da tela.

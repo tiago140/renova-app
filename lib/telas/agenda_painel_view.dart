@@ -15,6 +15,7 @@ import '../dados/sobreposicao_agenda.dart';
 import '../dados/versao_minima.dart';
 import '../dados/visita_frustrada.dart';
 import '../dominio/revisao.dart';
+import '../dominio/catalogo.dart' show semAcento;
 import '../dominio/coerencia.dart';
 import '../dominio/modelos.dart';
 import '../main.dart';
@@ -23,8 +24,10 @@ import 'aceite_widgets.dart';
 import 'cartao_vistoria.dart';
 import 'equipe_ambientes.dart';
 import 'frustrada_sheet.dart';
+import 'inicio_widgets.dart';
 import 'login_page.dart';
 import 'ui.dart';
+import 'visor_pdf.dart';
 
 /// Agenda vinda do painel (portal_agenda): tipo, imobiliária, endereço,
 /// horário, observações e aviso de tamanho/móveis. "Iniciar" cria a vistoria no
@@ -33,7 +36,28 @@ class AgendaPainelView extends StatefulWidget {
   final Servicos servicos;
   final Future<void> Function(String vistoriaId) aoAbrir;
 
-  const AgendaPainelView({super.key, required this.servicos, required this.aoAbrir});
+  /// O que vem das vistorias do celular (ajustes, em andamento…), acima da agenda. Recebe os agendamentos que a lista mostra.
+  final List<Widget> Function(Set<String> naAgenda)? cabeca;
+
+  /// Agendamentos com a vistoria em andamento (já estão no cartão grande).
+  final Set<String> emAndamento;
+
+  /// Quantas vistorias minhas há hoje (título do Início).
+  final ValueChanged<int>? aoContarHoje;
+
+  /// Puxou a lista: o Início também se atualiza.
+  final VoidCallback? aoAtualizar;
+  final String busca;
+
+  const AgendaPainelView(
+      {super.key,
+      required this.servicos,
+      required this.aoAbrir,
+      this.cabeca,
+      this.emAndamento = const {},
+      this.aoContarHoje,
+      this.aoAtualizar,
+      this.busca = ''});
 
   @override
   State<AgendaPainelView> createState() => _AgendaPainelViewState();
@@ -202,6 +226,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
 
   Future<void> _carregar() async {
     unawaited(_lerNovos());
+    unawaited(_lerFeitas());
     if (!Sessao.logado) {
       if (mounted) setState(() => _precisaLogin = true);
       return;
@@ -398,26 +423,32 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     await abrirMapa(lat: a.temCoordenadas ? a.lat : null, lng: a.temCoordenadas ? a.lng : null, endereco: a.enderecoCompleto);
   }
 
+  /// Cartão da agenda aberto por inteiro (as outras são uma linha), e se os próximos dias estão à vista.
+  String? _aberta;
+  bool _verDias = false;
+  int? _contado;
+
   @override
   Widget build(BuildContext context) {
+    final espaco = EdgeInsets.fromLTRB(16, 4, 16, 140 + MediaQuery.viewPaddingOf(context).bottom);
     if (_precisaLogin) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Cartao(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.event_note_rounded, size: 52, color: CoresRenova.azul),
-              const SizedBox(height: 10),
-              const Text('Sua agenda do painel', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Text(_aviso ?? 'Entre com o seu e-mail do painel para ver as vistorias agendadas para você.',
-                  textAlign: TextAlign.center, style: TextStyle(color: CoresRenova.apagado)),
-              const SizedBox(height: 14),
-              FilledButton.icon(onPressed: _entrar, icon: const Icon(Icons.login_rounded), label: const Text('Entrar')),
-            ]),
-          ),
+      // Sem login a agenda não vem, mas o que está no celular continua à vista.
+      return ListView(padding: espaco, children: [
+        ...?widget.cabeca?.call(const {}),
+        const SizedBox(height: 8),
+        Cartao(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.event_note_rounded, size: 52, color: CoresRenova.azul),
+            const SizedBox(height: 10),
+            const Text('Sua agenda do painel', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text(_aviso ?? 'Entre com o seu e-mail do painel para ver as vistorias agendadas para você.',
+                textAlign: TextAlign.center, style: TextStyle(color: CoresRenova.apagado)),
+            const SizedBox(height: 14),
+            FilledButton.icon(onPressed: _entrar, icon: const Icon(Icons.login_rounded), label: const Text('Entrar')),
+          ]),
         ),
-      );
+      ]);
     }
     final visiveis = _visiveis;
     // Visita frustrada sai da lista (Tiago, 30/11/2026): as que ainda dá para desfazer viram um aviso no topo.
@@ -430,12 +461,38 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
         if (!visiveis.any((m) => m.id == x.id)) x,
     ];
     if (_geral) gerais.sort((x, y) => x.dataHora.compareTo(y.dataHora));
-    final grupos = agruparPorDia(_geral ? gerais : somenteAceitas(visiveis));
+    final b = semAcento(widget.busca.trim());
+    final agora = DateTime.now();
+    final amanha = DateTime(agora.year, agora.month, agora.day + 1);
+    final todas = [for (final a in _geral ? gerais : somenteAceitas(visiveis)) if (_marca(a) == null) a];
+    final deHoje = [for (final a in todas) if (a.dia.isBefore(amanha)) a];
+    final minhasHoje = [for (final a in deHoje) if (a.minha) a];
+    if (_contado != minhasHoje.length && widget.aoContarHoje != null) {
+      final n = _contado = minhasHoje.length;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.aoContarHoje!(n);
+      });
+    }
+    bool serve(AgendaItem a) =>
+        !widget.emAndamento.contains(a.id) && (b.isEmpty || semAcento(a.endereco).contains(b));
+    final feitas = minhasHoje.where((a) => _feitas.contains(a.id)).length;
+    // A finalizada sai da lista: se ainda falta subir, está na aba Envio (e o Início avisa quantas são).
+    final fazer = [for (final a in deHoje) if (serve(a) && !_feitas.contains(a.id)) a];
+    final dias = agruparPorDia([for (final a in todas) if (!a.dia.isBefore(amanha) && serve(a) && !_feitas.contains(a.id)) a]);
+    final temAndamento = widget.emAndamento.isNotEmpty;
+    // Sem nada em andamento, a primeira de hoje já vem aberta, pronta para iniciar.
+    final primeira = !temAndamento && fazer.isNotEmpty ? fazer.first : null;
+    final depois = primeira == null ? fazer : fazer.sublist(1);
+    Widget com(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 10), child: w);
     return RefreshIndicator(
-      onRefresh: _carregar,
+      onRefresh: () async {
+        widget.aoAtualizar?.call();
+        await _carregar();
+      },
       color: CoresRenova.laranja,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(16, 4, 16, 140 + MediaQuery.viewPaddingOf(context).bottom),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: espaco,
         children: [
           if (_carregando) const LinearProgressIndicator(color: CoresRenova.laranja),
           if (_aviso != null)
@@ -464,27 +521,67 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
           // Novas vistorias esperando o aceite do vistoriador (topo da lista).
           SecaoAceite(itens: pendentes, ocupados: _respondendo, aoAceitar: (a) => _responder(a, aceitar: true), aoRecusar: _recusar),
           // Aviso das frustradas (com "desfazer" por 2h) no lugar dos cartões apagados.
-          if (frustradasDesfaziveis.isNotEmpty)
-            Padding(padding: const EdgeInsets.only(bottom: 10), child: _avisoFrustradas(frustradasDesfaziveis)),
-          if (visiveis.isEmpty && !_carregando)
-            const Cartao(child: Text('Nenhuma vistoria agendada para você nos próximos dias.')),
-          for (final g in grupos.entries) ...[
-            // As frustradas não entram na lista; o dia só aparece se sobrar vistoria.
-            if (g.value.where((x) => _marca(x) == null).toList() case final dia when dia.isNotEmpty) ...[
-              Padding(padding: const EdgeInsets.only(top: 8), child: Rotulo(
-                    '${rotuloDia(g.key)} · ${dia.length}',
-                    direita: switch (dia.where((x) => _feitas.contains(x.id)).length) {
-                      0 => null,
-                      final n => Text('$n ${n == 1 ? 'feita' : 'feitas'}'.toUpperCase(),
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: CoresRenova.ok, letterSpacing: 0.8)),
-                    },
-                  )),
-              for (final a in dia) Padding(padding: const EdgeInsets.only(bottom: 10), child: _cartao(a)),
-            ],
+          if (frustradasDesfaziveis.isNotEmpty) com(_avisoFrustradas(frustradasDesfaziveis)),
+          ...?widget.cabeca?.call({for (final a in visiveis) a.id}),
+          if (primeira != null) com(_cartao(primeira)),
+          if (depois.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Rotulo(temAndamento || primeira != null ? 'Depois · hoje' : 'Hoje',
+                  direita: feitas == 0
+                      ? null
+                      : Text('$feitas ${feitas == 1 ? 'feita' : 'feitas'}'.toUpperCase(),
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: CoresRenova.ok, letterSpacing: 0.8))),
+            ),
+            for (final a in depois) com(_linhaOuCartao(a)),
           ],
+          if (!temAndamento && fazer.isEmpty && !_carregando && b.isEmpty)
+            com(Cartao(
+              child: Column(children: [
+                Text(feitas > 0 ? 'As vistorias de hoje estão feitas' : 'Nada agendado para hoje',
+                    textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(feitas > 0 ? 'Veja na aba Envio se já subiram.' : 'Quando o escritório agendar, aparece aqui.',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: CoresRenova.apagado)),
+              ]),
+            )),
+          if (dias.isNotEmpty && b.isEmpty)
+            TextButton(
+              onPressed: () => setState(() => _verDias = !_verDias),
+              child: Text('Próximos dias · ${dias.values.fold<int>(0, (n, l) => n + l.length)} ${_verDias ? '▴' : '▾'}'),
+            ),
+          if (_verDias || b.isNotEmpty)
+            for (final g in dias.entries) ...[
+              Padding(
+                  padding: const EdgeInsets.only(top: 8), child: Rotulo('${rotuloDia(g.key)} · ${g.value.length}')),
+              for (final a in g.value) com(_linhaOuCartao(a)),
+            ],
         ],
       ),
     );
+  }
+
+  /// Uma linha por vistoria; o toque abre o cartão inteiro.
+  Widget _linhaOuCartao(AgendaItem a) {
+    if (_aberta != a.id) {
+      return LinhaCurta(
+        hora: a.horario,
+        titulo: a.endereco,
+        apoio: [a.tipo.rotulo, if (_geral && !a.minha && a.vistoriador.isNotEmpty) a.vistoriador, if (a.local.isNotEmpty) a.local]
+            .join(' · '),
+        cor: a.tipo.cor,
+        nova: _novos.contains(a.id),
+        selo: a.seloEntrada,
+        // Mudança feita pelo escritório fica à vista também na linha.
+        aviso: avisosSobreposicao.value[a.id] == null
+            ? null
+            : Selo('MUDOU', cor: CoresRenova.aviso, icone: Icons.campaign_rounded),
+        aoTocar: () => setState(() => _aberta = a.id),
+      );
+    }
+    return Column(children: [
+      _cartao(a),
+      TextButton(onPressed: () => setState(() => _aberta = null), child: const Text('Fechar ▴')),
+    ]);
   }
 
   /// Cartões com o "Ver mais" aberto.
@@ -558,24 +655,17 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
           const SizedBox(height: 8),
           Selo(mudanca.texto, cor: CoresRenova.aviso, icone: Icons.campaign_rounded, quebra: true),
         ],
+        if (a.seloEntrada != null) ...[const SizedBox(height: 8), SeloDaEntrada(a.seloEntrada!)],
         const SizedBox(height: 10),
-        Row(children: [
-          OutlinedButton.icon(
-            onPressed: () => _mapa(a),
-            style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-            icon: const Icon(Icons.map_rounded, size: 20),
-            label: const Text('Mapa'),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: () => _iniciar(a),
-              style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const FittedBox(fit: BoxFit.scaleDown, child: Text('Iniciar vistoria', maxLines: 1)),
-            ),
-          ),
-        ]),
+        BotoesDoCartao(
+          aoMapa: () => _mapa(a),
+          aoPdf: a.temPdfEntrada
+              ? () => abrirPdfInicial(
+                  agendaId: a.id, revistoria: a.tipo == TipoAgenda.revistoria, endereco: a.endereco, cheia: true)
+              : null,
+          principal: 'Iniciar vistoria',
+          aoPrincipal: () => _iniciar(a),
+        ),
         VerMaisCartao(
           aberto: aberto,
           aoTocar: () => _alternarVerMais(a.id),

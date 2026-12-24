@@ -38,7 +38,11 @@ String _textoSelo(EstadoNuvem e) {
 class FaixaDeEnvio extends StatelessWidget {
   final String? vistoriaId;
 
-  const FaixaDeEnvio({super.key, this.vistoriaId});
+  /// No Início: só aparece se o envio parou ou falta entrar. Subindo ou pronto, quem diz é a aba Envio.
+  final bool soProblema;
+  final VoidCallback? aoTocar;
+
+  const FaixaDeEnvio({super.key, this.vistoriaId, this.soProblema = false, this.aoTocar});
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +51,9 @@ class FaixaDeEnvio extends StatelessWidget {
       valueListenable: id == null ? Sincronizacao.instancia.estado : Sincronizacao.instancia.estadoDa(id),
       // Fila ainda não lida (app abrindo) com login: espera, para não piscar "sem login".
       builder: (context, e, _) =>
-          identical(e, EstadoNuvem.vazio) && Sessao.logado ? const SizedBox.shrink() : FaixaDeEnvioVisual(e),
+          identical(e, EstadoNuvem.vazio) && Sessao.logado
+              ? const SizedBox.shrink()
+              : FaixaDeEnvioVisual(e, soProblema: soProblema, aoVer: aoTocar),
     );
   }
 }
@@ -56,7 +62,10 @@ class FaixaDeEnvio extends StatelessWidget {
 class FaixaDeEnvioVisual extends StatelessWidget {
   final EstadoNuvem e;
 
-  const FaixaDeEnvioVisual(this.e, {super.key});
+  final bool soProblema;
+  final VoidCallback? aoVer;
+
+  const FaixaDeEnvioVisual(this.e, {super.key, this.soProblema = false, this.aoVer});
 
   Future<void> _tocar(BuildContext context, AcaoFaixa acao) async {
     switch (acao) {
@@ -71,7 +80,7 @@ class FaixaDeEnvioVisual extends StatelessWidget {
       case AcaoFaixa.tentar:
         await Sincronizacao.instancia.tentarAgora();
       case AcaoFaixa.nenhuma:
-        await abrirTelaNuvem(context);
+        aoVer != null ? aoVer!() : await abrirTelaNuvem(context);
     }
   }
 
@@ -89,6 +98,7 @@ class FaixaDeEnvioVisual extends StatelessWidget {
       falhou: e.erros > 0 && e.enviando == 0,
     );
     if (f == null) return const SizedBox.shrink();
+    if (soProblema && (f.tom == TomFaixa.subindo || f.tom == TomFaixa.noSistema)) return const SizedBox.shrink();
     final (cor, icone) = switch (f.tom) {
       TomFaixa.subindo => (CoresRenova.azulForte, Icons.cloud_upload_rounded),
       TomFaixa.noSistema => (CoresRenova.okForte, Icons.cloud_done_rounded),

@@ -61,6 +61,10 @@ class LinhaEnvio {
       '${textos ? 'textos no sistema' : 'faltam os textos'}';
 }
 
+/// O número da bolha na aba Envio: fotos que faltam, mais os textos de cada vistoria que ainda não subiram.
+int faltamNoEnvio(Iterable<LinhaEnvio> linhas) =>
+    linhas.fold(0, (s, l) => s + (l.total - l.ok).clamp(0, 1 << 30) + (l.textos ? 0 : 1));
+
 SituacaoEnvio situacaoDoEnvio(List<LinhaEnvio> linhas,
     {required bool logado, required bool semRede, required bool falhou}) {
   if (!logado) return SituacaoEnvio.semLogin;
