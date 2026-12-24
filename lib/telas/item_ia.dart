@@ -299,12 +299,12 @@ extension _ItemIa on _AmbienteItemPageState {
   }
 
   /// Nova na linha de ações (pílula pequena); trabalhando, mostra o giro.
-  Widget _botaoIa({required VoidCallback aoTocar, VoidCallback? aoSegurar}) => _iaTrabalhando
+  Widget _botaoIa({required String rotulo, required VoidCallback aoTocar, VoidCallback? aoSegurar}) => _iaTrabalhando
       ? const Padding(
           padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)))
-      : _pilula(Icons.auto_awesome_rounded, aoSegurar == null ? 'Nova' : 'Corrigir', aoTocar,
+      : _pilula(Icons.auto_awesome_rounded, rotulo, aoTocar,
           corIcone: const Color(0xFFFFB27F),
-          dica: aoSegurar == null ? 'Nova (opcional)' : 'Corrigir com a Nova (segure para mais opções)',
+          dica: rotulo == 'Comparar' ? 'Nova: comparar com a entrada' : 'Corrigir com a Nova (segure para mais opções)',
           aoSegurar: aoSegurar);
 }

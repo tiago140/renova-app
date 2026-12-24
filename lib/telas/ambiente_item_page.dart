@@ -1039,57 +1039,51 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
                   onHorizontalDragEnd: teclado ? null : _deslizar,
                   child: Column(children: [
                     _cabecalho(item, cor),
-                    if (widget.ajustes?[item.id] case final motivo?) _faixaAjuste(motivo),
-                    // Saída: a entrada sempre à vista, logo acima do cartão da saída.
-                    if (_saida)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
-                        child: _faixaEntrada(item),
-                      ),
-                    // Descrição fixa no topo e crescendo com o texto.
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
-                      child: _saida ? _cartaoSaida(item) : _cartaoFrase(item),
-                    ),
-                    if (_registro == TipoRegistro.termo && item.descricao.trim().isEmpty && _descricao.text.trim().isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                        child: Wrap(spacing: 8, runSpacing: 6, children: [
-                          for (final (rotulo, frase) in frasesDoTermo(DateTime.now()))
-                            ActionChip(
-                              label: Text(rotulo),
-                              onPressed: () {
-                                _trocarTexto(frase);
-                                _salvarEmInstantes();
-                                setState(() {});
-                              },
+                    // A tela inteira rola, como no iPhone: com o PDF em meia tela, letra grande ou celular pequeno, nada
+                    // fica espremido nem sai da tela. O texto sendo escrito se mantém à vista sozinho.
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(12, 2, 12, 96),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          if (widget.ajustes?[item.id] case final motivo?) _faixaAjuste(motivo),
+                          // Saída: a entrada sempre à vista, logo acima do cartão da saída.
+                          if (_saida) ...[_faixaEntrada(item), const SizedBox(height: 8)],
+                          _saida ? _cartaoSaida(item) : _cartaoFrase(item),
+                          const SizedBox(height: 8),
+                          if (_registro == TipoRegistro.termo &&
+                              item.descricao.trim().isEmpty &&
+                              _descricao.text.trim().isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Wrap(spacing: 8, runSpacing: 6, children: [
+                                for (final (rotulo, frase) in frasesDoTermo(DateTime.now()))
+                                  ActionChip(
+                                    label: Text(rotulo),
+                                    onPressed: () {
+                                      _trocarTexto(frase);
+                                      _salvarEmInstantes();
+                                      setState(() {});
+                                    },
+                                  ),
+                              ]),
                             ),
-                        ]),
-                      ),
-                    if (_textoAntesDaNova case final antes?) _faixaCorrigidoPelaNova(item, antes),
-                    if (_escritoPelaNova(item)) _faixaEscritoPelaNova(item),
-                    ..._faixasDuvida(item),
-                    if (!_saida && _registro == null) ..._faixasEstadoNova(item),
-                    // Com o teclado aberto a tela foca só na descrição.
-                    if (!teclado)
-                      Expanded(
-                        child: ListView(
-                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
-                          children: [
-                            // Saída: as fotos da saída logo abaixo do texto (a entrada fica na faixa de cima).
-                            _cartaoFotos(),
-                            if (_saida && item.alterado && !_ambienteSemReparo) ...[const SizedBox(height: 10), _blocoReparoSaida(item)],
-                            if (_registro == null) ..._linhaConfira(item),
-                            if (widget.ajustes == null && _registro == null) ...[
+                          if (_textoAntesDaNova case final antes?) _faixaCorrigidoPelaNova(item, antes),
+                          if (_escritoPelaNova(item)) _faixaEscritoPelaNova(item),
+                          ..._faixasDuvida(item),
+                          if (!_saida && _registro == null) ..._faixasEstadoNova(item),
+                          // Com o teclado aberto a tela foca só na descrição.
+                          if (!teclado) ...[
+                            if (_cartaoPintura() case final p?) ...[p, const SizedBox(height: 10)],
+                            if (_saida && item.alterado && !_ambienteSemReparo) ...[
+                              _blocoReparoSaida(item),
                               const SizedBox(height: 10),
-                              _linhaSubitens(_principalDe(item), cor),
                             ],
+                            _cartaoFotos(item),
                             _resumoAmbiente(item, cor),
                           ],
-                        ),
-                      )
-                    else
-                      const Spacer(),
+                        ]),
+                      ),
+                    ),
                   ]),
                 ),
               ),

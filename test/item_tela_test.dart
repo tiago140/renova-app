@@ -131,9 +131,16 @@ void main() {
     await _montar(tester, letra: 1.3);
     await tester.enterText(find.byType(TextField).first, 'Texto escrito à mão ' * 30);
     await tester.pump();
-    // "Refazer" aparece junto de Ditar, Detalhes e Nova na mesma linha.
-    expect(find.text('Refazer'), findsOneWidget);
-    expect(find.text('Detalhes'), findsOneWidget);
+    // Só quatro botões, como no iPhone; o resto mora em "Mais".
+    for (final t in ['Ditar', 'Corrigir', 'Detalhes', 'Mais']) {
+      expect(find.text(t), findsOneWidget);
+    }
+    await tester.tap(find.text('Mais'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    for (final t in ['Descrever pelas fotos', 'Frases favoritas', 'Voltar ao texto dos detalhes', 'Adicionar subitem']) {
+      expect(find.text(t), findsOneWidget);
+    }
     expect(tester.takeException(), isNull);
     await _esperarBanco(tester);
   });
@@ -232,7 +239,8 @@ void main() {
     await _esperarBanco(tester);
     final opcoes = ['nova', 'velha', 'em bom estado'];
     for (var i = 0; i < 30; i++) {
-      await tester.tap(find.widgetWithText(ChoiceChip, opcoes[i % 3]).first);
+      // O último é o dos Detalhes, por cima; o primeiro é o cartão Pintura da tela.
+      await tester.tap(find.widgetWithText(ChoiceChip, opcoes[i % 3]).last);
       await tester.pump(const Duration(milliseconds: 16));
     }
     await tester.pump();
@@ -241,4 +249,47 @@ void main() {
     expect(find.textContaining('pintura velha'), findsNothing);
     await _esperarBanco(tester);
   });
+
+  testWidgets('Pintura a um toque na tela do item, e a frase acompanha', (tester) async {
+    await _montar(tester);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'nova').first);
+    await tester.pump();
+    expect(find.textContaining('nova', findRichText: true), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await _esperarBanco(tester);
+  });
+
+  testWidgets('Detalhes numa lista só: uma linha aberta por vez, valor na linha fechada', (tester) async {
+    await _montar(tester, letra: 1.3);
+    await tester.tap(find.text('Detalhes').first);
+    await _esperarBanco(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(TabBar), findsNothing);
+    expect(find.text('Pronto'), findsOneWidget);
+    expect(tester.widgetList<LinhaDetalhe>(find.byType(LinhaDetalhe)).where((l) => l.aberta), hasLength(1));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'nova').last);
+    await tester.pump();
+    // Fecha a pintura: a linha mostra o que foi escolhido.
+    await tester.tap(find.descendant(of: find.byType(LinhaDetalhe).first, matching: find.byType(InkWell)).first);
+    await tester.pump();
+    expect(find.descendant(of: find.byType(LinhaDetalhe).first, matching: find.text('nova')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _esperarBanco(tester);
+  });
+
+  for (final altura in [330.0, 420.0]) {
+    for (final letra in [1.0, 1.6]) {
+      testWidgets('tela do item cabe em $altura de altura (PDF em meia tela) com letra $letra', (tester) async {
+        await _montar(tester, tipo: TipoVistoria.saida, letra: letra, preparar: (b, itens) async {
+          await b.db.update('item', {'entrada_texto': 'Gesso liso com pintura branca. ' * 6},
+              where: 'id = ?', whereArgs: [itens.first.id]);
+          await b.salvarItem(itens.first.copyWith(situacao: 'alterado', descricao: 'Com trinca, fazer reparo. ' * 8));
+        });
+        tester.view.physicalSize = Size(320 * 3, altura * 3);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        await _esperarBanco(tester);
+      });
+    }
+  }
 }

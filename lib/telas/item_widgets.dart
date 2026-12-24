@@ -521,8 +521,46 @@ extension _ItemWidgets on _AmbienteItemPageState {
         ),
       );
 
-  /// Entrada: a frase no padrão Renova e, numa linha só, Ditar · Detalhes ·
-  /// Nova (e Refazer / favoritas quando fazem sentido).
+  Widget _pilulaMais(Item item) =>
+      _pilula(Icons.more_horiz_rounded, 'Mais', () => _maisDoItem(item), dica: 'Mais opções do item');
+
+  /// O que não é de todo item fica aqui (igual ao iPhone, 24/12/2026): a tela mostra só Ditar, Corrigir e Detalhes.
+  Future<void> _maisDoItem(Item item) async {
+    final favoritas = _prefs.lerLista('favoritas.${_ficha.id}').length;
+    final escolha = await showModalBottomSheet<VoidCallback>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) {
+        Widget linha(IconData icone, String texto, VoidCallback acao) =>
+            ListTile(leading: Icon(icone, color: CoresRenova.azul), title: Text(texto), onTap: () => Navigator.pop(ctx, acao));
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                child: Text(item.nome, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              ),
+              if (!_saida) linha(Icons.auto_awesome_rounded, 'Descrever pelas fotos', () => _chamarIa(corrigir: false)),
+              if (_temConferencia(item)) linha(Icons.fact_check_rounded, 'Conferir peças', () => _conferirPecas(item)),
+              linha(Icons.star_border_rounded, 'Frases favoritas${favoritas > 0 ? ' · $favoritas' : ''}', _favoritas),
+              // Texto mexido à mão: volta a frase montada pelos campos.
+              if (!_saida && !_auto && _registro == null)
+                linha(Icons.refresh_rounded, 'Voltar ao texto dos detalhes', () => _atualizar(() {
+                      _auto = true;
+                      _trocarTexto(_fraseDosCampos(_doFormulario().copyWith(descricao: '')));
+                    })),
+              if (widget.ajustes == null && _registro == null)
+                linha(Icons.add_rounded, 'Adicionar subitem', _novoSubitem),
+            ]),
+          ),
+        );
+      },
+    );
+    if (escolha != null && mounted) escolha();
+  }
+
+  /// Entrada: a frase no padrão Renova e, numa linha só, Ditar · Corrigir · Detalhes · Mais.
   Widget _cartaoFrase(Item item) => AnimatedContainer(
     duration: const Duration(milliseconds: 200),
     decoration: _fundoEscuro,
@@ -538,33 +576,20 @@ extension _ItemWidgets on _AmbienteItemPageState {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             _botaoDitar(),
+            _botaoIa(rotulo: 'Corrigir', aoTocar: _corrigirUmToque, aoSegurar: _menuIa),
             // Contagem da Nova esperando: o ícone fica laranja e ganha o ponto.
-            _pilula(Icons.tune_rounded, _contagemIa.isNotEmpty ? 'Detalhes •' : 'Detalhes', _abrirDetalhes,
-                corIcone: _contagemIa.isNotEmpty ? const Color(0xFFFFB27F) : null,
-                dica: 'Detalhes: campos, componentes e dicas'),
-            _botaoIa(aoTocar: _corrigirUmToque, aoSegurar: _menuIa),
-            // Texto mexido à mão: volta a frase montada pelos campos.
-            if (!_auto)
-              _pilula(Icons.refresh_rounded, 'Refazer', () => _atualizar(() {
-                    _auto = true;
-                    _trocarTexto(_fraseDosCampos(_doFormulario().copyWith(descricao: '')));
-                  }),
-                  dica: 'Refazer pelos detalhes'),
-            // A estrela só aparece depois da primeira frase guardada (menu ⋮ › Frases favoritas).
-            if (Preferencias.instancia.lerLista('favoritas.${_ficha.id}').isNotEmpty)
-              IconButton(
-                tooltip: 'Frases favoritas',
-                visualDensity: VisualDensity.compact,
-                onPressed: _favoritas,
-                icon: const Icon(Icons.star_rounded, size: 20, color: Color(0xFFFFD166)),
-              ),
+            if (_registro == null)
+              _pilula(Icons.tune_rounded, _contagemIa.isNotEmpty ? 'Detalhes •' : 'Detalhes', _abrirDetalhes,
+                  corIcone: _contagemIa.isNotEmpty ? const Color(0xFFFFB27F) : null,
+                  dica: 'Detalhes: campos, componentes e dicas'),
+            _pilulaMais(item),
           ],
         ),
       ],
     ),
   );
 
-  /// Avisos (fotos × texto, cantos, IA): uma linha só, e só quando há o que conferir.
+  /// Avisos (fotos × texto, cantos, IA), dentro do cartão das fotos, e só quando há o que conferir.
   List<Widget> _linhaConfira(Item item) {
     final c = conferir(
       texto: _descricao.text,
@@ -585,71 +610,67 @@ extension _ItemWidgets on _AmbienteItemPageState {
       for (final a in _avisosIa) (Icons.auto_awesome_rounded, CoresRenova.aviso, a),
     ];
     if (linhas.isEmpty) return const [];
+    // Até 3 à vista, junto das fotos; o resto abre num toque.
+    const vistas = 3;
     return [
-      const SizedBox(height: 10),
-      Material(
-        color: CoresRenova.avisoSuave,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => showModalBottomSheet<void>(
-            context: context,
-            builder: (ctx) => SafeArea(
-              child: ListView(
-                shrinkWrap: true,
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                children: [
-                  const Text('Confira', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 8),
-                  for (final (icone, cor, texto) in linhas)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(icone, size: 20, color: cor),
-                          const SizedBox(width: 10),
-                          Expanded(child: Text(texto, style: const TextStyle(fontSize: 14))),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
+      const SizedBox(height: 8),
+      for (final (icone, cor, texto) in linhas.take(vistas))
+        Padding(
+          padding: const EdgeInsets.only(top: 3),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(padding: const EdgeInsets.only(top: 1), child: Icon(icone, size: 16, color: cor)),
+            const SizedBox(width: 6),
+            Expanded(child: Text(texto, style: TextStyle(fontSize: 13, height: 1.3, color: CoresRenova.aviso))),
+          ]),
+        ),
+      if (linhas.length > vistas)
+        InkWell(
+          onTap: () => _todosOsAvisos(linhas),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline_rounded, size: 18, color: CoresRenova.aviso),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    linhas.length == 1 ? linhas.first.$3 : '${linhas.first.$3}  ·  +${linhas.length - 1}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5),
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, size: 18, color: CoresRenova.aviso),
-              ],
-            ),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text('Mais ${linhas.length - vistas} para conferir ›',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: CoresRenova.azul)),
           ),
         ),
-      ),
     ];
   }
 
-  /// Fotos do item numa linha só, com o atalho para fotografar.
-  Widget _cartaoFotos() {
+  Future<void> _todosOsAvisos(List<(IconData, Color, String)> linhas) => showModalBottomSheet<void>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            children: [
+              const Text('Confira', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              for (final (icone, cor, texto) in linhas)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(icone, size: 20, color: cor),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(texto, style: const TextStyle(fontSize: 14))),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+
+  /// Fotos do item numa linha só e, embaixo, o que falta conferir. Fotografar é o botão do rodapé.
+  Widget _cartaoFotos(Item item) {
     final visiveis = _fotos.where((f) => !f.repetidaEscondida).toList();
     return Cartao(
       aoTocar: _abrirFotos,
-      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: visiveis.isEmpty
+            visiveis.isEmpty
                 ? Row(
                     children: [
                       Container(
@@ -701,55 +722,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
                       },
                     ),
                   ),
-          ),
-          const SizedBox(width: 8),
-          GestureDetector(
-            onTap: () => _abrirFotos(camera: true),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: const BoxDecoration(color: CoresRenova.laranja, shape: BoxShape.circle),
-              child: const Icon(Icons.add_a_photo_rounded, color: Colors.white, size: 19),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Subitens em linha curta (Planejados, Ar-condicionado…) com o ＋.
-  Widget _linhaSubitens(Item item, Color cor) {
-    final filhos = [
-      for (var i = 0; i < _itens.length; i++)
-        if (_itens[i].paiId == item.id) i,
-    ];
-    bool pronto(Item i) => _saida ? i.verificado : i.temTexto;
-    return RolagemHorizontal(
-      child: Row(
-        children: [
-          Icon(Icons.subdirectory_arrow_right_rounded, size: 18, color: CoresRenova.apagado),
-          const SizedBox(width: 6),
-          for (final i in filhos)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ActionChip(
-                avatar: Icon(
-                  pronto(_itens[i]) ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
-                  size: 18,
-                  color: pronto(_itens[i]) ? CoresRenova.ok : CoresRenova.apagado,
-                ),
-                label: Text(_itens[i].nome),
-                onPressed: () => _irPara(i),
-              ),
-            ),
-          ActionChip(
-            avatar: Icon(Icons.add_rounded, size: 18, color: cor),
-            label: Text(
-              filhos.isEmpty ? 'Subitem' : 'Outro',
-              style: TextStyle(color: cor, fontWeight: FontWeight.w600),
-            ),
-            onPressed: _novoSubitem,
-          ),
+          if (_registro == null) ..._linhaConfira(item),
         ],
       ),
     );
@@ -761,24 +734,23 @@ extension _ItemWidgets on _AmbienteItemPageState {
   Widget _resumoAmbiente(Item atual, Color cor) {
     final numeros = _numeroAmbiente > 0 ? numeracaoDoAmbiente(_numeroAmbiente, _itensDoAmbiente) : const {};
     final navegaveis = {for (var i = 0; i < _itens.length; i++) _itens[i].id: i};
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: CoresRenova.linha)),
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Cartao(
+        padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 4, 6),
+            child: Text('Ambiente: ${widget.ambiente.titulo}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: cor)),
+          ),
+          for (var n = 0; n < _itensDoAmbiente.length; n++)
+            _linhaResumo(_itensDoAmbiente[n], numeros[_itensDoAmbiente[n].id] ?? '${n + 1}',
+                atual: _itensDoAmbiente[n].id == atual.id, indice: navegaveis[_itensDoAmbiente[n].id], cor: cor),
+        ]),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
-          child: Text('Ambiente: ${widget.ambiente.titulo}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cor)),
-        ),
-        for (var n = 0; n < _itensDoAmbiente.length; n++)
-          _linhaResumo(_itensDoAmbiente[n], numeros[_itensDoAmbiente[n].id] ?? '${n + 1}',
-              atual: _itensDoAmbiente[n].id == atual.id, indice: navegaveis[_itensDoAmbiente[n].id], cor: cor),
-      ]),
     );
   }
 
@@ -794,12 +766,20 @@ extension _ItemWidgets on _AmbienteItemPageState {
         borderRadius: BorderRadius.circular(10),
         onTap: indice == null || atual ? null : () => _irPara(indice),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(i.paiId == null ? 6 : 18, 5, 6, 5),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          padding: EdgeInsets.fromLTRB(i.paiId == null ? 6 : 18, 10, 6, 10),
+          child: Row(children: [
+            // Pronto = verde; faltando = cinza.
+            Container(
+              width: 9,
+              height: 9,
+              margin: const EdgeInsets.only(right: 8),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: r.pendente ? CoresRenova.linha : CoresRenova.ok),
+            ),
             // Largura pelo tamanho do número: "2.2.1" não quebra em duas linhas.
             SizedBox(
               width: numero.length <= 3 ? 34 : 14.0 + numero.length * 7,
               child: Text(numero,
+                  textScaler: TextScaler.noScaling,
                   maxLines: 1,
                   softWrap: false,
                   style: TextStyle(fontSize: 11, color: CoresRenova.apagado, fontFamily: fonteMono, height: 1.5)),
@@ -820,7 +800,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
                 ]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: apagado ? CoresRenova.apagado : null),
+                style: TextStyle(fontSize: 13.5, color: apagado ? CoresRenova.apagado : null),
               ),
             ),
             if (fotos > 0) ...[

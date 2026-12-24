@@ -56,11 +56,11 @@ class FichaCampos extends StatelessWidget {
     aoMudar(limparAoTrocarAcabamento(novo, id));
   }
 
-  @override
-  Widget build(BuildContext context) {
+  /// Campos que valem para este item, na ordem da ficha.
+  List<Campo> get visiveis {
     // Contagens de componentes (tomadas, luminárias…) ficam na lista de Componentes.
     final aparelho = '${respostas['aparelho'] ?? ''}';
-    final visiveis = [
+    return [
       for (final c in ficha.campos)
         if (ficha.mostrar(c, respostas) &&
             (!ehCampoDeComponentes(ficha, c) || temContagemAntiga(c, respostas)) &&
@@ -68,6 +68,11 @@ class FichaCampos extends StatelessWidget {
             !_semOpcaoAqui(c, aparelho))
           c,
     ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visiveis = this.visiveis;
     final corpo = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -79,7 +84,7 @@ class FichaCampos extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 6),
               child: Text(visiveis[i].ajuda!, style: TextStyle(fontSize: 11, color: CoresRenova.apagado)),
             ),
-          _campo(context, visiveis[i]),
+          campo(context, visiveis[i]),
         ],
         if (visiveis.isEmpty && direitaTitulo != null) Rotulo('Quantidade', direita: direitaTitulo),
       ],
@@ -97,7 +102,8 @@ class FichaCampos extends StatelessWidget {
     return ficha.opcoesPara(c, nomeItem, aparelhoEscolhido: aparelho, respostas: respostas, ambiente: nomeAmbiente).isEmpty;
   }
 
-  Widget _campo(BuildContext context, Campo c) {
+  /// Só as opções de um campo (sem o título).
+  Widget campo(BuildContext context, Campo c) {
     final v = respostas[c.id];
     switch (c.tipo) {
       case TipoCampo.escolha:
@@ -110,7 +116,9 @@ class FichaCampos extends StatelessWidget {
           ...todas.where((o) => o.valor != pref),
         ];
         final escolhida = v is String ? c.opcao(v) : null;
-        return _Rolagem(
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
             // Escolha que deixou de valer (ex.: "novo" depois de marcar defeito): continua à vista para desmarcar.
             if (escolhida != null && !ops.contains(escolhida))
@@ -169,7 +177,9 @@ class FichaCampos extends StatelessWidget {
         );
       case TipoCampo.simnao:
         final atual = v is bool ? (v ? 'sim' : 'não') : (v == null ? null : '$v');
-        return _Rolagem(
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
             for (final o in ['sim', 'não', if (c.semTeste) 'sem teste'])
               _Chip(

@@ -277,13 +277,6 @@ extension _ItemSaida on _AmbienteItemPageState {
     _salvar();
   }
 
-  Widget _botaoConferir(Item item) => TextButton.icon(
-        onPressed: () => _conferirPecas(item),
-        style: TextButton.styleFrom(foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
-        icon: const Icon(Icons.fact_check_rounded, size: 17),
-        label: const Text('Conferir peças', style: TextStyle(fontSize: 12.5)),
-      );
-
   /// Saída: sem alteração (um toque) ou com alteração (motivo + reparo).
   Widget _cartaoSaida(Item item) => AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -317,8 +310,9 @@ extension _ItemSaida on _AmbienteItemPageState {
             const SizedBox(height: 4),
             Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
               _botaoDitar(),
-              _botaoIa(aoTocar: _copiloto),
-              if (_temConferencia(item)) _botaoConferir(item),
+              _botaoIa(rotulo: 'Corrigir', aoTocar: _corrigirUmToque, aoSegurar: _menuIa),
+              if (!_iaTrabalhando) _botaoIa(rotulo: 'Comparar', aoTocar: _copiloto),
+              _pilulaMais(item),
             ]),
           ] else
             Padding(
@@ -327,17 +321,16 @@ extension _ItemSaida on _AmbienteItemPageState {
                 Expanded(
                   child: Text(
                       switch (_situacao) {
-                        'igual' => 'Devolvido conforme a entrada.',
-                        'aprovado' => 'Reparo feito: APROVADO.',
-                        _ => '',
+                        'igual' => 'Devolvido conforme a entrada. Fotografe para comprovar.',
+                        'aprovado' => 'Reparo feito: APROVADO. Fotografe para comprovar.',
+                        _ => 'Compare com a ${_revistoria ? 'saída' : 'entrada'} e escolha.',
                       },
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
                 ),
                 const SizedBox(width: 6),
-                if (_temConferencia(item)) _botaoConferir(item),
-                _botaoIa(aoTocar: _copiloto),
+                _botaoIa(rotulo: 'Comparar', aoTocar: _copiloto),
+                const SizedBox(width: 6),
+                _pilulaMais(item),
               ]),
             ),
         ]),
