@@ -545,9 +545,9 @@ a.grande { text-decoration: none; }
 @media (max-width: 350px) { .seg-saida button svg { display: none; } .seg-saida button { font-size: 13.5px; padding: 12px 4px; } }
 /* PDF da vistoria inicial */
 .pdf-tela { position: fixed; left: 0; right: 0; top: 0; background: #2A2F3A; color: #fff; display: flex; flex-direction: column; text-align: left; font-weight: 500; }
-.pdf-tela[hidden] { display: none; } .pdf-tela.cheia { bottom: 0; z-index: 70; } .pdf-tela.meia { height: 46vh; z-index: 32; box-shadow: 0 6px 18px rgba(0,0,0,.45); border-radius: 0 0 20px 20px; overflow: hidden; }
+.pdf-tela[hidden] { display: none; } .pdf-tela.cheia { bottom: 0; z-index: 70; } .pdf-tela.meia { height: 50vh; z-index: 32; box-shadow: 0 6px 18px rgba(0,0,0,.45); border-radius: 0 0 20px 20px; overflow: hidden; }
 /* meia tela: a vistoria continua inteira embaixo, rolando por conta própria */
-:root[data-pdf="meia"] .pag { padding-top: calc(46vh + 10px); }
+:root[data-pdf="meia"] .pag { padding-top: calc(50vh + 10px); }
 .pdf-tela header { display: flex; align-items: center; gap: 6px; padding: calc(env(safe-area-inset-top) + 5px) 8px 5px; background: #0E1320; }
 .pdf-tit { flex: 1; min-width: 0; display: flex; flex-direction: column; padding-left: 4px; } .pdf-tit b { font-size: 14px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pdf-tit span { font-size: 12px; color: #C9D0EA; }
 .pdf-ic { width: 42px; height: 42px; border: 0; border-radius: 50%; background: #232D45; display: grid; place-items: center; flex: none; }
