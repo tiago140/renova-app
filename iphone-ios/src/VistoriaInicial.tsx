@@ -1,8 +1,7 @@
 // Vistoria inicial no cartão da agenda e na vistoria (Tiago, 24/12/2026): um selo de uma linha e o PDF, que abre direto no app.
-import { useState } from 'react';
 import { Icone } from './Icone';
 import { usePdfDaEntrada } from './pdfEntrada';
-import { VisorPdf } from './VisorPdf';
+import { abrirPdf } from './VisorPdf';
 
 const nomeDe = (tipo: string) => (tipo === 'revistoria' ? 'saída' : 'entrada');
 
@@ -12,13 +11,10 @@ export function SeloEntrada({ selo }: { selo?: 'renova' | 'terceiros' | null }) 
   return null;
 }
 
-/** Botão que abre o PDF na hora. `ambiente` e `item` levam à página certa. */
-export function PdfInicial({ agendaId, tipo, endereco, className = 'bt-cl', rotulo = 'PDF', icone = true, ambiente, item }: { agendaId: string; tipo: string; endereco: string; className?: string; rotulo?: string; icone?: boolean; ambiente?: string; item?: string }) {
-  const [aberto, setAberto] = useState(false);
-  return (<>
-    <button className={className} onClick={() => setAberto(true)}>{icone && <Icone n="documento" />}{rotulo}</button>
-    {aberto && <VisorPdf agendaId={agendaId} titulo={`PDF da ${nomeDe(tipo)}`} nomeArquivo={`Vistoria de ${nomeDe(tipo)} - ${endereco}`} ambiente={ambiente} item={item} aoFechar={() => setAberto(false)} />}
-  </>);
+/** Botão que abre o PDF na hora. `ambiente` e `item` levam à página certa. No cartão da agenda abre em tela cheia; dentro da
+ *  vistoria, em meia tela, com a vistoria funcionando embaixo. */
+export function PdfInicial({ agendaId, tipo, endereco, className = 'bt-cl', rotulo = 'PDF', icone = true, ambiente, item, cheia, aoAbrir }: { agendaId: string; tipo: string; endereco: string; className?: string; rotulo?: string; icone?: boolean; ambiente?: string; item?: string; cheia?: boolean; aoAbrir?: () => void }) {
+  return <button className={className} onClick={() => { abrirPdf({ agendaId, titulo: `PDF da ${nomeDe(tipo)}`, nomeArquivo: `Vistoria de ${nomeDe(tipo)} - ${endereco}`, ambiente, item }, cheia ? 'cheia' : 'meia'); aoAbrir?.(); }}>{icone && <Icone n="documento" />}{rotulo}</button>;
 }
 
 /** Na tela da vistoria: a entrada é de terceiros (ou ainda não foi lida), então não há itens para comparar; o PDF fica à mão. */

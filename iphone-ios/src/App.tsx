@@ -25,6 +25,7 @@ import { espacoLivre } from './banco';
 import { AbaEnvio, useDadosEnvio } from './Envio';
 import { CartaoPdfInicial, PdfInicial, SeloEntrada } from './VistoriaInicial';
 import { prepararPdfs, usePdfDaEntrada } from './pdfEntrada';
+import { PdfDaVistoria, fecharPdf } from './VisorPdf';
 import { montarDoLaudo } from './estruturaEntrada';
 import { entradaPdf } from './servidor';
 import { textoDePreenchimento } from './qualidade';
@@ -45,13 +46,16 @@ export default function App() {
     window.addEventListener('online', ir); document.addEventListener('visibilitychange', ir);
     return () => { clearInterval(t); window.removeEventListener('online', ir); document.removeEventListener('visibilitychange', ir); };
   }, [email]);
-  useEffect(() => { window.scrollTo(0, 0); }, [tela]);
+  useEffect(() => { window.scrollTo(0, 0); if (tela.t === 'inicio') fecharPdf(); }, [tela]);
   if (email === undefined) return <div className="carregando">Abrindo…</div>;
   if (!email) return <Login aoEntrar={setEmail} />;
-  if (tela.t === 'vistoria') return <TelaVistoria key={tela.id} id={tela.id} abaInicial={tela.aba} ir={setTela} />;
-  if (tela.t === 'reparos') return <TelaReparos key={tela.id} id={tela.id} ir={setTela} />;
-  if (tela.t === 'item') return <TelaItem key={tela.item} id={tela.id} itemId={tela.item} ir={setTela} />;
-  return <Inicio email={email} ir={setTela} sair={async () => { await sair(); setEmail(null); }} />;
+  return (<>
+    {tela.t === 'vistoria' ? <TelaVistoria key={tela.id} id={tela.id} abaInicial={tela.aba} ir={setTela} />
+      : tela.t === 'reparos' ? <TelaReparos key={tela.id} id={tela.id} ir={setTela} />
+      : tela.t === 'item' ? <TelaItem key={tela.item} id={tela.id} itemId={tela.item} ir={setTela} />
+      : <Inicio email={email} ir={setTela} sair={async () => { await sair(); setEmail(null); }} />}
+    <PdfDaVistoria />
+  </>);
 }
 
 // ---------- aparência (Perfil): tema, alto contraste, letras ----------
@@ -368,7 +372,7 @@ export function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, no
       {erro && <span className="faixa ruim">{erro}</span>}
       <div className="bts-ag">
         <BotaoMapa className="bt-cl" lat={a.lat} lng={a.lng} endereco={[a.endereco, a.bairro, a.cidade].filter(Boolean).join(', ')} />
-        {a.entrada?.pdf && !pendente && <PdfInicial agendaId={a.id} tipo={t} endereco={a.endereco} />}
+        {a.entrada?.pdf && !pendente && <PdfInicial agendaId={a.id} tipo={t} endereco={a.endereco} cheia />}
         {pendente
           ? <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); setErro(''); try { await aceitar(a.id); aceitou(); } catch (e) { setErro((e as Error).message); } finally { setOcupado(false); } }}><Icone n="ok" />Aceitar</button>
           : local && todaNoSistema(local) ? <span className="selo verde no-sistema"><Icone n="nuvem" t={16} />No sistema</span>
@@ -654,7 +658,7 @@ function TelaVistoria({ id, abaInicial, ir }: { id: string; abaInicial?: 'ambien
       {menuV && <div className="folha-fundo" onClick={() => setMenuV(false)}><div className="folha" onClick={(e) => e.stopPropagation()} data-sem-arrasto>
         <span className="puxador" /><h3>{v.endereco}</h3>
         <BotaoMapa className="linha-op" lat={v.latitude} lng={v.longitude} endereco={v.endereco} />
-        {pdfE.tem && v.agenda_id && <PdfInicial agendaId={v.agenda_id} tipo={v.tipo} endereco={v.endereco} className="linha-op" rotulo={`PDF da ${v.tipo === 'revistoria' ? 'saída' : 'entrada'}`} />}
+        {pdfE.tem && v.agenda_id && <PdfInicial agendaId={v.agenda_id} tipo={v.tipo} endereco={v.endereco} className="linha-op" aoAbrir={() => setMenuV(false)} rotulo={`PDF da ${v.tipo === 'revistoria' ? 'saída' : 'entrada'}`} />}
         {!travaMed && <button className="linha-op" onClick={() => { setMenuV(false); setBuscaItem(''); }}><Icone n="busca" />Buscar item</button>}
         <button className="linha-op" onClick={() => { setMenuV(false); setAba('geral'); }}><Icone n="velocimetro" />Medidores e chaves</button>
         <button className="linha-op" onClick={() => { setMenuV(false); setAba('dados'); }}><Icone n="predio" />Dados do imóvel e observações</button>

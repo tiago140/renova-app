@@ -1,8 +1,20 @@
-// Leitor do PDF da vistoria inicial dentro do app: abre direto, funciona sem internet e vai à página do ambiente e do item.
-import { useCallback, useEffect, useRef, useState } from 'react';
+// PDF da vistoria inicial junto com a vistoria (Tiago, 24/12/2026: "não pode atrapalhar ele"). Meia tela em cima, com o item
+// funcionando embaixo; minimizado, vira um botão e volta na mesma página; tela cheia para ler com calma. Fica montado na raiz
+// do app: trocar de item não fecha nem recarrega, e o PDF vai sozinho à página do item novo.
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Icone } from './Icone';
 import { pegarPdf, salvarPdf } from './pdfEntrada';
 import type { Documento } from './leitorPdf';
+
+type Modo = 'meia' | 'cheia' | 'min';
+export interface PdfAberto { agendaId: string; titulo: string; nomeArquivo: string; ambiente?: string; item?: string; modo: Modo }
+let aberto: PdfAberto | null = null; const ouvintes = new Set<() => void>();
+const mudar = (x: PdfAberto | null) => { aberto = x; ouvintes.forEach((f) => f()); };
+export const abrirPdf = (x: Omit<PdfAberto, 'modo'>, modo: Modo = 'meia') => mudar({ ...x, modo });
+export const fecharPdf = () => { if (aberto) mudar(null); };
+/** O item na tela mudou: se o PDF desta vistoria está aberto (ou minimizado), ele acompanha. */
+export const pdfAcompanha = (agendaId: string | null | undefined, ambiente: string, item: string) => { if (aberto && aberto.agendaId === agendaId && (aberto.ambiente !== ambiente || aberto.item !== item)) mudar({ ...aberto, ambiente, item }); };
+export const usePdfAberto = () => useSyncExternalStore((f) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; }, () => aberto);
 
 function Pagina({ doc, n, largura, prop }: { doc: Documento; n: number; largura: number; prop: number }) {
   const caixa = useRef<HTMLDivElement>(null); const [perto, setPerto] = useState(false);
@@ -13,11 +25,18 @@ function Pagina({ doc, n, largura, prop }: { doc: Documento; n: number; largura:
   return <div className="pdf-pg" data-n={n} ref={caixa} style={{ width: largura, height: Math.round(largura * prop) }}>{perto ? <canvas ref={cv} /> : null}</div>;
 }
 
-export function VisorPdf({ agendaId, titulo, nomeArquivo, ambiente, item, aoFechar }: { agendaId: string; titulo: string; nomeArquivo: string; ambiente?: string; item?: string; aoFechar: () => void }) {
-  const [doc, setDoc] = useState<Documento | null>(null); const [blob, setBlob] = useState<Blob | null>(null); const [erro, setErro] = useState('');
+/** Colocado uma vez só, na raiz do app. */
+export function PdfDaVistoria() { const x = usePdfAberto(); return x ? <Visor key={x.agendaId} x={x} /> : null; }
+
+function Visor({ x }: { x: PdfAberto }) {
+  const { agendaId, ambiente, item, modo } = x;
+  const [doc, setDoc] = useState<Documento | null>(null); const [blob, setBlob] = useState<Blob | null>(null); const [erro, setErro] = useState(''); const [txts, setTxts] = useState<string[] | null>(null);
   const [prop, setProp] = useState(1.414); const [zoom, setZoom] = useState(1); const [pg, setPg] = useState(1); const [aviso, setAviso] = useState('');
-  const rola = useRef<HTMLDivElement>(null); const base = Math.min(window.innerWidth, 900) - 16;
-  const irPara = useCallback((n: number) => { rola.current?.querySelector(`[data-n="${n}"]`)?.scrollIntoView({ block: 'start' }); }, []);
+  const [digitando, setDigitando] = useState(false);
+  const rola = useRef<HTMLDivElement>(null); const base = Math.min(window.innerWidth, 900) - 16; const pos = useRef(0);
+  const irPara = useCallback((n: number) => { const r = rola.current; const e = r?.querySelector<HTMLElement>(`[data-n="${n}"]`); if (r && e) { r.scrollTop = e.offsetTop - 8; pos.current = r.scrollTop; setPg(n); } }, []);
+  const trocar = (m: Modo) => mudar({ ...x, modo: m });
+  const escondido = modo === 'min' || (modo === 'meia' && digitando);
   useEffect(() => {
     let vivo = true; let d: Documento | null = null;
     (async () => {
@@ -27,27 +46,41 @@ export function VisorPdf({ agendaId, titulo, nomeArquivo, ambiente, item, aoFech
       try {
         const l = await import('./leitorPdf'); d = await l.abrirDocumento(b); if (!vivo) return void d.destroy();
         const p1 = (await d.getPage(1)).getViewport({ scale: 1 }); setProp(p1.height / p1.width); setDoc(d);
-        if (ambiente) {
-          const t = await l.textos(d); if (!vivo) return;
-          const a = l.acharPagina(t, ambiente, item ?? '');
-          if (a) { irPara(a.pagina); setAviso(a.exato && item ? `${ambiente} › ${item}: página ${a.pagina}` : `${ambiente}: página ${a.pagina}`); }
-          else setAviso(t.every((x) => x.trim().length < 20) ? 'Este PDF é uma imagem: procure o ambiente pelas páginas.' : `"${ambiente}" não aparece com este nome no PDF. Procure pelas páginas.`);
-        }
+        const t = await l.textos(d); if (vivo) setTxts(t);
       } catch { if (vivo) setErro('Não foi possível mostrar este PDF aqui. Use Baixar para abrir em outro aplicativo.'); }
     })();
     return () => { vivo = false; void d?.destroy(); };
-  }, [agendaId, ambiente, item, irPara]);
-  const aoRolar = () => { const r = rola.current; if (!r) return; const meio = r.getBoundingClientRect().top + r.clientHeight / 3; for (const e of r.querySelectorAll<HTMLElement>('.pdf-pg')) { const b = e.getBoundingClientRect(); if (b.bottom > meio) { setPg(Number(e.dataset.n)); break; } } };
-  const mudarZoom = (z: number) => { const n = pg; setZoom(Math.max(1, Math.min(4, z))); setTimeout(() => irPara(n), 30); };
-  return (
-    <div className="pdf-tela" data-sem-arrasto onClick={(e) => e.stopPropagation()}>
-      <header><button className="cam-circ" onClick={aoFechar} aria-label="Fechar">✕</button>
-        <div className="cam-tit"><b>{titulo}</b><span>{doc ? `página ${pg} de ${doc.numPages}` : erro ? '' : 'Abrindo o PDF…'}</span></div>
-        <button className="pdf-baixar" disabled={!blob} onClick={() => blob && salvarPdf(blob, nomeArquivo)}><Icone n="baixar" t={18} />Baixar</button></header>
-      {aviso && <button className="pdf-aviso" onClick={() => setAviso('')}>{aviso}</button>}
-      {erro && <div className="faixa ruim" style={{ margin: 16 }}>{erro}</div>}
+  }, [agendaId]);
+  // vai à página do ambiente e do item, ao abrir e a cada item novo; sem achar, fica onde está
+  useEffect(() => {
+    if (!txts || !ambiente) return;
+    import('./leitorPdf').then((l) => {
+      const a = l.acharPagina(txts, ambiente, item ?? '');
+      if (a) { irPara(a.pagina); setAviso(`${ambiente}${a.exato && item ? ` › ${item}` : ''}: página ${a.pagina}`); }
+      else setAviso(txts.every((t) => t.trim().length < 20) ? 'Este PDF é uma imagem: procure pelas páginas.' : `"${ambiente}" não aparece com este nome no PDF.`);
+    }).catch(() => {});
+  }, [txts, ambiente, item, irPara]);
+  useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(''), 4000); return () => clearTimeout(t); }, [aviso]);
+  // com o teclado aberto o PDF sai da frente; ao terminar de digitar, volta sozinho
+  useEffect(() => {
+    const ent = (e: FocusEvent) => { if ((e.target as HTMLElement)?.matches?.('textarea, input:not([type=checkbox])')) setDigitando(true); }; const sai = () => setDigitando(false);
+    document.addEventListener('focusin', ent); document.addEventListener('focusout', sai); return () => { document.removeEventListener('focusin', ent); document.removeEventListener('focusout', sai); };
+  }, []);
+  useEffect(() => { const h = document.documentElement; h.dataset.pdf = escondido ? '' : modo; return () => { delete h.dataset.pdf; }; }, [escondido, modo]);
+  useEffect(() => { if (!escondido && rola.current) rola.current.scrollTop = pos.current; }, [escondido, modo, doc]);
+  const aoRolar = () => { const r = rola.current; if (!r || escondido || !r.clientHeight) return; pos.current = r.scrollTop; const m = r.scrollTop + r.clientHeight / 3; for (const e of r.querySelectorAll<HTMLElement>('.pdf-pg')) if (e.offsetTop + e.offsetHeight > m) { setPg(Number(e.dataset.n)); break; } };
+  const mudarZoom = (z: number) => { const n = pg; setZoom(Math.max(1, Math.min(4, z))); setTimeout(() => irPara(n), 40); };
+  return (<>
+    {modo === 'min' && <button className="pdf-bolha" onClick={() => trocar('meia')} aria-label="Voltar ao PDF"><Icone n="documento" t={20} cor="#fff" />PDF · pág. {pg}</button>}
+    <div className={`pdf-tela ${modo === 'cheia' ? 'cheia' : 'meia'}`} hidden={escondido} data-sem-arrasto>
+      <header><button className="pdf-ic" onClick={() => trocar('min')} aria-label="Minimizar o PDF"><Icone n="menos" cor="#fff" /></button>
+        <div className="pdf-tit"><b>{aviso || x.titulo}</b><span>{doc ? `página ${pg} de ${doc.numPages}` : erro ? '' : 'Abrindo o PDF…'}</span></div>
+        {modo === 'cheia' && <button className="pdf-baixar" disabled={!blob} onClick={() => blob && salvarPdf(blob, x.nomeArquivo)}><Icone n="baixar" t={18} />Baixar</button>}
+        <button className="pdf-ic" onClick={() => trocar(modo === 'cheia' ? 'meia' : 'cheia')} aria-label={modo === 'cheia' ? 'Meia tela' : 'Tela cheia'}><Icone n={modo === 'cheia' ? 'reduzir' : 'ampliar'} cor="#fff" /></button>
+        <button className="pdf-ic" onClick={fecharPdf} aria-label="Fechar o PDF"><Icone n="fechar" cor="#fff" /></button></header>
+      {erro && <div className="faixa ruim" style={{ margin: 12 }}>{erro}{blob && <button className="lnk" onClick={() => salvarPdf(blob, x.nomeArquivo)}>Baixar</button>}</div>}
       <div className="pdf-rola" ref={rola} onScroll={aoRolar}>{doc && Array.from({ length: doc.numPages }, (_, i) => <Pagina key={i} doc={doc} n={i + 1} largura={Math.round(base * zoom)} prop={prop} />)}</div>
       {doc && <div className="pdf-zoom"><button onClick={() => mudarZoom(zoom - 0.5)} disabled={zoom <= 1} aria-label="Diminuir">−</button><span>{Math.round(zoom * 100)}%</span><button onClick={() => mudarZoom(zoom + 0.5)} disabled={zoom >= 4} aria-label="Aumentar">+</button></div>}
     </div>
-  );
+  </>);
 }

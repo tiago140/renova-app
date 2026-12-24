@@ -14,6 +14,7 @@ import { Icone } from './Icone';
 import { CLASSIFICACOES, REPAROS, nomeNumerado } from './modelos';
 import { comFatos, compararNova, juntarDitado, pedirNova, temDitado, type Alteracao, type RespostaComparacao, type RespostaNova } from './nova';
 import { PdfInicial } from './VistoriaInicial';
+import { pdfAcompanha } from './VisorPdf';
 import { usePdfDaEntrada } from './pdfEntrada';
 import { ditadoApp } from './ditadoApp';
 import { gruposRepetidas, representante, palavraDePreenchimento } from './qualidade';
@@ -163,6 +164,7 @@ export function TelaItem({ id, itemId, ir }: { id: string; itemId: string; ir: (
   useEffect(() => { setTxt(null); setVm(null); setSugCl(null); setVerReparos(false); setVerResp(false); window.scrollTo(0, 0); }, [itemId]);
   const it = r?.itens.find((i) => i.id === itemId);
   const am = r?.ambientes.find((a) => a.id === it?.ambiente_id);
+  useEffect(() => { if (it && am && r) pdfAcompanha(r.vistoria.agenda_id, am.nome, it.nome); }, [it?.id, am?.nome]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (it) ultimoAmbiente.set(id, it.ambiente_id); }, [id, it?.ambiente_id]); // eslint-disable-line react-hooks/exhaustive-deps
   const saida = !!r && r.vistoria.tipo !== 'entrada';
   const estrutura = useMemo(() => (r ? JSON.stringify([r.ambientes.map((a) => [a.id, a.ordem]), r.itens.map((i) => [i.id, i.ordem, i.pai_id])]) : ''), [r]);
