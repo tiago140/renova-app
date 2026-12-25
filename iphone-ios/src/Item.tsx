@@ -1,6 +1,6 @@
 // Tela do item (uma por item, como no Android): texto, detalhes (ficha e componentes), fotos, subitens,
 // ditado, Nova, frases favoritas e, na saída/revistoria, comparação com a entrada, reparo e classificação.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { banco, type Foto, type Item } from './banco';
 import { Camera } from './Camera';
 import { BotaoBaixo, Mini, itemPronto, registroDe, ultimoAmbiente, guardarFoto, novoItem, useRegistro, type Tela } from './comum';
@@ -132,7 +132,12 @@ function FotosEntrada({ caminhos, saida, aoFechar }: { caminhos: string[]; saida
 }
 
 /** Altura do texto aberto ("Ver mais"): o que o texto pede, entre 5 e 14 linhas. */
-const linhasDoTexto = (t: string) => Math.min(14, Math.max(5, t.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 34)), 1)));
+/** Texto da entrada: até 6 linhas; maior que isso, "Ver mais" abre tudo e o cartão cresce (nada cortado, nada por cima). */
+function TextoQueAbre({ rotulo, texto }: { rotulo: string; texto: string }) {
+  const el = useRef<HTMLParagraphElement>(null); const [aberto, setAberto] = useState(false); const [longo, setLongo] = useState(false);
+  useLayoutEffect(() => { const e = el.current; if (!e) return; const ver = () => { if (!e.classList.contains('todo')) setLongo(e.scrollHeight > e.clientHeight + 2); }; ver(); const o = new ResizeObserver(ver); o.observe(e); return () => o.disconnect(); }, [texto, aberto]);
+  return <><p ref={el} className={`ent-t ${aberto ? 'todo' : ''}`}><b className="ent-r">{rotulo}:</b> {texto}</p>{(longo || aberto) && <button className="ver-mais-c" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>{aberto ? 'Ver menos' : 'Ver mais'}</button>}</>;
+}
 
 export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: string; ir: (t: Tela) => void; voltar: () => void }) {
   const { r, salvar } = useRegistro(id);
@@ -154,7 +159,7 @@ export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: strin
   const [pecas, setPecas] = useState<{ entrada: Componente[]; apontamentos: string[]; atuais: { presentes: number; queimadas: number; estado: string; marca: string }[] } | null>(null);
   const [nomeNovo, setNomeNovo] = useState(''); const [subNovo, setSubNovo] = useState(false);
   const pdfE = usePdfDaEntrada(r && r.vistoria.tipo !== 'entrada' ? r.vistoria.agenda_id : null);
-  const [grande, setGrande] = useState(false); const [maisTexto, setMaisTexto] = useState(false); const [verReparos, setVerReparos] = useState(false); const [verResp, setVerResp] = useState(false);
+  const [maisTexto, setMaisTexto] = useState(false); const [verReparos, setVerReparos] = useState(false); const [verResp, setVerResp] = useState(false);
   const toque = useRef<{ x: number; y: number; h: number } | null>(null);
   useEffect(() => ditadoApp.assinar(() => { redesenharDitado((n) => n + 1); if (ditadoApp.aviso) { setNova({ erro: ditadoApp.aviso }); ditadoApp.aviso = ''; } }), []);
   useEffect(() => {
@@ -324,9 +329,12 @@ export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: strin
       </header>
       <div className="pontos">{doAmb.map((x, k) => <span key={x.id} className={k === ii ? 'at' : r.fotos.some((f) => f.item_id === x.id && !f.oculta) || x.descricao ? 'ok' : ''} />)}</div>
       {reaberto && <div className="faixa aviso"><b>O escritório pediu para refazer:</b> {reaberto}</div>}
-      {saida && <div className="cartao entrada"><p><b className="ent-r">{revist ? 'Origem' : 'Entrada'}:</b> {it.entrada_texto || (pdfE.tem ? 'está no PDF.' : it.extra ? 'não consta. Item adicionado na vistoria.' : `sem texto na ${revist ? 'origem' : 'entrada'}.`)} {(fotosEntrada.length > 0 || (!pdfE.tem && !it.extra)) && <button className="lnk ent-f" onClick={() => setFolha('entrada')}>{fotosEntrada.length ? `${fotosEntrada.length} ${fotosEntrada.length === 1 ? 'foto' : 'fotos'} ›` : 'sem fotos'}</button>}{pdfE.tem && v.agenda_id && <>{fotosEntrada.length > 0 && ' · '}<PdfInicial agendaId={v.agenda_id} tipo={v.tipo} endereco={v.endereco} className="lnk ent-f" rotulo="Ver no PDF ›" icone={false} ambiente={am.nome} item={it.nome} /></>}</p>
+      {saida && <div className="cartao entrada"><TextoQueAbre key={it.id} rotulo={revist ? 'Origem' : 'Entrada'} texto={it.entrada_texto || (pdfE.tem ? 'está no PDF.' : it.extra ? 'não consta. Item adicionado na vistoria.' : `sem texto na ${revist ? 'origem' : 'entrada'}.`)} />
+        {(fotosEntrada.length > 0 || pdfE.tem || !it.extra) && <span className="ent-l">
+          {(fotosEntrada.length > 0 || (!pdfE.tem && !it.extra)) && <button className="lnk ent-f" onClick={() => setFolha('entrada')}>{fotosEntrada.length ? `${fotosEntrada.length} ${fotosEntrada.length === 1 ? 'foto' : 'fotos'} ›` : 'sem fotos'}</button>}
+          {pdfE.tem && v.agenda_id && <PdfInicial agendaId={v.agenda_id} tipo={v.tipo} endereco={v.endereco} className="lnk ent-f" rotulo="Ver no PDF ›" icone={false} ambiente={am.nome} item={it.nome} />}</span>}
         <TiraEntrada caminhos={fotosEntrada} abrir={() => setFolha('entrada')} /></div>}
-      <div className={`texto-item ${grande ? 'aberto' : ''}`}>
+      <div className="texto-item">
         {saida && <div className="seg-saida">
           {revist ? <>
             <button disabled={!aberta} className={it.situacao === 'aprovado' ? 'sel igual' : ''} onClick={() => encerrar('aprovado')}><Icone n="ok" t={18} />Aprovado</button>
@@ -337,10 +345,9 @@ export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: strin
           </>}
         </div>}
         {(!saida || it.situacao === 'alterado' || it.situacao === 'reprovado' || it.situacao === 'novo') && <div className="txt-caixa">
-          <textarea rows={grande ? linhasDoTexto(texto) : 3} disabled={!aberta} value={texto} onChange={(e) => setTxt(e.target.value)} onBlur={async () => { await salvarTexto(); sugerirClassificacao(texto); }}
-            placeholder={registro === 'termo' ? 'Quem compareceu à vistoria: nome e em nome de quem' : registro ? 'O que precisa ficar registrado sobre o imóvel' : revist ? 'O que ainda falta? Ex.: pintura com manchas, refazer a pintura' : saida ? 'O que mudou? Ex.: com manchas de sujeira, fazer pintura' : 'Material, cor, estado e o que tem neste item'} />
+          <div className="cresce" data-v={`${texto} `}><textarea rows={2} disabled={!aberta} value={texto} onChange={(e) => setTxt(e.target.value)} onBlur={async () => { await salvarTexto(); sugerirClassificacao(texto); }}
+            placeholder={registro === 'termo' ? 'Quem compareceu à vistoria: nome e em nome de quem' : registro ? 'O que precisa ficar registrado sobre o imóvel' : revist ? 'O que ainda falta? Ex.: pintura com manchas, refazer a pintura' : saida ? 'O que mudou? Ex.: com manchas de sujeira, fazer pintura' : 'Material, cor, estado e o que tem neste item'} /></div>
           {palavraDePreenchimento(texto) && <p className="faixa ruim" style={{ margin: '6px 0 0' }}>"{texto.trim()}" não descreve o item. Escreva material, cor e estado: com esse texto a vistoria não conclui.</p>}
-          {(grande || texto.length > 90 || texto.includes('\n')) && <button className="ver-mais" onClick={() => setGrande(!grande)}>{grande ? 'Ver menos' : 'Ver mais'}</button>}
           {registro === 'termo' && aberta && !texto.trim() && <div className="chips" style={{ marginTop: 8 }}>{frasesDoTermo(new Date()).map(([k, t]) => <button key={k} className="chip" onClick={async () => { setTxt(t); await muda({ descricao: t }); }}>{k}</button>)}</div>}
           {parcial && <p className="parcial">{parcial}…</p>}
           {aberta && <div className="txt-ferr">

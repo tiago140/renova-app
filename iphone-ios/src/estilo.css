@@ -591,3 +591,29 @@ html { font-size: 15px; }
 .folha h3 { overflow-wrap: anywhere; }
 /* endereço inteiro no topo da vistoria: até duas linhas, para não esconder o apartamento */
 .topo-fixo .barra-t b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+
+/* Telas mais enxutas (Tiago, 24/12/2026: "sobra mais espaço para visualizar"). As mesmas medidas do Android (lib/telas/ui.dart, inicio_widgets.dart). */
+.pag { gap: 8px; }
+.cab-inicio { padding: 0; } .cab-inicio h1 { font-size: calc(19px * var(--letra)); line-height: 1.15; }
+.segmento { padding: 3px; } .segmento button, .segmento.tres button { padding-top: 9px; padding-bottom: 9px; }
+.barra-prog { height: 4px; }
+.hero2 { padding: 12px 14px; gap: 4px; } .hero2 h2 { font-size: calc(15.5px * var(--letra)); margin-top: 2px; } .hero2 .barra-prog { margin: 4px 0 0; }
+.bts-ag { gap: 8px; } .bts-ag > :is(.bt-lar, .bt-cl) { padding-top: 9px; padding-bottom: 9px; border-radius: 14px; }
+.linha-curta { gap: 10px; padding: 9px 10px 9px 12px; } .linha-curta .hora-c { font-size: calc(14.5px * var(--letra)); min-width: 44px; }
+.linha-curta .lc-t { gap: 0; } .linha-curta .lc-t > b { font-size: calc(14px * var(--letra)); line-height: 1.25; } .linha-curta .lc-t small { font-size: calc(12px * var(--letra)); line-height: 1.4; }
+.topo-fixo { gap: 8px; padding-bottom: 8px; margin-bottom: -8px; } .topo-fixo .barra-t b { font-size: 16.5px; }
+.anel-p { width: 28px; height: 28px; }
+.amb { padding: 2px 8px 2px 12px; } .amb.aberto-a { padding-bottom: 4px; } .amb-bt { padding: 6px 0; } .amb-bt .lc-t { gap: 0; } .amb-bt .lc-t small { line-height: 1.35; } .amb-cab .lnk { padding: 8px 6px; }
+.amb .linha-item { padding: 7px 2px; line-height: 1.35; } .mais-item { padding: 8px 0 6px; font-size: 14px; }
+.amb.lista-i { padding: 10px 12px 4px; }
+.cartao.chaves { padding: 2px 12px; } .cartao.chaves > :last-child:not(.amb-bt) { margin-bottom: 12px; } .chaves .amb-bt { padding: 6px 0; }
+.cartao.finalizar { padding: 14px; }
+.pdf-cartao { padding: 10px 12px; } .pdf-cartao .bt-cl { padding: 9px 14px; }
+.baixo { padding-top: 12px; padding-bottom: calc(env(safe-area-inset-bottom) + 8px); } .baixo .grande { padding-top: 12px; padding-bottom: 12px; }
+.pag.com-baixo { padding-bottom: calc(env(safe-area-inset-bottom) + 92px); }
+/* Texto que se adapta: a caixa cresce com o que é escrito e empurra o que vem embaixo; nada rola por dentro nem é cortado. */
+.cresce { display: grid; } .cresce > textarea, .cresce::after { grid-area: 1 / 1; min-width: 0; }
+.cresce::after { content: attr(data-v); white-space: pre-wrap; overflow-wrap: anywhere; visibility: hidden; font-size: calc(15.5px * var(--letra)); line-height: 1.45; font-weight: 500; }
+.texto-item .cresce > textarea { height: 100%; overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap; max-height: none; }
+.cartao.entrada { padding: 10px 14px 6px; gap: 0; } .ent-t { overflow-wrap: anywhere; } .ent-t:not(.todo) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.ent-l { display: flex; flex-wrap: wrap; gap: 0 18px; } .entrada .ent-f { padding: 7px 0; } .entrada .ver-mais-c { padding: 6px 0; min-height: 34px; }
