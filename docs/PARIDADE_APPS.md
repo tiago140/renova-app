@@ -552,7 +552,7 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 
 | O que | iPhone | Android |
 |---|---|---|
-| Início, lista de ambientes e topo com menos espaço vazio | feito na v43; falta publicar | feito |
-| Texto comprido: a caixa cresce inteira, sem rolar por dentro; entrada com "Ver mais" | feito na v43; falta publicar | feito |
+| Início, lista de ambientes e topo com menos espaço vazio | feito e publicado na v43 (24/12) | feito |
+| Texto comprido: a caixa cresce inteira, sem rolar por dentro; entrada com "Ver mais" | feito e publicado na v43 (24/12) | feito |
 | "Fotografar" abre a câmera do próprio celular | não cabe: o Safari só entrega uma foto por vez | feito, onde o celular libera todas as fotos; Perfil › Câmera escolhe |
 
