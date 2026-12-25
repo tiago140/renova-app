@@ -2,10 +2,41 @@ import 'package:flutter/material.dart';
 
 import '../dados/escolha_camera.dart';
 import '../dados/limpeza_local.dart';
+import '../dados/preferencias.dart';
 import '../dominio/limpeza.dart';
 import '../tema.dart';
 
-/// Perfil › "Câmera: do celular / do app / automático".
+/// Perfil › Tema: igual ao do celular, claro ou escuro (as três opções do iPhone).
+class OpcaoTemaPerfil extends StatelessWidget {
+  const OpcaoTemaPerfil({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Aparencia.instancia,
+        builder: (context, _) => ListTile(
+          leading: const Icon(Icons.dark_mode_rounded),
+          title: const Text('Tema'),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SegmentedButton<TemaApp>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final t in TemaApp.values)
+                    ButtonSegment(value: t, label: Text(rotuloTema(t), maxLines: 1, softWrap: false)),
+                ],
+                selected: {Aparencia.instancia.tema},
+                onSelectionChanged: (v) => Aparencia.instancia.tema = v.first,
+              ),
+              const SizedBox(height: 6),
+              Text('Auto: igual ao do celular', style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Perfil › Câmera: automática, do celular ou do Renova.
 class OpcaoCameraPerfil extends StatelessWidget {
   const OpcaoCameraPerfil({super.key});
 

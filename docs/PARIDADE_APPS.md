@@ -566,3 +566,4 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Vistoria devolvida para ajuste | igual à lista comum | o toque entra direto no item liberado |
 | Sem botões: um toque abre ou fecha; dois toques rápidos, ou tocar no texto aberto, entram no item | feito e publicado na v45 (25/12) | feito no código; falta testar em aparelho |
 | Fechar o app com a câmera do celular aberta: a bolha "Voltar ao Renova", a notificação e o microfone saem junto | não existe no iPhone | feito no código; falta testar em aparelho |
+| Perfil › Tema: do aparelho, claro ou escuro | já tinha | feito no código (antes só seguia o celular); falta testar em aparelho |

@@ -69,6 +69,15 @@ class Preferencias {
   }
 }
 
+/// Tema escolhido no Perfil, como no iPhone (Tiago, 25/12/2026). Antes o Android só seguia o celular.
+enum TemaApp { aparelho, claro, escuro }
+
+String rotuloTema(TemaApp t) => switch (t) {
+      TemaApp.aparelho => 'Auto',
+      TemaApp.claro => 'Claro',
+      TemaApp.escuro => 'Escuro',
+    };
+
 /// Aparência para uso em campo: letras maiores e alto contraste (sol forte).
 class Aparencia extends ChangeNotifier {
   Aparencia._();
@@ -76,6 +85,7 @@ class Aparencia extends ChangeNotifier {
 
   static const _letras = 'aparencia.letras';
   static const _contraste = 'aparencia.contraste';
+  static const _tema = 'aparencia.tema';
 
   /// 0 = normal (padrão), 1 = grande, 2 = extra grande. Os mesmos tamanhos do iPhone (Tiago, 24/12/2026).
   int get letras => (Preferencias.instancia._valores[_letras] as int?) ?? 0;
@@ -87,6 +97,22 @@ class Aparencia extends ChangeNotifier {
     1 => 1.12,
     _ => 1.0,
   };
+
+  /// Sem escolha guardada: segue o celular (como sempre foi no Android).
+  TemaApp get tema =>
+      TemaApp.values.where((t) => t.name == Preferencias.instancia.lerTexto(_tema)).firstOrNull ?? TemaApp.aparelho;
+
+  set tema(TemaApp t) {
+    Preferencias.instancia.gravarTexto(_tema, t.name);
+    notifyListeners();
+  }
+
+  /// Puro: claro ou escuro que vale agora, dado o do celular.
+  bool escuroAgora({required bool celularEscuro}) => switch (tema) {
+        TemaApp.aparelho => celularEscuro,
+        TemaApp.claro => false,
+        TemaApp.escuro => true,
+      };
 
   set letras(int v) {
     Preferencias.instancia._gravar(_letras, v.clamp(0, 2));

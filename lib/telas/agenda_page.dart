@@ -456,6 +456,7 @@ class _AgendaPageState extends State<AgendaPage> {
                     },
                   ),
                 ),
+              const OpcaoTemaPerfil(),
               ListenableBuilder(
                 listenable: Aparencia.instancia,
                 builder: (_, _) => Column(

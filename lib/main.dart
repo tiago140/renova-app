@@ -109,14 +109,20 @@ class RenovaApp extends StatelessWidget {
   const RenovaApp({super.key, required this.servicos});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ListenableBuilder(
+      listenable: Aparencia.instancia,
+      builder: (context, _) => MaterialApp(
         navigatorKey: navegadorRenova,
         title: 'Renova Vistoria',
         debugShowCheckedModeBanner: false,
-        // Claro ou escuro conforme o celular (a câmera é sempre escura).
+        // Claro, escuro ou conforme o celular: Perfil › Tema (a câmera é sempre escura).
         theme: temaRenova(),
         darkTheme: temaRenova(Brightness.dark),
-        themeMode: ThemeMode.system,
+        themeMode: switch (Aparencia.instancia.tema) {
+          TemaApp.aparelho => ThemeMode.system,
+          TemaApp.claro => ThemeMode.light,
+          TemaApp.escuro => ThemeMode.dark,
+        },
         // Troca na hora: as cores das telas (CoresRenova) mudam junto com o tema.
         themeAnimationDuration: Duration.zero,
         locale: const Locale('pt', 'BR'),
@@ -129,14 +135,16 @@ class RenovaApp extends StatelessWidget {
           builder: (context, _) {
             final a = Aparencia.instancia;
             final mq = MediaQuery.of(context);
-            final brilho = mq.platformBrightness;
+            final brilho = a.escuroAgora(celularEscuro: mq.platformBrightness == Brightness.dark)
+                ? Brightness.dark
+                : Brightness.light;
             // Celular mudou entre claro e escuro com o app aberto: redesenha tudo
             // (mantém a tela e o que foi digitado).
             if (CoresRenova.usar(brilho, contraste: a.altoContraste)) WidgetsBinding.instance.addPostFrameCallback((_) => redesenharTudo());
             // Tocar fora do campo depois de digitar fecha o teclado (em qualquer tela).
             // Quem trata o toque (botão, campo, lista) vence; só o toque "solto" chega aqui.
             Widget tela = MediaQuery(
-              data: mq.copyWith(textScaler: TextScaler.linear(a.escala)),
+              data: mq.copyWith(textScaler: TextScaler.linear(a.escala), platformBrightness: brilho),
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
@@ -172,5 +180,5 @@ class RenovaApp extends StatelessWidget {
         ),
         // "Preparar o celular" só abre depois da abertura e do login.
         home: PreparoNaPrimeiraVez(child: AgendaPage(servicos: servicos)),
-      );
+      ));
 }
