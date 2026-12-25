@@ -112,6 +112,11 @@ class _VistoriaPageState extends State<VistoriaPage> {
   /// Item com texto aberto na própria lista (um por vez) e as fotos dele.
   String? _itemAberto;
   Future<List<FotoSalva>>? _fotosDoAberto;
+
+  /// Para reconhecer dois toques rápidos sem atrasar o primeiro.
+  Offset _ondeTocou = Offset.zero;
+  DateTime _entrouEm = DateTime(2000);
+  ({Ambiente ambiente, Item item, DateTime em, Offset onde})? _ultimoToque, _segundoToque;
   String _busca = '';
   bool _buscando = false;
   bool _concluindo = false;
@@ -428,7 +433,8 @@ class _VistoriaPageState extends State<VistoriaPage> {
                 Expanded(
                   key: const ValueKey('conteudo'),
                   child: switch (_aba) {
-                    _Aba.vistoria => _listaAmbientes(),
+                    _Aba.vistoria => Listener(
+                        onPointerDown: _desceuNaLista, onPointerUp: _subiuNaLista, child: _listaAmbientes()),
                     _Aba.imovel => _geral(v),
                     _Aba.envio => AbaEnvio(
                         banco: widget.servicos.banco,

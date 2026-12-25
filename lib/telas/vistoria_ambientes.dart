@@ -1219,12 +1219,38 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         ),
       );
 
-  /// Item com texto: o toque abre ali mesmo, um por vez; outro toque minimiza.
-  void _alternarItem(Item i) => _atualizar(() {
-        final abrir = _itemAberto != i.id;
-        _itemAberto = abrir ? i.id : null;
-        _fotosDoAberto = abrir ? widget.servicos.banco.fotosDoItem(i.id) : null;
-      });
+  /// Item com texto: um toque abre ou fecha na hora, um por vez, sem esperar para ver se vem o segundo.
+  void _alternarItem(Ambiente a, Item i) {
+    _ultimoToque = (ambiente: a, item: i, em: DateTime.now(), onde: _ondeTocou);
+    _atualizar(() {
+      final abrir = _itemAberto != i.id;
+      _itemAberto = abrir ? i.id : null;
+      _fotosDoAberto = abrir ? widget.servicos.banco.fotosDoItem(i.id) : null;
+    });
+  }
+
+  /// Dois toques rápidos no mesmo lugar entram no item do PRIMEIRO toque. É visto na lista inteira porque ela pode andar
+  /// entre um toque e outro (outro item se fechou), e o segundo não pode cair no vizinho.
+  void _desceuNaLista(PointerDownEvent e) {
+    _ondeTocou = e.position;
+    final u = _ultimoToque;
+    _ultimoToque = null;
+    final segundo =
+        u != null && DateTime.now().difference(u.em).inMilliseconds <= 350 && (e.position - u.onde).distance <= 32;
+    _segundoToque = segundo ? u : null;
+  }
+
+  /// Só vale se o dedo subiu no mesmo lugar: arrastar logo depois de um toque continua sendo rolar a lista.
+  void _subiuNaLista(PointerUpEvent e) {
+    final u = _segundoToque;
+    _segundoToque = null;
+    if (u == null || (e.position - _ondeTocou).distance > 18) return;
+    _entrouEm = DateTime.now();
+    _entrarNoItem(u.ambiente, u.item);
+  }
+
+  /// O segundo toque já entrou no item: o que está embaixo do dedo não responde também.
+  bool get _acabouDeEntrar => DateTime.now().difference(_entrouEm).inMilliseconds < 600;
 
   /// Sai do detalhe e entra no item; na volta a lista está minimizada e com os dados novos.
   void _entrarNoItem(Ambiente a, Item i) {
@@ -1235,20 +1261,26 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     _abrirItem(a, i);
   }
 
-  /// O texto inteiro, as fotos e os botões, embaixo da linha do item.
+  /// O texto inteiro e as fotos, embaixo da linha do item. Tocar em qualquer um deles entra no item.
   Widget _detalheDoItem(Ambiente a, Item i) {
-    ButtonStyle forma(Color fundo, Color letra, Color borda) => TextButton.styleFrom(
-        backgroundColor: fundo,
-        foregroundColor: letra,
-        minimumSize: const Size(0, 42),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13.5, fontWeight: FontWeight.w600),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: borda, width: 1.5)));
     return Padding(
       padding: EdgeInsets.fromLTRB(i.paiId != null ? 73 : 57, 0, 2, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(i.descricao, style: TextStyle(fontSize: 14, height: 1.5, color: CoresRenova.tinta)),
+        Semantics(
+          button: true,
+          hint: 'Abrir ${i.nome}',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => _acabouDeEntrar ? null : _entrarNoItem(a, i),
+            child: Row(children: [
+              Expanded(
+                  child: Text(i.descricao, style: TextStyle(fontSize: 14, height: 1.5, color: CoresRenova.tinta))),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right_rounded, size: 20, color: CoresRenova.azul),
+              const SizedBox(width: 3),
+            ]),
+          ),
+        ),
         FutureBuilder<List<FotoSalva>>(
           future: _fotosDoAberto,
           builder: (_, s) {
@@ -1263,7 +1295,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                   itemCount: fotos.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 8),
                   itemBuilder: (_, k) => GestureDetector(
-                    onTap: () => _entrarNoItem(a, i),
+                    onTap: () => _acabouDeEntrar ? null : _entrarNoItem(a, i),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: SizedBox(
@@ -1285,22 +1317,6 @@ extension _VistoriaAmbientes on _VistoriaPageState {
             );
           },
         ),
-        const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-            child: TextButton(
-                onPressed: () => _entrarNoItem(a, i),
-                style: forma(CoresRenova.marca, Colors.white, CoresRenova.marca),
-                child: const Text('Abrir item', textAlign: TextAlign.center)),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: TextButton(
-                onPressed: () => _alternarItem(i),
-                style: forma(Colors.transparent, CoresRenova.azul, CoresRenova.linha),
-                child: const Text('Minimizar', textAlign: TextAlign.center)),
-          ),
-        ]),
       ]),
     );
   }
@@ -1341,7 +1357,10 @@ extension _VistoriaAmbientes on _VistoriaPageState {
               style: TextStyle(fontSize: 12, color: c, fontWeight: FontWeight.w600)),
         );
     final linha = InkWell(
-      onTap: () => abre ? _alternarItem(i) : _abrirItem(a, i),
+      onTap: () {
+        if (_acabouDeEntrar) return;
+        abre ? _alternarItem(a, i) : _abrirItem(a, i);
+      },
       onLongPress: _emAjuste ? null : () => _opcoesItem(a, i),
       child: Container(
         decoration: BoxDecoration(border: Border(top: BorderSide(color: CoresRenova.linha))),

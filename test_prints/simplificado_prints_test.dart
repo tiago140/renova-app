@@ -143,8 +143,9 @@ void main() {
     await banco.montarSaidaDaEntrada(saida.id, entrada.id);
     salaSaida = (await banco.ambientes(saida.id)).first;
     paredesSaida = (await banco.itens(salaSaida.id)).firstWhere((i) => i.nome == 'Paredes');
-    await banco.salvarItem(paredesSaida.copyWith(
-        situacao: 'alterado', descricao: 'Com manchas de sujeira e furos de bucha, fazer pintura na mesma cor.', reparo: 'Fazer pintura', classificacao: 'dano'));
+    paredesSaida = paredesSaida.copyWith(
+        situacao: 'alterado', descricao: 'Com manchas de sujeira e furos de bucha, fazer pintura na mesma cor.', reparo: 'Fazer pintura', classificacao: 'dano');
+    await banco.salvarItem(paredesSaida);
 
     // Medidores da saída resolvidos, para a tela Vistoria abrir.
     for (final (n, t) in TipoMedidor.values.indexed) {
@@ -264,25 +265,38 @@ void main() {
           () => AmbienteItemPage(servicos: servicos, vistoria: saida, ambiente: salaSaida, itemIdInicial: paredesSaida.id));
       // Item com texto abre na própria lista e minimiza (25/12/2026).
       // Na saída: a entrada de exemplo tem medidor pendente e abre em Imóvel.
+      final texto = find.text(paredesSaida.descricao);
+      final linha = find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().startsWith('Paredes  '));
+      Future<void> espera(int ms) async {
+        await Future<void>.delayed(Duration(milliseconds: ms));
+        await tester.pump(Duration(milliseconds: ms));
+      }
+
       await p('8_item_aberto_na_lista', () => VistoriaPage(servicos: servicos, vistoriaId: saida.id), depois: () async {
         await tocar('Vistoria');
-        for (var k = 0; k < 4; k++) {
-          await Future<void>.delayed(const Duration(milliseconds: 100));
-          await tester.pump(const Duration(milliseconds: 100));
-        }
-        final linha = find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().startsWith('Paredes  '));
-        // ignore: avoid_print
-        print('LINHA ${linha.evaluate().length} de ${[for (final e in find.byType(RichText).evaluate()) (e.widget as RichText).text.toPlainText()]}');
-        if (linha.evaluate().isNotEmpty) {
-          await tester.ensureVisible(linha.first);
-          await tester.pump();
-          await tester.tap(linha.first, warnIfMissed: false);
-        }
+        await espera(400);
+        await tester.ensureVisible(linha.first);
+        await tester.tap(linha.first);
+        await espera(500);
+        inicio['$agora um toque abre'] = texto.evaluate().length;
+        await tester.tap(linha.first);
+        await espera(500);
+        inicio['$agora outro toque fecha: texto na lista'] = texto.evaluate().length;
+        await tester.tap(linha.first);
+        await espera(500);
       });
-      inicio['$agora aberto'] = find.text('Abrir item').evaluate().length;
-      await tocar('Minimizar');
-      await tester.pump();
-      inicio['$agora fechado na lista'] = find.text('Abrir item').evaluate().length;
+      inicio['$agora aberto de novo'] = texto.evaluate().length;
+      await p('9_dois_toques', () => VistoriaPage(servicos: servicos, vistoriaId: saida.id), depois: () async {
+        await tocar('Vistoria');
+        await espera(400);
+        await tester.ensureVisible(linha.first);
+        final onde = tester.getCenter(linha.first);
+        await tester.tapAt(onde);
+        await espera(80);
+        await tester.tapAt(onde);
+        await espera(600);
+      });
+      inicio['$agora entrou uma vez só'] = find.byType(AmbienteItemPage).evaluate().length;
       await p('5_medidores', () => VistoriaPage(servicos: servicos, vistoriaId: entrada.id), depois: () => tocar('Imóvel'));
       // Com o PDF em meia tela, no escuro: o caso dos prints do Tiago (24/12/2026). O miolo do PDF aqui é só um quadro.
       abrirPdfInicial(agendaId: 'ag-2', revistoria: false, endereco: 'Av. dos Ipês, 1500 · Casa 3');

@@ -622,7 +622,6 @@ html { font-size: 15px; }
 .linha-item .abre { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: -4px 0 -4px auto; border-radius: 50%; background: var(--azul-suave); color: var(--azul); } .linha-item .nf + .abre { margin-left: 0; }
 .linha-item .abre svg { transform: rotate(90deg); } .linha-item .abre.cima svg { transform: rotate(-90deg); }
 .item-aberto { display: flex; flex-direction: column; gap: 10px; padding: 0 2px 12px 55px; min-width: 0; } .item-aberto.sub { padding-left: 71px; }
-.item-aberto p { margin: 0; font-size: calc(14px * var(--letra)); line-height: 1.5; color: var(--tinta); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ia-txt { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 4px 0 0; border: 0; background: none; text-align: left; color: var(--tinta); font: 400 calc(14px * var(--letra))/1.5 Poppins, sans-serif; } .ia-txt span { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; } .ia-txt svg { flex: none; color: var(--azul); }
+.linha-item, .item-aberto { touch-action: manipulation; }
 .item-aberto .mini { width: 58px; height: 58px; }
-.ia-bts { display: flex; flex-wrap: wrap; gap: 8px; } .ia-bts button { flex: 1 1 auto; min-height: 42px; padding: 9px 12px; border-radius: 14px; border: 1.5px solid var(--linha); background: none; color: var(--azul); font: 600 calc(13.5px * var(--letra)) Poppins, sans-serif; }
-.ia-bts .ia-abrir { background: var(--marinho); border-color: var(--marinho); color: #fff; } :root[data-tema="escuro"] .ia-bts .ia-abrir { background: var(--azul-suave); border-color: var(--azul-suave); color: var(--tinta); }
