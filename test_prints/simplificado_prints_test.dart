@@ -263,14 +263,21 @@ void main() {
       await p('4_item_saida',
           () => AmbienteItemPage(servicos: servicos, vistoria: saida, ambiente: salaSaida, itemIdInicial: paredesSaida.id));
       // Item com texto abre na própria lista e minimiza (25/12/2026).
-      await p('8_item_aberto_na_lista', () => VistoriaPage(servicos: servicos, vistoriaId: entrada.id), depois: () async {
+      // Na saída: a entrada de exemplo tem medidor pendente e abre em Imóvel.
+      await p('8_item_aberto_na_lista', () => VistoriaPage(servicos: servicos, vistoriaId: saida.id), depois: () async {
         await tocar('Vistoria');
         for (var k = 0; k < 4; k++) {
           await Future<void>.delayed(const Duration(milliseconds: 100));
           await tester.pump(const Duration(milliseconds: 100));
         }
-        final linha = find.textContaining('Paredes', findRichText: true);
-        if (linha.evaluate().isNotEmpty) await tester.tap(linha.first, warnIfMissed: false);
+        final linha = find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().startsWith('Paredes  '));
+        // ignore: avoid_print
+        print('LINHA ${linha.evaluate().length} de ${[for (final e in find.byType(RichText).evaluate()) (e.widget as RichText).text.toPlainText()]}');
+        if (linha.evaluate().isNotEmpty) {
+          await tester.ensureVisible(linha.first);
+          await tester.pump();
+          await tester.tap(linha.first, warnIfMissed: false);
+        }
       });
       inicio['$agora aberto'] = find.text('Abrir item').evaluate().length;
       await tocar('Minimizar');
