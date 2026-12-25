@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.TypedValue
@@ -55,6 +56,10 @@ class RetornoCameraService : Service() {
         @Volatile var armarAoIniciar = false
         @Volatile var ouvirAoIniciar = true
     }
+
+    /** Quando este serviço subiu (relógio do aparelho ligado), para saber se é de antes da volta ao app. */
+    @Volatile var noArDesde: Long = 0L
+        private set
 
     private var ditado: DitadoNativo? = null
 
@@ -101,6 +106,7 @@ class RetornoCameraService : Service() {
         instancia = this
         if (!ativo) {
             ativo = true
+            noArDesde = SystemClock.elapsedRealtime()
             inicioSegundos = System.currentTimeMillis() / 1000L
             fotos = 0
             if (armarAoIniciar) {
@@ -113,6 +119,20 @@ class RetornoCameraService : Service() {
             observarGaleria()
         }
         return START_NOT_STICKY
+    }
+
+    /**
+     * O vistoriador fechou o Renova (tirou da lista de apps abertos) com a câmera do celular na frente: a bolha, a
+     * notificação e o microfone saem junto. Antes ficavam presos na tela, porque só o Dart sabia parar o serviço
+     * (Tiago, 25/12/2026). As fotos já tiradas entram no item na próxima abertura (a saída fica gravada no disco).
+     */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        ditado?.desarmar()
+        removerBolha()
+        @Suppress("DEPRECATION")
+        stopForeground(true)
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
     }
 
     override fun onDestroy() {

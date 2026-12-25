@@ -19,7 +19,10 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import com.google.android.play.core.appupdate.AppUpdateManagerFactory
 import com.google.android.play.core.appupdate.AppUpdateOptions
@@ -88,6 +91,32 @@ class MainActivity : FlutterActivity() {
         if (Build.VERSION.SDK_INT >= 33) {
             try { setRecentsScreenshotEnabled(false) } catch (e: Exception) { }
         }
+        // Tela nova = ninguém no Dart lembra da bolha de antes: se sobrou uma no ar, sai agora.
+        tirarBolha()
+    }
+
+    private val espera = Handler(Looper.getMainLooper())
+    private var voltouEm = 0L
+    private val conferirBolha = Runnable {
+        // O Dart já para a bolha na volta; isto é a garantia. Bolha que subiu depois da volta é da próxima ida à câmera.
+        val desde = RetornoCameraService.instancia?.noArDesde ?: return@Runnable
+        if (desde < voltouEm) tirarBolha()
+    }
+
+    private fun tirarBolha() {
+        try { stopService(Intent(this, RetornoCameraService::class.java)) } catch (e: Exception) { }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        voltouEm = SystemClock.elapsedRealtime()
+        espera.removeCallbacks(conferirBolha)
+        espera.postDelayed(conferirBolha, 1500L)
+    }
+
+    override fun onPause() {
+        espera.removeCallbacks(conferirBolha)
+        super.onPause()
     }
 
     /** Tela do sistema para criar o bloqueio de tela (PIN, padrão, senha, digital). */
