@@ -564,4 +564,4 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Tocar em item com texto mostra o texto inteiro, as fotos e "Abrir item" / "Minimizar"; um por vez | feito e publicado na v44 (25/12) | feito no código; falta testar em aparelho |
 | Item sem texto e botão "Continuar" entram direto no item | igual | igual |
 | Vistoria devolvida para ajuste | igual à lista comum | o toque entra direto no item liberado |
-| Sem botões: um toque abre ou fecha; dois toques rápidos, ou tocar no texto aberto, entram no item | feito na v45; falta publicar | feito no código; falta testar em aparelho |
+| Sem botões: um toque abre ou fecha; dois toques rápidos, ou tocar no texto aberto, entram no item | feito e publicado na v45 (25/12) | feito no código; falta testar em aparelho |
