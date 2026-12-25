@@ -556,3 +556,11 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Texto comprido: a caixa cresce inteira, sem rolar por dentro; entrada com "Ver mais" | feito e publicado na v43 (24/12) | feito |
 | "Fotografar" abre a câmera do próprio celular | não cabe: o Safari só entrega uma foto por vez | feito, onde o celular libera todas as fotos; Perfil › Câmera escolhe |
 
+
+## 25/12/2026: item com texto abre e minimiza na lista
+
+| O que | iPhone | Android |
+|---|---|---|
+| Tocar em item com texto mostra o texto inteiro, as fotos e "Abrir item" / "Minimizar"; um por vez | feito na v44; falta publicar | feito no código; falta testar em aparelho |
+| Item sem texto e botão "Continuar" entram direto no item | igual | igual |
+| Vistoria devolvida para ajuste | igual à lista comum | o toque entra direto no item liberado |

@@ -1,7 +1,7 @@
 // App de campo Renova para iPhone (webapp instalado na Tela de Início).
 // Visual copiado do app Android (prints de test_prints/prints_test.dart): mesmas cores, fonte Poppins, telas e textos.
 // Mesmo servidor e mesmo formato de dados do app Android.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { banco, pedirArmazenamentoPersistente, sha256, uuid, type Ambiente, type Foto, type Item, type Registro, type Vistoria } from './banco';
 import { aceitar, avisarInicioFora, conferirInicio, regrasInicio, agendarEnvio, baixarIndiceEntrada, baixarOrigem, buscarAgenda, checkin, emailAtual, entrar, conferirFotosDoAparelho, enviarTudo, itemDescrito, ouvirEnvio, pedirProxima, resumoDoEnvio, todaNoSistema, vistoriaSemFinalizar, type Anterior, sair, sb, type AgendaItem, type EstadoEnvio } from './servidor';
 import { Camera } from './Camera';
@@ -498,7 +498,7 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
   }, [r?.vistoria.id, r?.vistoria.status]); // eslint-disable-line react-hooks/exhaustive-deps
   // Três telas (Tiago, 24/12/2026): Vistoria (ambientes, chaves e finalizar), Imóvel (medidores, dados e registros) e Envio.
   const env = useDadosEnvio(); const [novoItemEm, setNovoItemEm] = useState<Ambiente | null>(null); const [verTermo, setVerTermo] = useState(false);
-  const [menuV, setMenuV] = useState(false); const [ambAberto, setAmbAberto] = useState<string | null | undefined>(comoEstava.get(id)?.amb); const [verChaves, setVerChaves] = useState<boolean | null>(comoEstava.get(id)?.chaves ?? null); const [verDados, setVerDados] = useState(comoEstava.get(id)?.dados ?? false);
+  const [menuV, setMenuV] = useState(false); const [itemAberto, setItemAberto] = useState<string | null>(null); const [ambAberto, setAmbAberto] = useState<string | null | undefined>(comoEstava.get(id)?.amb); const [verChaves, setVerChaves] = useState<boolean | null>(comoEstava.get(id)?.chaves ?? null); const [verDados, setVerDados] = useState(comoEstava.get(id)?.dados ?? false);
   const [verEquipe, setVerEquipe] = useState(false);
   const temEquipe = !!r?.equipe;
   useEffect(() => {
@@ -761,14 +761,22 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
             </span>}
             {abertoA && its.map((it, ii) => {
               const nf = fotosDe(it.id).length;
-              return (
-                <button key={it.id} className={`linha-item ${it.subitem ? 'sub' : ''}`} onClick={() => ir({ t: 'item', id, item: it.id })}>
+              // Com texto: o toque abre ali mesmo (texto inteiro e fotos), um item por vez. Sem texto: entra direto no item.
+              const temTexto = !!it.descricao?.trim(); const abertoI = temTexto && itemAberto === it.id; const entrar = () => ir({ t: 'item', id, item: it.id });
+              return (<Fragment key={it.id}>
+                <button className={`linha-item ${it.subitem ? 'sub' : ''} ${abertoI ? 'aberta' : ''}`} aria-expanded={temTexto ? abertoI : undefined} onClick={() => (temTexto ? setItemAberto(abertoI ? null : it.id) : entrar())}>
                   <i className={`ponto ${itemPronto(r, it) ? 'ok' : nf || it.descricao ? 'meio-p' : ''}`} /><span className="mono">{ai + 1}.{numeroNaLista(its, ii)}</span><b>{it.nome}</b>
-                  {registroDe(r, it) ? <span className="txt">{it.descricao || (nf ? 'registrado' : 'em branco')}</span> : v.tipo !== 'entrada' && it.situacao ? <span className={it.situacao === 'alterado' ? 'c-ruim' : 'c-ok'}>{it.situacao === 'alterado' ? 'com alteração' : 'sem alteração'}</span>
+                  {abertoI && (registroDe(r, it) || v.tipo === 'entrada' || !it.situacao) ? null : registroDe(r, it) ? <span className="txt">{it.descricao || (nf ? 'registrado' : 'em branco')}</span> : v.tipo !== 'entrada' && it.situacao ? <span className={it.situacao === 'alterado' ? 'c-ruim' : 'c-ok'}>{it.situacao === 'alterado' ? 'com alteração' : 'sem alteração'}</span>
                     : it.descricao ? <span className="txt">{it.descricao}</span> : <i className="falta">{v.tipo !== 'entrada' ? 'a verificar' : 'falta descrever'}</i>}
                   {nf > 0 && <span className="nf"><Icone n="camera" t={13} />{nf}</span>}
+                  {temTexto && <span className={`abre ${abertoI ? 'cima' : ''}`}><Icone n="dir" t={18} /></span>}
                 </button>
-              );
+                {abertoI && <div className={`item-aberto ${it.subitem ? 'sub' : ''}`}>
+                  <p>{it.descricao}</p>
+                  {nf > 0 && <div className="tira">{fotosDe(it.id).map((f) => <Mini key={f.id} id={f.id} f={f} abrir={entrar} />)}</div>}
+                  <div className="ia-bts"><button className="ia-abrir" onClick={entrar}>Abrir item</button><button onClick={() => setItemAberto(null)}>Minimizar</button></div>
+                </div>}
+              </Fragment>);
             })}
             {abertoA && aberta && meu && !its.some((x) => registroDe(r, x) === 'termo') && <button className="lnk mais-item" onClick={() => setNovoItemEm(am)}><Icone n="mais" t={18} />Adicionar item ou subitem</button>}
           </div>

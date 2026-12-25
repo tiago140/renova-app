@@ -262,6 +262,20 @@ void main() {
           depois: () => tocar('Detalhes'));
       await p('4_item_saida',
           () => AmbienteItemPage(servicos: servicos, vistoria: saida, ambiente: salaSaida, itemIdInicial: paredesSaida.id));
+      // Item com texto abre na própria lista e minimiza (25/12/2026).
+      await p('8_item_aberto_na_lista', () => VistoriaPage(servicos: servicos, vistoriaId: entrada.id), depois: () async {
+        await tocar('Vistoria');
+        for (var k = 0; k < 4; k++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        final linha = find.textContaining('Paredes', findRichText: true);
+        if (linha.evaluate().isNotEmpty) await tester.tap(linha.first, warnIfMissed: false);
+      });
+      inicio['$agora aberto'] = find.text('Abrir item').evaluate().length;
+      await tocar('Minimizar');
+      await tester.pump();
+      inicio['$agora fechado na lista'] = find.text('Abrir item').evaluate().length;
       await p('5_medidores', () => VistoriaPage(servicos: servicos, vistoriaId: entrada.id), depois: () => tocar('Imóvel'));
       // Com o PDF em meia tela, no escuro: o caso dos prints do Tiago (24/12/2026). O miolo do PDF aqui é só um quadro.
       abrirPdfInicial(agendaId: 'ag-2', revistoria: false, endereco: 'Av. dos Ipês, 1500 · Casa 3');

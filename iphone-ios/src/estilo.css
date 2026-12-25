@@ -617,3 +617,12 @@ html { font-size: 15px; }
 .texto-item .cresce > textarea { height: 100%; overflow: hidden; overflow-wrap: anywhere; white-space: pre-wrap; max-height: none; }
 .cartao.entrada { padding: 10px 14px 6px; gap: 0; } .ent-t { overflow-wrap: anywhere; } .ent-t:not(.todo) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 .ent-l { display: flex; flex-wrap: wrap; gap: 0 18px; } .entrada .ent-f { padding: 7px 0; } .entrada .ver-mais-c { padding: 6px 0; min-height: 34px; }
+
+/* Item com texto: abre na própria lista e minimiza (Tiago, 25/12/2026). */
+.linha-item .abre { flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin: -4px 0 -4px auto; border-radius: 50%; background: var(--azul-suave); color: var(--azul); } .linha-item .nf + .abre { margin-left: 0; }
+.linha-item .abre svg { transform: rotate(90deg); } .linha-item .abre.cima svg { transform: rotate(-90deg); }
+.item-aberto { display: flex; flex-direction: column; gap: 10px; padding: 0 2px 12px 55px; min-width: 0; } .item-aberto.sub { padding-left: 71px; }
+.item-aberto p { margin: 0; font-size: calc(14px * var(--letra)); line-height: 1.5; color: var(--tinta); white-space: pre-wrap; overflow-wrap: anywhere; }
+.item-aberto .mini { width: 58px; height: 58px; }
+.ia-bts { display: flex; flex-wrap: wrap; gap: 8px; } .ia-bts button { flex: 1 1 auto; min-height: 42px; padding: 9px 12px; border-radius: 14px; border: 1.5px solid var(--linha); background: none; color: var(--azul); font: 600 calc(13.5px * var(--letra)) Poppins, sans-serif; }
+.ia-bts .ia-abrir { background: var(--marinho); border-color: var(--marinho); color: #fff; } :root[data-tema="escuro"] .ia-bts .ia-abrir { background: var(--azul-suave); border-color: var(--azul-suave); color: var(--tinta); }

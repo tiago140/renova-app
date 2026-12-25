@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -107,6 +108,10 @@ class _VistoriaPageState extends State<VistoriaPage> {
   Map<String, List<String?>> _marcacoes = const {};
   List<Medidor> _medidores = const [];
   final _abertos = <String>{};
+
+  /// Item com texto aberto na própria lista (um por vez) e as fotos dele.
+  String? _itemAberto;
+  Future<List<FotoSalva>>? _fotosDoAberto;
   String _busca = '';
   bool _buscando = false;
   bool _concluindo = false;

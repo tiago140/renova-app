@@ -1219,6 +1219,92 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         ),
       );
 
+  /// Item com texto: o toque abre ali mesmo, um por vez; outro toque minimiza.
+  void _alternarItem(Item i) => _atualizar(() {
+        final abrir = _itemAberto != i.id;
+        _itemAberto = abrir ? i.id : null;
+        _fotosDoAberto = abrir ? widget.servicos.banco.fotosDoItem(i.id) : null;
+      });
+
+  /// Sai do detalhe e entra no item; na volta a lista está minimizada e com os dados novos.
+  void _entrarNoItem(Ambiente a, Item i) {
+    _atualizar(() {
+      _itemAberto = null;
+      _fotosDoAberto = null;
+    });
+    _abrirItem(a, i);
+  }
+
+  /// O texto inteiro, as fotos e os botões, embaixo da linha do item.
+  Widget _detalheDoItem(Ambiente a, Item i) {
+    ButtonStyle forma(Color fundo, Color letra, Color borda) => TextButton.styleFrom(
+        backgroundColor: fundo,
+        foregroundColor: letra,
+        minimumSize: const Size(0, 42),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13.5, fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: borda, width: 1.5)));
+    return Padding(
+      padding: EdgeInsets.fromLTRB(i.paiId != null ? 73 : 57, 0, 2, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(i.descricao, style: TextStyle(fontSize: 14, height: 1.5, color: CoresRenova.tinta)),
+        FutureBuilder<List<FotoSalva>>(
+          future: _fotosDoAberto,
+          builder: (_, s) {
+            final fotos = s.data ?? const <FotoSalva>[];
+            if (fotos.isEmpty) return const SizedBox.shrink();
+            return Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: SizedBox(
+                height: 58,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: fotos.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 8),
+                  itemBuilder: (_, k) => GestureDetector(
+                    onTap: () => _entrarNoItem(a, i),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox(
+                        width: 58,
+                        height: 58,
+                        child: fotos[k].ehVideo
+                            ? ColoredBox(
+                                color: CoresRenova.linha,
+                                child: Icon(Icons.play_arrow_rounded, color: CoresRenova.tinta))
+                            : Image.file(File(fotos[k].miniatura),
+                                fit: BoxFit.cover,
+                                cacheWidth: 180,
+                                errorBuilder: (_, _, _) => ColoredBox(color: CoresRenova.linha)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: TextButton(
+                onPressed: () => _entrarNoItem(a, i),
+                style: forma(CoresRenova.marca, Colors.white, CoresRenova.marca),
+                child: const Text('Abrir item', textAlign: TextAlign.center)),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextButton(
+                onPressed: () => _alternarItem(i),
+                style: forma(Colors.transparent, CoresRenova.azul, CoresRenova.linha),
+                child: const Text('Minimizar', textAlign: TextAlign.center)),
+          ),
+        ]),
+      ]),
+    );
+  }
+
   /// Um item em uma linha, como no iPhone: bolinha, número, nome, situação ou texto e quantas fotos.
   Widget _linhaItem(Ambiente a, Item i, String numero) {
     final fotos = (_marcacoes[i.id] ?? const <String?>[]).length;
@@ -1227,6 +1313,9 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     final alerta = !registro && (_saida ? i.alterado && fotos == 0 : i.temTexto && fotos > 0 && !conf.bate);
     final motivoAjuste = _emAjuste ? _liberados[i.id] : null;
     final travado = _emAjuste && motivoAjuste == null;
+    // No ajuste o toque segue entrando direto: o vistoriador já sabe o que refazer.
+    final abre = i.temTexto && !_emAjuste;
+    final itemAberto = abre && _itemAberto == i.id;
     final (String texto, Color cor, bool falta) = registro
         ? (i.temTexto ? i.descricao : (fotos > 0 ? 'registrado' : 'em branco'), CoresRenova.apagado, false)
         : _saida && i.situacao.isNotEmpty
@@ -1252,7 +1341,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
               style: TextStyle(fontSize: 12, color: c, fontWeight: FontWeight.w600)),
         );
     final linha = InkWell(
-      onTap: () => _abrirItem(a, i),
+      onTap: () => abre ? _alternarItem(i) : _abrirItem(a, i),
       onLongPress: _emAjuste ? null : () => _opcoesItem(a, i),
       child: Container(
         decoration: BoxDecoration(border: Border(top: BorderSide(color: CoresRenova.linha))),
@@ -1274,12 +1363,13 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                 Text.rich(
                   TextSpan(children: [
                     TextSpan(text: i.nome, style: TextStyle(fontWeight: FontWeight.w600, color: CoresRenova.tinta)),
-                    TextSpan(
-                        text: '  $texto',
-                        style: TextStyle(
-                            color: cor,
-                            fontStyle: falta ? FontStyle.italic : null,
-                            fontWeight: falta && CoresRenova.contrasteAtivo ? FontWeight.w700 : null)),
+                    if (!itemAberto || texto != i.descricao)
+                      TextSpan(
+                          text: '  $texto',
+                          style: TextStyle(
+                              color: cor,
+                              fontStyle: falta ? FontStyle.italic : null,
+                              fontWeight: falta && CoresRenova.contrasteAtivo ? FontWeight.w700 : null)),
                   ]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1296,6 +1386,16 @@ extension _VistoriaAmbientes on _VistoriaPageState {
               const SizedBox(width: 3),
               Text('$fotos', style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
             ],
+            if (abre) ...[
+              const SizedBox(width: 8),
+              Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: CoresRenova.azulSuave),
+                child: Icon(itemAberto ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                    size: 20, color: CoresRenova.azul),
+              ),
+            ],
             if (_emAjuste) ...[
               const SizedBox(width: 8),
               Icon(travado ? Icons.lock_outline_rounded : Icons.edit_rounded,
@@ -1307,7 +1407,11 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     );
     if (travado) return Opacity(opacity: 0.45, child: linha);
     if (motivoAjuste != null) return ColoredBox(color: CoresRenova.pendenteSuave.withValues(alpha: 0.6), child: linha);
-    return linha;
+    if (!abre) return linha;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Semantics(button: true, expanded: itemAberto, child: linha),
+      if (itemAberto) _detalheDoItem(a, i),
+    ]);
   }
 }
 
