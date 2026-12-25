@@ -620,7 +620,10 @@ class CartaoPdfVisual extends StatelessWidget {
   const CartaoPdfVisual({super.key, required this.titulo, required this.noCelular, required this.aoAbrir});
 
   @override
-  Widget build(BuildContext context) => Cartao(
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+        // Divide a linha com o botão: a letra cresce até o "extra" do app, não mais.
+        maxScaleFactor: 1.25,
+        child: Cartao(
         cor: CoresRenova.avisoSuave,
         aoTocar: aoAbrir,
         padding: const EdgeInsets.all(16),
@@ -639,8 +642,9 @@ class CartaoPdfVisual extends StatelessWidget {
               onPressed: aoAbrir,
               style: OutlinedButton.styleFrom(
                   backgroundColor: CoresRenova.painel,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-              child: const Text('Abrir')),
+              child: const Text('Abrir', textScaler: TextScaler.noScaling)),
         ]),
-      );
+      ));
 }
