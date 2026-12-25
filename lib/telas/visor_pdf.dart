@@ -602,7 +602,7 @@ class _CartaoPdfInicialState extends State<CartaoPdfInicial> {
     final s = _s;
     if (s == null || !s.tem || s.selo == SeloEntrada.renova) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 8),
       child: CartaoPdfVisual(
           titulo: 'Vistoria de ${_nomeDe(revistoria: widget.revistoria)}'
               '${s.selo == SeloEntrada.terceiros ? ': PDF de terceiros' : ' em PDF'}',
@@ -626,7 +626,7 @@ class CartaoPdfVisual extends StatelessWidget {
         child: Cartao(
         cor: CoresRenova.avisoSuave,
         aoTocar: aoAbrir,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         child: Row(children: [
           Icon(Icons.description_rounded, color: CoresRenova.aviso),
           const SizedBox(width: 10),
@@ -643,6 +643,8 @@ class CartaoPdfVisual extends StatelessWidget {
               style: OutlinedButton.styleFrom(
                   backgroundColor: CoresRenova.painel,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
+                  minimumSize: const Size(48, 40),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
               child: const Text('Abrir', textScaler: TextScaler.noScaling)),
         ]),

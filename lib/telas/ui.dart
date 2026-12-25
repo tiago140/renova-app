@@ -375,7 +375,7 @@ class Rotulo extends StatelessWidget {
   );
 }
 
-/// Anel de 32 px do ambiente, das chaves e dos dados: azul andando, verde com ✓ quando pronto (AnelP do iPhone).
+/// Anel de 28 px do ambiente, das chaves e dos dados: azul andando, verde com ✓ quando pronto (AnelP do iPhone).
 class AnelPronto extends StatelessWidget {
   final int prontos, total;
   const AnelPronto(this.prontos, this.total, {super.key});
@@ -384,7 +384,7 @@ class AnelPronto extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
         label: '$prontos de $total',
         child: CustomPaint(
-          size: const Size.square(32),
+          size: const Size.square(28),
           painter: _PintorAnel(total <= 0 ? 0 : (prontos / total).clamp(0, 1), CoresRenova.linha,
               total > 0 && prontos >= total ? CoresRenova.ok : CoresRenova.azul),
         ),
@@ -438,7 +438,7 @@ class LinhaDoCartao extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MediaQuery.withNoTextScaling(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(children: [
             inicio,
             const SizedBox(width: 12),
@@ -446,11 +446,10 @@ class LinhaDoCartao extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(titulo,
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: CoresRenova.tinta)),
-                const SizedBox(height: 2),
                 Text(apoio,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, height: 1.45, color: corApoio ?? CoresRenova.apagado)),
+                    style: TextStyle(fontSize: 12.5, height: 1.35, color: corApoio ?? CoresRenova.apagado)),
               ]),
             ),
             ?fim,
@@ -466,7 +465,7 @@ class TrilhoDeAbas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(color: CoresRenova.trilho, borderRadius: BorderRadius.circular(18)),
         child: Row(children: [for (final c in children) Expanded(child: c)]),
       );
@@ -502,7 +501,7 @@ class BotaoAba extends StatelessWidget {
         onTap: aoTocar,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          height: 44,
+          height: 40,
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 4),
           decoration: BoxDecoration(
@@ -541,6 +540,52 @@ class BotaoAba extends StatelessWidget {
   }
 }
 
+/// Texto que pode ser comprido: mostra até [linhas] e, se houver mais, "Ver mais" abre tudo. O espaço é sempre o do texto.
+class TextoQueAbre extends StatefulWidget {
+  final String rotulo, texto;
+  final int linhas;
+  const TextoQueAbre({super.key, required this.texto, this.rotulo = '', this.linhas = 6});
+
+  @override
+  State<TextoQueAbre> createState() => _TextoQueAbreState();
+}
+
+class _TextoQueAbreState extends State<TextoQueAbre> {
+  bool _aberto = false;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (ctx, c) {
+        final span = TextSpan(
+          style: DefaultTextStyle.of(ctx).style.merge(TextStyle(fontSize: 14, height: 1.4, color: CoresRenova.tinta)),
+          children: [
+            TextSpan(text: widget.rotulo, style: const TextStyle(fontWeight: FontWeight.w700)),
+            TextSpan(text: widget.texto),
+          ],
+        );
+        final medida = TextPainter(
+            text: span,
+            textDirection: TextDirection.ltr,
+            textScaler: MediaQuery.textScalerOf(ctx),
+            maxLines: widget.linhas)
+          ..layout(maxWidth: c.maxWidth);
+        final passou = medida.didExceedMaxLines;
+        medida.dispose();
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text.rich(span,
+              maxLines: _aberto ? null : widget.linhas, overflow: _aberto ? TextOverflow.clip : TextOverflow.ellipsis),
+          if (passou)
+            InkWell(
+              onTap: () => setState(() => _aberto = !_aberto),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Text(_aberto ? 'Ver menos' : 'Ver mais',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: CoresRenova.azul)),
+              ),
+            ),
+        ]);
+      });
+}
+
 /// Botão laranja do rodapé (BotaoBaixo do iPhone): pílula solta, com o conteúdo passando por baixo.
 class BotaoBaixo extends StatelessWidget {
   final IconData? icone;
@@ -568,7 +613,7 @@ class BotaoBaixo extends StatelessWidget {
         SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Material(
               color: aoTocar == null ? CoresRenova.linha : CoresRenova.laranja,
               shape: const StadiumBorder(),
@@ -578,7 +623,7 @@ class BotaoBaixo extends StatelessWidget {
                 customBorder: const StadiumBorder(),
                 onTap: aoTocar,
                 child: Container(
-                  height: 51,
+                  height: 48,
                   alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [

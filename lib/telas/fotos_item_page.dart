@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:photo_manager/photo_manager.dart' show AssetEntity;
 
+import '../dados/escolha_camera.dart';
 import '../dados/cofre_fotos.dart';
 import '../dados/desfazer.dart';
 import '../dados/ditado_app.dart';
@@ -72,13 +73,21 @@ class FotosItemPage extends StatefulWidget {
   /// 'celular' em [abrirCameraDireto]); na volta, importa as fotos aqui.
   final bool abrirCameraDoCelular;
 
+  /// Veio do "Fotografar" do item: com as fotos já guardadas, fecha sozinha e volta ao item.
+  final bool voltarAoItem;
+
+  /// Foto que terminou de entrar depois de esta tela fechar: o item atualiza as miniaturas.
+  final VoidCallback? aoGuardarPendentes;
+
   const FotosItemPage(
       {super.key,
       required this.servicos,
       required this.alvo,
       this.temProximo = false,
       this.diretoNaCamera = false,
-      this.abrirCameraDoCelular = false});
+      this.abrirCameraDoCelular = false,
+      this.voltarAoItem = false,
+      this.aoGuardarPendentes});
 
   @override
   State<FotosItemPage> createState() => _FotosItemPageState();
@@ -98,6 +107,8 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
   /// A oferta da bolha "Voltar ao Renova" já apareceu NESTA abertura do app (regra de 21/12/2026: no
   /// máximo uma por abertura, nunca uma por tela — o diálogo voltava a cada item).
   static bool _bolhaJaOferecida = false;
+
+  bool _semFolga = false;
 
   /// Foi para as configurações pela bolha: na volta ao app, a câmera do celular abre sozinha (o 0,6×
   /// nunca pode terminar sem abrir a câmera).
@@ -227,6 +238,13 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
   }
 
   Future<void> _abrirCamera({bool video = false, bool grande = false, bool voltarAoItem = false}) async {
+    // Onde o celular permite, abre direto a câmera dele (Perfil › Câmera).
+    if (!video && !grande && await EscolhaCamera.instancia.decidir() == CameraEscolhida.celular) {
+      if (!mounted) return;
+      if (_soCamera) setState(() => _soCamera = false);
+      return _abrirCameraDoCelular();
+    }
+    if (!mounted) return;
     // Como na versão 23: sempre a câmera do app, que já abre na grande-angular
     // (0,5/0,6×) quando o aparelho tem, sem tela intermediária nem aprovação da
     // foto. Ao fechar, volta direto para o item.
@@ -313,6 +331,10 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
     if (foiParaConfiguracoes) return; // a volta ao app abre a câmera sozinha
     if (!mounted) return;
     _saidaParaCamera = DateTime.now();
+    // Veio de outro item há pouco e as últimas fotos dele ainda podem estar chegando à galeria: sem a folga de 60 s
+    // para trás, para nenhuma foto do item anterior entrar neste.
+    final anterior = GaleriaCamera.saidaPendente;
+    _semFolga = anterior != null && anterior.itemId != widget.alvo.itemId;
     // Grava a saída no disco antes de abrir a câmera: se o celular fechar o Renova por trás, a próxima
     // abertura ainda importa as fotos para este item e tira da galeria.
     await GaleriaCamera.marcarSaida(SaidaParaCamera(
@@ -332,7 +354,10 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
       GaleriaCamera.telaImportando(widget.alvo.itemId, false);
       await DitadoApp.instancia.voltouDaCameraDoCelular();
       await RetornoCamera.parar();
-      _avisar('Não foi possível abrir a câmera do celular.');
+      // Nunca fica sem câmera: a do app abre no lugar, e as próximas vão direto nela até ele escolher de novo.
+      EscolhaCamera.instancia.marcarIndisponivel();
+      _avisar('A câmera do celular não abriu. Usando a do Renova.');
+      if (mounted) unawaited(_abrirCamera(voltarAoItem: widget.voltarAoItem));
     }
   }
 
@@ -468,8 +493,10 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
   Future<void> _importar() async {
     final saida = _saidaParaCamera!;
     _saidaParaCamera = null;
-    final desde = GaleriaCamera.janelaDe(GaleriaCamera.saidaPendente ??
-        SaidaParaCamera(em: saida, vistoriaId: widget.alvo.vistoriaId, ambiente: '', itemId: '', item: ''));
+    final desde = _semFolga
+        ? saida.subtract(const Duration(seconds: 2))
+        : GaleriaCamera.janelaDe(GaleriaCamera.saidaPendente ??
+            SaidaParaCamera(em: saida, vistoriaId: widget.alvo.vistoriaId, ambiente: '', itemId: '', item: ''));
     var total = await _passadaImportacao(desde, primeira: true);
     // Apaga logo na volta, com ele ainda nesta tela. Antes só no fim (10 s ou mais depois), quando muitas vezes já
     // estava na câmera de novo e o pedido do sistema não podia aparecer.
@@ -483,15 +510,40 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
         r = await GaleriaCamera.varrer(widget.servicos.banco, podePedirConfirmacao: true, voltaDaCamera: true);
       }
     }
+    // Saiu de novo para a câmera (nesta tela ou em outro item, já com esta fechada)? Então a saída gravada é outra.
+    SaidaParaCamera? outraSaida() {
+      final p = GaleriaCamera.saidaPendente;
+      return p != null && p.em.difference(saida).abs() > const Duration(milliseconds: 5) ? p : null;
+    }
+
+    if (widget.voltarAoItem &&
+        total > 0 &&
+        mounted &&
+        _saidaParaCamera == null &&
+        _avisoFotos == null &&
+        (ModalRoute.of(context)?.isCurrent ?? false)) {
+      GaleriaCamera.telaImportando(widget.alvo.itemId, false);
+      Navigator.pop(context);
+    }
+    DateTime? ate;
     for (final espera in const [Duration(seconds: 3), Duration(seconds: 7)]) {
       await Future<void>.delayed(espera);
       if (_saidaParaCamera != null) return; // saiu de novo para a câmera: a próxima volta continua
-      total += await _passadaImportacao(desde, primeira: false);
+      ate ??= outraSaida()?.em;
+      // As fotos tiradas depois da outra saída são do outro item: aqui só entram as de antes dela.
+      final novas = await _passadaImportacao(desde, primeira: false, ate: ate);
+      total += novas;
+      if (!mounted && novas > 0) {
+        await _esperarImportacoes();
+        widget.aoGuardarPendentes?.call();
+      }
     }
+    if (ate != null || outraSaida() != null) return; // quem conclui a saída agora é o outro item
     await _conferirDepoisDaCamera(total);
     await _esperarImportacoes();
+    if (outraSaida() != null) return;
     await GaleriaCamera.concluirSaida();
-    GaleriaCamera.telaImportando(widget.alvo.itemId, false);
+    if (mounted) GaleriaCamera.telaImportando(widget.alvo.itemId, false);
     // O que ainda ficou na galeria (desta e de vistorias antigas): tenta de novo agora.
     // Quem acabou de recusar não é perguntado de novo por nada: só se chegou foto nova depois.
     if (r == null || r.gerenciarMidia == true || total > naPrimeira) {
@@ -561,11 +613,12 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
   int _importacoesEmCurso = 0;
 
   /// Uma passada: lista o que é novo e importa. Devolve quantas mídias achou.
-  Future<int> _passadaImportacao(DateTime desde, {required bool primeira}) async {
+  Future<int> _passadaImportacao(DateTime desde, {required bool primeira, DateTime? ate}) async {
     if (primeira && mounted) setState(() => _procurando = true);
     final List<AssetEntity> novas;
     try {
-      novas = await _importador.fotosNovasDesde(desde, vistoriaId: widget.alvo.vistoriaId);
+      final todas = await _importador.fotosNovasDesde(desde, vistoriaId: widget.alvo.vistoriaId);
+      novas = ate == null ? todas : [for (final a in todas) if (a.createDateTime.isBefore(ate)) a];
     } catch (e) {
       if (mounted) setState(() => _procurando = false);
       if (primeira) _avisar('Falha ao ler a galeria: $e');

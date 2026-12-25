@@ -491,7 +491,7 @@ class _AgendaPageState extends State<AgendaPage> {
                   ],
                 ),
               ),
-              // Espaço das fotos no celular (a câmera é sempre a do app, como na versão 23).
+              const OpcaoCameraPerfil(),
               const EspacoCelularPerfil(),
               if (logado && ehGestor(Sessao.email))
                 ListTile(

@@ -153,10 +153,10 @@ void main() {
     });
     expect(find.text('Com alteração'), findsOneWidget);
     // A entrada fica à vista numa faixa fixa acima do cartão da saída, com o atalho das fotos.
-    expect(find.text('ENTRADA'), findsOneWidget);
-    expect(find.text('fotos da entrada · 0'), findsOneWidget);
+    expect(find.textContaining('Entrada: ', findRichText: true), findsWidgets);
+    expect(find.text('Sem fotos da entrada'), findsOneWidget);
     expect(find.textContaining('Gesso liso com pintura branca'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('ENTRADA')).dy, lessThan(tester.getTopLeft(find.text('Com alteração')).dy));
+    expect(tester.getTopLeft(find.textContaining('Entrada: ', findRichText: true).first).dy, lessThan(tester.getTopLeft(find.text('Com alteração')).dy));
     expect(tester.takeException(), isNull);
     await _esperarBanco(tester);
   });
@@ -183,7 +183,7 @@ void main() {
           where: 'id = ?', whereArgs: [itens.first.id]);
       await b.salvarItem(itens.first.copyWith(situacao: 'alterado', descricao: 'Com manchas, fazer faxina. ' * 25));
     });
-    expect(find.text('ENTRADA'), findsOneWidget);
+    expect(find.textContaining('Entrada: ', findRichText: true), findsWidgets);
     expect(tester.takeException(), isNull);
     await _esperarBanco(tester);
   });
@@ -292,5 +292,33 @@ void main() {
         await _esperarBanco(tester);
       });
     }
+  }
+
+  // Tiago, 24/12/2026: texto de 500 caracteres ou mais não pode ser cortado nem passar por cima do que vem embaixo.
+  for (final letra in [1.0, 1.25]) {
+    testWidgets('texto comprido cresce e empurra o resto (letra $letra)', (tester) async {
+      final longo = 'Com manchas de umidade no canto e pintura descascando perto da janela, fazer reparo. ' * 8;
+      await _montar(tester, tipo: TipoVistoria.saida, letra: letra, preparar: (b, itens) async {
+        await b.db.update('item', {'entrada_texto': 'Alvenaria com pintura branca nova, duas tomadas em bom estado. ' * 12},
+            where: 'id = ?', whereArgs: [itens.first.id]);
+        await b.salvarItem(itens.first.copyWith(situacao: 'alterado', descricao: longo));
+      });
+      expect(tester.takeException(), isNull);
+      final campo = find.byType(EditableText).first;
+      final caixa = tester.renderObject<RenderBox>(campo).size.height;
+      // Cabe inteiro na própria caixa: não há rolagem por dentro.
+      expect(tester.state<EditableTextState>(campo).widget.scrollController?.position.maxScrollExtent ?? 0, 0);
+      expect(caixa, greaterThan(200));
+      // O que vem depois começa abaixo do texto.
+      final embaixo = find.text('REPARO');
+      expect(tester.getTopLeft(embaixo).dy, greaterThanOrEqualTo(tester.getBottomLeft(campo).dy));
+      // A entrada comprida abre inteira no "Ver mais" e também empurra o resto.
+      final antes = tester.getTopLeft(campo).dy;
+      await tester.tap(find.text('Ver mais'));
+      await tester.pump();
+      expect(tester.getTopLeft(campo).dy, greaterThan(antes));
+      expect(tester.takeException(), isNull);
+      await _esperarBanco(tester);
+    });
   }
 }

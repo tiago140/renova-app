@@ -502,7 +502,7 @@ extension _VistoriaGeral on _VistoriaPageState {
         KeyedSubtree(
           key: _chaveDados,
           child: Cartao(
-            padding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
+            padding: const EdgeInsets.fromLTRB(12, 2, 10, 2),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Semantics(
                 button: true,
@@ -585,9 +585,9 @@ extension _VistoriaGeral on _VistoriaPageState {
     final editar = v.status == StatusVistoria.emAndamento && !_emAjuste;
     return Cartao(
       aoTocar: !editar && !tem ? null : () => _abrirRegistro(v, t, achado),
-      padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
+      padding: const EdgeInsets.fromLTRB(12, 2, 10, 2),
       child: LinhaDoCartao(
-        inicio: SizedBox.square(dimension: 32, child: Icon(icone, size: 22, color: tem ? CoresRenova.ok : CoresRenova.azul)),
+        inicio: SizedBox.square(dimension: 28, child: Icon(icone, size: 22, color: tem ? CoresRenova.ok : CoresRenova.azul)),
         titulo: titulo,
         apoio: assinado?.resumo ??
             ((item?.temTexto ?? false)
@@ -837,7 +837,7 @@ extension _VistoriaGeral on _VistoriaPageState {
     final entrada = _chavesNaEntrada;
     return Cartao(
       aoTocar: editar ? () => _abrirChaves() : null,
-      padding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
+      padding: const EdgeInsets.fromLTRB(12, 2, 10, 2),
       child: LinhaDoCartao(
         inicio: AnelPronto(pronto ? 1 : 0, 1),
         titulo: 'Chaves',

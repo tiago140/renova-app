@@ -383,73 +383,29 @@ extension _ItemWidgets on _AmbienteItemPageState {
     ),
   );
 
-  /// Caixa de texto que cresce com o texto até ~55% da tela (cabe texto
-  /// grande; na saída ~30%, porque a entrada fica à vista em cima); passou
-  /// disso, rola dentro e aparece o botão de tela cheia.
-  Widget _caixaTexto(Item item, {required String dica, required bool escuro}) {
-    final alturaMax = _alturaUtil * (_saida ? 0.3 : 0.55);
-    final corTexto = escuro ? Colors.white : CoresRenova.tinta;
-    final estilo = TextStyle(color: corTexto, fontSize: 14, height: 1.4, fontWeight: FontWeight.w500);
-    const estiloPrefixo = TextStyle(color: Color(0xFFFFB27F), fontWeight: FontWeight.w700, fontSize: 14, height: 1.4);
-    // Tela cheia sempre à mão (Tiago, 02/11/2026), não só com texto longo.
-    final campo = ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: alturaMax),
-      child: TextField(
-        controller: _descricao,
-        focusNode: _focoDescricao,
-        minLines: 2,
-        maxLines: null,
-        textCapitalization: TextCapitalization.sentences,
-        style: estilo,
-        cursorColor: CoresRenova.laranja,
-        decoration: InputDecoration(
-          filled: false,
-          isDense: true,
-          contentPadding: const EdgeInsets.fromLTRB(0, 4, 32, 4),
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          hintText: dica,
-          hintStyle: TextStyle(color: escuro ? const Color(0x99FFFFFF) : CoresRenova.apagado),
-          prefixText: _descricao.text.isEmpty || _saida ? null : '${item.nome}: ',
-          prefixStyle: estiloPrefixo,
-        ),
-      ),
-    );
-    return Stack(
+  /// Caixa de texto que acompanha o tamanho do que foi escrito (Tiago, 24/12/2026: "ir aumentando proporcionalmente e não
+  /// atropelar"). Nada é cortado nem rola por dentro: a caixa cresce, empurra o que vem embaixo e a tela inteira rola.
+  Widget _caixaTexto(Item item, {required String dica, required bool escuro}) => Stack(
       children: [
-        // Fora de edição, texto longo mostra só 3 linhas com reticências (o cartão não toma a tela);
-        // tocar edita e o ícone de expandir abre tudo.
-        ListenableBuilder(
-          listenable: Listenable.merge([_focoDescricao, _descricao]),
-          builder: (ctx, _) => LayoutBuilder(
-            builder: (ctx, c) {
-              final texto = _descricao.text;
-              if (texto.isEmpty || _focoDescricao.hasFocus || _ouvindo) return campo;
-              final prefixo = _saida ? '' : '${item.nome}: ';
-              final span = TextSpan(children: [
-                TextSpan(text: prefixo, style: estiloPrefixo),
-                TextSpan(text: texto, style: estilo),
-              ]);
-              final largura = (c.maxWidth - 32).clamp(40.0, double.infinity);
-              final medida = TextPainter(
-                text: span,
-                textDirection: TextDirection.ltr,
-                textScaler: MediaQuery.textScalerOf(ctx),
-                maxLines: 3,
-              )..layout(maxWidth: largura);
-              final cortado = medida.didExceedMaxLines;
-              medida.dispose();
-              if (!cortado) return campo;
-              return GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _focoDescricao.requestFocus,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 4, 32, 4),
-                  child: Text.rich(span, maxLines: 3, overflow: TextOverflow.ellipsis),
-                ),
-              );
-            },
+        TextField(
+          controller: _descricao,
+          focusNode: _focoDescricao,
+          minLines: 2,
+          maxLines: null,
+          textCapitalization: TextCapitalization.sentences,
+          style: TextStyle(
+              color: escuro ? Colors.white : CoresRenova.tinta, fontSize: 15, height: 1.4, fontWeight: FontWeight.w500),
+          cursorColor: CoresRenova.laranja,
+          decoration: InputDecoration(
+            filled: false,
+            isDense: true,
+            contentPadding: const EdgeInsets.fromLTRB(0, 4, 34, 4),
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            hintText: dica,
+            hintMaxLines: 3,
+            hintStyle: TextStyle(color: escuro ? const Color(0x99FFFFFF) : CoresRenova.apagado),
           ),
         ),
         Positioned(
@@ -464,13 +420,6 @@ extension _ItemWidgets on _AmbienteItemPageState {
         ),
       ],
     );
-  }
-
-  /// Altura que sobra para a tela (sem teclado, barra de status e navegação).
-  double get _alturaUtil {
-    final mq = MediaQuery.of(context);
-    return mq.size.height - mq.viewInsets.bottom - mq.padding.vertical;
-  }
 
   Future<void> _telaCheia(Item item) => Navigator.push(
     context,
@@ -705,7 +654,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          _saida ? 'Fotos da saída · 0' : 'Fotos · nenhuma ainda',
+                          _saida ? 'Nenhuma foto da saída ainda' : 'Nenhuma foto ainda',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
@@ -786,7 +735,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
         borderRadius: BorderRadius.circular(10),
         onTap: indice == null || atual ? null : () => _irPara(indice),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(i.paiId == null ? 6 : 18, 10, 6, 10),
+          padding: EdgeInsets.fromLTRB(i.paiId == null ? 6 : 18, 8, 6, 8),
           child: Row(children: [
             // Pronto = verde; faltando = cinza.
             Container(

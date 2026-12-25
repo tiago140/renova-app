@@ -23,14 +23,18 @@ class OpcaoCameraPerfil extends StatelessWidget {
                 SegmentedButton<ModoCamera>(
                   showSelectedIcon: false,
                   segments: [
-                    for (final m in [ModoCamera.celular, ModoCamera.app, ModoCamera.automatico])
+                    for (final m in [ModoCamera.automatico, ModoCamera.celular, ModoCamera.app])
                       ButtonSegment(value: m, label: Text(rotuloModoCamera(m), maxLines: 1, softWrap: false)),
                   ],
                   selected: {e.modo},
                   onSelectionChanged: (v) => e.modo = v.first,
                 ),
                 const SizedBox(height: 6),
-                Text(e.explicacao, style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
+                FutureBuilder<CameraEscolhida>(
+                  future: e.decidir(),
+                  builder: (_, r) => Text(e.explicacao(r.data ?? CameraEscolhida.celular),
+                      style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
+                ),
               ]),
             ),
           );

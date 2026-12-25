@@ -281,7 +281,7 @@ extension _ItemSaida on _AmbienteItemPageState {
   Widget _cartaoSaida(Item item) => AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         decoration: _fundoEscuro,
-        padding: const EdgeInsets.fromLTRB(10, 10, 6, 6),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
@@ -295,7 +295,6 @@ extension _ItemSaida on _AmbienteItemPageState {
                   ? _botaoSituacao('reprovado', 'Reprovado', Icons.cancel_rounded, CoresRenova.defeito)
                   : _botaoSituacao('alterado', 'Com alteração', Icons.warning_rounded, CoresRenova.destaque),
             ),
-            const SizedBox(width: 4),
           ]),
           if (_situacao == 'alterado' || _situacao == 'novo' || _situacao == 'reprovado') ...[
             const SizedBox(height: 4),
@@ -325,7 +324,7 @@ extension _ItemSaida on _AmbienteItemPageState {
                         'aprovado' => 'Reparo feito: APROVADO. Fotografe para comprovar.',
                         _ => 'Compare com a ${_revistoria ? 'saída' : 'entrada'} e escolha.',
                       },
-                      style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+                      style: const TextStyle(color: Color(0xFFC9D0EA), fontSize: 13)),
                 ),
                 const SizedBox(width: 6),
                 _botaoIa(rotulo: 'Comparar', aoTocar: _copiloto),
@@ -357,7 +356,7 @@ extension _ItemSaida on _AmbienteItemPageState {
           }
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
           child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             Icon(icone, size: 17, color: marcado ? CoresRenova.marinho : Colors.white),
             const SizedBox(width: 6),
@@ -370,7 +369,7 @@ extension _ItemSaida on _AmbienteItemPageState {
                   softWrap: false,
                   textScaler: TextScaler.noScaling,
                   style: TextStyle(
-                      fontWeight: FontWeight.w700, color: marcado ? CoresRenova.marinho : Colors.white, fontSize: 13)),
+                      fontWeight: FontWeight.w700, color: marcado ? CoresRenova.marinho : Colors.white, fontSize: 14.5)),
               ),
             ),
           ]),
@@ -391,94 +390,51 @@ extension _ItemSaida on _AmbienteItemPageState {
         ),
       );
 
-  /// Entrada do item SEMPRE à vista, numa faixa fixa logo acima do cartão da
-  /// saída (fora da lista que rola): o texto inteiro em letra menor (rola por
-  /// dentro se for muito longo) e o atalho para as fotos da entrada/comparar.
+  /// A entrada do item, sempre logo acima da saída e com o desenho do iPhone: texto, fotos e PDF num cartão só. O texto
+  /// aparece até 6 linhas; maior que isso, "Ver mais" abre tudo e o cartão cresce (nada fica cortado nem por cima).
   Widget _faixaEntrada(Item item) {
     final texto = item.entradaTexto.trim();
-    final teclado = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final alturaMax = _alturaUtil * (teclado ? 0.15 : 0.26);
     final origem = _revistoria ? 'saída' : 'entrada';
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
-      decoration: BoxDecoration(
-        color: CoresRenova.fundo,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: CoresRenova.linha),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          Icon(Icons.history_rounded, size: 14, color: CoresRenova.apagado),
-          const SizedBox(width: 4),
-          Expanded(
-            child: Text(_revistoria ? 'APONTADO NA SAÍDA' : 'ENTRADA',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 10.5, letterSpacing: 0.6, fontWeight: FontWeight.w800, color: CoresRenova.apagado)),
+    final n = _fotosEntrada.length;
+    final adicionado = _estruturaTravada && item.entradaItemId == null;
+    final corpo = texto.isNotEmpty
+        ? texto
+        : adicionado
+            ? 'não consta. Item adicionado na vistoria.'
+            : _temPdf
+                ? 'está no PDF.'
+                : 'sem texto na $origem.';
+    Widget link(String t, VoidCallback f) => InkWell(
+          onTap: f,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Text(t, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: CoresRenova.azul)),
           ),
-          // Sempre visível, mesmo sem as fotos ainda (ex.: laudo do Guess sem acesso às fotos).
-          Flexible(
-            flex: 2,
-            child: Material(
-              color: CoresRenova.azulSuave,
-              shape: const StadiumBorder(),
-              child: InkWell(
-                customBorder: const StadiumBorder(),
-                onTap: _fotosEntrada.isEmpty ? () => _semFotosEntrada(item) : _compararFotos,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.photo_library_rounded, size: 14, color: CoresRenova.azul),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text('fotos da $origem · ${_fotosEntrada.length}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: CoresRenova.azul)),
-                    ),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-        ]),
-        if (_temPdf)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: InkWell(
-              onTap: () => abrirPdfInicial(
-                  agendaId: widget.vistoria.agendaId!,
-                  revistoria: _revistoria,
-                  endereco: widget.vistoria.endereco,
-                  ambiente: widget.ambiente.nome,
-                  item: item.nome),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text('Ver no PDF ›',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: CoresRenova.azul)),
-              ),
-            ),
-          ),
-        const SizedBox(height: 3),
-        ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: alturaMax),
-          child: Scrollbar(
-            child: SingleChildScrollView(
-              child: SelectableText(
-                texto.isNotEmpty
-                    ? texto
-                    : _estruturaTravada && item.entradaItemId == null
-                        ? 'Não consta na $origem: item adicionado na vistoria.'
-                        : _temPdf
-                            ? 'Está no PDF.'
-                            : 'Sem texto na $origem.',
-                style: TextStyle(fontSize: 12.5, height: 1.35, color: CoresRenova.tinta),
-              ),
-            ),
-          ),
+        );
+    return Cartao(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        TextoQueAbre(
+          key: ValueKey('entrada ${item.id}'),
+          rotulo: _revistoria ? 'Apontado na saída: ' : 'Entrada: ',
+          texto: corpo,
         ),
+        Wrap(spacing: 18, children: [
+          // Sempre visível, mesmo sem as fotos ainda (ex.: vistoria de outra empresa sem acesso às fotos).
+          if (n > 0 || (!_temPdf && !adicionado))
+            link(n == 0 ? 'Sem fotos da $origem' : '$n ${n == 1 ? 'foto' : 'fotos'} da $origem ›',
+                n == 0 ? () => _semFotosEntrada(item) : _compararFotos),
+          if (_temPdf)
+            link(
+                'Ver no PDF ›',
+                () => abrirPdfInicial(
+                    agendaId: widget.vistoria.agendaId!,
+                    revistoria: _revistoria,
+                    endereco: widget.vistoria.endereco,
+                    ambiente: widget.ambiente.nome,
+                    item: item.nome)),
+        ]),
       ]),
     );
   }

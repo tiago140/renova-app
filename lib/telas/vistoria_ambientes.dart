@@ -548,7 +548,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
       final rep = v == null || v.tipo != TipoVistoria.entrada ? null : OrigemIndicada.ler(v.origemRemota);
       return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 120), children: [
         if (v != null) ..._cabecaSolta(v),
-        if (v != null && _podeFrustrar(v)) ...[_cartaoFrustrada(v), const SizedBox(height: 12)],
+        if (v != null && _podeFrustrar(v)) ...[_cartaoFrustrada(v), const SizedBox(height: 8)],
         Cartao(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (rep != null && rep.tipo == 'entrada' && rep.id != v!.id) ...[_cartaoReplicar(rep), const SizedBox(height: 20)],
@@ -581,7 +581,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
             ),
           if (_emAjuste) _cartaoAjuste(),
           // Visita frustrada logo no começo: o cartão só some quando a vistoria já começou por dentro.
-          if (v != null && _podeFrustrar(v)) ...[_cartaoFrustrada(v), const SizedBox(height: 12)],
+          if (v != null && _podeFrustrar(v)) ...[_cartaoFrustrada(v), const SizedBox(height: 8)],
           ..._cartaoPdf(),
           if (_equipe != null) _faixaEquipe(),
         ],
@@ -596,10 +596,10 @@ extension _VistoriaAmbientes on _VistoriaPageState {
             ),
           // Chaves: último passo dos ambientes, fora dos medidores (Tiago, 18/12/2026). Na equipe, só o líder.
           if (v != null && !(_equipe?.souAjudante ?? false)) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 4),
             _cartaoChaves(v),
           ],
-          if (v != null) ...[const SizedBox(height: 12), _finalizar(v)],
+          if (v != null) ...[const SizedBox(height: 8), _finalizar(v)],
         ],
       ],
     );
@@ -1119,12 +1119,12 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     final numeros = numeracaoDoAmbiente(numero, todos);
     final aviso = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: CoresRenova.laranjaEscuro);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 8),
       child: Opacity(
         opacity: travado ? 0.7 : 1,
         child: Cartao(
           borda: aberto ? CoresRenova.linha : null,
-          padding: EdgeInsets.fromLTRB(14, 6, 10, aberto ? 10 : 6),
+          padding: EdgeInsets.fromLTRB(12, 2, 8, aberto ? 4 : 2),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Row(children: [
               Expanded(
@@ -1148,6 +1148,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
               if (aberto && !_emAjuste && !travado)
                 IconButton(
                   tooltip: 'Opções do ambiente',
+                  visualDensity: VisualDensity.compact,
                   onPressed: () => _opcoesAmbiente(a),
                   icon: Icon(Icons.more_vert_rounded, size: 22, color: CoresRenova.realce),
                 ),
@@ -1170,11 +1171,15 @@ extension _VistoriaAmbientes on _VistoriaPageState {
               if (!_emAjuste && !travado && !todos.any((i) => registroDoItem(a.nome, i.nome, i.situacao) == TipoRegistro.termo))
                 TextButton.icon(
                   onPressed: () => _adicionarItemOuSubitem(a),
+                  style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Adicionar item ou subitem',
                       maxLines: 1,
                       textScaler: TextScaler.noScaling,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
                 ),
             ],
           ]),
@@ -1251,7 +1256,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
       onLongPress: _emAjuste ? null : () => _opcoesItem(a, i),
       child: Container(
         decoration: BoxDecoration(border: Border(top: BorderSide(color: CoresRenova.linha))),
-        padding: EdgeInsets.fromLTRB(i.paiId != null ? 18 : 2, 10, 2, 10),
+        padding: EdgeInsets.fromLTRB(i.paiId != null ? 18 : 2, 8, 2, 8),
         child: MediaQuery.withNoTextScaling(
           child: Row(children: [
             Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: bolinha)),
@@ -1278,7 +1283,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                   ]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 14 * escala, height: 1.45),
+                  style: TextStyle(fontSize: 14 * escala, height: 1.35),
                 ),
                 if (alerta) pequeno(_saida ? 'Alteração sem foto' : 'Fotos e texto não batem', CoresRenova.aviso),
                 if (motivoAjuste != null)

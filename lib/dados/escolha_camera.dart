@@ -2,12 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import 'desempenho.dart';
+import '../dominio/acesso_fotos.dart';
+import 'importador_galeria.dart';
 import 'preferencias.dart';
 
 /// Qual câmera o vistoriador quer (Perfil › Câmera).
 enum ModoCamera {
-  /// O app decide: a do celular; em aparelho lento ou se ela falhar, a do app.
+  /// O app decide: a do celular onde ele permite; onde não permite (ou se ela falhar), a do app.
   automatico,
 
   /// Sempre a câmera do próprio celular (se ela falhar, cai para a do app).
@@ -23,53 +24,37 @@ enum CameraEscolhida { celular, app }
 String rotuloModoCamera(ModoCamera m) => switch (m) {
       ModoCamera.automatico => 'Auto',
       ModoCamera.celular => 'Do celular',
-      ModoCamera.app => 'Do app',
+      ModoCamera.app => 'Do Renova',
     };
 
-/// Seguidas vezes em que a câmera do celular voltou sem foto quase na hora
-/// (não abriu de verdade) até o app passar a usar a câmera dele.
+/// Marca de que a câmera do celular não abriu neste aparelho: o app passa a usar a câmera dele.
 const limiteFalhasCameraCelular = 3;
 
-/// Voltar sem foto em menos que isso = a câmera do celular nem abriu
-/// (o vistoriador que desiste demora mais que isso).
-const voltaRapidaSemFoto = Duration(milliseconds: 1500);
-
-/// Puro (testável): qual câmera abrir.
+/// Puro (testável): qual câmera abrir (Tiago, 24/12/2026: "aonde permitir, usar diretamente a câmera do celular").
 /// - "Do app" → do app.
-/// - Sem app de câmera no celular, ou falhou [limiteFalhasCameraCelular] vezes
-///   seguidas → do app (mesmo em "Do celular": o vistoriador nunca fica sem câmera).
-/// - "Automático" em celular lento/antigo ([Nivel.lento]) → do app (abre na
-///   hora, resolução certa e estabilizador).
-/// - Senão → a do celular (melhor qualidade e já conhecida).
+/// - Sem app de câmera no celular, ou falhou [limiteFalhasCameraCelular] vezes seguidas → do app (mesmo em "Do
+///   celular": o vistoriador nunca fica sem câmera).
+/// - "Automático" → a do celular quando o Renova enxerga todas as fotos ([veTodasAsFotos]): só assim elas entram
+///   sozinhas no item e saem da galeria. Sem essa liberação, a do app.
+/// - "Do celular" → a do celular; se faltar a liberação, ela é pedida no caminho.
 CameraEscolhida cameraParaUsar({
   required ModoCamera modo,
-  required Nivel nivel,
   required int falhasSeguidas,
+  required bool veTodasAsFotos,
   bool temCameraDoCelular = true,
 }) {
   if (modo == ModoCamera.app || !temCameraDoCelular) return CameraEscolhida.app;
   if (falhasSeguidas >= limiteFalhasCameraCelular) return CameraEscolhida.app;
-  // A câmera do celular grava a foto na galeria do aparelho (o app de câmera do Android faz isso sozinho).
-  // Regra do dono (01/11/2026): nada de foto na galeria. Por isso o automático usa SEMPRE a câmera do app
-  // (pasta privada); a do celular só quando o vistoriador escolhe "Do celular", e o app apaga da galeria o que importou.
-  if (modo == ModoCamera.automatico) return CameraEscolhida.app;
-  return CameraEscolhida.celular;
+  return modo == ModoCamera.celular || veTodasAsFotos ? CameraEscolhida.celular : CameraEscolhida.app;
 }
 
-/// Puro (testável): a volta da câmera do celular conta como falha?
-/// Só quando voltou sem foto e rápido demais para ter sido o vistoriador.
-bool voltaContaComoFalha({required bool veioFoto, required Duration demorou}) =>
-    !veioFoto && demorou < voltaRapidaSemFoto;
-
-/// Escolha da câmera guardada no celular, falhas seguidas da câmera do
-/// celular e o "abrir de novo sozinha" da tela ponte.
+/// Escolha da câmera guardada no celular e se a câmera do próprio celular deixou de abrir.
 class EscolhaCamera extends ChangeNotifier {
   EscolhaCamera._();
   static final instancia = EscolhaCamera._();
 
   static const _modo = 'camera.modo';
   static const _falhas = 'camera.falhas_celular';
-  static const _reabrir = 'camera.reabrir_sozinha';
 
   ModoCamera get modo =>
       ModoCamera.values.where((m) => m.name == Preferencias.instancia.lerTexto(_modo)).firstOrNull ??
@@ -84,48 +69,31 @@ class EscolhaCamera extends ChangeNotifier {
 
   int get falhasSeguidas => Preferencias.instancia.lerInt(_falhas);
 
-  void registrarFalha() {
-    Preferencias.instancia.gravarInt(_falhas, falhasSeguidas + 1);
-    notifyListeners();
-  }
-
   /// A câmera do celular desistiu de vez (sem app de câmera, erro do sistema).
   void marcarIndisponivel() {
     Preferencias.instancia.gravarInt(_falhas, limiteFalhasCameraCelular);
     notifyListeners();
   }
 
-  void registrarSucesso() {
-    if (falhasSeguidas != 0) Preferencias.instancia.gravarInt(_falhas, 0);
+  /// Câmera para a próxima foto (a do celular só existe no Android). Nunca lança erro: na dúvida, a do app.
+  Future<CameraEscolhida> decidir() async {
+    if (kIsWeb || !Platform.isAndroid) return CameraEscolhida.app;
+    if (modo == ModoCamera.app) return CameraEscolhida.app;
+    var veTudo = false;
+    try {
+      veTudo = (await ImportadorGaleria.conferirAcesso()).acesso == AcessoFotos.total;
+    } catch (_) {}
+    return cameraParaUsar(modo: modo, falhasSeguidas: falhasSeguidas, veTodasAsFotos: veTudo);
   }
 
-  /// Depois de cada foto, a câmera do celular abre de novo sozinha (padrão: sim).
-  bool get reabrirSozinha => Preferencias.instancia.lerBool(_reabrir, padrao: true);
-
-  set reabrirSozinha(bool v) {
-    Preferencias.instancia.gravarBool(_reabrir, v);
-    notifyListeners();
-  }
-
-  /// Câmera para a próxima foto (a do celular só existe no Android).
-  CameraEscolhida decidir() => cameraParaUsar(
-        modo: modo,
-        nivel: Desempenho.instancia.nivel,
-        falhasSeguidas: falhasSeguidas,
-        temCameraDoCelular: !kIsWeb && Platform.isAndroid,
-      );
-
-  /// Texto curto do Perfil: o que vale agora neste celular.
-  String get explicacao {
-    final agora = decidir();
-    return switch (modo) {
-      ModoCamera.app => 'Sempre a câmera do app.',
-      ModoCamera.celular when agora == CameraEscolhida.app =>
-        'A câmera do celular falhou aqui; usando a do app. Escolha de novo para tentar outra vez.',
-      ModoCamera.celular => 'A câmera do próprio celular, com a volta rápida para o app.',
-      ModoCamera.automatico when agora == CameraEscolhida.app =>
-        'Este celular é mais lento (ou a câmera dele falhou): usando a câmera do app.',
-      ModoCamera.automatico => 'A câmera do próprio celular; se ela falhar, a do app.',
-    };
-  }
+  /// Texto curto do Perfil: o que vale agora neste celular ([agora] = resposta de [decidir]).
+  String explicacao(CameraEscolhida agora) => switch (modo) {
+        ModoCamera.app => 'Sempre a câmera do Renova: foto inteira, 1× e 0,5 sem aproximar.',
+        ModoCamera.celular when agora == CameraEscolhida.app =>
+          'A câmera do celular falhou aqui; usando a do Renova. Escolha de novo para tentar outra vez.',
+        ModoCamera.celular => 'Abre direto a câmera do próprio celular. As fotos entram sozinhas no item.',
+        ModoCamera.automatico when agora == CameraEscolhida.app =>
+          'Este celular ainda não libera todas as fotos para o Renova: usando a câmera do Renova. Libere em Preparar o celular.',
+        ModoCamera.automatico => 'Abre direto a câmera do próprio celular. Se ela falhar, abre a do Renova.',
+      };
 }

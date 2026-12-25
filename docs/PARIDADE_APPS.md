@@ -547,3 +547,12 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | PDF em meia tela: topo rola junto, zoom de 100% a 400% com a porcentagem | já era assim | igual |
 | Faxina e fotos da entrada por ambiente | não tem na lista | nos três pontinhos do ambiente |
 | Pendências, Revisão geral, Revisão padrão, Faxina em todo o imóvel | não tem | nos três pontinhos do topo |
+
+## 24/12/2026 (22h): telas mais enxutas e câmera do celular direta
+
+| O que | iPhone | Android |
+|---|---|---|
+| Início, lista de ambientes e topo com menos espaço vazio | falta (pedido feito olhando o Android) | feito |
+| Texto comprido: a caixa cresce inteira, sem rolar por dentro; entrada com "Ver mais" | cresce até o "Ver mais" | feito |
+| "Fotografar" abre a câmera do próprio celular | não cabe: o Safari só entrega uma foto por vez | feito, onde o celular libera todas as fotos; Perfil › Câmera escolhe |
+

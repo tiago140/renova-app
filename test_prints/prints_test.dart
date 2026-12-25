@@ -38,7 +38,6 @@ import 'package:renova_vistoria/telas/localizacao_expediente_page.dart';
 import 'package:renova_vistoria/telas/login_page.dart';
 import 'package:renova_vistoria/telas/marcacao_sheet.dart';
 import 'package:renova_vistoria/telas/nuvem_widgets.dart';
-import 'package:renova_vistoria/telas/ponte_camera_page.dart';
 import 'package:renova_vistoria/telas/preparar_celular_page.dart';
 import 'package:renova_vistoria/telas/refazer_page.dart';
 import 'package:renova_vistoria/telas/reparos_page.dart';
@@ -828,30 +827,6 @@ void main() {
             aoMarcacao: () {},
           ),
         );
-    // Ponte da câmera do celular: depois de cada foto, contador azul e botões grandes.
-    Widget ponte({int fotos = 3, bool abrindo = false, String? aviso}) => TelaPonte(
-          itemNome: 'Paredes',
-          ambiente: 'Sala',
-          fotos: fotos,
-          guardando: fotos == 3 ? 1 : 0,
-          dica: 'Fotos em X: ${fotos.clamp(0, 4)}/4',
-          proximaFoto: fotos == 0 ? 'Canto 1' : 'Canto ${fotos + 1}',
-          faltas: 'falta: tomada · mancha',
-          miniatura: fotos == 0 ? null : Image.memory(_foto(2), fit: BoxFit.cover, cacheWidth: 240),
-          aviso: aviso,
-          abrindo: abrindo,
-          temProximo: true,
-          aoTirarOutra: () {},
-          aoPronto: () {},
-          aoProximo: () {},
-          aoMarcacao: () {},
-          aoReabrirSozinha: (_) {},
-          aoCameraDoApp: () {},
-        );
-    await printar(tester, '90_ponte_camera', ponte());
-    await printar(tester, '91_ponte_camera_abrindo', ponte(fotos: 0, abrindo: true));
-    await printar(tester, '96_ponte_camera_antigo_tremida', ponte(fotos: 5, aviso: 'A última foto pode ter saído tremida. Se quiser, tire outra.'),
-        tamanho: const Size(720, 1280), dpr: 2);
     await printar(tester, '60_camera', camera());
     await printar(tester, '61_camera_celular_antigo', camera(), tamanho: const Size(720, 1280), dpr: 2);
     await printar(tester, '62_camera_video', camera(video: true, gravando: true));

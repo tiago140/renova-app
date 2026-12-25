@@ -598,7 +598,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
   Widget _cartaoConsulta(AgendaItem a) {
     final cor = a.tipo.cor;
     return Cartao(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         TopoCartaoVistoria(
           horario: a.horario,
@@ -640,8 +640,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
     final mudanca = avisosSobreposicao.value[a.id];
     return Cartao(
       cor: Color.alphaBlend(cor.withValues(alpha: 0.06), CoresRenova.painel),
-      raio: 24,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         TopoCartaoVistoria(
           horario: a.horario,
@@ -661,7 +660,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
           Selo(mudanca.texto, cor: CoresRenova.aviso, icone: Icons.campaign_rounded, quebra: true),
         ],
         if (a.seloEntrada != null) ...[const SizedBox(height: 8), SeloDaEntrada(a.seloEntrada!)],
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         BotoesDoCartao(
           aoMapa: () => _mapa(a),
           aoPdf: a.temPdfEntrada

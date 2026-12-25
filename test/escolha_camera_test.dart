@@ -1,33 +1,26 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:renova_vistoria/dados/desempenho.dart';
 import 'package:renova_vistoria/dados/escolha_camera.dart';
 import 'package:renova_vistoria/dados/processador_foto.dart';
 
 void main() {
-  CameraEscolhida usar(ModoCamera m, {Nivel n = Nivel.rapido, int falhas = 0, bool tem = true}) =>
-      cameraParaUsar(modo: m, nivel: n, falhasSeguidas: falhas, temCameraDoCelular: tem);
+  CameraEscolhida usar(ModoCamera m, {bool veTudo = true, int falhas = 0, bool tem = true}) =>
+      cameraParaUsar(modo: m, veTodasAsFotos: veTudo, falhasSeguidas: falhas, temCameraDoCelular: tem);
 
-  test('automático: sempre a câmera do app (a do celular grava na galeria)', () {
-    expect(usar(ModoCamera.automatico), CameraEscolhida.app);
-    expect(usar(ModoCamera.automatico, n: Nivel.medio), CameraEscolhida.app);
-    expect(usar(ModoCamera.automatico, n: Nivel.lento), CameraEscolhida.app);
+  test('automático: a do celular onde ele libera as fotos; onde não libera, a do app', () {
+    expect(usar(ModoCamera.automatico), CameraEscolhida.celular);
+    expect(usar(ModoCamera.automatico, veTudo: false), CameraEscolhida.app);
   });
 
-  test('"do celular" vale até em aparelho lento, mas cai para a do app se falhar ou não existir', () {
-    expect(usar(ModoCamera.celular, n: Nivel.lento), CameraEscolhida.celular);
-    expect(usar(ModoCamera.celular, falhas: limiteFalhasCameraCelular - 1), CameraEscolhida.celular);
-    expect(usar(ModoCamera.celular, falhas: limiteFalhasCameraCelular), CameraEscolhida.app);
-    expect(usar(ModoCamera.celular, tem: false), CameraEscolhida.app);
+  test('"do celular" vale mesmo sem a liberação (é pedida no caminho), mas cai para a do app se não abrir', () {
+    expect(usar(ModoCamera.celular, veTudo: false), CameraEscolhida.celular);
+    for (final m in [ModoCamera.celular, ModoCamera.automatico]) {
+      expect(usar(m, falhas: limiteFalhasCameraCelular), CameraEscolhida.app);
+      expect(usar(m, tem: false), CameraEscolhida.app);
+    }
   });
 
   test('"do app" sempre a do app', () {
     expect(usar(ModoCamera.app), CameraEscolhida.app);
-  });
-
-  test('volta sem foto só conta como falha quando é rápida demais', () {
-    expect(voltaContaComoFalha(veioFoto: false, demorou: const Duration(milliseconds: 300)), isTrue);
-    expect(voltaContaComoFalha(veioFoto: false, demorou: const Duration(seconds: 5)), isFalse);
-    expect(voltaContaComoFalha(veioFoto: true, demorou: const Duration(milliseconds: 300)), isFalse);
   });
 
   test('aviso de foto tremida só com nitidez medida e baixa', () {

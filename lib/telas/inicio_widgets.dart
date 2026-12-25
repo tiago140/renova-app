@@ -35,29 +35,30 @@ class HeroVistoria extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Cartao(
         aoTocar: aoContinuar,
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Selo(tipo.toUpperCase(), cor: Colors.white, fundo: seloDoRotulo(tipo, cor)),
             const Spacer(),
             Text(hora, style: TextStyle(fontSize: 13, color: CoresRenova.apagado)),
           ]),
-          const SizedBox(height: 10),
-          Text(endereco, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.25)),
+          const SizedBox(height: 6),
+          Text(endereco, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, height: 1.25)),
           if (imobiliaria.trim().isNotEmpty)
-            Text(imobiliaria, style: TextStyle(fontSize: 13, color: CoresRenova.apagado)),
+            Text(imobiliaria, style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
           if (aviso != null) ...[const SizedBox(height: 8), aviso!],
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
                 value: contagem.total == 0 ? 0 : contagem.prontos / contagem.total,
-                minHeight: 6,
+                minHeight: 4,
                 color: CoresRenova.azul,
                 backgroundColor: CoresRenova.linha),
           ),
-          const SizedBox(height: 6),
-          Text(contagemDeItens(contagem), style: TextStyle(fontSize: 13, color: CoresRenova.apagado)),
-          const SizedBox(height: 12),
+          const SizedBox(height: 4),
+          Text(contagemDeItens(contagem), style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
+          const SizedBox(height: 8),
           BotoesDoCartao(aoMapa: aoMapa, principal: 'Continuar', aoPrincipal: aoContinuar),
         ]),
       );
@@ -79,19 +80,19 @@ class BotoesDoCartao extends StatelessWidget {
     Widget menor(IconData icone, String rotulo, VoidCallback acao) => OutlinedButton.icon(
           onPressed: acao,
           style: OutlinedButton.styleFrom(
-              minimumSize: const Size(48, 48),
+              minimumSize: const Size(48, 42), tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
           icon: Icon(icone, size: 20),
           label: Text(rotulo, maxLines: 1, softWrap: false, textScaler: TextScaler.noScaling),
         );
     final laranja = FilledButton.icon(
       onPressed: aoPrincipal,
       style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(48, 42), tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           backgroundColor: CoresRenova.laranja,
           foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
       icon: const Icon(Icons.play_arrow_rounded),
       label: FittedBox(
           fit: BoxFit.scaleDown, child: Text(principal, maxLines: 1, softWrap: false, textScaler: TextScaler.noScaling)),
@@ -140,17 +141,17 @@ class LinhaCurta extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Cartao(
         aoTocar: aoTocar,
-        padding: const EdgeInsets.fromLTRB(14, 13, 8, 13),
+        padding: const EdgeInsets.fromLTRB(12, 9, 6, 9),
         child: Row(children: [
           // Largura mínima para as horas alinharem; "Manhã" e "Tarde" crescem um pouco. Nunca corta.
           ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 48),
+            constraints: const BoxConstraints(minWidth: 44),
             child: Text(hora.isEmpty ? '—' : hora,
                 maxLines: 1,
                 softWrap: false,
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.w800,
                     color: CoresRenova.escuroAtivo ? CoresRenova.tinta : cor,
                     fontFeatures: const [FontFeature.tabularFigures()])),
@@ -158,8 +159,8 @@ class LinhaCurta extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15, height: 1.3)),
-              Text(apoio, style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
+              Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14, height: 1.25)),
+              Text(apoio, style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
               if (nova || selo != null || aviso != null) ...[
                 const SizedBox(height: 6),
                 Wrap(spacing: 6, runSpacing: 4, children: [
@@ -206,19 +207,19 @@ class TopoInicio extends StatelessWidget {
     final n = hoje ?? 0;
     final titulo = envio ? 'Envio' : (n > 0 ? 'Hoje · $n ${n == 1 ? 'vistoria' : 'vistorias'}' : 'Suas vistorias');
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       child: Column(children: [
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${_dias[agora.weekday - 1]}, ${formatarData(agora).substring(0, 5)}',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: CoresRenova.azul)),
-              Text(titulo, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, height: 1.1, color: CoresRenova.tinta)),
+              Text(titulo, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, height: 1.15, color: CoresRenova.tinta)),
             ]),
           ),
           BotaoRedondo(Icons.person_rounded, 'Perfil', aoPerfil),
         ]),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         TrilhoDeAbas(children: [
           BotaoAba(
               rotulo: 'Vistorias', icone: Icons.calendar_today_rounded, escolhida: !envio, aoTocar: () => aoTrocar(false)),

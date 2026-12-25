@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 import 'package:uuid/uuid.dart';
 
+import '../dados/escolha_camera.dart';
 import '../dados/cofre_fotos.dart';
 import '../dados/desempenho.dart';
 import '../dados/ditado_app.dart';
@@ -90,6 +91,22 @@ Future<String?> abrirCameraDireto(
   VoidCallback? aoGuardarPendentes,
 }) async {
   final navegador = Navigator.of(context);
+  // Onde o celular permite, "Fotografar" já abre a câmera dele, sem passar pela do app (Tiago, 24/12/2026). Vídeo
+  // continua na do app: é ela que limita a 20 segundos e guarda o som.
+  if (!comecarEmVideo && await EscolhaCamera.instancia.decidir() == CameraEscolhida.celular) {
+    if (!navegador.mounted) return null;
+    return navegador.push<String>(PageRouteBuilder(
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+        pageBuilder: (_, _, _) => FotosItemPage(
+            servicos: servicos,
+            alvo: alvo,
+            temProximo: temProximo,
+            abrirCameraDoCelular: true,
+            voltarAoItem: true,
+            aoGuardarPendentes: aoGuardarPendentes)));
+  }
+  if (!navegador.mounted) return null;
   // O ditado é do app inteiro (DitadoApp): segue da câmera do app para a câmera do celular sem parar.
   final r = await navegador.push<String>(PageRouteBuilder(
     opaque: true,

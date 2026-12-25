@@ -22,18 +22,18 @@ extension _VistoriaTopo on _VistoriaPageState {
 
   Widget _topo(Vistoria v) => MediaQuery.withNoTextScaling(
         child: Padding(
-          padding: const EdgeInsets.only(top: 8, bottom: 12),
+          padding: const EdgeInsets.only(top: 6, bottom: 8),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (_buscando) _campoBusca() else _barra(v),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             _abas(),
             if (_aba == _Aba.vistoria && _contagem.total > 0) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               ClipRRect(
                 borderRadius: BorderRadius.circular(6),
                 child: LinearProgressIndicator(
                     value: _contagem.prontos / _contagem.total,
-                    minHeight: 6,
+                    minHeight: 4,
                     color: CoresRenova.azul,
                     backgroundColor: CoresRenova.linha),
               ),
@@ -73,7 +73,7 @@ extension _VistoriaTopo on _VistoriaPageState {
           Text(v.endereco,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 18, height: 1.2, fontWeight: FontWeight.w700, color: CoresRenova.tinta)),
+              style: TextStyle(fontSize: 16.5, height: 1.2, fontWeight: FontWeight.w700, color: CoresRenova.tinta)),
           const SizedBox(height: 2),
           Row(children: [
             Selo(rotuloTipo(v.tipo).toUpperCase(), cor: Colors.white, fundo: seloDoTipo(v.tipo)),

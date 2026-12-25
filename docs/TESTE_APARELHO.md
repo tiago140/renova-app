@@ -126,3 +126,13 @@ R. Perfil › Tamanho das letras › A++: volte por Início, Item, Detalhes e Im
 4. Três pontinhos do topo e do ambiente: mapa, buscar, pendências, faxina, fotos da entrada, revisões.
 5. Alto contraste ligado: cores normais, letra sem engrossar, contorno nos cartões. Claro e escuro.
 6. Barra de baixo do celular na cor da tela, com botões e com gestos.
+
+## Câmera do celular direta (24/12/2026, 22h)
+1. Perfil › Câmera em "Auto", com as fotos liberadas ("Permitir tudo"): "Fotografar" abre a câmera do celular, sem passar pela do Renova.
+2. Tire 5 fotos e volte: elas entram no item e a tela volta sozinha para ele. Nenhuma fica na galeria.
+3. FOTO NO ITEM CERTO: fotografe um item, volte e, em menos de 5 segundos, fotografe o seguinte. Confira que nenhuma trocou de item.
+4. "Selecionar fotos" ou sem liberação, em "Auto": abre a câmera do Renova. Em "Do celular": abre a do celular e, na volta, pede as fotos.
+5. Perfil › Câmera em "Do Renova": sempre a do Renova. Compare 1× e 0,5 com a câmera do celular: mesmo enquadramento, foto inteira.
+6. VÍDEO continua na câmera do Renova (20 segundos).
+7. Texto de 500 caracteres no item: a caixa cresce, nada é cortado nem fica por cima; a tela rola.
+

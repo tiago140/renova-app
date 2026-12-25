@@ -47,7 +47,7 @@ class TopoCartaoVistoria extends StatelessWidget {
             semHorario ? 'Sem horário' : horario,
             softWrap: true,
             style: TextStyle(
-              fontSize: semHorario ? 18 : 26,
+              fontSize: semHorario ? 15 : 18,
               height: 1.1,
               fontWeight: FontWeight.w800,
               color: cor,
@@ -55,13 +55,13 @@ class TopoCartaoVistoria extends StatelessWidget {
             ),
           ),
           if (dia != null && dia!.isNotEmpty)
-            Text(dia!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: CoresRenova.apagado)),
+            Text(dia!, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: CoresRenova.apagado)),
           Selo(tipo.toUpperCase(), cor: Colors.white, fundo: seloDoRotulo(tipo, cor)),
           ...selos,
         ],
       ),
       if (imobiliaria.trim().isNotEmpty) ...[
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
             padding: const EdgeInsets.only(top: 2),
@@ -69,7 +69,7 @@ class TopoCartaoVistoria extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(imobiliaria, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16, height: 1.25)),
+            child: Text(imobiliaria, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, height: 1.25)),
           ),
         ]),
       ],
