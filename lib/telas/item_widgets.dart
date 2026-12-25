@@ -228,48 +228,68 @@ extension _ItemWidgets on _AmbienteItemPageState {
     final pai = item.paiId == null ? null : _itensDoAmbiente.where((i) => i.id == item.paiId).firstOrNull;
     bool pronto(Item i) => _saida ? i.verificado : i.temTexto;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
       child: Column(
         children: [
           Row(
             children: [
-              IconButton(
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => Navigator.maybePop(context),
-                  icon: const Icon(Icons.arrow_back_rounded)),
+              BotaoRedondo(Icons.arrow_back_rounded, 'Voltar', () => Navigator.maybePop(context)),
+              const SizedBox(width: 10),
               Expanded(
                 child: GestureDetector(
                   onLongPress: _renomear,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        pai != null ? '${pai.nome} › ${item.nome}' : item.nome,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: CoresRenova.tinta, height: 1.2),
-                      ),
-                      Text(
-                        '${_numeroAmbiente > 0 ? '${numeracaoDoAmbiente(_numeroAmbiente, _itensDoAmbiente)[item.id]} · ' : ''}'
-                        '${widget.ambiente.titulo} · ${widget.ajustes != null ? 'ajuste ' : ''}${_indice + 1} de ${_itens.length}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: cor, fontWeight: FontWeight.w600),
-                      ),
-                    ],
+                  // Divide a linha com os botões: a letra grande não cresce aqui (igual ao iPhone).
+                  child: MediaQuery.withNoTextScaling(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          pai != null ? '${pai.nome} › ${item.nome}' : item.nome,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: CoresRenova.tinta, height: 1.3),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_numeroAmbiente > 0 ? '${numeracaoDoAmbiente(_numeroAmbiente, _itensDoAmbiente)[item.id]} · ' : ''}'
+                          '${widget.ambiente.titulo} · ${widget.ajustes != null ? 'ajuste ' : ''}${_indice + 1} de ${_itens.length}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 13,
+                              color: CoresRenova.escuroAtivo ? CoresRenova.apagado : CoresRenova.azul,
+                              fontWeight: FontWeight.w500),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              IconButton.filledTonal(
-                visualDensity: VisualDensity.compact,
-                onPressed: _indice > 0 ? () => _irPara(_indice - 1) : null,
-                icon: const Icon(Icons.chevron_left_rounded),
-              ),
-              IconButton.filledTonal(
-                visualDensity: VisualDensity.compact,
-                onPressed: _indice < _itens.length - 1 ? () => _irPara(_indice + 1) : null,
-                icon: const Icon(Icons.chevron_right_rounded),
-              ),
+              const SizedBox(width: 8),
+              for (final (icone, rotulo, alvo) in [
+                (Icons.chevron_left_rounded, 'Item anterior', _indice > 0 ? _indice - 1 : null),
+                (Icons.chevron_right_rounded, 'Próximo item', _indice < _itens.length - 1 ? _indice + 1 : null),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: Tooltip(
+                    message: rotulo,
+                    child: Material(
+                      color: CoresRenova.escuroAtivo ? CoresRenova.campo : CoresRenova.azulSuave,
+                      borderRadius: BorderRadius.circular(14),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: alvo == null ? null : () => _irPara(alvo),
+                        child: SizedBox(
+                          width: 42,
+                          height: 40,
+                          child: Icon(icone,
+                              size: 24, color: alvo == null ? CoresRenova.tinta.withValues(alpha: 0.35) : CoresRenova.tinta),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               PopupMenuButton<String>(
                 padding: EdgeInsets.zero,
                 onSelected: (v) {
@@ -298,7 +318,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
             height: 14,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 1),
               children: [
                 for (var i = 0; i < _itens.length; i++)
                   GestureDetector(
@@ -308,7 +328,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
                       margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 3.5),
                       width: i == _indice ? 22 : (_itens[i].paiId != null ? 7 : 10),
                       decoration: BoxDecoration(
-                        color: i == _indice ? cor : (pronto(_itens[i]) ? CoresRenova.ok : CoresRenova.linha),
+                        color: i == _indice ? CoresRenova.azul : (pronto(_itens[i]) ? CoresRenova.ok : CoresRenova.linha),
                         borderRadius: BorderRadius.circular(99),
                       ),
                     ),

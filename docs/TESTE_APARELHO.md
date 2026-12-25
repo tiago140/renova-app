@@ -118,3 +118,11 @@ P. Item: Pintura muda a frase com um toque. Detalhes é uma lista só; "?" expli
    subitem e descrever pelas fotos.
 Q. Imóvel: o botão laranja de baixo fotografa o medidor aberto. "Dados do imóvel" abre com um toque.
 R. Perfil › Tamanho das letras › A++: volte por Início, Item, Detalhes e Imóvel. Nenhum botão, hora ou endereço cortado.
+
+## Desenho igual ao do iPhone (24/12/2026)
+1. Saída com PDF: abrir o PDF. O topo cabe em duas linhas e rola junto com a lista; nada fica cortado.
+2. PDF: "−" para em 100% (largura da tela); "+" vai até 400%; o número acompanha o gesto dos dedos.
+3. Botão laranja: "Continuar: item · ambiente" abre o item certo. Sem itens faltando: medidores, chaves, Finalizar e enviar.
+4. Três pontinhos do topo e do ambiente: mapa, buscar, pendências, faxina, fotos da entrada, revisões.
+5. Alto contraste ligado: cores normais, letra sem engrossar, contorno nos cartões. Claro e escuro.
+6. Barra de baixo do celular na cor da tela, com botões e com gestos.

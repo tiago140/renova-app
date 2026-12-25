@@ -442,7 +442,7 @@ class TelaPonte extends StatelessWidget {
                   disabledBackgroundColor: CoresRenova.laranja.withValues(alpha: 0.55),
                   disabledForegroundColor: branco,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-                  textStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 20, fontWeight: FontWeight.w700),
+                  textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 20, fontWeight: FontWeight.w700),
                 ),
                 icon: abrindo
                     ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.6, color: branco))
@@ -461,7 +461,7 @@ class TelaPonte extends StatelessWidget {
                       foregroundColor: branco,
                       side: const BorderSide(color: CoresRenova.bordaEscura, width: 1.5),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                      textStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 18, fontWeight: FontWeight.w700),
+                      textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.w700),
                     ),
                     icon: const Icon(Icons.check_rounded, size: 26),
                     label: const Text('Pronto'),
@@ -479,7 +479,7 @@ class TelaPonte extends StatelessWidget {
                         foregroundColor: branco,
                         side: const BorderSide(color: CoresRenova.bordaEscura, width: 1.5),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                        textStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 16, fontWeight: FontWeight.w600),
+                        textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600),
                       ),
                       child: const Text('Próximo item ›'),
                     ),

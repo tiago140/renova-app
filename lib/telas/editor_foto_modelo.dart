@@ -19,7 +19,7 @@ const atalhosDefeito = <(String, String)>[
 const ladoMaximoEdicao = 2048;
 
 const _vermelho = Color(0xFFE53935);
-const _fonte = 'Poppins';
+const _fonte = 'Inter';
 
 const _cores = <(Color, String)>[
   (_vermelho, 'Vermelho'),

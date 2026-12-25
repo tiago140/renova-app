@@ -33,12 +33,12 @@ jobs:
       - name: Compila (Kotlin incluído), sem entregar
         if: ${{ !cancelled() }}
         run: flutter build apk --debug --target-platform android-arm64
-      # Prints de antes e depois, só com dados fictícios. "Antes" = o app antes do desenho simplificado.
+      # Prints de antes e depois, só com dados fictícios. "Antes" = o APK 369.
       - name: Prints de antes
         if: ${{ !cancelled() }}
         continue-on-error: true
         run: |
-          git worktree add ../antes 0d3f633174a518c37162514953bc7c10533a26fd
+          git worktree add ../antes 708ea875b8c05b3ac08dcf6b0c25e4681de59039
           cp test_prints/simplificado_prints_test.dart ../antes/test_prints/
           cd ../antes && flutter pub get > /dev/null && flutter test test_prints/simplificado_prints_test.dart --dart-define=PRINTS=$RUNNER_TEMP/antes
       - name: Prints de depois (reprova se algum texto cortar)

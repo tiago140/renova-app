@@ -32,7 +32,7 @@ const _estados = [
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
-    await _fonte('Poppins', [for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Poppins-$p.ttf']);
+    await _fonte('Inter', [for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Inter-$p.ttf']);
     await _fonte('MaterialIcons', [
       '${Platform.environment['FLUTTER_ROOT'] ?? '/home/user/flutter'}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'
     ]);
@@ -49,7 +49,7 @@ void main() {
         key: chave,
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(fontFamily: 'Poppins', brightness: brilho),
+          theme: ThemeData(fontFamily: 'Inter', brightness: brilho),
           home: Scaffold(
             backgroundColor: CoresRenova.fundo,
             body: Column(children: [const SizedBox(height: 12), for (final e in _estados) FaixaDeEnvioVisual(e)]),

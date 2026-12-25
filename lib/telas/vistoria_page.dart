@@ -26,6 +26,7 @@ import '../dados/localizacao.dart';
 import '../dados/mapa.dart';
 import '../dados/painel_remoto.dart';
 import '../dados/pdf_entrada.dart';
+import '../dados/preferencias.dart';
 import '../dados/rastreio.dart';
 import '../dados/registro_copiloto.dart';
 import '../dados/relatorio_erros.dart';
@@ -81,6 +82,7 @@ part 'vistoria_concluir.dart';
 part 'vistoria_organizar.dart';
 part 'vistoria_ajuste.dart';
 part 'vistoria_equipe.dart';
+part 'vistoria_topo.dart';
 
 /// Vistoria, com Geral (dados + medidores) e Ambientes (cartões por ambiente,
 /// itens com subitens pendurados, status de texto e fotos). Menus escondidos:
@@ -161,6 +163,13 @@ class _VistoriaPageState extends State<VistoriaPage> {
   bool _equipeOnline = true;
   Timer? _relogioEquipe;
 
+  /// PDF em meia tela: o topo deixa de ficar preso e rola junto com a lista, como no iPhone (sobra tela para a vistoria).
+  bool _topoSolto = false;
+  void _aoMudarPdf() {
+    final solto = VisorPdf.aberto.value?.modo == ModoPdf.meia && VisorPdf.telasCheias.value == 0;
+    if (mounted && solto != _topoSolto) setState(() => _topoSolto = solto);
+  }
+
   /// setState para as extensões nos arquivos `part` (setState é protegido).
   void _atualizar(VoidCallback mudanca) => setState(mudanca);
 
@@ -171,9 +180,12 @@ class _VistoriaPageState extends State<VistoriaPage> {
     _iniciarEquipe();
     // A cada foto confirmada no servidor, os ambientes prontos mostram "N fotos no sistema".
     _envio = Sincronizacao.instancia.estadoDa(widget.vistoriaId)..addListener(_lerFotosNoSistema);
+    VisorPdf.aberto.addListener(_aoMudarPdf);
+    VisorPdf.telasCheias.addListener(_aoMudarPdf);
     _relogio = Timer.periodic(const Duration(seconds: 1), (_) {
       // Só com esta tela à vista: por baixo da câmera ou do item, redesenhar a cada segundo só gasta bateria.
-      if (!mounted || _vistoria?.status != StatusVistoria.emAndamento) return;
+      // O tempo só aparece na tela Imóvel, com os dados abertos.
+      if (!mounted || _aba != _Aba.imovel || !_verDados || _vistoria?.status != StatusVistoria.emAndamento) return;
       if (ModalRoute.of(context)?.isCurrent ?? true) setState(() {});
     });
   }
@@ -181,6 +193,8 @@ class _VistoriaPageState extends State<VistoriaPage> {
   @override
   void dispose() {
     _envio?.removeListener(_lerFotosNoSistema);
+    VisorPdf.aberto.removeListener(_aoMudarPdf);
+    VisorPdf.telasCheias.removeListener(_aoMudarPdf);
     _relogio?.cancel();
     _relogioEquipe?.cancel();
     _rolagemGeral.dispose();
@@ -396,70 +410,24 @@ class _VistoriaPageState extends State<VistoriaPage> {
   @override
   Widget build(BuildContext context) {
     final v = _vistoria;
-    final tempo = v?.inicio == null ? '' : Cronometro.formatar(Cronometro(inicio: v!.inicio!, fim: v.fim).decorrido());
+    final rodape = v == null ? null : _rodape(v);
     return Scaffold(
+      // A lista passa por baixo do botão laranja, que esmaece o fim (como no iPhone).
+      extendBody: true,
       body: SafeArea(
+        bottom: false,
         child: v == null
             ? const Center(child: CircularProgressIndicator())
             : Column(children: [
-                _buscando
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                        child: TextField(
-                          autofocus: true,
-                          decoration: InputDecoration(
-                            hintText: 'Buscar item',
-                            prefixIcon: const Icon(Icons.search_rounded),
-                            fillColor: CoresRenova.painel,
-                            suffixIcon: IconButton(
-                              icon: const Icon(Icons.close_rounded),
-                              onPressed: () => setState(() {
-                                _buscando = false;
-                                _busca = '';
-                              }),
-                            ),
-                          ),
-                          onChanged: (t) => setState(() => _busca = t.trim().toLowerCase()),
-                        ),
-                      )
-                    : Cabecalho(
-                        titulo: v.endereco,
-                        selo: Wrap(spacing: 6, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                          Selo(rotuloTipo(v.tipo).toUpperCase(), cor: Colors.white, fundo: seloDoTipo(v.tipo)),
-                          if (v.codigoRv != null) SeloCodigo(v.codigoRv!),
-                        ]),
-                        subtitulo: tempo.isEmpty ? null : 'Tempo $tempo',
-                        acoes: [
-                          ValueListenableBuilder<int>(
-                            valueListenable: Desfazer.mudou,
-                            builder: (ctx, n, filho) => Desfazer.lista(widget.vistoriaId).isEmpty || _emAjuste
-                                ? const SizedBox.shrink()
-                                : Padding(
-                                    padding: const EdgeInsets.only(right: 6),
-                                    child: BotaoRedondo(Icons.undo_rounded, 'Desfazer', _menuDesfazer),
-                                  ),
-                          ),
-                          if (_saida && _ambientes.isNotEmpty && !_emAjuste) ...[
-                            BotaoRedondo(Icons.cleaning_services_rounded, 'Faxina em todo o imóvel', _faxinaGeral),
-                            const SizedBox(width: 6),
-                          ],
-                          if (loteDescreverVale(v.tipo) && IaRemota.configurada && _ambientes.isNotEmpty && !_emAjuste) ...[
-                            BotaoRedondo(Icons.auto_awesome_rounded, 'Nova descreve os itens em branco', () => _descreverLote()),
-                            const SizedBox(width: 6),
-                          ],
-                          BotaoRedondo(Icons.map_rounded, 'Abrir no mapa', () => _abrirMapa(v)),
-                          const SizedBox(width: 6),
-                          BotaoRedondo(Icons.search_rounded, 'Buscar', () => setState(() => _buscando = true)),
-                        ],
-                      ),
-                if (!_buscando && _aba != _Aba.envio) FaixaDeEnvio(vistoriaId: v.id),
-                _alternador(),
+                if (!_topoSolto) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _topo(v)),
                 Expanded(
+                  key: const ValueKey('conteudo'),
                   child: switch (_aba) {
                     _Aba.vistoria => _listaAmbientes(),
                     _Aba.imovel => _geral(v),
                     _Aba.envio => AbaEnvio(
                         banco: widget.servicos.banco,
+                        cabeca: _cabecaSolta(v),
                         aoAbrir: (id) {
                           if (id == v.id) return _irParaAmbientes();
                           Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
@@ -470,57 +438,7 @@ class _VistoriaPageState extends State<VistoriaPage> {
                 ),
               ]),
       ),
-      bottomNavigationBar: v == null || _aba == _Aba.envio
-          ? null
-          // Finalizar fica no fim da tela Vistoria, longe de toques sem querer.
-          : _emAjuste
-              ? BarraFlutuante(
-                  children: [AcaoBarra(Icons.cloud_upload_rounded, 'Enviar ajustes', _enviarAjustes, destaque: true)])
-              // Uma ação principal por tela: em Vistoria, o ambiente novo; em Imóvel, a foto do medidor que falta.
-              : !_abaGeral
-                  ? BarraFlutuante(
-                      children: [AcaoBarra(Icons.add_home_work_rounded, 'Ambiente', _adicionarAmbiente, destaque: true)])
-                  : switch (_fotografarNoRodape) {
-                      final m? => BarraFlutuante(children: [
-                          AcaoBarra(Icons.photo_camera_rounded, 'Fotografar ${rotuloMedidor(m.tipo).toLowerCase()}',
-                              () => _fotografarMedidor(v, m),
-                              destaque: true)
-                        ]),
-                      null => null,
-                    },
+      bottomNavigationBar: rodape,
     );
   }
-
-  Widget _alternador() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: CoresRenova.linha.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(16)),
-          child: Row(children: [
-            for (final (aba, rotulo) in [(_Aba.vistoria, 'Vistoria'), (_Aba.imovel, 'Imóvel'), (_Aba.envio, 'Envio')])
-              Expanded(
-                child: GestureDetector(
-                  onTap: () => aba == _Aba.vistoria ? _irParaAmbientes() : setState(() => _aba = aba),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _aba == aba ? CoresRenova.painel : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: _aba == aba ? sombraSuave : null,
-                    ),
-                    child: Text(rotulo,
-                        maxLines: 1,
-                        // Três abas na mesma linha: a letra grande não cresce aqui (só onde há espaço).
-                        textScaler: TextScaler.noScaling,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: _aba == aba ? CoresRenova.tinta : CoresRenova.apagado)),
-                  ),
-                ),
-              ),
-          ]),
-        ),
-      );
 }

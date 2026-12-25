@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../dados/agenda_remota.dart' show SeloEntrada;
@@ -196,7 +197,7 @@ class _Bolha extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.picture_as_pdf_rounded, size: 20, color: Colors.white),
+                const Icon(Icons.description_rounded, size: 20, color: Colors.white),
                 const SizedBox(width: 7),
                 ValueListenableBuilder(
                   valueListenable: _pagina,
@@ -251,8 +252,13 @@ class _VisorState extends State<_Visor> {
   @override
   void dispose() {
     _fimDoAviso?.cancel();
+    if (_paginas > 0) _controle.removeListener(_aoMexerNoZoom);
+    _zoom100.dispose();
     super.dispose();
   }
+
+  final _zoom100 = ValueNotifier<int>(100);
+  void _aoMexerNoZoom() => _zoom100.value = _zoomAtual;
 
   Future<void> _abrir() async {
     final f = await PdfEntrada.pegar(widget.x.agendaId);
@@ -315,6 +321,15 @@ class _VisorState extends State<_Visor> {
     _mostrarAviso('$amb${a.exato && item.isNotEmpty ? ' › $item' : ''}: página ${a.pagina}');
   }
 
+  /// 100% = a página na largura da tela, como no iPhone. Os botões andam de 50 em 50, de 100% a 400%.
+  int get _zoomAtual => _controle.isReady ? (_controle.currentZoom / _controle.coverScale * 100).round() : 100;
+
+  void _mudarZoom(int passo) {
+    if (!_controle.isReady) return;
+    final alvo = ((_zoomAtual / 50).round() * 50 + passo).clamp(100, 400) / 100;
+    unawaited(_controle.setZoom(_controle.centerPosition, _controle.coverScale * alvo));
+  }
+
   void _mostrarAviso(String t) {
     _fimDoAviso?.cancel();
     setState(() => _aviso = t);
@@ -348,7 +363,14 @@ class _VisorState extends State<_Visor> {
     return MediaQuery(
       data: mq.copyWith(textScaler: TextScaler.noScaling, viewInsets: EdgeInsets.zero),
       child: Overlay.wrap(
-        child: Material(
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          // A barra do PDF é escura nos dois temas: relógio e bateria em branco.
+          value: const SystemUiOverlayStyle(
+              statusBarColor: Colors.transparent,
+              statusBarIconBrightness: Brightness.light,
+              systemNavigationBarColor: Color(0xFF0E1320),
+              systemNavigationBarIconBrightness: Brightness.light),
+          child: Material(
           color: const Color(0xFF2A2F3A),
           child: Column(children: [
             BarraDoPdf(
@@ -390,6 +412,7 @@ class _VisorState extends State<_Visor> {
                         onViewerReady: (doc, _) {
                           if (!mounted) return;
                           setState(() => _paginas = doc.pages.length);
+                          _controle.addListener(_aoMexerNoZoom);
                           unawaited(_lerTexto(doc));
                         },
                         onPageChanged: (n) {
@@ -408,20 +431,29 @@ class _VisorState extends State<_Visor> {
             if (_paginas > 0)
               Container(
                 color: const Color(0xFF0E1320),
-                padding: EdgeInsets.fromLTRB(8, 3, 8, 3 + (cheia ? mq.padding.bottom : 0)),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  _zoom(Icons.remove_rounded, 'Diminuir', () => _controle.zoomDown()),
-                  const SizedBox(width: 14),
-                  _zoom(Icons.add_rounded, 'Aumentar', () => _controle.zoomUp()),
-                ]),
+                padding: EdgeInsets.fromLTRB(8, 3, 8, cheia ? 6 + mq.padding.bottom : 3),
+                child: ValueListenableBuilder(
+                  valueListenable: _zoom100,
+                  builder: (_, z, _) => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    _zoom(Icons.remove_rounded, 'Diminuir', z > 100 ? () => _mudarZoom(-50) : null),
+                    SizedBox(
+                      width: 66,
+                      child: Text('$z%',
+                          textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFC9D0EA), fontSize: 13)),
+                    ),
+                    _zoom(Icons.add_rounded, 'Aumentar', z < 400 ? () => _mudarZoom(50) : null),
+                  ]),
+                ),
               ),
           ]),
-        ),
+        )),
       ),
     );
   }
 
-  Widget _zoom(IconData i, String rotulo, VoidCallback aoTocar) => Semantics(
+  Widget _zoom(IconData i, String rotulo, VoidCallback? aoTocar) => Opacity(
+      opacity: aoTocar == null ? 0.45 : 1,
+      child: Semantics(
         button: true,
         label: rotulo,
         child: Material(
@@ -429,13 +461,11 @@ class _VisorState extends State<_Visor> {
           shape: const StadiumBorder(),
           child: InkWell(
             customBorder: const StadiumBorder(),
-            onTap: () {
-              if (_controle.isReady) aoTocar();
-            },
-            child: SizedBox(width: 56, height: 36, child: Icon(i, color: Colors.white, size: 20)),
+            onTap: aoTocar,
+            child: SizedBox(width: 48, height: 36, child: Icon(i, color: Colors.white, size: 20)),
           ),
         ),
-      );
+      ));
 }
 
 /// Barra de cima do PDF (separada para os testes e os prints).
@@ -461,7 +491,7 @@ class BarraDoPdf extends StatelessWidget {
         color: const Color(0xFF0E1320),
         padding: EdgeInsets.fromLTRB(8, topo + 5, 8, 5),
         child: Row(children: [
-          _botao(Icons.remove_rounded, 'Minimizar o PDF', () => VisorPdf.trocar(ModoPdf.min)),
+          _botao(Icons.minimize_rounded, 'Minimizar o PDF', () => VisorPdf.trocar(ModoPdf.min)),
           const SizedBox(width: 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -481,7 +511,7 @@ class BarraDoPdf extends StatelessWidget {
             _botao(Icons.download_rounded, 'Baixar o PDF', aoBaixar!, cor: CoresRenova.laranja),
           ],
           const SizedBox(width: 6),
-          _botao(cheia ? Icons.close_fullscreen_rounded : Icons.open_in_full_rounded, cheia ? 'Meia tela' : 'Tela cheia',
+          _botao(cheia ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded, cheia ? 'Meia tela' : 'Tela cheia',
               () => VisorPdf.trocar(cheia ? ModoPdf.meia : ModoPdf.cheia)),
           const SizedBox(width: 6),
           _botao(Icons.close_rounded, 'Fechar o PDF', VisorPdf.fechar),
@@ -497,7 +527,7 @@ class BarraDoPdf extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: aoTocar,
-            child: SizedBox.square(dimension: 44, child: Icon(i, color: Colors.white, size: 21)),
+            child: SizedBox.square(dimension: 42, child: Icon(i, color: Colors.white, size: 22)),
           ),
         ),
       );
@@ -572,7 +602,7 @@ class _CartaoPdfInicialState extends State<CartaoPdfInicial> {
     final s = _s;
     if (s == null || !s.tem || s.selo == SeloEntrada.renova) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 12),
       child: CartaoPdfVisual(
           titulo: 'Vistoria de ${_nomeDe(revistoria: widget.revistoria)}'
               '${s.selo == SeloEntrada.terceiros ? ': PDF de terceiros' : ' em PDF'}',
@@ -593,9 +623,9 @@ class CartaoPdfVisual extends StatelessWidget {
   Widget build(BuildContext context) => Cartao(
         cor: CoresRenova.avisoSuave,
         aoTocar: aoAbrir,
-        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+        padding: const EdgeInsets.all(16),
         child: Row(children: [
-          Icon(Icons.picture_as_pdf_rounded, color: CoresRenova.aviso),
+          Icon(Icons.description_rounded, color: CoresRenova.aviso),
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -604,7 +634,13 @@ class CartaoPdfVisual extends StatelessWidget {
                   style: TextStyle(fontSize: 12.5, color: noCelular ? CoresRenova.ok : CoresRenova.apagado)),
             ]),
           ),
-          TextButton(onPressed: aoAbrir, child: const Text('Abrir')),
+          const SizedBox(width: 8),
+          OutlinedButton(
+              onPressed: aoAbrir,
+              style: OutlinedButton.styleFrom(
+                  backgroundColor: CoresRenova.painel,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+              child: const Text('Abrir')),
         ]),
       );
 }

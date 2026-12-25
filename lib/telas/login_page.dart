@@ -211,7 +211,7 @@ class _LoginPageState extends State<LoginPage> {
                   child: const Text('Usar sem login (teste)'),
                   style: TextButton.styleFrom(
                     foregroundColor: CoresRenova.apagado,
-                    textStyle: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w500, fontSize: 13),
+                    textStyle: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w500, fontSize: 13),
                   ),
                 ),
               ],

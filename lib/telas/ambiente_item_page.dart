@@ -1032,9 +1032,11 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
         _corrigirAoSair();
       },
       child: Scaffold(
+        extendBody: true,
         body: item == null
             ? const Center(child: CircularProgressIndicator())
             : SafeArea(
+                bottom: teclado,
                 child: GestureDetector(
                   onHorizontalDragEnd: teclado ? null : _deslizar,
                   child: Column(children: [
@@ -1043,7 +1045,7 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
                     // fica espremido nem sai da tela. O texto sendo escrito se mantém à vista sozinho.
                     Expanded(
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(12, 2, 12, 96),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                           if (widget.ajustes?[item.id] case final motivo?) _faixaAjuste(motivo),
                           // Saída: a entrada sempre à vista, logo acima do cartão da saída.
@@ -1089,11 +1091,8 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
               ),
         bottomNavigationBar: item == null || teclado
             ? null
-            : BarraFlutuante(children: [
-                AcaoBarra(Icons.photo_camera_rounded,
-                    _fotos.isEmpty ? 'Fotografar' : 'Fotografar (${_fotos.length})', () => _abrirFotos(camera: true),
-                    destaque: true, flex: 3),
-              ]),
+            : BotaoBaixo(_fotos.isEmpty ? 'Fotografar' : 'Fotografar (${_fotos.length})', () => _abrirFotos(camera: true),
+                icone: Icons.photo_camera_rounded),
       ),
     );
   }

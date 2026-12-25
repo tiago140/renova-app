@@ -453,8 +453,9 @@ extension _VistoriaGeral on _VistoriaPageState {
         );
     return ListView(
       controller: _rolagemGeral,
-      padding: EdgeInsets.fromLTRB(16, 4, 16, 120 + MediaQuery.viewPaddingOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 120 + MediaQuery.viewPaddingOf(context).bottom),
       children: [
+        ..._cabecaSolta(v),
         if (_emAjuste) ...[
           Selo('Em ajuste: dados gerais e medidores ficam como foram enviados.',
               cor: CoresRenova.pendente, icone: Icons.lock_outline_rounded, quebra: true),
@@ -501,37 +502,25 @@ extension _VistoriaGeral on _VistoriaPageState {
         KeyedSubtree(
           key: _chaveDados,
           child: Cartao(
-            padding: const EdgeInsets.fromLTRB(16, 4, 12, 4),
+            padding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Semantics(
                 button: true,
                 expanded: _verDados,
                 child: InkWell(
                   onTap: () => _atualizar(() => _verDados = !_verDados),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Row(children: [
-                      Icon(v.tipoImovel.isEmpty ? Icons.home_work_outlined : Icons.check_circle_rounded,
-                          color: v.tipoImovel.isEmpty ? CoresRenova.laranja : CoresRenova.ok),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          const Text('Dados do imóvel', style: TextStyle(fontWeight: FontWeight.w700)),
-                          Text(
-                              v.tipoImovel.isEmpty
-                                  ? 'falta o tipo do imóvel'
-                                  : [
-                                      v.tipoImovel,
-                                      if (v.metragem != null) formatarM2(v.metragem!),
-                                      if (v.garantia.isNotEmpty) nomeDaGarantia(v.garantia),
-                                    ].join(' · '),
-                              style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: v.tipoImovel.isEmpty ? CoresRenova.pendente : CoresRenova.apagado)),
-                        ]),
-                      ),
-                      Icon(_verDados ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: CoresRenova.apagado),
-                    ]),
+                  child: LinhaDoCartao(
+                    inicio: AnelPronto(v.tipoImovel.isEmpty ? 0 : 1, 1),
+                    titulo: 'Dados do imóvel',
+                    apoio: v.tipoImovel.isEmpty
+                        ? 'falta o tipo do imóvel'
+                        : [
+                            v.tipoImovel,
+                            if (v.metragem != null) formatarM2(v.metragem!),
+                            if (v.garantia.isNotEmpty) nomeDaGarantia(v.garantia),
+                          ].join(' · '),
+                    fim: Icon(_verDados ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                        color: CoresRenova.apagado),
                   ),
                 ),
               ),
@@ -571,11 +560,10 @@ extension _VistoriaGeral on _VistoriaPageState {
             ]),
           ),
         ),
-        const SizedBox(height: 16),
-        const Rotulo('Registros'),
-        _cartaoRegistro(v, TipoRegistro.observacao, Icons.edit_note_rounded, 'Observação do imóvel'),
-        const SizedBox(height: 8),
-        _cartaoRegistro(v, TipoRegistro.termo, Icons.assignment_ind_rounded, 'Termo de comparecimento'),
+        const SizedBox(height: 12),
+        _cartaoRegistro(v, TipoRegistro.observacao, Icons.edit_rounded, 'Observação do imóvel'),
+        const SizedBox(height: 12),
+        _cartaoRegistro(v, TipoRegistro.termo, Icons.description_rounded, 'Termo de comparecimento'),
         const SizedBox(height: 16),
         _historico(v),
       ],
@@ -597,23 +585,22 @@ extension _VistoriaGeral on _VistoriaPageState {
     final editar = v.status == StatusVistoria.emAndamento && !_emAjuste;
     return Cartao(
       aoTocar: !editar && !tem ? null : () => _abrirRegistro(v, t, achado),
-      padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-      child: Row(children: [
-        Icon(tem ? Icons.check_circle_rounded : icone, color: tem ? CoresRenova.ok : CoresRenova.azul),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700)),
-            Text(
-                assinado?.resumo ??
-                    ((item?.temTexto ?? false) ? item!.descricao : (fotos > 0 ? '$fotos ${fotos == 1 ? 'foto' : 'fotos'}' : 'opcional')),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
-          ]),
-        ),
-        if (editar || tem) Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
-      ]),
+      padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
+      child: LinhaDoCartao(
+        inicio: SizedBox.square(dimension: 32, child: Icon(icone, size: 22, color: tem ? CoresRenova.ok : CoresRenova.azul)),
+        titulo: titulo,
+        apoio: assinado?.resumo ??
+            ((item?.temTexto ?? false)
+                ? item!.descricao
+                : (fotos > 0
+                    ? '$fotos ${fotos == 1 ? 'foto' : 'fotos'}'
+                    : t == TipoRegistro.observacao
+                        ? 'só se precisar registrar algo do imóvel'
+                        : (_saida && _equipe == null
+                            ? 'nome, CPF e assinatura na tela'
+                            : 'quem compareceu à vistoria e a foto do termo'))),
+        fim: editar || tem ? Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado) : null,
+      ),
     );
   }
 
@@ -787,7 +774,7 @@ extension _VistoriaGeral on _VistoriaPageState {
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
                       decoration: BoxDecoration(
-                        color: CoresRenova.painel,
+                        color: sel && CoresRenova.escuroAtivo ? CoresRenova.selecionado : CoresRenova.campo,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(color: sel ? CoresRenova.azul : CoresRenova.linha, width: sel ? 2 : 1.2),
                       ),
@@ -838,8 +825,8 @@ extension _VistoriaGeral on _VistoriaPageState {
     final cobrar = !pronto && v.status == StatusVistoria.emAndamento;
     final qtd = v.quantidadeChaves;
     final estado = switch (v.comChaves) {
-      null => 'Ainda não informado',
-      false => 'Sem chaves${v.motivoSemChaves.isEmpty ? '' : ' · ${v.motivoSemChaves}'}',
+      null => 'ainda não informado',
+      false => 'sem chaves${v.motivoSemChaves.isEmpty ? '' : ' · ${v.motivoSemChaves}'}',
       true => [
           '$qtd ${qtd == 1 ? 'chave' : 'chaves'}',
           if (v.descricaoChaves.isNotEmpty) v.descricaoChaves,
@@ -849,25 +836,26 @@ extension _VistoriaGeral on _VistoriaPageState {
     };
     final entrada = _chavesNaEntrada;
     return Cartao(
-      cor: cobrar ? Color.alphaBlend(CoresRenova.laranja.withValues(alpha: 0.07), CoresRenova.painel) : null,
       aoTocar: editar ? () => _abrirChaves() : null,
-      padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-      child: Row(children: [
-        Icon(pronto ? Icons.check_circle_rounded : Icons.key_rounded, color: pronto ? CoresRenova.ok : CoresRenova.laranja),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(estado, style: const TextStyle(fontWeight: FontWeight.w600)),
-            if (entrada != null)
-              Text('Na entrada: $entrada', style: TextStyle(fontSize: 12.5, color: CoresRenova.azul)),
-            if (cobrar)
-              Text('${resumoFaltaChaves(faltas)} Sem isso, a conclusão fica com divergência.',
-                  style: TextStyle(fontSize: 12.5, color: CoresRenova.pendente, fontWeight: FontWeight.w600)),
-          ]),
-        ),
-        if (editar) Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
-      ]),
+      padding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
+      child: LinhaDoCartao(
+        inicio: AnelPronto(pronto ? 1 : 0, 1),
+        titulo: 'Chaves',
+        apoio: [
+          v.comChaves == null ? 'quantidade e com quem ficaram' : estado,
+          if (entrada != null) 'na entrada: $entrada',
+        ].join(' · '),
+        corApoio: cobrar && v.comChaves != null ? CoresRenova.pendente : null,
+        fim: editar ? Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado) : null,
+      ),
     );
+  }
+
+  /// Ainda falta algum passo antes de finalizar (o rodapé mostra esse passo, e não o Finalizar).
+  bool get _rotuloPendente {
+    final v = _vistoria!;
+    return _proximoItem != null || !_medidoresOk || (_equipe?.souAjudante ?? false) ||
+        faltasChaves(v, _marcacoes[v.itemChaves]?.length ?? 0).isNotEmpty;
   }
 
   /// Fim da tela Vistoria: resumo do que falta e o botão de finalizar.
@@ -902,107 +890,17 @@ extension _VistoriaGeral on _VistoriaPageState {
             icon: const Icon(Icons.cloud_upload_rounded, size: 20),
             label: const Text('Ver o envio'),
           )
-        else if (!_emAjuste)
-          FilledButton.icon(
+        // Com tudo pronto, o botão laranja do rodapé é que finaliza.
+        else if (!_emAjuste && _rotuloPendente)
+          OutlinedButton.icon(
             onPressed: _concluindo ? null : _concluir,
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-            icon: const Icon(Icons.flag_rounded, size: 20),
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(52),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+            icon: const Icon(Icons.arrow_upward_rounded, size: 20),
             label: const Text('Finalizar e enviar'),
           ),
-        const SizedBox(height: 16),
-        Divider(height: 1, color: CoresRenova.linha),
-        const SizedBox(height: 12),
-        // Revisão geral: o vistoriador confere tudo com os próprios olhos antes de enviar.
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: OutlinedButton.icon(
-            onPressed: _revisaoGeral,
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
-            icon: Icon(RevisaoGeral.feita(v.id) ? Icons.fact_check_rounded : Icons.manage_search_rounded, size: 20,
-                color: RevisaoGeral.feita(v.id) ? CoresRenova.ok : null),
-            label: Text(RevisaoGeral.feita(v.id) ? 'Revisão geral feita · ver de novo' : 'Revisão geral'),
-          ),
-        ),
-        // Revisão padrão: a Nova faz tudo e libera o envio final.
-        if (IaRemota.configurada) _botaoRevisaoPadrao(v),
-        // Envio: acontece sozinho por trás; aqui só o acompanhamento e o "enviar agora".
-        Row(children: [
-          Icon(Icons.cloud_rounded, color: CoresRenova.azul, size: 20),
-          const SizedBox(width: 8),
-          Expanded(child: Align(alignment: Alignment.centerLeft, child: SeloNuvem(v.id))),
-          TextButton.icon(
-            onPressed: () {
-              if (RevisaoPadrao.retida(v.id)) {
-                _avisar('O envio final espera a Revisão padrão da Nova. Toque em "Revisão padrão".');
-                return;
-              }
-              Sincronizacao.instancia.tentarAgora();
-              _avisar('Enviando o que falta…');
-            },
-            icon: const Icon(Icons.cloud_upload_rounded, size: 18),
-            label: const Text('Enviar agora'),
-          ),
-        ]),
       ]),
-    );
-  }
-
-  /// Botão "Revisão padrão" (em cima do envio): a Nova corrige e revisa tudo e libera o envio.
-  Widget _botaoRevisaoPadrao(Vistoria v) {
-    final retida = RevisaoPadrao.retida(v.id);
-    final feita = RevisaoPadrao.feita(v.id);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        FilledButton.icon(
-          onPressed: _revisandoPadrao ? null : _revisaoPadrao,
-          style: FilledButton.styleFrom(
-            backgroundColor: feita ? CoresRenova.ok : CoresRenova.laranja,
-            minimumSize: const Size.fromHeight(48),
-          ),
-          icon: Icon(feita ? Icons.verified_rounded : Icons.auto_awesome_rounded, size: 20),
-          label: Text(feita ? 'Revisão padrão feita · revisar de novo' : 'Revisão padrão'),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          retida
-              ? 'O envio final está retido até a Nova revisar tudo. Ela corrige a escrita, confere as fotos e libera.'
-              : feita
-                  ? 'Envio liberado.'
-                  : 'A Nova corrige a escrita, confere texto e fotos de todos os itens e libera o envio.',
-          style: TextStyle(fontSize: 12.5, color: retida ? CoresRenova.pendente : CoresRenova.apagado),
-        ),
-      ]),
-    );
-  }
-
-  /// Lembrete dos medidores no topo dos ambientes (só aviso: os ambientes
-  /// seguem liberados; um toque leva ao primeiro medidor que falta).
-  Widget _lembreteMedidores() {
-    final pendentes = [
-      for (final m in _medidores)
-        if (resumoFaltaMedidor(m, _marcacoes[m.itemId]?.length ?? 0) case final falta?) (m.tipo, falta),
-    ];
-    final faltam = [for (final (tipo, falta) in pendentes) '${rotuloMedidor(tipo)}: $falta'];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Cartao(
-        cor: Color.alphaBlend(CoresRenova.laranja.withValues(alpha: 0.08), CoresRenova.painel),
-        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-        aoTocar: () => _irAoMedidor(pendentes.firstOrNull?.$1),
-        child: Row(children: [
-          const Icon(Icons.speed_rounded, color: CoresRenova.laranja),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Faltam dados dos medidores', style: TextStyle(fontWeight: FontWeight.w700)),
-              Text('${faltam.join(' · ')} — obrigatório para enviar.',
-                  style: TextStyle(color: CoresRenova.apagado, fontSize: 12.5)),
-            ]),
-          ),
-          Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
-        ]),
-      ),
     );
   }
 
@@ -1012,72 +910,6 @@ extension _VistoriaGeral on _VistoriaPageState {
         MaterialPageRoute(
             builder: (_) => ReparosPage(servicos: widget.servicos, vistoria: _vistoria!, abrirItem: _abrirItem)));
     _carregar();
-  }
-
-  /// Último ambiente: Sugestão de reparos (montado sozinho, sempre por último).
-  Widget _cartaoReparos() {
-    final lista = sugestaoDeReparos(_ambientesComItens, _itensConferir, _marcacoes, fichas: widget.servicos.fichas);
-    return Cartao(
-      padding: EdgeInsets.zero,
-      cor: lista.isEmpty ? CoresRenova.painel : Color.alphaBlend(CoresRenova.laranja.withValues(alpha: 0.07), CoresRenova.painel),
-      aoTocar: _abrirReparos,
-      child: Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-          child: Row(children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: const BoxDecoration(color: CoresRenova.laranja, shape: BoxShape.circle),
-              child: const Icon(Icons.build_rounded, color: Colors.white, size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('${_ambientes.length + 1}. Sugestão de reparos',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                Text(lista.isEmpty ? 'Nenhum defeito constatado' : '${lista.length} reparos · toque para conferir',
-                    style: TextStyle(color: lista.isEmpty ? CoresRenova.ok : CoresRenova.laranjaEscuro, fontSize: 12)),
-              ]),
-            ),
-            Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado),
-          ]),
-        ),
-        if (lista.isNotEmpty) ...[
-          Divider(height: 1, color: CoresRenova.linha),
-          for (final r in lista.take(3))
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(
-                  width: 44,
-                  child: Text(r.numero,
-                      style: TextStyle(fontFamily: fonteMono, color: CoresRenova.azul, fontWeight: FontWeight.w600)),
-                ),
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(text: '${r.item.nome}: ', style: const TextStyle(fontWeight: FontWeight.w600)),
-                      TextSpan(text: r.defeito),
-                      TextSpan(
-                          text: '  ·  ${r.reparo}',
-                          style: TextStyle(color: CoresRenova.laranjaEscuro, fontWeight: FontWeight.w600)),
-                    ]),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                ),
-              ]),
-            ),
-          if (lista.length > 3)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text('+ ${lista.length - 3} reparos', style: TextStyle(color: CoresRenova.azul, fontSize: 12)),
-            ),
-        ],
-      ]),
-    );
   }
 }
 
@@ -1095,10 +927,9 @@ extension _VistoriaFrustrada on _VistoriaPageState {
       _itens.values.every((l) => l.every((i) => i.descricao.trim().isEmpty));
 
   Widget _cartaoFrustrada(Vistoria v) => Cartao(
-        cor: Color.alphaBlend(CoresRenova.aviso.withValues(alpha: 0.10), CoresRenova.painel),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(Icons.no_meeting_room_rounded, color: CoresRenova.aviso),
+            const Icon(Icons.info_rounded, color: CoresRenova.laranja),
             const SizedBox(width: 8),
             const Expanded(child: Text('Não conseguiu entrar no imóvel?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
           ]),
@@ -1107,17 +938,17 @@ extension _VistoriaFrustrada on _VistoriaPageState {
               style: TextStyle(fontSize: 12, color: CoresRenova.apagado)),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 4, children: [
-            OutlinedButton.icon(
-              onPressed: () => _registrarFrustrada(v),
-              icon: const Icon(Icons.report_gmailerrorred_rounded),
-              label: const Text('Visita frustrada'),
-            ),
-            TextButton.icon(
-              onPressed: () => _cancelarPeloApp(v),
-              style: TextButton.styleFrom(foregroundColor: CoresRenova.pendente),
-              icon: const Icon(Icons.event_busy_rounded),
-              label: const Text('Cancelar vistoria'),
-            ),
+            for (final (rotulo, f) in [
+              ('Visita frustrada', () => _registrarFrustrada(v)),
+              ('Cancelar vistoria', () => _cancelarPeloApp(v)),
+            ])
+              ActionChip(
+                label: Text(rotulo),
+                labelStyle: TextStyle(
+                    fontFamily: 'Inter', fontSize: 14, fontWeight: FontWeight.w500, color: CoresRenova.pendente),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                onPressed: f,
+              ),
           ]),
         ]),
       );

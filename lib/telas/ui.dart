@@ -20,6 +20,9 @@ class Cartao extends StatelessWidget {
   /// Raio dos cantos (padrão 20).
   final double raio;
 
+  /// Contorno de 1 px (cartão aberto).
+  final Color? borda;
+
   const Cartao({
     super.key,
     required this.child,
@@ -27,6 +30,7 @@ class Cartao extends StatelessWidget {
     this.aoTocar,
     this.cor,
     this.raio = 20,
+    this.borda,
   });
 
   @override
@@ -35,6 +39,9 @@ class Cartao extends StatelessWidget {
       color: cor ?? CoresRenova.painel,
       borderRadius: BorderRadius.circular(raio),
       boxShadow: sombraSuave,
+      border: CoresRenova.contrasteAtivo
+          ? Border.all(color: CoresRenova.linha, width: 2)
+          : (borda == null ? null : Border.all(color: borda!)),
     ),
     child: Material(
       color: Colors.transparent,
@@ -73,10 +80,10 @@ class Selo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
     decoration: BoxDecoration(
       color: fundo ?? cor.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(999),
+      borderRadius: BorderRadius.circular(8),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -94,7 +101,7 @@ class Selo extends StatelessWidget {
     texto,
     style: TextStyle(
       color: cor,
-      fontSize: 11,
+      fontSize: 11.5,
       fontWeight: FontWeight.w700,
       letterSpacing: 0.3,
     ),
@@ -153,7 +160,7 @@ class BotaoRedondo extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
     message: rotulo,
     child: Material(
-      color: fundo ?? CoresRenova.painel,
+      color: fundo ?? CoresRenova.campo,
       shape: const CircleBorder(),
       elevation: 0,
       child: InkWell(
@@ -368,37 +375,228 @@ class Rotulo extends StatelessWidget {
   );
 }
 
-/// Anel de progresso pequeno (itens prontos do ambiente).
-class AnelProgresso extends StatelessWidget {
-  final double valor;
-  final Color cor;
-  final Widget? centro;
-
-  const AnelProgresso({
-    super.key,
-    required this.valor,
-    required this.cor,
-    this.centro,
-  });
+/// Anel de 32 px do ambiente, das chaves e dos dados: azul andando, verde com ✓ quando pronto (AnelP do iPhone).
+class AnelPronto extends StatelessWidget {
+  final int prontos, total;
+  const AnelPronto(this.prontos, this.total, {super.key});
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 44,
-    height: 44,
-    child: Stack(
-      alignment: Alignment.center,
-      children: [
-        CircularProgressIndicator(
-          value: valor.clamp(0, 1),
-          strokeWidth: 4,
-          backgroundColor: cor.withValues(alpha: 0.14),
-          valueColor: AlwaysStoppedAnimation(cor),
-          strokeCap: StrokeCap.round,
+  Widget build(BuildContext context) => Semantics(
+        label: '$prontos de $total',
+        child: CustomPaint(
+          size: const Size.square(32),
+          painter: _PintorAnel(total <= 0 ? 0 : (prontos / total).clamp(0, 1), CoresRenova.linha,
+              total > 0 && prontos >= total ? CoresRenova.ok : CoresRenova.azul),
         ),
-        ?centro,
-      ],
-    ),
-  );
+      );
+}
+
+class _PintorAnel extends CustomPainter {
+  final double valor;
+  final Color fundo, cor;
+  const _PintorAnel(this.valor, this.fundo, this.cor);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 36;
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4 * k
+      ..color = fundo;
+    final centro = size.center(Offset.zero);
+    canvas.drawCircle(centro, 14 * k, p);
+    if (valor <= 0) return;
+    p
+      ..color = cor
+      ..strokeCap = StrokeCap.round;
+    canvas.drawArc(Rect.fromCircle(center: centro, radius: 14 * k), -1.5708, 6.28319 * valor, false, p);
+    if (valor < 1) return;
+    p
+      ..strokeWidth = 3 * k
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(
+        Path()
+          ..moveTo(12 * k, 18.5 * k)
+          ..lineTo(16 * k, 22.5 * k)
+          ..lineTo(24 * k, 13.5 * k),
+        p);
+  }
+
+  @override
+  bool shouldRepaint(_PintorAnel a) => a.valor != valor || a.fundo != fundo || a.cor != cor;
+}
+
+/// Linha "anel · título · apoio · seta" dos cartões da vistoria, com as letras do iPhone (15 e 12,5, sem crescer).
+class LinhaDoCartao extends StatelessWidget {
+  final Widget inicio;
+  final String titulo, apoio;
+  final Color? corApoio;
+  final Widget? fim;
+
+  const LinhaDoCartao({super.key, required this.inicio, required this.titulo, required this.apoio, this.corApoio, this.fim});
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withNoTextScaling(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(children: [
+            inicio,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(titulo,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: CoresRenova.tinta)),
+                const SizedBox(height: 2),
+                Text(apoio,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.5, height: 1.45, color: corApoio ?? CoresRenova.apagado)),
+              ]),
+            ),
+            ?fim,
+          ]),
+        ),
+      );
+}
+
+/// Trilho das abas e a aba escolhida em cartão (o .segmento do iPhone).
+class TrilhoDeAbas extends StatelessWidget {
+  final List<Widget> children;
+  const TrilhoDeAbas({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(color: CoresRenova.trilho, borderRadius: BorderRadius.circular(18)),
+        child: Row(children: [for (final c in children) Expanded(child: c)]),
+      );
+}
+
+class BotaoAba extends StatelessWidget {
+  final String rotulo;
+  final IconData? icone;
+  final bool escolhida;
+
+  /// Contador ao lado do nome (0 = nada).
+  final int numero;
+  final Color corNumero;
+  final VoidCallback aoTocar;
+
+  const BotaoAba(
+      {super.key,
+      required this.rotulo,
+      required this.escolhida,
+      required this.aoTocar,
+      this.icone,
+      this.numero = 0,
+      this.corNumero = const Color(0xFFA8480C)});
+
+  @override
+  Widget build(BuildContext context) {
+    final cor = escolhida || CoresRenova.escuroAtivo ? CoresRenova.tinta : CoresRenova.apagado;
+    return Semantics(
+      button: true,
+      selected: escolhida,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: aoTocar,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          height: 44,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          decoration: BoxDecoration(
+              color: escolhida ? CoresRenova.selecionado : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: escolhida
+                  ? [BoxShadow(color: CoresRenova.sombra, blurRadius: 6, offset: const Offset(0, 2))]
+                  : null),
+          // Nunca corta: em tela muito estreita, encolhe um pouco.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (icone != null) ...[Icon(icone, size: 18, color: cor), const SizedBox(width: 6)],
+              Text(rotulo,
+                  maxLines: 1,
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(fontSize: 15, fontWeight: escolhida ? FontWeight.w600 : FontWeight.w500, color: cor)),
+              if (numero > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  constraints: const BoxConstraints(minWidth: 19, minHeight: 19),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  alignment: Alignment.center,
+                  height: 19,
+                  decoration: BoxDecoration(color: corNumero, borderRadius: BorderRadius.circular(10)),
+                  child: Text(numero > 999 ? '999+' : '$numero',
+                      textScaler: TextScaler.noScaling,
+                      style: const TextStyle(color: Colors.white, fontSize: 11.5, height: 1.1, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Botão laranja do rodapé (BotaoBaixo do iPhone): pílula solta, com o conteúdo passando por baixo.
+class BotaoBaixo extends StatelessWidget {
+  final IconData? icone;
+  final String rotulo;
+  final VoidCallback? aoTocar;
+
+  const BotaoBaixo(this.rotulo, this.aoTocar, {super.key, this.icone});
+
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.bottomCenter,
+                  end: Alignment.topCenter,
+                  stops: const [0, 0.8, 1],
+                  colors: [CoresRenova.fundo, CoresRenova.fundo, CoresRenova.fundo.withValues(alpha: 0)],
+                ),
+              ),
+            ),
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+            child: Material(
+              color: aoTocar == null ? CoresRenova.linha : CoresRenova.laranja,
+              shape: const StadiumBorder(),
+              elevation: 4,
+              shadowColor: const Color(0x800B1650),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: aoTocar,
+                child: Container(
+                  height: 51,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (icone != null) ...[Icon(icone, color: Colors.white, size: 22), const SizedBox(width: 10)],
+                    Flexible(
+                      child: Text(rotulo,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textScaler: TextScaler.noScaling,
+                          style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w600)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ]);
 }
 
 /// Bloco que abre e fecha com um toque: linha curta com ícone, título e

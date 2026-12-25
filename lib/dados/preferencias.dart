@@ -77,14 +77,15 @@ class Aparencia extends ChangeNotifier {
   static const _letras = 'aparencia.letras';
   static const _contraste = 'aparencia.contraste';
 
-  /// 0 = normal, 1 = grande (padrão), 2 = extra grande.
-  int get letras => (Preferencias.instancia._valores[_letras] as int?) ?? 1;
+  /// 0 = normal (padrão), 1 = grande, 2 = extra grande. Os mesmos tamanhos do iPhone (Tiago, 24/12/2026).
+  int get letras => (Preferencias.instancia._valores[_letras] as int?) ?? 0;
   bool get altoContraste => Preferencias.instancia.lerBool(_contraste);
 
   double get escala => switch (letras) {
     0 => 1.0,
-    2 => 1.28,
-    _ => 1.12,
+    2 => 1.25,
+    1 => 1.12,
+    _ => 1.0,
   };
 
   set letras(int v) {
@@ -96,18 +97,4 @@ class Aparencia extends ChangeNotifier {
     Preferencias.instancia.gravarBool(_contraste, v);
     notifyListeners();
   }
-}
-
-/// Matriz de cor do alto contraste. Tema claro: escurece textos, ícones e
-/// cores médias e mantém os claros como estão (fundos e cartões continuam
-/// separados). Tema escuro ([escuro]): o contrário — clareia textos e ícones e
-/// mantém os fundos escuros.
-List<double> matrizContraste(double fator, {bool escuro = false}) {
-  final t = escuro ? 0.0 : 255 * (1 - fator);
-  return [
-    fator, 0, 0, 0, t, //
-    0, fator, 0, 0, t, //
-    0, 0, fator, 0, t, //
-    0, 0, 0, 1, 0, //
-  ];
 }

@@ -19,9 +19,9 @@ void main() {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
     TestWidgetsFlutterBinding.ensureInitialized();
-    final poppins = FontLoader('Poppins');
+    final poppins = FontLoader('Inter');
     for (final peso in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
-      poppins.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Poppins-$peso.ttf').readAsBytesSync())));
+      poppins.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Inter-$peso.ttf').readAsBytesSync())));
     }
     await poppins.load();
   });

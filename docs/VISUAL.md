@@ -20,4 +20,15 @@ Azul-grafite em três níveis, do fundo para a frente: fundo #0E1320, cartão #1
 pendência #FF948A. O laranja da marca não muda. Bloco marinho ganha borda #3B4C78 no escuro. Sem cor fixa na tela: usar as
 variáveis (`estilo.css`) ou `CoresRenova` (`tema.dart`).
 
+## Tela da vistoria (Tiago, 24/12/2026: "quero formato, estilo e tamanho da fonte iguais ao iPhone")
+
+O Android segue as medidas de `iphone-ios/src/estilo.css`. Peças em `lib/telas/ui.dart`: `TrilhoDeAbas`, `BotaoAba`, `AnelPronto`,
+`LinhaDoCartao`, `BotaoBaixo`. Topo, menu e rodapé em `lib/telas/vistoria_topo.dart`.
+- Letra: o iPhone usa a do sistema (a fonte Poppins do `estilo.css` aponta para `/campo/` e não carrega; ele aprovou assim). No
+  Android vai a Inter, livre e muito parecida. Tamanho padrão "normal", os mesmos degraus (1; 1,12; 1,25).
+- Alto contraste troca só texto de apoio, linhas e contorno dos cartões. Sem filtro de cor e sem engrossar a letra.
+- Topo: endereço em até 2 linhas, tipo e "N de M itens"; o resto fica nos três pontinhos. Com o PDF em meia tela o topo rola junto.
+- Rodapé: o próximo passo ("Continuar: Muro · Fachada", medidores, chaves, finalizar).
+- PDF: 100% é a largura da tela e é o menor tamanho.
+
 Mudou em um app, muda no outro.

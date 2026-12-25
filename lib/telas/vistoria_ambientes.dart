@@ -168,6 +168,40 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     _carregar();
   }
 
+  /// Item novo ou subitem de um dos itens do ambiente, no mesmo botão (igual ao iPhone).
+  Future<void> _adicionarItemOuSubitem(Ambiente a) async {
+    if (_travadoNoAjuste() || _bloqueioEquipe(a)) return;
+    final principais = [
+      for (final i in _itens[a.id] ?? const <Item>[])
+        if (i.paiId == null && registroDoItem(a.nome, i.nome, i.situacao) == null) i,
+    ];
+    if (principais.isEmpty) return _adicionarItem(a);
+    final escolha = await showModalBottomSheet<(Item?,)>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(title: Text(a.titulo, style: const TextStyle(fontWeight: FontWeight.w700))),
+            ListTile(
+                leading: Icon(Icons.add_rounded, color: CoresRenova.azul),
+                title: const Text('Item novo'),
+                onTap: () => Navigator.pop(ctx, (null,))),
+            for (final i in principais)
+              ListTile(
+                  leading: const Icon(Icons.subdirectory_arrow_right_rounded),
+                  title: Text('Subitem de ${i.nome}'),
+                  onTap: () => Navigator.pop(ctx, (i,))),
+          ]),
+        ),
+      ),
+    );
+    if (escolha == null || !mounted) return;
+    final pai = escolha.$1;
+    await (pai == null ? _adicionarItem(a) : _adicionarSubitem(a, pai));
+  }
+
   /// Subitem pendurado no item principal (o vistoriador escolhe onde).
   Future<void> _adicionarSubitem(Ambiente a, Item principal) async {
     final existentes = (_itens[a.id] ?? const <Item>[]).where((i) => i.paiId == principal.id).map((i) => i.nome).toSet();
@@ -235,6 +269,9 @@ extension _VistoriaAmbientes on _VistoriaPageState {
           ListTile(title: Text(i.nome, style: const TextStyle(fontWeight: FontWeight.w700)), subtitle: Text(a.titulo)),
           ListTile(leading: const Icon(Icons.subdirectory_arrow_right_rounded), title: Text('Subitem de ${principal.nome}'),
                 onTap: () => Navigator.pop(ctx, 'subitem')),
+          if (i.temTexto)
+            ListTile(leading: const Icon(Icons.notes_rounded), title: const Text('Ver o texto'),
+                onTap: () => Navigator.pop(ctx, 'texto')),
           ListTile(leading: const Icon(Icons.photo_camera_rounded), title: const Text('Fotos'),
               onTap: () => Navigator.pop(ctx, 'foto')),
           if (!travadoEntrada)
@@ -247,6 +284,8 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     switch (acao) {
       case 'subitem':
         _adicionarSubitem(a, principal);
+      case 'texto':
+        _verTexto(a, i);
       case 'foto':
         _abrirFotos(a, i);
       case 'excluir':
@@ -418,16 +457,35 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     // Ambiente da entrada não duplica e não sai; ganhar item pode (Tiago, 24/12/2026).
     final travado = await widget.servicos.banco.ambienteDaEntrada(a.id);
     if (!mounted) return;
+    final temEntrada = _vistoria?.tipo == TipoVistoria.saida &&
+        (_itens[a.id] ?? const <Item>[]).any((i) => i.entradaItemId != null);
     final acao = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
+        child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(title: Text(a.titulo, style: const TextStyle(fontWeight: FontWeight.w700))),
           ListTile(leading: const Icon(Icons.edit_rounded), title: const Text('Editar ambiente'),
               subtitle: const Text('Nome, complemento e observação'),
               onTap: () => Navigator.pop(ctx, 'editar')),
-          ListTile(leading: const Icon(Icons.add_rounded), title: const Text('Adicionar item'),
+          ListTile(leading: const Icon(Icons.add_rounded), title: const Text('Adicionar item ou subitem'),
                 onTap: () => Navigator.pop(ctx, 'item')),
+          // Saída com fotos da entrada: ver todas do ambiente para comparar e repetir o ângulo.
+          if (temEntrada)
+            ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Fotos da entrada'),
+                onTap: () => Navigator.pop(ctx, 'entrada')),
+          if (_saida && !_soRegistro(a)) ...[
+            ListTile(
+                leading: Icon(a.faxina == true ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                    color: a.faxina == true ? CoresRenova.laranjaEscuro : null),
+                title: const Text('Faxina necessária'),
+                onTap: () => Navigator.pop(ctx, 'faxina')),
+            if (a.faxina == true)
+              ListTile(leading: const Icon(Icons.edit_note_rounded), title: const Text('Texto da faxina'),
+                  subtitle: Text(a.faxinaTexto.isEmpty ? textoFaxinaPadrao : a.faxinaTexto),
+                  onTap: () => Navigator.pop(ctx, 'faxina_texto')),
+          ],
           if (_vistoria != null && loteDescreverVale(_vistoria!.tipo) && IaRemota.configurada)
             ListTile(leading: Icon(Icons.auto_awesome_rounded, color: CoresRenova.azul),
                 title: const Text('Nova descreve os itens em branco'),
@@ -444,14 +502,21 @@ extension _VistoriaAmbientes on _VistoriaPageState {
             ListTile(leading: Icon(Icons.delete_outline_rounded, color: CoresRenova.pendente),
                 title: Text('Excluir ambiente', style: TextStyle(color: CoresRenova.pendente)),
                 onTap: () => Navigator.pop(ctx, 'excluir')),
-        ]),
+        ])),
       ),
     );
     switch (acao) {
       case 'editar':
         _editarAmbiente(a);
       case 'item':
-        _adicionarItem(a);
+        _adicionarItemOuSubitem(a);
+      case 'entrada':
+        _verEntradaDoAmbiente(a);
+      case 'faxina':
+        await widget.servicos.banco.salvarFaxina(a.id, a.faxina != true, a.faxinaTexto);
+        _carregar();
+      case 'faxina_texto':
+        _editarFaxina(a);
       case 'descrever':
         _descreverLote(so: a);
       case 'duplicar':
@@ -481,47 +546,61 @@ extension _VistoriaAmbientes on _VistoriaPageState {
       // Entrada com uma entrada anterior indicada pelo painel (replicação, Tiago 26/11/2026).
       final v = _vistoria;
       final rep = v == null || v.tipo != TipoVistoria.entrada ? null : OrigemIndicada.ler(v.origemRemota);
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
+      return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 120), children: [
+        if (v != null) ..._cabecaSolta(v),
+        if (v != null && _podeFrustrar(v)) ...[_cartaoFrustrada(v), const SizedBox(height: 12)],
+        Cartao(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (rep != null && rep.tipo == 'entrada' && rep.id != v!.id) ...[_cartaoReplicar(rep), const SizedBox(height: 20)],
-            Icon(Icons.add_home_work_rounded, size: 56, color: CoresRenova.azul),
-            const SizedBox(height: 12),
-            const Text('Comece pelos ambientes', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            const Text('Nenhum ambiente ainda', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
-            Text('Cada ambiente já vem com os itens Up to Down.',
+            Text('Toque em Adicionar ambiente para começar pela Fachada.',
                 textAlign: TextAlign.center, style: TextStyle(color: CoresRenova.apagado)),
-            const SizedBox(height: 16),
-            FilledButton.icon(onPressed: _adicionarAmbiente, icon: const Icon(Icons.add_rounded), label: const Text('Adicionar ambiente')),
           ]),
         ),
-      );
+      ]);
     }
+    final v = _vistoria;
+    final aberta = v?.status == StatusVistoria.emAndamento && !_emAjuste;
+    final desfaz = Desfazer.lista(widget.vistoriaId).length;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 120),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 120 + MediaQuery.viewPaddingOf(context).bottom),
       children: [
-        // Visita frustrada logo no começo, também aqui (igual ao iPhone): o cartão só some quando a vistoria já começou por dentro.
-        if (_busca.isEmpty && _vistoria != null && _podeFrustrar(_vistoria!)) ...[
-          _cartaoFrustrada(_vistoria!),
-          const SizedBox(height: 12),
+        if (v != null) ..._cabecaSolta(v),
+        if (_busca.isEmpty) ...[
+          if (aberta && desfaz > 0)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: ActionChip(
+                    avatar: Icon(Icons.undo_rounded, size: 18, color: CoresRenova.tinta),
+                    label: Text('Desfazer ($desfaz)'),
+                    onPressed: _menuDesfazer),
+              ),
+            ),
+          if (_emAjuste) _cartaoAjuste(),
+          // Visita frustrada logo no começo: o cartão só some quando a vistoria já começou por dentro.
+          if (v != null && _podeFrustrar(v)) ...[_cartaoFrustrada(v), const SizedBox(height: 12)],
+          ..._cartaoPdf(),
+          if (_equipe != null) _faixaEquipe(),
         ],
-        if (_busca.isEmpty) ..._cartaoPdf(),
-        if (_busca.isEmpty && _vistoria?.status == StatusVistoria.emAndamento && !_medidoresOk) _lembreteMedidores(),
-        if (_busca.isEmpty && _equipe != null) _faixaEquipe(),
-        if (_busca.isEmpty && _vistoria?.status == StatusVistoria.emAndamento) _barraPendentes(),
-        if (_busca.isEmpty && _emAjuste) _cartaoAjuste(),
-        for (final a in _ambientes)
-          Padding(padding: const EdgeInsets.only(bottom: 12), child: _cartaoAmbiente(a)),
-        // Chaves: último passo dos ambientes, fora dos medidores (Tiago, 18/12/2026). Na equipe, só o líder.
-        if (_busca.isEmpty && _vistoria != null && !(_equipe?.souAjudante ?? false)) ...[
-          const Rotulo('Último passo: chaves'),
-          _cartaoChaves(_vistoria!),
-          const SizedBox(height: 12),
+        for (final (n, a) in _ambientes.indexed) _cartaoAmbiente(a, n + 1),
+        if (_busca.isEmpty) ...[
+          if (aberta)
+            Center(
+              child: TextButton.icon(
+                  onPressed: _adicionarAmbiente,
+                  icon: const Icon(Icons.home_rounded, size: 18),
+                  label: const Text('Adicionar ambiente', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+            ),
+          // Chaves: último passo dos ambientes, fora dos medidores (Tiago, 18/12/2026). Na equipe, só o líder.
+          if (v != null && !(_equipe?.souAjudante ?? false)) ...[
+            const SizedBox(height: 12),
+            _cartaoChaves(v),
+          ],
+          if (v != null) ...[const SizedBox(height: 12), _finalizar(v)],
         ],
-        // Saída e revistoria: o reparo e o responsável já estão em cada item (Tiago, 24/12/2026).
-        if (_busca.isEmpty && !_emAjuste && !_saida) ...[_cartaoReparos(), const SizedBox(height: 12)],
-        if (_busca.isEmpty && _vistoria != null) _finalizar(_vistoria!),
       ],
     );
   }
@@ -548,7 +627,8 @@ extension _VistoriaAmbientes on _VistoriaPageState {
               if (ma != mb) return ma ? -1 : 1;
               return b.agendadaPara.compareTo(a.agendadaPara);
             });
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 120), children: [
+          return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 120), children: [
+            ..._cabecaSolta(v),
             ..._cartaoPdf(),
             if (indicada != null) ...[_cartaoIndicada(indicada, rev), const SizedBox(height: 14)],
             Cartao(
@@ -972,38 +1052,6 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     _carregar();
   }
 
-  /// Saída: faxina do ambiente (caixa + texto padrão editável).
-  Widget _linhaFaxina(Ambiente a) => Padding(
-        padding: const EdgeInsets.fromLTRB(8, 2, 12, 6),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          CheckboxListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            value: a.faxina == true,
-            title: const Text('Faxina necessária', style: TextStyle(fontWeight: FontWeight.w600)),
-            onChanged: (v) async {
-              await widget.servicos.banco.salvarFaxina(a.id, v, a.faxinaTexto);
-              _carregar();
-            },
-          ),
-          if (a.faxina == true)
-            InkWell(
-              onTap: () => _editarFaxina(a),
-              child: Padding(
-                padding: const EdgeInsets.only(left: 12, bottom: 4),
-                child: Row(children: [
-                  Expanded(
-                    child: Text(a.faxinaTexto.isEmpty ? textoFaxinaPadrao : a.faxinaTexto,
-                        style: TextStyle(fontSize: 13, color: CoresRenova.laranjaEscuro)),
-                  ),
-                  Icon(Icons.edit_outlined, size: 16, color: CoresRenova.apagado),
-                ]),
-              ),
-            ),
-        ]),
-      );
-
   Future<void> _editarFaxina(Ambiente a) async {
     final c = TextEditingController(text: a.faxinaTexto.isEmpty ? textoFaxinaPadrao : a.faxinaTexto);
     final t = await showDialog<String>(
@@ -1048,90 +1096,90 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     return fotosNoSistema(total, ok);
   }
 
-  Widget _cartaoAmbiente(Ambiente a) {
-    final cor = CoresRenova.secao(a.ordem);
+  /// "pronto · 12 fotos no sistema", "não iniciado · 4 itens", "2 de 4 prontos" ou "falta: Teto, Paredes e mais 2".
+  String _apoioDoAmbiente(List<Item> todos, bool aberto) {
+    if (todos.isEmpty) return 'sem itens';
+    final falta = [for (final i in todos) if (!_pronto(i)) i];
+    final prontos = todos.length - falta.length;
+    if (falta.isEmpty) return 'pronto · ${_noSistema(todos)}';
+    if (prontos == 0 && todos.every((i) => (_marcacoes[i.id] ?? const []).isEmpty)) {
+      return 'não iniciado · ${todos.length} ${todos.length == 1 ? 'item' : 'itens'}';
+    }
+    if (aberto) return '$prontos de ${todos.length} prontos';
+    return 'falta: ${falta.take(3).map((i) => i.nome).join(', ')}${falta.length > 3 ? ' e mais ${falta.length - 3}' : ''}';
+  }
+
+  /// Cartão do ambiente com o desenho do iPhone: anel, "1. Sala", quanto falta e, aberto, um item por linha.
+  Widget _cartaoAmbiente(Ambiente a, int numero) {
     final todos = _itens[a.id] ?? const <Item>[];
     final itens = _busca.isEmpty ? todos : todos.where((i) => i.nome.toLowerCase().contains(_busca)).toList();
     if (_busca.isNotEmpty && itens.isEmpty) return const SizedBox.shrink();
     final aberto = _abertos.contains(a.id) || _busca.isNotEmpty;
-    final prontos = todos.where(_pronto).length;
-    final fotos = todos.fold<int>(0, (s, i) => s + (_marcacoes[i.id]?.length ?? 0));
-    return Cartao(
-      padding: EdgeInsets.zero,
-      child: Column(children: [
-        InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => _atualizar(() => aberto ? _abertos.remove(a.id) : _abertos.add(a.id)),
-          onLongPress: _emAjuste ? null : () => _opcoesAmbiente(a),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
-            child: Row(children: [
-              AnelProgresso(
-                valor: todos.isEmpty ? 0 : prontos / todos.length,
-                cor: cor,
-                centro: Text('$prontos', style: TextStyle(fontWeight: FontWeight.w800, color: cor, fontSize: 13)),
-              ),
-              const SizedBox(width: 12),
+    final travado = _travadoPelaEquipe(a);
+    final numeros = numeracaoDoAmbiente(numero, todos);
+    final aviso = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: CoresRenova.laranjaEscuro);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Opacity(
+        opacity: travado ? 0.7 : 1,
+        child: Cartao(
+          borda: aberto ? CoresRenova.linha : null,
+          padding: EdgeInsets.fromLTRB(14, 6, 10, aberto ? 10 : 6),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(a.titulo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                  Text(
-                      todos.isNotEmpty && prontos == todos.length
-                          ? 'pronto · ${_noSistema(todos)}'
-                          : '$prontos de ${todos.length} ${_saida ? 'verificados' : 'itens prontos'} · $fotos fotos',
-                      style: TextStyle(color: CoresRenova.apagado, fontSize: 12)),
-                  // Saída com fotos da entrada: ver todas do ambiente para comparar e repetir o ângulo.
-                  if (_vistoria?.tipo == TipoVistoria.saida && todos.any((i) => i.entradaItemId != null))
-                    GestureDetector(
-                      onTap: () => _verEntradaDoAmbiente(a),
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(Icons.photo_library_outlined, size: 15, color: CoresRenova.azul),
-                          const SizedBox(width: 4),
-                          Text('Fotos da entrada', style: TextStyle(color: CoresRenova.azul, fontSize: 12.5, fontWeight: FontWeight.w700)),
-                        ]),
-                      ),
+                child: Semantics(
+                  button: true,
+                  expanded: aberto,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => _atualizar(() => aberto ? _abertos.remove(a.id) : _abertos.add(a.id)),
+                    onLongPress: _emAjuste ? null : () => _opcoesAmbiente(a),
+                    child: LinhaDoCartao(
+                      inicio: AnelPronto(todos.where(_pronto).length, todos.length),
+                      titulo: '$numero. ${a.titulo}',
+                      apoio: _apoioDoAmbiente(todos, aberto),
+                      fim: Icon(aberto ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                          size: 24, color: CoresRenova.apagado),
                     ),
-                  // Vistoria antiga com ambiente "Chaves": o que vale agora é Geral › Chaves.
-                  if (ehAmbienteChaves(a.nome))
-                    Text('As chaves ficam no fim da tela Vistoria',
-                        style: TextStyle(color: CoresRenova.aviso, fontSize: 12, fontWeight: FontWeight.w600)),
-                  ?_legendaDono(a),
-                ]),
+                  ),
+                ),
               ),
-              if (_equipe != null && !_emAjuste) _donoAmbiente(a),
-              if (!_emAjuste && !_travadoPelaEquipe(a))
+              if (aberto && !_emAjuste && !travado)
                 IconButton(
                   tooltip: 'Opções do ambiente',
                   onPressed: () => _opcoesAmbiente(a),
-                  icon: Icon(Icons.more_horiz_rounded, color: CoresRenova.apagado),
+                  icon: Icon(Icons.more_vert_rounded, size: 22, color: CoresRenova.realce),
                 ),
-              Icon(aberto ? Icons.expand_less_rounded : Icons.expand_more_rounded, color: CoresRenova.apagado),
-              const SizedBox(width: 8),
             ]),
-          ),
+            if (_equipe != null && !_emAjuste)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(children: [Expanded(child: _legendaDono(a) ?? const SizedBox.shrink()), _donoAmbiente(a)]),
+              ),
+            if (_saida && a.faxina == true)
+              Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Faxina necessária', style: aviso)),
+            // Vistoria antiga com ambiente "Chaves": o que vale agora é o cartão Chaves.
+            if (ehAmbienteChaves(a.nome))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text('As chaves ficam no fim da tela Vistoria', style: aviso),
+              ),
+            if (aberto) ...[
+              for (final i in itens) _comTravaEquipe(a, _linhaItem(a, i, numeros[i.id] ?? '')),
+              if (!_emAjuste && !travado && !todos.any((i) => registroDoItem(a.nome, i.nome, i.situacao) == TipoRegistro.termo))
+                TextButton.icon(
+                  onPressed: () => _adicionarItemOuSubitem(a),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Adicionar item ou subitem',
+                      maxLines: 1,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                ),
+            ],
+          ]),
         ),
-        if (!aberto && todos.any((i) => i.temTexto || i.situacao.isNotEmpty)) _previa(a, todos),
-        if (aberto) ...[
-          Divider(height: 1, color: CoresRenova.linha),
-          if (_saida && !_soRegistro(a)) IgnorePointer(ignoring: _emAjuste, child: _linhaFaxina(a)),
-          for (final i in itens) _comTravaEquipe(a, _linhaItem(a, i, cor)),
-          if (!_emAjuste && !_travadoPelaEquipe(a))
-            InkWell(
-            onTap: () => _adicionarItem(a),
-            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(20)),
-            child: Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(Icons.add_rounded, size: 18, color: CoresRenova.azul),
-                SizedBox(width: 4),
-                Text('Item', style: TextStyle(color: CoresRenova.azul, fontWeight: FontWeight.w600)),
-              ]),
-            ),
-          ),
-        ],
-      ]),
+      ),
     );
   }
 
@@ -1166,141 +1214,90 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         ),
       );
 
-  /// Ambiente fechado: o que já foi escrito, item por item, numa olhada.
-  Widget _previa(Ambiente a, List<Item> itens) => InkWell(
-        onTap: () => _atualizar(() => _abertos.add(a.id)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final i in itens.take(6))
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text.rich(
-                  TextSpan(children: [
-                    TextSpan(
-                        text: '${i.paiId != null ? '↳ ' : ''}${i.nome}: ',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w700, color: _pronto(i) ? CoresRenova.tinta : CoresRenova.apagado)),
-                    TextSpan(
-                      text: _saida
-                          ? (i.situacao == 'igual'
-                              ? 'sem alteração'
-                              : (i.alterado ? (i.temTexto ? i.descricao : 'com alteração (descrever)') : '—'))
-                          : (i.temTexto ? i.descricao : '—'),
-                      style: TextStyle(color: _saida && i.alterado ? CoresRenova.pendente : CoresRenova.apagado),
-                    ),
-                  ]),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5),
-                ),
-              ),
-            if (itens.length > 6)
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text('+ ${itens.length - 6} itens', style: TextStyle(fontSize: 12, color: CoresRenova.azul)),
-              ),
-            if (_saida && a.faxina == true)
-              Padding(
-                padding: EdgeInsets.only(top: 4),
-                child: Text('🧽 Faxina necessária', style: TextStyle(fontSize: 12.5, color: CoresRenova.laranjaEscuro)),
-              ),
-          ]),
-        ),
-      );
-
-  Widget _linhaItem(Ambiente a, Item i, Color cor) {
-    final marcacoes = _marcacoes[i.id] ?? const <String?>[];
-    final conf = conferir(texto: i.descricao, marcacoes: marcacoes, exigeCantos: i.cantos && !_saida);
+  /// Um item em uma linha, como no iPhone: bolinha, número, nome, situação ou texto e quantas fotos.
+  Widget _linhaItem(Ambiente a, Item i, String numero) {
+    final fotos = (_marcacoes[i.id] ?? const <String?>[]).length;
+    final conf = conferir(texto: i.descricao, marcacoes: _marcacoes[i.id] ?? const [], exigeCantos: i.cantos && !_saida);
     final registro = registroDoItem(a.nome, i.nome, i.situacao) != null;
-    final alerta = registro ? false : _saida ? (i.alterado && marcacoes.isEmpty) : (i.temTexto && marcacoes.isNotEmpty && !conf.bate);
-    final pronto = _pronto(i) && !alerta;
-    // Revistoria usa Aprovado / Reprovado no lugar de Sem / Com alteração.
-    final texto = registro
-        ? (i.temTexto ? i.descricao : (marcacoes.isEmpty ? 'Em branco: não sai na vistoria' : 'Registrado por foto'))
-        : _saida
-        ? (i.situacao == 'igual'
-            ? 'Sem alteração'
-            : i.situacao == 'aprovado'
-                ? 'Aprovado'
-                : i.reprovado
-                    ? (i.temTexto ? i.descricao : 'Reprovado: descreva o que falta')
-                    : (i.alterado ? (i.temTexto ? i.descricao : 'Com alteração: descreva') : 'Toque para verificar'))
-        : (i.temTexto ? i.descricao : 'Toque para descrever');
-    final corTexto = registro
-        ? CoresRenova.apagado
-        : _saida
-        ? (i.situacao == 'igual' || i.situacao == 'aprovado'
-            ? CoresRenova.ok
-            : (i.alterado || i.reprovado ? CoresRenova.pendente : CoresRenova.laranjaEscuro))
-        : (i.temTexto ? CoresRenova.tinta.withValues(alpha: 0.75) : CoresRenova.laranjaEscuro);
-    // Em ajuste: o item pedido aparece marcado com o motivo; os outros, apagados e travados.
+    final alerta = !registro && (_saida ? i.alterado && fotos == 0 : i.temTexto && fotos > 0 && !conf.bate);
     final motivoAjuste = _emAjuste ? _liberados[i.id] : null;
     final travado = _emAjuste && motivoAjuste == null;
+    final (String texto, Color cor, bool falta) = registro
+        ? (i.temTexto ? i.descricao : (fotos > 0 ? 'registrado' : 'em branco'), CoresRenova.apagado, false)
+        : _saida && i.situacao.isNotEmpty
+            ? switch (i.situacao) {
+                'igual' => ('sem alteração', CoresRenova.ok, false),
+                'aprovado' => ('aprovado', CoresRenova.ok, false),
+                'reprovado' => ('reprovado', CoresRenova.pendente, false),
+                _ => ('com alteração', CoresRenova.pendente, false),
+              }
+            : !_saida && i.temTexto
+                ? (i.descricao, CoresRenova.apagado, false)
+                : (_saida ? 'a verificar' : 'falta descrever', CoresRenova.pendente, true);
+    // A letra grande cresce só um pouco aqui, e só em tela que comporta (igual ao iPhone).
+    final escala = Aparencia.instancia.letras > 0 && MediaQuery.sizeOf(context).width >= 375 ? 1.08 : 1.0;
+    final bolinha = _pronto(i) && !alerta
+        ? CoresRenova.ok
+        : (fotos > 0 || i.temTexto || alerta ? CoresRenova.aviso : CoresRenova.linha);
+    Widget pequeno(String t, Color c) => Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: Text(t,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: c, fontWeight: FontWeight.w600)),
+        );
     final linha = InkWell(
       onTap: () => _abrirItem(a, i),
       onLongPress: _emAjuste ? null : () => _opcoesItem(a, i),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(i.paiId != null ? 40 : 16, 10, 4, 10),
-        child: Row(children: [
-          Icon(
-            pronto
-                ? Icons.check_circle_rounded
-                : (alerta ? Icons.error_outline_rounded : (i.paiId != null ? Icons.subdirectory_arrow_right_rounded : Icons.radio_button_unchecked)),
-            color: pronto ? CoresRenova.ok : (alerta ? CoresRenova.aviso : cor.withValues(alpha: 0.7)),
-            size: 22,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(i.nome, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-              if (_saida && i.entradaTexto.isNotEmpty && i.alterado)
-                Text('Entrada: ${i.entradaTexto}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11.5, color: CoresRenova.apagado)),
-              // O que foi escrito, em até 2 linhas (segurar mostra inteiro).
-              GestureDetector(
-                onLongPress: i.temTexto ? () => _verTexto(a, i) : null,
-                child: Text(
-                  texto,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12.5, height: 1.35, color: corTexto),
-                ),
-              ),
-              if (alerta)
-                Text(_saida ? 'Alteração sem foto' : 'Fotos e texto não batem',
-                    style: TextStyle(fontSize: 11, color: CoresRenova.aviso, fontWeight: FontWeight.w600)),
-              if (motivoAjuste != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Text(motivoAjuste.isEmpty ? 'Refazer' : 'Refazer: $motivoAjuste',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, color: CoresRenova.pendente, fontWeight: FontWeight.w700)),
-                ),
-            ]),
-          ),
-          const SizedBox(width: 6),
-          Selo(
-            '${marcacoes.length}${i.cantos ? ' · X ${conf.cantosFeitos}/$cantosPorItem' : ''}',
-            cor: marcacoes.isEmpty ? CoresRenova.pendente : CoresRenova.azul,
-            icone: Icons.photo_camera_rounded,
-          ),
-          if (_emAjuste)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Icon(travado ? Icons.lock_outline_rounded : Icons.edit_rounded,
-                  size: 20, color: travado ? CoresRenova.apagado : CoresRenova.pendente),
-            )
-          else
-            IconButton(
-              tooltip: 'Opções do item',
-              onPressed: () => _opcoesItem(a, i),
-              icon: Icon(Icons.more_vert_rounded, size: 20, color: CoresRenova.apagado),
+      child: Container(
+        decoration: BoxDecoration(border: Border(top: BorderSide(color: CoresRenova.linha))),
+        padding: EdgeInsets.fromLTRB(i.paiId != null ? 18 : 2, 10, 2, 10),
+        child: MediaQuery.withNoTextScaling(
+          child: Row(children: [
+            Container(width: 9, height: 9, decoration: BoxDecoration(shape: BoxShape.circle, color: bolinha)),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 30),
+              child: Text(numero,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(fontFamily: fonteMono, fontSize: 13, color: CoresRenova.apagado)),
             ),
-        ]),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: i.nome, style: TextStyle(fontWeight: FontWeight.w600, color: CoresRenova.tinta)),
+                    TextSpan(
+                        text: '  $texto',
+                        style: TextStyle(
+                            color: cor,
+                            fontStyle: falta ? FontStyle.italic : null,
+                            fontWeight: falta && CoresRenova.contrasteAtivo ? FontWeight.w700 : null)),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 14 * escala, height: 1.45),
+                ),
+                if (alerta) pequeno(_saida ? 'Alteração sem foto' : 'Fotos e texto não batem', CoresRenova.aviso),
+                if (motivoAjuste != null)
+                  pequeno(motivoAjuste.isEmpty ? 'Refazer' : 'Refazer: $motivoAjuste', CoresRenova.pendente),
+              ]),
+            ),
+            if (fotos > 0) ...[
+              const SizedBox(width: 8),
+              Icon(Icons.photo_camera_rounded, size: 14, color: CoresRenova.apagado),
+              const SizedBox(width: 3),
+              Text('$fotos', style: TextStyle(fontSize: 12.5, color: CoresRenova.apagado)),
+            ],
+            if (_emAjuste) ...[
+              const SizedBox(width: 8),
+              Icon(travado ? Icons.lock_outline_rounded : Icons.edit_rounded,
+                  size: 18, color: travado ? CoresRenova.apagado : CoresRenova.pendente),
+            ],
+          ]),
+        ),
       ),
     );
     if (travado) return Opacity(opacity: 0.45, child: linha);
@@ -1308,7 +1305,6 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     return linha;
   }
 }
-
 
 /// Busca no servidor por endereço: entradas/constatações (padrão) ou os [tipos] pedidos.
 class _BuscaEntradas extends StatefulWidget {

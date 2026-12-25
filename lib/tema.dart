@@ -45,6 +45,36 @@ class PaletaRenova {
     required this.sombra,
   });
 
+  /// Alto contraste (sol forte): só o texto de apoio e as linhas ficam mais fortes, com as mesmas cores do iPhone
+  /// (iphone-ios/src/estilo.css, data-contraste). Nada de filtro por cima da tela: ele tingia tudo de roxo (24/12/2026).
+  PaletaRenova get comContraste => PaletaRenova(
+    brilho: brilho,
+    tinta: tinta,
+    apagado: brilho == Brightness.dark ? const Color(0xFFE3E7F5) : const Color(0xFF2B3350),
+    linha: brilho == Brightness.dark ? const Color(0xFF8E97BD) : const Color(0xFF6B7390),
+    fundo: fundo,
+    painel: painel,
+    realce: realce,
+    laranjaEscuro: laranjaEscuro,
+    laranjaSuave: laranjaSuave,
+    azul: azul,
+    azulSuave: azulSuave,
+    ok: ok,
+    okSuave: okSuave,
+    aviso: aviso,
+    avisoSuave: avisoSuave,
+    pendente: pendente,
+    pendenteSuave: pendenteSuave,
+    sombra: sombra,
+  );
+
+  static final claraForte = clara.comContraste;
+  static final escuraForte = escura.comContraste;
+
+  static PaletaRenova de(Brightness brilho, {bool contraste = false}) => brilho == Brightness.dark
+      ? (contraste ? escuraForte : escura)
+      : (contraste ? claraForte : clara);
+
   static const clara = PaletaRenova(
     brilho: Brightness.light,
     tinta: Color(0xFF0B1640),
@@ -101,14 +131,20 @@ class CoresRenova {
   static PaletaRenova _p = PaletaRenova.clara;
 
   /// Troca a paleta (claro/escuro). Verdadeiro se mudou.
-  static bool usar(Brightness brilho) {
-    final nova = brilho == Brightness.dark ? PaletaRenova.escura : PaletaRenova.clara;
+  static bool usar(Brightness brilho, {bool contraste = false}) {
+    final nova = PaletaRenova.de(brilho, contraste: contraste);
     if (identical(nova, _p)) return false;
     _p = nova;
     return true;
   }
 
   static bool get escuroAtivo => _p.brilho == Brightness.dark;
+  static bool get contrasteAtivo => identical(_p, PaletaRenova.claraForte) || identical(_p, PaletaRenova.escuraForte);
+
+  /// Botão redondo e campo sobre o fundo; trilho das abas; aba escolhida (os mesmos do iPhone).
+  static Color get campo => escuroAtivo ? const Color(0xFF232D45) : painel;
+  static Color get trilho => escuroAtivo ? painel : const Color(0xFFE8EAF1);
+  static Color get selecionado => escuroAtivo ? const Color(0xFF31436F) : Colors.white;
 
   // Marca (iguais nos dois temas).
   static const marinho = Color(0xFF0B1650);
@@ -203,8 +239,8 @@ Color seloDoRotulo(String rotulo, Color cor) => switch (rotulo.trim().toLowerCas
 
 /// Tema do app. [brilho] escuro usa a paleta escura (o app passa os dois para
 /// o MaterialApp e o celular escolhe). A câmera é sempre escura.
-ThemeData temaRenova([Brightness brilho = Brightness.light]) {
-  final p = brilho == Brightness.dark ? PaletaRenova.escura : PaletaRenova.clara;
+ThemeData temaRenova([Brightness brilho = Brightness.light, bool contraste = false]) {
+  final p = PaletaRenova.de(brilho, contraste: contraste);
   final escuro = brilho == Brightness.dark;
   final cores = ColorScheme.fromSeed(
     seedColor: CoresRenova.marinho,
@@ -224,7 +260,7 @@ ThemeData temaRenova([Brightness brilho = Brightness.light]) {
     useMaterial3: true,
     brightness: brilho,
     colorScheme: cores,
-    fontFamily: 'Poppins',
+    fontFamily: 'Inter',
     scaffoldBackgroundColor: p.fundo,
     canvasColor: p.painel,
     dividerColor: p.linha,
@@ -237,7 +273,7 @@ ThemeData temaRenova([Brightness brilho = Brightness.light]) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontFamily: 'Poppins', fontSize: 18, fontWeight: FontWeight.w700, color: p.tinta),
+      titleTextStyle: TextStyle(fontFamily: 'Inter', fontSize: 18, fontWeight: FontWeight.w700, color: p.tinta),
     ),
     cardTheme: CardThemeData(
       color: p.painel,
@@ -264,7 +300,7 @@ ThemeData temaRenova([Brightness brilho = Brightness.light]) {
         disabledForegroundColor: p.apagado,
         minimumSize: const Size(48, 48),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w600, fontSize: 15),
+        textStyle: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 15),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -273,7 +309,7 @@ ThemeData temaRenova([Brightness brilho = Brightness.light]) {
         minimumSize: const Size(48, 48),
         side: BorderSide(color: p.linha),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w600, fontSize: 14),
+        textStyle: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 14),
       ),
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: escuro ? p.realce : CoresRenova.marinho)),
@@ -282,8 +318,8 @@ ThemeData temaRenova([Brightness brilho = Brightness.light]) {
       selectedColor: escuro ? const Color(0xFF3A5FC0) : CoresRenova.marinho,
       side: BorderSide(color: p.linha),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-      labelStyle: TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w500, color: p.tinta),
-      secondaryLabelStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
+      labelStyle: TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w500, color: p.tinta),
+      secondaryLabelStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white),
       checkmarkColor: Colors.white,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
     ),
@@ -308,7 +344,7 @@ ThemeData temaRenova([Brightness brilho = Brightness.light]) {
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       backgroundColor: escuro ? const Color(0xFF31436F) : CoresRenova.marinho,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      contentTextStyle: const TextStyle(fontFamily: 'Poppins', color: Colors.white),
+      contentTextStyle: const TextStyle(fontFamily: 'Inter', color: Colors.white),
       actionTextColor: const Color(0xFFFFB27F),
     ),
     bottomSheetTheme: BottomSheetThemeData(

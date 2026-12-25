@@ -23,7 +23,10 @@ class AbaEnvio extends StatefulWidget {
   /// Tocou numa vistoria da lista (nulo = só mostra).
   final void Function(String vistoriaId)? aoAbrir;
 
-  const AbaEnvio({super.key, required this.banco, this.aoAbrir});
+  /// O que rola junto, antes do conteúdo (o topo da vistoria com o PDF aberto).
+  final List<Widget> cabeca;
+
+  const AbaEnvio({super.key, required this.banco, this.aoAbrir, this.cabeca = const []});
 
   /// As vistorias que este celular mandou ou está mandando: as que ainda sobem e as que terminaram hoje.
   ///
@@ -135,6 +138,7 @@ class _AbaEnvioState extends State<AbaEnvio> {
       aoAbrir: widget.aoAbrir,
       aoTentar: _tentar,
       rodape: const PainelDesempenho(),
+      cabeca: widget.cabeca,
     );
   }
 }
@@ -147,9 +151,11 @@ class EnvioVisual extends StatelessWidget {
   final void Function(String vistoriaId)? aoAbrir;
   final void Function(SituacaoEnvio situacao)? aoTentar;
   final Widget? rodape;
+  final List<Widget> cabeca;
 
   const EnvioVisual(
-      {super.key, required this.linhas, required this.situacao, this.motivo, this.aoAbrir, this.aoTentar, this.rodape});
+      {super.key, required this.linhas, required this.situacao, this.motivo, this.aoAbrir, this.aoTentar, this.rodape,
+      this.cabeca = const []});
 
   @override
   Widget build(BuildContext context) {
@@ -164,6 +170,7 @@ class EnvioVisual extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.fromLTRB(16, 4, 16, 32 + MediaQuery.viewPaddingOf(context).bottom),
       children: [
+        ...cabeca,
         Cartao(
           child: Row(children: [
             if (situacao != SituacaoEnvio.vazio) ...[

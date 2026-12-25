@@ -46,9 +46,9 @@ bool _fontes = false;
 Future<void> _carregarFontes() async {
   if (_fontes) return;
   _fontes = true;
-  final poppins = FontLoader('Poppins');
+  final poppins = FontLoader('Inter');
   for (final peso in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
-    poppins.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Poppins-$peso.ttf').readAsBytesSync())));
+    poppins.addFont(Future.value(ByteData.sublistView(File('assets/fonts/Inter-$peso.ttf').readAsBytesSync())));
   }
   await poppins.load();
   final mono = FontLoader('JetBrainsMono')

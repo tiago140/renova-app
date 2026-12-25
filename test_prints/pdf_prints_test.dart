@@ -42,8 +42,8 @@ void main() {
     await tester.runAsync(() async {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
-      await _fonte('Poppins', [
-        for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Poppins-$p.ttf',
+      await _fonte('Inter', [
+        for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Inter-$p.ttf',
       ]);
       await _fonte('MaterialIcons', [
         '${Platform.environment['FLUTTER_ROOT'] ?? '/home/user/flutter'}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'

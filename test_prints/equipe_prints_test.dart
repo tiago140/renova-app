@@ -51,8 +51,8 @@ void main() {
     HttpOverrides.global = _SemInternet();
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
-    await _fonte('Poppins', [
-      for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Poppins-$p.ttf',
+    await _fonte('Inter', [
+      for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Inter-$p.ttf',
     ]);
     await _fonte('JetBrainsMono', ['assets/fonts/JetBrainsMono.ttf']);
     await _fonte('MaterialIcons', ['/home/user/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);

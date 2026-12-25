@@ -27,7 +27,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await _fonte('Poppins', [for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Poppins-$p.ttf']);
+    await _fonte('Inter', [for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Inter-$p.ttf']);
     if (fonteIcones.isNotEmpty) await _fonte('MaterialIcons', [fonteIcones]);
     Directory(pasta).createSync(recursive: true);
   });

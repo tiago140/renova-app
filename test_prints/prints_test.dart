@@ -130,8 +130,8 @@ void main() {
   setUpAll(() async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
-    await _fonte('Poppins', [
-      for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Poppins-$p.ttf',
+    await _fonte('Inter', [
+      for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Inter-$p.ttf',
     ]);
     await _fonte('JetBrainsMono', ['assets/fonts/JetBrainsMono.ttf']);
     await _fonte('MaterialIcons', ['${Platform.environment['FLUTTER_ROOT'] ?? '/home/user/flutter'}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
@@ -301,15 +301,12 @@ void main() {
                     listenable: Aparencia.instancia,
                     builder: (context, _) {
                       final a = Aparencia.instancia;
-                      Widget t = MediaQuery(
+                      final t = MediaQuery(
                         data: MediaQuery.of(context)
-                            .copyWith(textScaler: TextScaler.linear(a.escala), boldText: a.altoContraste),
+                            .copyWith(textScaler: TextScaler.linear(a.escala)),
                         child: filho!,
                       );
-                      if (a.altoContraste) {
-                        t = ColorFiltered(
-                            colorFilter: ColorFilter.matrix(matrizContraste(1.25, escuro: escuro)), child: t);
-                      }
+                      if (CoresRenova.usar(brilho, contraste: a.altoContraste)) redesenharTudo();
                       return t;
                     },
                   ),
@@ -362,7 +359,7 @@ void main() {
               exigeCantos: true),
         ));
     await printar(tester, '6_adicionar_ambiente', VistoriaPage(servicos: servicos, vistoriaId: vistoria.id), depois: () async {
-      await tester.tap(find.text('Ambiente'));
+      await tester.tap(find.text('Adicionar ambiente').first);
     });
     await printar(tester, '7_item_detalhes',
         AmbienteItemPage(servicos: servicos, vistoria: vistoria, ambiente: sala, itemIdInicial: paredes.id),
@@ -659,7 +656,7 @@ void main() {
     });
     await printar(tester, '46_perfil', AgendaPage(servicos: servicos), aparencia: true, depois: () async {
       Aparencia.instancia.letras = 0;
-      await tester.tap(find.byIcon(Icons.person_outline_rounded));
+      await tester.tap(find.byIcon(Icons.person_rounded));
     });
     // Perfil: câmera (do celular / do app / automático) e espaço usado no celular.
     // ignore: invalid_use_of_visible_for_testing_member
@@ -671,7 +668,7 @@ void main() {
     Future<void> perfilAbaixo() async {
       Aparencia.instancia.letras = 0;
       Aparencia.instancia.altoContraste = false;
-      await tester.tap(find.byIcon(Icons.person_outline_rounded));
+      await tester.tap(find.byIcon(Icons.person_rounded));
       await assentar();
       await tester.drag(find.text('Tamanho das letras'), const Offset(0, -500));
     }
@@ -683,7 +680,7 @@ void main() {
         depois: () async {
       Aparencia.instancia.letras = 2;
       Aparencia.instancia.altoContraste = true;
-      await tester.tap(find.byIcon(Icons.person_outline_rounded));
+      await tester.tap(find.byIcon(Icons.person_rounded));
     });
     // Localização no expediente: explicação do "Permitir o tempo todo" e o estado no Perfil.
     await printar(tester, '56_localizacao_explicacao',
@@ -705,7 +702,7 @@ void main() {
       await printar(tester, nome, AgendaPage(servicos: servicos), aparencia: true, depois: () async {
         Aparencia.instancia.letras = 1;
         Aparencia.instancia.altoContraste = false;
-        await tester.tap(find.byIcon(Icons.person_outline_rounded));
+        await tester.tap(find.byIcon(Icons.person_rounded));
       });
     }
     rastreio
@@ -884,7 +881,7 @@ void main() {
         depois: () async {
       Aparencia.instancia.letras = 1;
       Aparencia.instancia.altoContraste = false;
-      await tester.tap(find.byIcon(Icons.person_outline_rounded));
+      await tester.tap(find.byIcon(Icons.person_rounded));
       for (var i = 0; i < 6; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 150));
         await tester.pump(const Duration(milliseconds: 100));
@@ -955,12 +952,12 @@ void main() {
     await e('80_escuro_perfil', AgendaPage(servicos: servicos), aparencia: true, depois: () async {
       Aparencia.instancia.letras = 0;
       Aparencia.instancia.altoContraste = false;
-      await tester.tap(find.byIcon(Icons.person_outline_rounded));
+      await tester.tap(find.byIcon(Icons.person_rounded));
     });
     await e('81_escuro_perfil_alto_contraste', AgendaPage(servicos: servicos), aparencia: true, depois: () async {
       Aparencia.instancia.letras = 0;
       Aparencia.instancia.altoContraste = true;
-      await tester.tap(find.byIcon(Icons.person_outline_rounded));
+      await tester.tap(find.byIcon(Icons.person_rounded));
     });
     Aparencia.instancia.altoContraste = false;
     Aparencia.instancia.letras = 1;

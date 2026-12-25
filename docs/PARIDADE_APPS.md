@@ -538,3 +538,12 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Saída montada pelo PDF no padrão da Renova | Já tinha | Feito só na saída; na revistoria falta |
 | Galeria: apaga logo na volta da câmera, só com o SHA-256 conferido; em grupos de 50 com "Gerenciar mídia"; foto antiga sem ficha não ocupa mais a vez das novas; convite para ligar a chave uma vez por abertura do app | Feito no código (24/12); falta testar em aparelho | Não cabe: o iPhone não deixa página da web apagar da galeria |
 | Falhas de envio contam por queda, com contador de 24 h (#25) | Feito no código | Feito no código; falta publicar |
+
+## 24/12/2026 (noite): Android com o desenho do iPhone
+
+| O que | iPhone | Android |
+|---|---|---|
+| Tela da vistoria: topo, abas, lista, chaves, finalizar, rodapé | já era assim | igual, a partir deste APK |
+| PDF em meia tela: topo rola junto, zoom de 100% a 400% com a porcentagem | já era assim | igual |
+| Faxina e fotos da entrada por ambiente | não tem na lista | nos três pontinhos do ambiente |
+| Pendências, Revisão geral, Revisão padrão, Faxina em todo o imóvel | não tem | nos três pontinhos do topo |

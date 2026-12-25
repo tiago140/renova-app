@@ -17,59 +17,6 @@ class _LinhaPendencia {
 extension _VistoriaOrganizar on _VistoriaPageState {
   List<(Ambiente, Item)> get _itensPendentes => itensPendentes(_ambientesComItens, _itensConferir, _marcacoes, saida: _saida, entrada: _vistoria?.tipo == TipoVistoria.entrada);
 
-  /// Barra compacta no topo da lista: "Próximo pendente · 7" e "Pendências".
-  Widget _barraPendentes() {
-    final faltam = _itensPendentes.length;
-    final total = _linhasPendencias().length;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(children: [
-        Expanded(
-          flex: 3,
-          child: faltam == 0
-              ? Container(
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: CoresRenova.okSuave, borderRadius: BorderRadius.circular(14)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.check_circle_rounded, color: CoresRenova.ok, size: 18),
-                    SizedBox(width: 6),
-                    Text('Itens prontos', style: TextStyle(color: CoresRenova.ok, fontWeight: FontWeight.w600)),
-                  ]),
-                )
-              : FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                  onPressed: _abrirProximoPendente,
-                  icon: const Icon(Icons.skip_next_rounded, size: 20),
-                  label: FittedBox(fit: BoxFit.scaleDown, child: Text('Próximo pendente · $faltam', maxLines: 1)),
-                ),
-        ),
-        const SizedBox(width: 8),
-        // Lista completa do que falta: só o ícone, para não competir com o número do Próximo pendente.
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(52, 44), padding: EdgeInsets.zero),
-          onPressed: _abrirPendencias,
-          child: Badge(
-            isLabelVisible: total > 0,
-            smallSize: 8,
-            child: const Icon(Icons.checklist_rounded, size: 22, semanticLabel: 'Pendências'),
-          ),
-        ),
-      ]),
-    );
-  }
-
-  /// Abre direto o primeiro item que falta, na ordem dos ambientes.
-  Future<void> _abrirProximoPendente() async {
-    final proximo = _itensPendentes.firstOrNull;
-    if (proximo == null) {
-      _avisar('Nenhum item pendente.');
-      return;
-    }
-    _abertos.add(proximo.$1.id);
-    await _abrirItem(proximo.$1, proximo.$2);
-  }
-
   /// Tudo o que falta (itens, fotos, cantos, medidores, chaves, faxina), por grupo.
   List<_LinhaPendencia> _linhasPendencias() {
     final v = _vistoria;

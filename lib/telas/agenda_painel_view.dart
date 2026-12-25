@@ -712,7 +712,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
           minimumSize: const Size(44, 44),
           padding: const EdgeInsets.symmetric(horizontal: 10),
           side: BorderSide(color: cor.withValues(alpha: 0.35)),
-          textStyle: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w600, fontSize: 13),
+          textStyle: const TextStyle(fontFamily: 'Inter', fontWeight: FontWeight.w600, fontSize: 13),
         ),
         icon: Icon(icone, size: 17),
         label: FittedBox(fit: BoxFit.scaleDown, child: Text(rotulo, maxLines: 1, softWrap: false)),

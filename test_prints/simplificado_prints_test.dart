@@ -22,6 +22,7 @@ import 'package:renova_vistoria/main.dart';
 import 'package:renova_vistoria/telas/agenda_page.dart';
 import 'package:renova_vistoria/telas/ambiente_item_page.dart';
 import 'package:renova_vistoria/telas/vistoria_page.dart';
+import 'package:renova_vistoria/telas/visor_pdf.dart';
 import 'package:renova_vistoria/tema.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -84,8 +85,10 @@ void main() {
   setUpAll(() async {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
-    await _fonte('Poppins', [
-      for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/Poppins-$p.ttf',
+    // A versão de antes ainda usa a Poppins.
+    final letra = File('assets/fonts/Inter-Regular.ttf').existsSync() ? 'Inter' : 'Poppins';
+    await _fonte(letra, [
+      for (final p in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) 'assets/fonts/$letra-$p.ttf',
     ]);
     await _fonte('JetBrainsMono', ['assets/fonts/JetBrainsMono.ttf']);
     await _fonte('MaterialIcons', [
@@ -180,12 +183,12 @@ void main() {
     File('${suporte.path}/agenda_remota.json').writeAsStringSync(jsonEncode(cache));
   });
 
-  Future<void> printar(WidgetTester tester, String nome, Widget Function() tela, {Future<void> Function()? depois, int letras = 0}) async {
+  Future<void> printar(WidgetTester tester, String nome, Widget Function() tela, {Future<void> Function()? depois, int letras = 0, bool escuro = false}) async {
     // Celular pequeno (360 × 740).
     tester.view.physicalSize = const Size(720, 1480);
     tester.view.devicePixelRatio = 2;
-    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
-    CoresRenova.usar(Brightness.light);
+    tester.platformDispatcher.platformBrightnessTestValue = escuro ? Brightness.dark : Brightness.light;
+    CoresRenova.usar(escuro ? Brightness.dark : Brightness.light);
     Aparencia.instancia.letras = letras;
     final chave = GlobalKey();
     await tester.runAsync(() async {
@@ -194,7 +197,7 @@ void main() {
         child: MaterialApp(
           key: UniqueKey(),
           debugShowCheckedModeBanner: false,
-          theme: temaRenova(Brightness.light),
+          theme: temaRenova(escuro ? Brightness.dark : Brightness.light),
           builder: (context, filho) => MediaQuery(
             data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(Aparencia.instancia.escala)),
             child: filho!,
@@ -237,9 +240,9 @@ void main() {
     }
 
     for (final (sufixo, letras) in [('', 0), ('_letra_grande', 2)]) {
-      Future<void> p(String nome, Widget Function() tela, {Future<void> Function()? depois}) {
+      Future<void> p(String nome, Widget Function() tela, {Future<void> Function()? depois, bool escuro = false}) {
         agora = '$nome$sufixo';
-        return printar(tester, agora, tela, depois: depois, letras: letras).then((_) {
+        return printar(tester, agora, tela, depois: depois, letras: letras, escuro: escuro).then((_) {
           // Textos que terminaram em "…": não é erro de desenho, mas a letra grande não pode esconder nada importante.
           for (final e in find.byType(RichText).evaluate()) {
             final r = e.renderObject;
@@ -260,6 +263,16 @@ void main() {
       await p('4_item_saida',
           () => AmbienteItemPage(servicos: servicos, vistoria: saida, ambiente: salaSaida, itemIdInicial: paredesSaida.id));
       await p('5_medidores', () => VistoriaPage(servicos: servicos, vistoriaId: entrada.id), depois: () => tocar('Imóvel'));
+      // Com o PDF em meia tela, no escuro: o caso dos prints do Tiago (24/12/2026). O miolo do PDF aqui é só um quadro.
+      abrirPdfInicial(agendaId: 'ag-2', revistoria: false, endereco: 'Av. dos Ipês, 1500 · Casa 3');
+      await p(
+          '7_vistoria_pdf_aberto',
+          () => ComPdfDaVistoria(
+              miolo: (_, _) => const ColoredBox(color: Color(0xFF2A2F3A), child: Center(child: Text('PDF DE EXEMPLO'))),
+              child: VistoriaPage(servicos: servicos, vistoriaId: saida.id)),
+          depois: () => tocar('Vistoria'),
+          escuro: true);
+      VisorPdf.fechar();
       await p('6_vistoria_saida', () => VistoriaPage(servicos: servicos, vistoriaId: saida.id), depois: () => tocar('Vistoria'));
     }
     FlutterError.onError = anterior;

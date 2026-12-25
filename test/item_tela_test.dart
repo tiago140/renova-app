@@ -68,14 +68,14 @@ Future<({Servicos servicos, Vistoria vistoria, Ambiente ambiente, List<Item> ite
   return (servicos: servicos, vistoria: vistoria, ambiente: ambiente, itens: itens);
 }
 
-/// Poppins de verdade (a do app): larguras reais para conferir se algo vaza.
+/// Inter de verdade (a do app): larguras reais para conferir se algo vaza.
 bool _fontes = false;
 Future<void> _carregarFontes() async {
   if (_fontes) return;
   _fontes = true;
-  final poppins = FontLoader('Poppins');
+  final poppins = FontLoader('Inter');
   for (final peso in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
-    final bytes = File('assets/fonts/Poppins-$peso.ttf').readAsBytesSync();
+    final bytes = File('assets/fonts/Inter-$peso.ttf').readAsBytesSync();
     poppins.addFont(Future.value(ByteData.sublistView(bytes)));
   }
   await poppins.load();

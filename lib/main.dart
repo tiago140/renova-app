@@ -132,21 +132,30 @@ class RenovaApp extends StatelessWidget {
             final brilho = mq.platformBrightness;
             // Celular mudou entre claro e escuro com o app aberto: redesenha tudo
             // (mantém a tela e o que foi digitado).
-            if (CoresRenova.usar(brilho)) WidgetsBinding.instance.addPostFrameCallback((_) => redesenharTudo());
+            if (CoresRenova.usar(brilho, contraste: a.altoContraste)) WidgetsBinding.instance.addPostFrameCallback((_) => redesenharTudo());
             // Tocar fora do campo depois de digitar fecha o teclado (em qualquer tela).
             // Quem trata o toque (botão, campo, lista) vence; só o toque "solto" chega aqui.
             Widget tela = MediaQuery(
-              data: mq.copyWith(textScaler: TextScaler.linear(a.escala), boldText: a.altoContraste || mq.boldText),
+              data: mq.copyWith(textScaler: TextScaler.linear(a.escala)),
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
                 child: ComPdfDaVistoria(child: filho!),
               ),
             );
-            if (a.altoContraste) {
-              tela = ColorFiltered(
-                  colorFilter: ColorFilter.matrix(matrizContraste(1.25, escuro: brilho == Brightness.dark)), child: tela);
-            }
+            if (a.altoContraste) tela = Theme(data: temaRenova(brilho, true), child: tela);
+            // Relógio e botões do celular na cor da tela (a barra de baixo ficava branca no modo escuro).
+            final escuro = brilho == Brightness.dark;
+            tela = AnnotatedRegion<SystemUiOverlayStyle>(
+              value: (escuro ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+                statusBarColor: Colors.transparent,
+                systemNavigationBarColor: CoresRenova.fundo,
+                systemNavigationBarDividerColor: CoresRenova.fundo,
+                systemNavigationBarIconBrightness: escuro ? Brightness.light : Brightness.dark,
+                systemNavigationBarContrastEnforced: false,
+              ),
+              child: tela,
+            );
             // Abertura animada por cima de todas as telas (nada a esconde) e, sem login,
             // a tela de usuário e senha logo em seguida ("Usar sem login" volta para a agenda).
             return TravaTela(
