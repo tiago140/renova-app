@@ -538,12 +538,16 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
         widget.aoGuardarPendentes?.call();
       }
     }
-    if (ate != null || outraSaida() != null) return; // quem conclui a saída agora é o outro item
+    if (ate != null || outraSaida() != null) {
+      // Quem conclui a saída agora é o outro item.
+      if (GaleriaCamera.saidaPendente?.itemId != widget.alvo.itemId) GaleriaCamera.telaImportando(widget.alvo.itemId, false);
+      return;
+    }
     await _conferirDepoisDaCamera(total);
     await _esperarImportacoes();
     if (outraSaida() != null) return;
     await GaleriaCamera.concluirSaida();
-    if (mounted) GaleriaCamera.telaImportando(widget.alvo.itemId, false);
+    GaleriaCamera.telaImportando(widget.alvo.itemId, false);
     // O que ainda ficou na galeria (desta e de vistorias antigas): tenta de novo agora.
     // Quem acabou de recusar não é perguntado de novo por nada: só se chegou foto nova depois.
     if (r == null || r.gerenciarMidia == true || total > naPrimeira) {
