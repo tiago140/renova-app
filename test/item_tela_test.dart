@@ -135,6 +135,9 @@ void main() {
     for (final t in ['Ditar', 'Corrigir', 'Detalhes', 'Mais']) {
       expect(find.text(t), findsOneWidget);
     }
+    // Texto comprido empurra os botões para baixo: a tela rola até eles.
+    await tester.ensureVisible(find.text('Mais'));
+    await tester.pump();
     await tester.tap(find.text('Mais'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -310,7 +313,7 @@ void main() {
       expect(tester.state<EditableTextState>(campo).widget.scrollController?.position.maxScrollExtent ?? 0, 0);
       expect(caixa, greaterThan(200));
       // O que vem depois começa abaixo do texto.
-      final embaixo = find.text('REPARO');
+      final embaixo = find.textContaining('REPARO').first;
       expect(tester.getTopLeft(embaixo).dy, greaterThanOrEqualTo(tester.getBottomLeft(campo).dy));
       // A entrada comprida abre inteira no "Ver mais" e também empurra o resto.
       final antes = tester.getTopLeft(campo).dy;
