@@ -680,10 +680,10 @@ extension _ItemWidgets on _AmbienteItemPageState {
                                 )
                               : Image.file(
                                   File(f.miniatura),
-                                  width: 52,
+                                  // Formato da foto, sem corte: altura fixa, largura pela proporção.
                                   height: 52,
-                                  fit: BoxFit.cover,
-                                  cacheWidth: 160,
+                                  fit: BoxFit.fitHeight,
+                                  cacheHeight: 160,
                                   gaplessPlayback: true,
                                   errorBuilder: (_, _, _) => ImagemFoto(f, miniatura: true, width: 52, height: 52),
                                 ),

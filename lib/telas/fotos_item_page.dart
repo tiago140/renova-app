@@ -773,10 +773,9 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
                   borderRadius: BorderRadius.circular(14),
                   child: Stack(children: [
                     Image.file(File(membros[i].miniatura),
-                        width: 110,
                         height: 110,
-                        fit: BoxFit.cover,
-                        cacheWidth: 300,
+                        fit: BoxFit.fitHeight,
+                        cacheHeight: 300,
                         errorBuilder: (_, _, _) => ImagemFoto(membros[i], miniatura: true, width: 110, height: 110)),
                     if (membros[i].id == rep.grupoId)
                       Positioned(top: 6, left: 6, child: Selo('MAIS NÍTIDA', cor: Colors.white, fundo: CoresRenova.okForte)),
@@ -1063,10 +1062,12 @@ class _Miniatura extends StatelessWidget {
               color: CoresRenova.marinho,
               child: const Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 40),
             )
-          else
+          else ...[
+            // Foto inteira dentro do quadrado (sem corte), sobre um fundo neutro.
+            ColoredBox(color: CoresRenova.linha),
             Image.file(
               File(f.miniatura),
-              fit: BoxFit.cover,
+              fit: BoxFit.contain,
               cacheWidth: cacheLargura,
               gaplessPlayback: true,
               filterQuality: FilterQuality.low,
@@ -1082,6 +1083,7 @@ class _Miniatura extends StatelessWidget {
               // nuvem, ou vistoria de outro celular): baixa a miniatura do servidor.
               errorBuilder: (_, _, _) => ImagemFoto(f, miniatura: true),
             ),
+          ],
           Positioned(
             left: 0,
             right: 0,

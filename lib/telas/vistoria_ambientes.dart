@@ -1299,15 +1299,17 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(12),
                       child: SizedBox(
-                        width: 58,
+                        // Foto no formato dela, sem corte (altura fixa, largura pela proporção); vídeo fica quadrado.
+                        width: fotos[k].ehVideo ? 58 : null,
                         height: 58,
                         child: fotos[k].ehVideo
                             ? ColoredBox(
                                 color: CoresRenova.linha,
                                 child: Icon(Icons.play_arrow_rounded, color: CoresRenova.tinta))
                             : Image.file(File(fotos[k].miniatura),
-                                fit: BoxFit.cover,
-                                cacheWidth: 180,
+                                height: 58,
+                                fit: BoxFit.fitHeight,
+                                cacheHeight: 180,
                                 errorBuilder: (_, _, _) => ColoredBox(color: CoresRenova.linha)),
                       ),
                     ),

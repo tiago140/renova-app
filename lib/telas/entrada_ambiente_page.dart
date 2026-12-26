@@ -88,7 +88,7 @@ class _EntradaAmbientePageState extends State<EntradaAmbientePage> {
                                 child: SizedBox(
                                   width: 150,
                                   child: arq.existsSync()
-                                      ? Image.file(arq, fit: BoxFit.cover, cacheWidth: 300)
+                                      ? ColoredBox(color: CoresRenova.painel, child: Image.file(arq, fit: BoxFit.contain, cacheWidth: 300))
                                       : ColoredBox(
                                           color: CoresRenova.painel,
                                           child: const Center(child: Text('baixando…', style: TextStyle(fontSize: 12))),
