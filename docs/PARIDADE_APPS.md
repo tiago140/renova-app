@@ -94,6 +94,13 @@ O celular do vistoriador mandou 154 fotos, mas o resumo da vistoria (itens, text
 - Android (`banco.criarVistoria` com trava por agenda + `_iniciar` ignora toque repetido) e iPhone (`App.tsx`, `iniciar` guarda a criação em andamento). Motivo: Eduardo gerou 16 vistorias da mesma agenda em 7 minutos.
 - Falta: trava no servidor (SQL, aguarda "pode aplicar"); apk novo e portal do iPhone nesta entrega.
 
+### Miniaturas sem corte (26/12/2026)
+
+| Mudança | Android | iPhone |
+| --- | --- | --- |
+| Miniatura da foto no formato dela (altura fixa, largura pela proporção), sem o corte quadrado. A foto guardada nunca foi cortada | Feito (lista do item, lista da vistoria, fotos iguais, fotos da entrada; na grade de fotos a foto fica inteira no quadrado) | Feito (`.mini`, `.mini-ent`) |
+| Falta | APK novo e teste em aparelho | Publicar o portal, com o "pode publicar" |
+
 ### A conferir tela a tela
 
 Câmera em tela cheia, tema escuro, tamanho de letra e alto contraste, tela de envio com "Enviar agora", edição de foto (marcar, desenhar, girar, apagar).
