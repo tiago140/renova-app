@@ -598,3 +598,9 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Android: `relatorio_erros.dart` tenta primeiro `POST /functions/v1/api-v1/v1/erros` (corpo `{"linhas":[...]}`, sem login). Rota ausente (404/405) ou lote recusado (400/413) cai no envio direto de sempre; 429 e 5xx ficam na fila. Nenhum erro se perde.
 - iPhone: não cabe. O iPhone web não grava em `app_erros`; usa o medidor próprio (`medidor.ts`).
 - Falta: a rota publicada em produção (renova-backend, com "pode publicar" do Tiago) e o teste do APK em aparelho. A política anon de INSERT em `app_erros` só fecha depois que a versão mínima passar por este APK.
+
+## Texto "vistoria" e modo escuro (27/12/2026)
+- Android: textos visíveis passam a dizer "vistoria" em vez de "laudo" (leitor, avisos, agenda, fotos, concluir). Mantido o termo de assinatura (`assinatura.dart`), por ser texto de aceite do vistoriador.
+- iPhone: não tinha "laudo" visível. Modo escuro v53: botões − e + com fundo visível, e aviso de notificações bloqueadas e "Liberar espaço" no vermelho do tema claro.
+- Android modo escuro: usa a paleta própria (`PaletaRenova.escura`); os três defeitos eram do CSS do iPhone e não se repetem lá.
+- Falta publicar: iPhone v53 no portal (com "pode publicar"); APK 384 precisa de teste em aparelho.
