@@ -16,5 +16,10 @@ for f in "$PORTAL_DIR/painel-src/scripts/publicar-no-portal.sh" "$DIR/../painel/
 done
 cd "$DIR"; [ -d node_modules ] || npm ci
 npx tsc -b && npx vite build
+# O aviso "Versão nova do app pronta" só aparece quando o sw.js muda (o navegador troca o service worker). O nome do cache sai da VERSAO_APP
+# (medidor.ts), então toda versão publicada muda o sw.js e o aviso aparece sozinho, sem ninguém lembrar de mexer à mão.
+V="$(grep -o "VERSAO_APP = 'v[0-9]*'" src/medidor.ts | grep -o 'v[0-9]*')"
+[ -n "$V" ] && sed -i "s/renova-campo-v[0-9]*/renova-campo-$V/" dist/sw.js
+grep -q "renova-campo-$V'" dist/sw.js || { echo "sw.js sem a versão $V: não publico"; exit 1; }
 rm -rf "$PORTAL_DIR/gestao/iphone"; mkdir -p "$PORTAL_DIR/gestao/iphone"; cp -R dist/. "$PORTAL_DIR/gestao/iphone/"
 echo "Campo copiado para $PORTAL_DIR/gestao/iphone"
