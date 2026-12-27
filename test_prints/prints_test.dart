@@ -543,7 +543,7 @@ void main() {
       await tester.tap(find.byTooltip('Cortina'));
     });
     // Quadros do GIF da cortina: a linha em posições diferentes (arrasto em pixels lógicos a partir do meio).
-    for (final (n, dx) in [(1, -150.0), (2, -100.0), (3, -50.0), (4, 0.0), (5, 50.0), (6, 100.0), (7, 150.0)]) {
+    for (final (n, dx) in [(1, -400.0), (2, -150.0), (3, -60.0), (4, 0.0), (5, 60.0), (6, 150.0), (7, 400.0)]) {
       await printar(
           tester,
           '33c_cortina_q$n',

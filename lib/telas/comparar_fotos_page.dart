@@ -53,13 +53,14 @@ class _CompararFotosPageState extends State<CompararFotosPage> {
         body: _cortina && widget.entrada.isNotEmpty && widget.saida.isNotEmpty
             ? _cortinaView()
             : Column(children: [
-                Expanded(child: _metade('ENTRADA', widget.entrada, _e, (i) => setState(() => _e = i), CoresRenova.azulForte)),
+                Expanded(child: _metade('ENTRADA', widget.entrada, _e, (i) => setState(() => _e = i), CoresRenova.okForte)),
                 const Divider(height: 2, thickness: 2, color: Colors.white24),
                 Expanded(child: _metade('SAÍDA', widget.saida, _s, (i) => setState(() => _s = i), CoresRenova.pendenteForte)),
               ]),
       );
 
-  /// Uma foto da entrada e uma da saída, uma por cima da outra: a saída só aparece à direita da linha. Tocar no selo passa para a próxima foto.
+  /// Uma foto da entrada e uma da saída, uma por cima da outra: a entrada aparece à esquerda da linha e a saída à direita. Cada selo
+  /// fica na camada da própria foto: a linha o corta junto com a foto, e quando a foto sai toda para o lado o selo some com ela.
   Widget _cortinaView() => LayoutBuilder(builder: (_, c) {
         final w = c.maxWidth;
         final e = widget.entrada[_e], sa = widget.saida[_s];
@@ -67,46 +68,54 @@ class _CompararFotosPageState extends State<CompararFotosPage> {
           behavior: HitTestBehavior.opaque,
           onHorizontalDragUpdate: (d) => setState(() => _x = (_x + d.delta.dx / w).clamp(0.0, 1.0)),
           child: Stack(children: [
-            Positioned.fill(child: ImagemFoto(e, fit: BoxFit.contain)),
-            Positioned.fill(child: ClipRect(clipper: _DireitaDe(_x), child: ImagemFoto(sa, fit: BoxFit.contain))),
+            if (_x > 0)
+              Positioned.fill(
+                  child: ClipRect(
+                      clipper: _LadoDe(_x, esquerda: true),
+                      child: Stack(children: [
+                        Positioned.fill(child: ImagemFoto(e, fit: BoxFit.contain)),
+                        Positioned(
+                            left: 12,
+                            top: 10,
+                            child: _selo('ENTRADA', widget.entrada, _e, CoresRenova.okForte,
+                                aoTocar: widget.entrada.length > 1 ? () => setState(() => _e = (_e + 1) % widget.entrada.length) : null)),
+                      ]))),
+            if (_x < 1)
+              Positioned.fill(
+                  child: ClipRect(
+                      clipper: _LadoDe(_x, esquerda: false),
+                      child: Stack(children: [
+                        Positioned.fill(child: ImagemFoto(sa, fit: BoxFit.contain)),
+                        Positioned(
+                            right: 12,
+                            top: 10,
+                            child: _selo('SAÍDA', widget.saida, _s, CoresRenova.pendenteForte,
+                                aoTocar: widget.saida.length > 1 ? () => setState(() => _s = (_s + 1) % widget.saida.length) : null)),
+                      ]))),
             Positioned(left: _x * w - 1, top: 0, bottom: 0, width: 2, child: const ColoredBox(color: Colors.white)),
             Positioned(
               left: _x * w - 22,
               top: c.maxHeight / 2 - 22,
               child: const CircleAvatar(radius: 22, backgroundColor: Colors.white, child: Icon(Icons.code_rounded, color: Colors.black87)),
             ),
-            // Os dois selos alinhados à esquerda, do mesmo tamanho (um embaixo do outro: lado a lado não cabem no celular).
-            Positioned(
-                left: 12,
-                top: 10,
-                child: IntrinsicWidth(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-                  _selo('ENTRADA', widget.entrada, _e, CoresRenova.azulForte,
-                      aoTocar: widget.entrada.length > 1 ? () => setState(() => _e = (_e + 1) % widget.entrada.length) : null),
-                  const SizedBox(height: 6),
-                  _selo('SAÍDA', widget.saida, _s, CoresRenova.pendenteForte,
-                      aoTocar: widget.saida.length > 1 ? () => setState(() => _s = (_s + 1) % widget.saida.length) : null),
-                ]))),
           ]),
         );
       });
 
-  /// Selo da foto: nome em negrito, data e contador ("1/3") em colunas, para os selos ficarem alinhados. [legenda] = marcação (Canto 1).
+  /// Selo da foto, compacto: nome em negrito e contador ("1/3") na primeira linha, a data embaixo. [legenda] = marcação (Canto 1).
   Widget _selo(String nome, List<FotoSalva> fotos, int atual, Color cor, {VoidCallback? aoTocar, String? legenda}) {
     const base = TextStyle(color: Colors.white, fontSize: 12);
     return GestureDetector(
       onTap: aoTocar,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(14)),
-        child: Row(children: [
-          SizedBox(width: 74, child: Text(nome, style: base.copyWith(fontWeight: FontWeight.w800, letterSpacing: 0.4))),
-          if (fotos.isNotEmpty) ...[
-            Text(formatarData(fotos[atual].capturadaEm), style: base.copyWith(fontWeight: FontWeight.w500)),
-            if (legenda != null) Flexible(child: Text('  ·  $legenda', maxLines: 1, overflow: TextOverflow.ellipsis, style: base)),
-            const Spacer(),
-            if (fotos.length > 1) Padding(padding: const EdgeInsets.only(left: 14), child: Text('${atual + 1}/${fotos.length}', style: base.copyWith(color: Colors.white70))),
-          ],
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+        decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(12)),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(nome, style: base.copyWith(fontWeight: FontWeight.w800, letterSpacing: 0.4)),
+            if (fotos.length > 1) Padding(padding: const EdgeInsets.only(left: 10), child: Text('${atual + 1}/${fotos.length}', style: base.copyWith(color: Colors.white70))),
+          ]),
+          if (fotos.isNotEmpty) Text('${formatarData(fotos[atual].capturadaEm)}${legenda == null ? '' : '  ·  $legenda'}', style: base.copyWith(fontWeight: FontWeight.w500)),
         ]),
       ),
     );
@@ -136,7 +145,7 @@ class _CompararFotosPageState extends State<CompararFotosPage> {
         Positioned(
             left: 12,
             top: 10,
-            child: IntrinsicWidth(child: _selo(rotulo, fotos, atual, cor, legenda: fotos.isEmpty ? null : fotos[atual].marcacao))),
+            child: _selo(rotulo, fotos, atual, cor, legenda: fotos.isEmpty ? null : fotos[atual].marcacao)),
       ]);
 
 }
@@ -209,14 +218,16 @@ class _FotoComZoomState extends State<_FotoComZoom> {
       ]);
 }
 
-/// Recorte que deixa só o que está à direita da linha da cortina.
-class _DireitaDe extends CustomClipper<Rect> {
+/// Recorte da cortina: só o que está à esquerda (entrada) ou à direita (saída) da linha.
+class _LadoDe extends CustomClipper<Rect> {
   final double x;
-  const _DireitaDe(this.x);
+  final bool esquerda;
+  const _LadoDe(this.x, {required this.esquerda});
 
   @override
-  Rect getClip(Size size) => Rect.fromLTRB(size.width * x, 0, size.width, size.height);
+  Rect getClip(Size size) =>
+      esquerda ? Rect.fromLTRB(0, 0, size.width * x, size.height) : Rect.fromLTRB(size.width * x, 0, size.width, size.height);
 
   @override
-  bool shouldReclip(_DireitaDe old) => old.x != x;
+  bool shouldReclip(_LadoDe old) => old.x != x || old.esquerda != esquerda;
 }
