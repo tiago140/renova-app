@@ -131,7 +131,7 @@ function FotosEntrada({ caminhos, datas, saida, aoFechar }: { caminhos: string[]
   useEffect(() => { let u = ''; const f = saida[j]; if (f) banco.arquivo(f.id).then((b) => { if (b) { u = URL.createObjectURL(b); setSu(u); } }); else setSu(''); return () => { if (u) URL.revokeObjectURL(u); }; }, [j, saida]);
   const arrastar = (e: React.PointerEvent<HTMLDivElement>) => { if (e.type === 'pointerdown') e.currentTarget.setPointerCapture(e.pointerId); else if (!(e.buttons & 1)) return; const r = e.currentTarget.getBoundingClientRect(); setX(Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))); };
   return (
-    <div className="visu">
+    <div className="visu" data-sem-arrasto>
       <div className="visu-topo"><button className="cam-circ" onClick={aoFechar} aria-label="Fechar">✕</button><div className="cam-tit"><b>Entrada × saída</b><span>Tire a foto da saída no mesmo ângulo</span></div>{urls[i] && su ? <button className="cam-circ" onClick={() => setCortina(!cortina)} aria-label={cortina ? 'Lado a lado' : 'Cortina'} title={cortina ? 'Lado a lado' : 'Cortina'}>{cortina ? '▤' : '◧'}</button> : <span className="cam-esp" />}</div>
       {cortina && urls[i] && su ? (
         <div className="cortina" onPointerDown={arrastar} onPointerMove={arrastar}>
