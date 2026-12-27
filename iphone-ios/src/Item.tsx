@@ -113,9 +113,9 @@ function ImgZoom({ src, aoToque }: { src: string; aoToque: () => void }) {
 
 /** "09/05/2025" (vazio se a data não veio). */
 const dataBr = (iso?: string) => (iso && !isNaN(Date.parse(iso)) ? new Date(iso).toLocaleDateString('pt-BR') : '');
-/** Selo da foto: nome em negrito, data e contador ("1/3") em colunas, para os selos ficarem alinhados. */
+/** Selo da foto, compacto: nome em negrito e contador ("1/3") na primeira linha, a data embaixo. */
 function SeloFoto({ nome, data, k, n, cls, aoToque }: { nome: string; data?: string; k: number; n: number; cls: 'ent' | 'sai'; aoToque?: () => void }) {
-  const corpo = <><b>{nome}</b><span>{dataBr(data)}</span>{n > 1 && <i>{k + 1}/{n}</i>}</>;
+  const corpo = <><b>{nome}</b>{n > 1 && <i>{k + 1}/{n}</i>}<span>{dataBr(data)}</span></>;
   return aoToque ? <button className={`selo-c ${cls}`} onPointerDown={(e) => e.stopPropagation()} onClick={aoToque}>{corpo}</button> : <span className={`selo-c ${cls}`}>{corpo}</span>;
 }
 
@@ -135,9 +135,9 @@ function FotosEntrada({ caminhos, datas, saida, aoFechar }: { caminhos: string[]
       <div className="visu-topo"><button className="cam-circ" onClick={aoFechar} aria-label="Fechar">✕</button><div className="cam-tit"><b>Entrada × saída</b><span>Tire a foto da saída no mesmo ângulo</span></div>{urls[i] && su ? <button className="cam-circ" onClick={() => setCortina(!cortina)} aria-label={cortina ? 'Lado a lado' : 'Cortina'} title={cortina ? 'Lado a lado' : 'Cortina'}>{cortina ? '▤' : '◧'}</button> : <span className="cam-esp" />}</div>
       {cortina && urls[i] && su ? (
         <div className="cortina" onPointerDown={arrastar} onPointerMove={arrastar}>
-          <img src={urls[i]} alt="" draggable={false} /><img src={su} alt="" draggable={false} style={{ clipPath: `inset(0 0 0 ${x}%)` }} />
+          {x > 0 && <div className="camada" style={{ clipPath: `inset(0 ${100 - x}% 0 0)` }}><img src={urls[i]} alt="" draggable={false} /><div className="selo-e"><SeloFoto nome="ENTRADA" data={datas[i]} k={i} n={urls.length} cls="ent" aoToque={urls.length > 1 ? () => setI((i + 1) % urls.length) : undefined} /></div></div>}
+          {x < 100 && <div className="camada" style={{ clipPath: `inset(0 0 0 ${x}%)` }}><img src={su} alt="" draggable={false} /><div className="selo-s"><SeloFoto nome="SAÍDA" data={saida[j]?.capturada_em} k={j} n={saida.length} cls="sai" aoToque={saida.length > 1 ? () => setJ((j + 1) % saida.length) : undefined} /></div></div>}
           <span className="linha-c" style={{ left: `${x}%` }} /><span className="puxa" style={{ left: `${x}%` }}>‹ ›</span>
-          <div className="selos-c"><SeloFoto nome="ENTRADA" data={datas[i]} k={i} n={urls.length} cls="ent" aoToque={urls.length > 1 ? () => setI((i + 1) % urls.length) : undefined} /><SeloFoto nome="SAÍDA" data={saida[j]?.capturada_em} k={j} n={saida.length} cls="sai" aoToque={saida.length > 1 ? () => setJ((j + 1) % saida.length) : undefined} /></div>
         </div>
       ) : (
       <div className="comparar">

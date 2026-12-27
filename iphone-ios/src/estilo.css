@@ -628,14 +628,15 @@ html { font-size: 15px; }
 .linha-item, .item-aberto { touch-action: manipulation; }
 .item-aberto .mini { width: 58px; height: 58px; }
 
-/* Cortina (antes e depois): a saída por cima, recortada à direita da linha */
+/* Cortina (antes e depois): a entrada à esquerda da linha e a saída à direita; cada selo fica na camada da própria foto */
 .cortina { position: relative; flex: 1; min-height: 0; margin: 0 8px; background: #000; border-radius: 12px; overflow: hidden; touch-action: none; user-select: none; }
-.cortina img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.cortina .camada { position: absolute; inset: 0; }
+.cortina .camada img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.cortina .selo-e { position: absolute; top: 8px; left: 8px; } .cortina .selo-s { position: absolute; top: 8px; right: 8px; }
 .cortina .linha-c { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
 .cortina .puxa { position: absolute; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: #fff; color: #222; display: grid; place-items: center; font-weight: 700; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
-/* Selos da comparação: nome, data e contador em colunas; os dois do mesmo tamanho e alinhados à esquerda */
-.selos-c { position: absolute; top: 8px; left: 8px; z-index: 2; display: grid; gap: 6px; }
-.selo-c { display: grid; grid-template-columns: 5.6em auto 1fr; column-gap: 8px; align-items: center; padding: 6px 12px; border: 0; border-radius: 14px; color: #fff; font: inherit; font-size: calc(12px * var(--letra, 1)); text-align: left; }
-.selo-c b { font-weight: 800; letter-spacing: .03em; } .selo-c span { font-weight: 500; } .selo-c i { font-style: normal; opacity: .8; justify-self: end; margin-left: 10px; }
-.selo-c.ent { background: #255EC9; } .selo-c.sai { background: #B42318; }
+/* Selo da comparação, compacto: nome e contador em cima, data embaixo */
+.selo-c { display: grid; grid-template-areas: "n c" "d d"; column-gap: 10px; align-items: center; padding: 5px 11px; border: 0; border-radius: 12px; color: #fff; font: inherit; font-size: calc(12px * var(--letra, 1)); text-align: left; }
+.selo-c b { grid-area: n; font-weight: 800; letter-spacing: .03em; } .selo-c i { grid-area: c; font-style: normal; opacity: .8; justify-self: end; } .selo-c span { grid-area: d; font-weight: 500; }
+.selo-c.ent { background: #137A45; } .selo-c.sai { background: #B42318; }
 .comparar .selo-c { position: absolute; left: 8px; top: 8px; z-index: 1; }
