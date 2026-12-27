@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:renova_vistoria/dados/banco.dart';
 import 'package:renova_vistoria/dados/desfazer.dart';
+import 'package:renova_vistoria/dados/estrutura_entrada.dart' show EstruturaTravada;
 import 'package:renova_vistoria/dominio/modelos.dart';
 import 'package:renova_vistoria/dominio/modelos_painel.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -62,5 +63,25 @@ void main() {
     }
     expect(Desfazer.lista(v.id).length, 3);
     expect(a.id, isNotEmpty);
+  });
+
+  test('item da entrada: travado na saída, mas sai se veio em branco (Tiago, 27/12/2026)', () async {
+    final b = await _bancoNovo();
+    final v = await b.criarVistoria(endereco: 'Rua C, 3', tipo: TipoVistoria.saida, agendadaPara: DateTime(2026));
+    final hall = await b.adicionarAmbiente(vistoriaId: v.id, tipo: 'Hall', itens: const [ItemModelo('Janela'), ItemModelo('Piso')]);
+    final its = await b.itens(hall.id);
+    for (final i in its) {
+      await b.db.update('item', {'entrada_item_id': 'zip-${i.nome}'}, where: 'id = ?', whereArgs: [i.id]);
+    }
+    final janela = its.firstWhere((i) => i.nome == 'Janela');
+    expect(await b.itemDaEntrada(janela.id), isTrue);
+    // sem o aval da tela do item (que confere texto e foto), continua travado
+    await expectLater(Desfazer.excluirItem(b, janela.id, janela.nome), throwsA(isA<EstruturaTravada>()));
+    expect((await b.itens(hall.id)).length, 2);
+    // item que veio em branco: sai e dá para desfazer
+    await Desfazer.excluirItem(b, janela.id, janela.nome, entradaEmBranco: true);
+    expect((await b.itens(hall.id)).map((i) => i.nome), ['Piso']);
+    await Desfazer.desfazer(b, v.id);
+    expect((await b.itens(hall.id)).map((i) => i.nome).toSet(), {'Janela', 'Piso'});
   });
 }

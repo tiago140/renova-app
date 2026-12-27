@@ -16,6 +16,9 @@ extension _ItemWidgets on _AmbienteItemPageState {
   /// Item que veio da entrada, com a estrutura travada.
   bool _itemDaEntrada(Item i) => _estruturaTravada && i.entradaItemId != null;
 
+  /// Item da entrada que veio em branco (sem texto e sem foto): na saída pode ser excluído (Tiago, 27/12/2026).
+  bool _entradaEmBranco(Item i) => i.entradaTexto.trim().isEmpty && _fotosEntrada.isEmpty;
+
   /// Novo subitem: mesmo estando num subitem, ele vai sempre para o item principal
   /// (no Box, "+ Subitem" cria "Paredes › Chuveiro").
   Future<void> _novoSubitem() async {
@@ -167,7 +170,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
     await _pararDitado();
     // Espera as gravações pendentes: nada pode regravar o item depois de excluído.
     await _filaGravacao;
-    await Desfazer.excluirItem(widget.servicos.banco, item.id, item.nome);
+    await Desfazer.excluirItem(widget.servicos.banco, item.id, item.nome, entradaEmBranco: _entradaEmBranco(item));
     if (!mounted) return;
     final restantes = _itens.where((i) => i.id != item.id && i.paiId != item.id).toList();
     if (restantes.isEmpty) {
@@ -308,7 +311,7 @@ extension _ItemWidgets on _AmbienteItemPageState {
                   if (widget.ajustes == null && !_estruturaTravada && _principais.length > 1)
                     const PopupMenuItem(value: 'reordenar_itens', child: Text('Reordenar itens do ambiente')),
                   // Em ajuste pedido pelo escritório a lista de itens é fixa: não exclui.
-                  if (widget.ajustes == null && !_itemDaEntrada(_item!))
+                  if (widget.ajustes == null && (!_itemDaEntrada(_item!) || _entradaEmBranco(_item!)))
                     PopupMenuItem(value: 'excluir', child: Text('Excluir item', style: TextStyle(color: CoresRenova.pendente))),
                 ],
               ),

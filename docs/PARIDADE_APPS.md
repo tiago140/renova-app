@@ -610,3 +610,9 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - O rodapé agora só mostra "Adicionar ambiente" (sem ambientes) e "Finalizar e enviar" quando tudo já está pronto. Os passos "Registrar os medidores" e "Registrar as chaves" também deixaram de ser empurrados no rodapé. O "Finalizar e enviar" do fim da tela continua sempre disponível, e a conferência do que falta é a de sempre.
 - Android: `vistoria_topo.dart`. iPhone: `App.tsx` (v54).
 - Falta publicar: iPhone v54 no portal (com "pode publicar"); APK 385 precisa de teste em aparelho.
+
+## Item da entrada em branco pode ser excluído na saída (27/12/2026, pedido do Tiago)
+- Os dois apps: na saída e na revistoria, o item que veio da entrada SEM texto e SEM foto passa a ter o "Excluir item" (antes, todo item da entrada era travado). Item da entrada com texto ou foto continua travado. Dá para desfazer (Android: Desfazer das 3 últimas; iPhone: na tela dos ambientes).
+- Android: `item_widgets.dart` (`_entradaEmBranco`), `banco.excluirItem(entradaEmBranco:)`, `Desfazer.excluirItem`. iPhone: `Item.tsx` (`entradaEmBranco`, v54).
+- Painel (aviso enviado à conversa WEB + PORTAL): item que volta em branco da entrada não deve sair como linha vazia. O formato do snapshot não mudou.
+- Falta publicar: iPhone v54 no portal (com "pode publicar"); APK precisa de teste em aparelho.

@@ -161,11 +161,11 @@ class Desfazer {
     await registrar(a.vistoriaId, AcaoDesfazer(rotulo: 'Excluir ${a.titulo}', linhas: linhas, arquivos: arquivos));
   }
 
-  static Future<void> excluirItem(Banco banco, String itemId, String nome) async {
+  static Future<void> excluirItem(Banco banco, String itemId, String nome, {bool entradaEmBranco = false}) async {
     final vistoriaId = await vistoriaDoItem(banco, itemId);
     final linhas = await linhasDosItens(banco, [itemId]);
     final arquivos = [for (final f in linhas['foto'] ?? const <Map<String, Object?>>[]) '${f['caminho']}'];
-    await banco.excluirItem(itemId);
+    await banco.excluirItem(itemId, entradaEmBranco: entradaEmBranco);
     if (vistoriaId != null) {
       await registrar(vistoriaId, AcaoDesfazer(rotulo: 'Excluir $nome', linhas: linhas, arquivos: arquivos));
     }

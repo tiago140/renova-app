@@ -1000,8 +1000,9 @@ class Banco implements RegistroFotos {
   }
 
   /// Exclui o item, os subitens dele e as fotos (arquivo + registro).
-  Future<void> excluirItem(String itemId, {CofreFotos? cofre}) async {
-    if (await itemDaEntrada(itemId)) throw EstruturaTravada();
+  /// [entradaEmBranco]: o item da entrada não tem texto nem foto (a tela do item confere); aí pode sair.
+  Future<void> excluirItem(String itemId, {CofreFotos? cofre, bool entradaEmBranco = false}) async {
+    if (!entradaEmBranco && await itemDaEntrada(itemId)) throw EstruturaTravada();
     await _excluirItens([itemId], cofre: cofre);
   }
 

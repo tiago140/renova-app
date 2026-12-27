@@ -316,6 +316,8 @@ export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: strin
     });
   }
   const travado = itemDaEntrada(r, it);
+  // Item da entrada que veio em branco (sem texto e sem foto) pode ser excluído na saída (Tiago, 27/12/2026).
+  const entradaEmBranco = travado && !(it.entrada_texto ?? '').trim() && !fotosEntrada.length;
   /** Sem alteração (ou aprovado) encerra o item num toque e vai ao próximo. Sem foto ainda, fica: a foto comprova. */
   async function encerrar(situacao: 'igual' | 'aprovado') {
     await muda({ situacao, reparo: '', classificacao: '' });
@@ -442,7 +444,7 @@ export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: strin
         {outrosIguais.length > 0 && !saida && <button onClick={() => { setMenu(false); setFolha('copiar'); }}>Copiar de outro ambiente</button>}
         {meusSubs.length > 1 && <button onClick={() => { setMenu(false); setFolha('reordenar-sub'); }}>Reordenar subitens</button>}
         {!travado && !ambienteDaEntrada(r, am) && <button onClick={() => { setMenu(false); setFolha('reordenar'); }}>Reordenar itens do ambiente</button>}
-        {!travado && <button className="c-ruim" onClick={() => { setMenu(false); setFolha('excluir'); }}>Excluir item</button>}
+        {(!travado || entradaEmBranco) && <button className="c-ruim" onClick={() => { setMenu(false); setFolha('excluir'); }}>Excluir item</button>}
         {travado && <p className="pq apagado" style={{ padding: '8px 12px' }}>Este item vem da entrada e não pode ser renomeado, reordenado nem apagado. Registre a alteração nele ou adicione um subitem.</p>}
       </div></div>}
 
