@@ -101,6 +101,15 @@ O celular do vistoriador mandou 154 fotos, mas o resumo da vistoria (itens, text
 | Miniatura da foto no formato dela (altura fixa, largura pela proporção), sem o corte quadrado. A foto guardada nunca foi cortada | Feito (lista do item, lista da vistoria, fotos iguais, fotos da entrada; na grade de fotos a foto fica inteira no quadrado) | Feito (`.mini`, `.mini-ent`) |
 | Falta | APK novo e teste em aparelho | Publicar o portal, com o "pode publicar" |
 
+### Entrada × saída com data e cortina (27/12/2026)
+
+| Mudança | Android | iPhone |
+| --- | --- | --- |
+| Selos da comparação com a data da foto ("ENTRADA · 09/05/2025 · 1/2"), em verde e vermelho | Feito (`comparar_fotos_page.dart`) | Feito (`Item.tsx`); a data da entrada vem do snapshot (`entrada_fotos_em`); registro antigo, sem data, mostra o selo sem ela |
+| Modo cortina (linha arrastável; a saída à direita), com botão para alternar; a tela lado a lado continua como padrão | Feito | Feito |
+| Testes de uso | `test/comparar_cortina_test.dart` (3 cenários) | 3 cenários no app real, com e sem data (fora do repositório) |
+| Falta | APK novo e teste em aparelho | Publicar o portal, com o "pode publicar" |
+
 ### A conferir tela a tela
 
 Câmera em tela cheia, tema escuro, tamanho de letra e alto contraste, tela de envio com "Enviar agora", edição de foto (marcar, desenhar, girar, apagar).
