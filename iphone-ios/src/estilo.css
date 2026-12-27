@@ -311,7 +311,9 @@ select { width: 100%; padding: 12px; border-radius: 12px; border: 1px solid var(
 :root[data-contraste="alto"] .chip, :root[data-contraste="alto"] .cartao { border-width: 2px; border-style: solid; border-color: var(--linha); } :root[data-contraste="alto"] .falta { font-weight: 700; }
 .cartao.linha-rep { display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); border: 0; font: 600 calc(15px * var(--letra)) Poppins, sans-serif; color: var(--tinta); text-align: left; } .cartao.linha-rep b { flex: 1; }
 .cam-gal { color: #fff; font-weight: 600; font-size: 13px; }
-:root[data-tema="escuro"] .bt-cl, :root[data-tema="escuro"] .linha-menu, :root[data-tema="escuro"] .acoes-vist button { background: var(--cartao); color: var(--tinta); border-color: var(--linha); }
+:root[data-tema="escuro"] .bt-cl, :root[data-tema="escuro"] .acoes-vist button { background: var(--cartao); color: var(--tinta); border-color: var(--linha); }
+:root[data-tema="escuro"] .linha-menu { background: var(--cartao); color: var(--pendente); border-color: var(--linha); }
+:root[data-tema="escuro"] .qtd button { background: var(--campo); color: var(--tinta); border-color: var(--borda-marca); }
 :root[data-tema="escuro"] .bt-cl svg, :root[data-tema="escuro"] .redondo svg { fill: var(--tinta); }
 :root[data-tema="escuro"] .campo-ic, :root[data-tema="escuro"] .busca { background: var(--campo); color: var(--tinta); }
 :root[data-tema="escuro"] .campo-ic input, :root[data-tema="escuro"] .busca input { background: transparent; border: 0; color: var(--tinta); }
