@@ -98,22 +98,40 @@ class RelatorioErros {
     _enviando = true;
     try {
       final lote = List.of(_pendentes.take(20));
-      // `anotarFalha: false`: é este o caminho que registra a falta de token; anotar
-      // aqui geraria erro atrás de erro.
-      final token = await Sessao.tokenValido(anotarFalha: false);
-      final resp = await http
-          .post(
-            Uri.parse('${Sessao.url}/rest/v1/app_erros'),
-            headers: {
-              'Content-Type': 'application/json',
-              'apikey': Sessao.chaveAnon,
-              'Authorization': 'Bearer ${token ?? Sessao.chaveAnon}',
-              'Prefer': 'return=minimal',
-            },
-            body: jsonEncode(lote),
-          )
-          .timeout(_timeout);
-      if (resp.statusCode >= 200 && resp.statusCode < 300) {
+      // Primeiro a rota com limite de frequência (api-v1); se ela ainda não existe no servidor ou
+      // recusa o lote, cai no envio direto de sempre. Nenhum erro se perde (ver [aposRotaErros]).
+      var acao = AcaoErros.manter;
+      try {
+        final r = await http
+            .post(
+              Uri.parse('${Sessao.url}/functions/v1/api-v1/v1/erros'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({'linhas': lote}),
+            )
+            .timeout(_timeout);
+        acao = aposRotaErros(r.statusCode);
+      } catch (_) {
+        acao = AcaoErros.manter; // sem internet ou rota fora do ar: tenta de novo depois
+      }
+      if (acao == AcaoErros.enviarDireto) {
+        // `anotarFalha: false`: é este o caminho que registra a falta de token; anotar
+        // aqui geraria erro atrás de erro.
+        final token = await Sessao.tokenValido(anotarFalha: false);
+        final resp = await http
+            .post(
+              Uri.parse('${Sessao.url}/rest/v1/app_erros'),
+              headers: {
+                'Content-Type': 'application/json',
+                'apikey': Sessao.chaveAnon,
+                'Authorization': 'Bearer ${token ?? Sessao.chaveAnon}',
+                'Prefer': 'return=minimal',
+              },
+              body: jsonEncode(lote),
+            )
+            .timeout(_timeout);
+        if (resp.statusCode >= 200 && resp.statusCode < 300) acao = AcaoErros.apagar;
+      }
+      if (acao == AcaoErros.apagar) {
         _pendentes.removeRange(0, lote.length);
         _gravar();
         if (_pendentes.isNotEmpty) _agendarEnvio();
@@ -124,6 +142,17 @@ class RelatorioErros {
       _enviando = false;
     }
   }
+}
+
+/// O que fazer com o lote conforme a resposta da rota `POST /v1/erros`.
+enum AcaoErros { apagar, enviarDireto, manter }
+
+/// Puro (testável): 200 apaga; 404/405 (rota ainda não publicada), 400 e 413 (lote recusado) seguem
+/// pelo envio direto; 429, 5xx e o resto ficam na fila para tentar de novo (nunca contornam o limite).
+AcaoErros aposRotaErros(int status) {
+  if (status >= 200 && status < 300) return AcaoErros.apagar;
+  if (status == 404 || status == 405 || status == 400 || status == 413) return AcaoErros.enviarDireto;
+  return AcaoErros.manter;
 }
 
 /// Puro (testável): o erro em uma linha curta para mostrar na tela.

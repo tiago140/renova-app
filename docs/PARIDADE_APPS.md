@@ -593,3 +593,8 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Nunca aparece dentro de uma vistoria nem segura o envio de fotos | igual | igual |
 
 O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada aparece.
+
+## Envio de erros pela rota com limite (27/12/2026)
+- Android: `relatorio_erros.dart` tenta primeiro `POST /functions/v1/api-v1/v1/erros` (corpo `{"linhas":[...]}`, sem login). Rota ausente (404/405) ou lote recusado (400/413) cai no envio direto de sempre; 429 e 5xx ficam na fila. Nenhum erro se perde.
+- iPhone: não cabe. O iPhone web não grava em `app_erros`; usa o medidor próprio (`medidor.ts`).
+- Falta: a rota publicada em produção (renova-backend, com "pode publicar" do Tiago) e o teste do APK em aparelho. A política anon de INSERT em `app_erros` só fecha depois que a versão mínima passar por este APK.
