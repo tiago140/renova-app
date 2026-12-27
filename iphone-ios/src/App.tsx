@@ -871,10 +871,7 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
             <span className="lc-t"><b>{t === 'termo' ? 'Termo de comparecimento' : 'Observação do imóvel'}</b><small className="uma">{t === 'termo' && r.termo && !i ? resumoDoTermo(r.termo) : tem ? `${i!.descricao || 'registrado'}${nf ? ` · ${nf} ${nf === 1 ? 'foto' : 'fotos'}` : ''}` : t === 'termo' ? (termoNaTela ? 'nome, CPF e assinatura na tela' : 'quem compareceu à vistoria e a foto do termo') : 'só se precisar registrar algo do imóvel'}</small></span><Icone n="dir" cor="var(--apagado)" /></button>; })}
       </>)}
       {aberta && abaEf === 'ambientes' && (!r.ambientes.length ? <BotaoBaixo onClick={() => setNovoAmb(true)}><Icone n="casa" />Adicionar ambiente</BotaoBaixo>
-        : proximoItem ? <BotaoBaixo onClick={() => ir({ t: 'item', id, item: proximoItem.id })}><span className="bb-t">Continuar: {proximoItem.nome} · {r.ambientes.find((a) => a.id === proximoItem.ambiente_id)?.nome}</span></BotaoBaixo>
-        : medPend.length ? <BotaoBaixo onClick={() => setAba('imovel')}><Icone n="velocimetro" />Registrar os medidores</BotaoBaixo>
-        : !lider ? null : !chavesProntas ? <BotaoBaixo onClick={() => { setVerChaves(true); setTimeout(() => document.getElementById('chaves')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); }}><Icone n="chave" />Registrar as chaves</BotaoBaixo>
-        : <BotaoBaixo onClick={() => concluir()}><Icone n="subir" />Finalizar e enviar</BotaoBaixo>)}
+        : tudoPronto && lider ? <BotaoBaixo onClick={() => concluir()}><Icone n="subir" />Finalizar e enviar</BotaoBaixo> : null)}
       {aberta && lider && abaEf === 'imovel' && medPend.length > 0 && <BotaoBaixo onClick={() => setCam({ itemId: `medidor:${id}:${medSel}`, titulo: `Medidor de ${MED[medSel].nome.toLowerCase()}` })}><Icone n="camera" />{mSel?.nao_possui ? 'Fotografar o local' : `Fotografar ${{ energia: 'a energia', agua: 'a água', gas: 'o gás' }[medSel as 'energia']}`}{nSel ? ` (${nSel})` : ''}</BotaoBaixo>}
       {novoAmb && (
         <div className="folha-fundo" onClick={() => setNovoAmb(false)}>

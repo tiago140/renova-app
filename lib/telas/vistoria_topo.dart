@@ -201,20 +201,9 @@ extension _VistoriaTopo on _VistoriaPageState {
           icone: Icons.photo_camera_rounded);
     }
     if (_ambientes.isEmpty) return BotaoBaixo('Adicionar ambiente', _adicionarAmbiente, icone: Icons.home_rounded);
-    final proximo = _proximoItem;
-    if (proximo != null) {
-      return BotaoBaixo('Continuar: ${proximo.$2.nome} · ${proximo.$1.titulo}', () {
-        _abertos.add(proximo.$1.id);
-        unawaited(_abrirItem(proximo.$1, proximo.$2));
-      });
-    }
-    if (!_medidoresOk) {
-      return BotaoBaixo('Registrar os medidores', () => _irAoMedidor(null), icone: Icons.speed_rounded);
-    }
-    if (_equipe?.souAjudante ?? false) return null;
-    if (faltasChaves(v, _marcacoes[v.itemChaves]?.length ?? 0).isNotEmpty) {
-      return BotaoBaixo('Registrar as chaves', () => _abrirChaves(), icone: Icons.key_rounded);
-    }
+    // Sem passo imposto: o vistoriador escolhe a ordem no local. O rodapé só oferece
+    // o Finalizar quando tudo já está pronto (o Finalizar do fim da tela fica sempre).
+    if (_rotuloPendente) return null;
     return BotaoBaixo('Finalizar e enviar', _concluindo ? null : _concluir, icone: Icons.arrow_upward_rounded);
   }
 

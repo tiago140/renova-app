@@ -604,3 +604,9 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - iPhone: não tinha "laudo" visível. Modo escuro v53: botões − e + com fundo visível, e aviso de notificações bloqueadas e "Liberar espaço" no vermelho do tema claro.
 - Android modo escuro: usa a paleta própria (`PaletaRenova.escura`); os três defeitos eram do CSS do iPhone e não se repetem lá.
 - Falta publicar: iPhone v53 no portal (com "pode publicar"); APK 384 precisa de teste em aparelho.
+
+## Sem botão "Continuar: item · ambiente" (27/12/2026, pedido do Tiago)
+- Os dois apps: removido o botão laranja do rodapé da tela de ambientes que levava ao próximo item pendente. O vistoriador escolhe a ordem no local.
+- O rodapé agora só mostra "Adicionar ambiente" (sem ambientes) e "Finalizar e enviar" quando tudo já está pronto. Os passos "Registrar os medidores" e "Registrar as chaves" também deixaram de ser empurrados no rodapé. O "Finalizar e enviar" do fim da tela continua sempre disponível, e a conferência do que falta é a de sempre.
+- Android: `vistoria_topo.dart`. iPhone: `App.tsx` (v54).
+- Falta publicar: iPhone v54 no portal (com "pode publicar"); APK 385 precisa de teste em aparelho.
