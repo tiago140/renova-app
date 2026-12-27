@@ -5,6 +5,12 @@ Regra definida pelo Tiago em 06/12/2026: **a partir de agora, tudo o que for fei
 - App Android: `app/` (Flutter), distribuído por apk.
 - Renova App do iPhone: `campo/` (webapp), publicado em portal.renovavistoria.com.br/iphone/.
 
+## 27/12/2026: login por usuário sem revelar o e-mail (iPhone v48 e Android)
+- Nos dois: quem entra com "nome.sobrenome" passa pela função `entrar`, que confere a senha e devolve só a sessão. Usuário inexistente e senha
+  errada dão a mesma resposta. Entrar com e-mail continua igual. Senha errada fica registrada e gera alerta à equipe após 5 erros em 1 hora.
+- Falta publicar: portal (iPhone) e APK novo (Android, com teste em aparelho). A função precisa estar no ar antes dos dois.
+- Nada muda em câmera, fotos, galeria, permissões ou envio.
+
 ## 24/12/2026: iPhone v42, foto sem imagem
 - iPhone: se o quadro vier todo de uma cor só no instante do toque, o app pega o seguinte sozinho (até 8 vezes, menos de 1 s), sem perguntar nada. Continuou sem imagem: a foto é guardada com o aviso de sempre.
 - Android (mesma data, falta publicar): a foto da câmera do app que sai toda de uma cor só é refeita sozinha, sem perguntar e sem segurar o

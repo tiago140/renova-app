@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -185,18 +186,9 @@ class Sessao {
     if (senha.trim().isEmpty) throw const ErroSessao('Digite a senha.');
     final cliente = _cliente;
     if (cliente == null) throw const ErroSessao('Login indisponível neste aparelho agora. Feche e abra o app.');
-    // Usuário "nome.sobrenome": o servidor diz qual é o e-mail de login do cadastro.
-    var e = emailDoUsuario(emailOuUsuario);
-    if (!emailOuUsuario.contains('@')) {
-      try {
-        final r = await cliente
-            .rpc('app_email_do_usuario', params: {'p_usuario': emailOuUsuario.trim().toLowerCase()})
-            .timeout(_timeout);
-        if (r is String && r.isNotEmpty) e = r;
-      } catch (_) {
-        // Sem resposta: tenta com o usuário como veio.
-      }
-    }
+    // Usuário "nome.sobrenome": a função "entrar" confere a senha e devolve só a sessão, sem revelar o e-mail (27/12/2026).
+    if (!emailOuUsuario.contains('@')) return _entrarPorUsuario(cliente, emailOuUsuario.trim().toLowerCase(), senha.trim());
+    final e = emailDoUsuario(emailOuUsuario);
     if (!emailValido(e)) throw const ErroSessao('Digite seu usuário (nome.sobrenome) ou e-mail.');
     try {
       final r = await cliente.auth.signInWithPassword(email: e, password: senha.trim()).timeout(_timeout);
@@ -206,9 +198,30 @@ class Sessao {
     } on AuthException catch (erro) {
       final m = erro.message.toLowerCase();
       if (m.contains('invalid login') || m.contains('invalid credentials')) {
+        // registra a tentativa errada (alerta do sentinela); nunca atrasa nem impede o login
+        unawaited(cliente.rpc('rv_login_falhou', params: {'p_conta': e}).then((_) {}, onError: (_) {}));
         throw const ErroSessao('Usuário ou senha incorretos. Confira com o escritório.');
       }
       throw ErroSessao(mensagemErroLogin(erro));
+    } catch (erro) {
+      throw ErroSessao(mensagemErroLogin(erro));
+    }
+  }
+
+  static Future<void> _entrarPorUsuario(SupabaseClient cliente, String usuario, String senha) async {
+    try {
+      final r = await http
+          .post(Uri.parse('$url/functions/v1/entrar'),
+              headers: {'Content-Type': 'application/json', 'apikey': chaveAnon}, body: jsonEncode({'usuario': usuario, 'senha': senha}))
+          .timeout(_timeout);
+      final j = jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
+      if (r.statusCode != 200) {
+        throw ErroSessao(((j['erro'] as Map?)?['mensagem'] ?? 'Não foi possível entrar agora. Tente de novo.').toString());
+      }
+      final s = await cliente.auth.setSession((j['dados'] as Map)['refresh_token'] as String).timeout(_timeout);
+      if (s.session == null) throw const ErroSessao('Não foi possível entrar. Confira a senha.');
+    } on ErroSessao {
+      rethrow;
     } catch (erro) {
       throw ErroSessao(mensagemErroLogin(erro));
     }

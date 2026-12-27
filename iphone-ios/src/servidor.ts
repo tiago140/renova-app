@@ -21,12 +21,18 @@ ligarMedidor(async (lote, aparelho, versao) => {
 });
 
 export async function entrar(usuario: string, senha: string) {
-  let email = usuario.trim().toLowerCase();
+  const email = usuario.trim().toLowerCase();
   if (!email.includes('@')) {
-    const r = await sb.rpc('app_email_do_usuario', { p_usuario: email });
-    if (typeof r.data === 'string' && r.data) email = r.data;
+    // a função confere a senha e devolve só a sessão, sem revelar o e-mail (27/12/2026)
+    const r = await fetch(`${URL}/functions/v1/entrar`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON }, body: JSON.stringify({ usuario: email, senha: senha.trim() }) });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j?.dados) throw new Error(j?.erro?.mensagem ?? 'Não foi possível entrar agora. Tente de novo.');
+    const s = await sb.auth.setSession(j.dados);
+    if (s.error) throw new Error(s.error.message);
+    return s.data.user?.email ?? email;
   }
   const r = await sb.auth.signInWithPassword({ email, password: senha.trim() });
+  if (r.error && /invalid login/i.test(r.error.message)) void sb.rpc('rv_login_falhou', { p_conta: email }).then(() => {}, () => {}); // alerta do sentinela
   if (r.error) throw new Error(/invalid/i.test(r.error.message) ? 'Usuário ou senha incorretos. Confira com o escritório.' : r.error.message);
   return r.data.user?.email ?? email;
 }
