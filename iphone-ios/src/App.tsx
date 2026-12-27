@@ -441,7 +441,7 @@ async function montarDaOrigem(r: Registro, origemId: string) {
   const o = await baixarOrigem(origemId);
   const mapa = new Map<string, string>();
   ((o?.ambientes as Ambiente[]) ?? []).forEach((x, i) => { const nid = uuid(); mapa.set(x.id, nid); r.ambientes.push({ id: nid, vistoria_id: id, nome: x.nome, ordem: i, observacao: '', complemento: x.complemento ?? '', faxina: null, faxina_texto: '' }); });
-  r.entrada_fotos = {}; for (const f of ((o?.fotos as { item_id: string; storage_path?: string; oculta?: number; midia?: string }[]) ?? [])) if (f.storage_path && !f.oculta && f.midia !== 'video') (r.entrada_fotos[f.item_id] ??= []).push(f.storage_path);
+  r.entrada_fotos = {}; r.entrada_fotos_em = {}; for (const f of ((o?.fotos as { item_id: string; storage_path?: string; oculta?: number; midia?: string; capturada_em?: string }[]) ?? [])) if (f.storage_path && !f.oculta && f.midia !== 'video') { (r.entrada_fotos[f.item_id] ??= []).push(f.storage_path); (r.entrada_fotos_em[f.item_id] ??= []).push(f.capturada_em ?? ''); }
   const idsItens = new Map<string, string>(); const pais: [Item, string | null][] = [];
   for (const x of ((o?.itens as Item[]) ?? [])) { const am = mapa.get(x.ambiente_id); if (am) { const n = novoItem(am, x.nome, x.ordem, { entrada_texto: x.descricao ?? '', entrada_item_id: x.id, subitem: x.subitem ?? 0, cantos: x.cantos ?? 0, copiloto: JSON.stringify({ ficha_entrada: x.ficha ?? '{}' }) }); idsItens.set(x.id, n.id); pais.push([n, x.pai_id]); r.itens.push(n); } }
   for (const [n, p] of pais) if (p) n.pai_id = idsItens.get(p) ?? null;
@@ -756,7 +756,7 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
             setPuxando(true); setMsgOrigem('');
             try { const c: Registro = { ...r, ambientes: [], itens: [] }; const n = await montarDaOrigem(c, v.entrada_id!);
               if (!n) setMsgOrigem('A origem veio sem ambientes. Monte os ambientes pelo botão lá embaixo.');
-              else await salvar((x) => { if (!x.ambientes.length) { x.ambientes = c.ambientes; x.itens = [...x.itens, ...c.itens]; x.entrada_fotos = c.entrada_fotos; } });
+              else await salvar((x) => { if (!x.ambientes.length) { x.ambientes = c.ambientes; x.itens = [...x.itens, ...c.itens]; x.entrada_fotos = c.entrada_fotos; x.entrada_fotos_em = c.entrada_fotos_em; } });
             } catch (e) { setMsgOrigem(navigator.onLine ? `O servidor não liberou a vistoria de origem agora (${(e as { message?: string })?.message?.slice(0, 80) || 'sem detalhe'}). Avise o escritório.` : 'Sem internet agora. Conecte e tente de novo.'); }
             setPuxando(false);
           }}>{puxando ? 'Baixando…' : 'Usar esta'}</button></div>}

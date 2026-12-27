@@ -627,3 +627,10 @@ html { font-size: 15px; }
 .ia-txt { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 4px 0 0; border: 0; background: none; text-align: left; color: var(--tinta); font: 400 calc(14px * var(--letra))/1.5 Poppins, sans-serif; } .ia-txt span { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; } .ia-txt svg { flex: none; color: var(--azul); }
 .linha-item, .item-aberto { touch-action: manipulation; }
 .item-aberto .mini { width: 58px; height: 58px; }
+
+/* Cortina (antes e depois): a saída por cima, recortada à direita da linha */
+.cortina { position: relative; flex: 1; min-height: 0; margin: 0 8px; background: #000; border-radius: 12px; overflow: hidden; touch-action: none; user-select: none; }
+.cortina img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.cortina .linha-c { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
+.cortina .puxa { position: absolute; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: #fff; color: #222; display: grid; place-items: center; font-weight: 700; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.cortina .selo { position: absolute; top: 8px; z-index: 2; border: 0; font: inherit; } .cortina .selo.t-entrada { left: 8px; } .cortina .selo.t-saida { right: 8px; top: 46px; } /* um embaixo do outro: com as duas datas não cabem lado a lado no celular */

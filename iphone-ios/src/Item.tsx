@@ -111,22 +111,40 @@ function ImgZoom({ src, aoToque }: { src: string; aoToque: () => void }) {
   );
 }
 
-function FotosEntrada({ caminhos, saida, aoFechar }: { caminhos: string[]; saida: Foto[]; aoFechar: () => void }) {
+/** "09/05/2025" (vazio se a data não veio). */
+const dataBr = (iso?: string) => (iso && !isNaN(Date.parse(iso)) ? new Date(iso).toLocaleDateString('pt-BR') : '');
+/** "ENTRADA · 09/05/2025 · 1/3": a data da foto vem logo depois do nome. */
+const rotuloFoto = (nome: string, data: string | undefined, k: number, n: number) => [nome, dataBr(data), n > 1 ? `${k + 1}/${n}` : ''].filter(Boolean).join(' · ');
+
+function FotosEntrada({ caminhos, datas, saida, aoFechar }: { caminhos: string[]; datas: string[]; saida: Foto[]; aoFechar: () => void }) {
   const [urls, setUrls] = useState<string[]>([]); const [erro, setErro] = useState('');
   const [i, setI] = useState(0); const [j, setJ] = useState(0); const [su, setSu] = useState('');
+  // Cortina (antes e depois): a saída aparece à direita da linha; arrastar revela uma ou outra.
+  const [cortina, setCortina] = useState(false); const [x, setX] = useState(50);
   useEffect(() => {
     if (!caminhos.length) return;
     assinar(caminhos).then((u) => setUrls(u)).catch(() => setErro('Sem internet ou sem acesso às fotos da entrada agora.'));
   }, [caminhos]);
   useEffect(() => { let u = ''; const f = saida[j]; if (f) banco.arquivo(f.id).then((b) => { if (b) { u = URL.createObjectURL(b); setSu(u); } }); else setSu(''); return () => { if (u) URL.revokeObjectURL(u); }; }, [j, saida]);
+  const selE = rotuloFoto('ENTRADA', datas[i], i, urls.length); const selS = rotuloFoto('SAÍDA', saida[j]?.capturada_em, j, saida.length);
+  const arrastar = (e: React.PointerEvent<HTMLDivElement>) => { if (e.type === 'pointerdown') e.currentTarget.setPointerCapture(e.pointerId); else if (!(e.buttons & 1)) return; const r = e.currentTarget.getBoundingClientRect(); setX(Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))); };
   return (
     <div className="visu">
-      <div className="visu-topo"><button className="cam-circ" onClick={aoFechar} aria-label="Fechar">✕</button><div className="cam-tit"><b>Entrada × saída</b><span>Tire a foto da saída no mesmo ângulo</span></div><span className="cam-esp" /></div>
+      <div className="visu-topo"><button className="cam-circ" onClick={aoFechar} aria-label="Fechar">✕</button><div className="cam-tit"><b>Entrada × saída</b><span>Tire a foto da saída no mesmo ângulo</span></div>{urls[i] && su ? <button className="cam-circ" onClick={() => setCortina(!cortina)} aria-label={cortina ? 'Lado a lado' : 'Cortina'} title={cortina ? 'Lado a lado' : 'Cortina'}>{cortina ? '▤' : '◧'}</button> : <span className="cam-esp" />}</div>
+      {cortina && urls[i] && su ? (
+        <div className="cortina" onPointerDown={arrastar} onPointerMove={arrastar}>
+          <img src={urls[i]} alt="" draggable={false} /><img src={su} alt="" draggable={false} style={{ clipPath: `inset(0 0 0 ${x}%)` }} />
+          <span className="linha-c" style={{ left: `${x}%` }} /><span className="puxa" style={{ left: `${x}%` }}>‹ ›</span>
+          <button className="selo t-entrada" onPointerDown={(e) => e.stopPropagation()} onClick={() => urls.length > 1 && setI((i + 1) % urls.length)}>{selE}</button>
+          <button className="selo t-saida" onPointerDown={(e) => e.stopPropagation()} onClick={() => saida.length > 1 && setJ((j + 1) % saida.length)}>{selS}</button>
+        </div>
+      ) : (
       <div className="comparar">
-        <div><span className="selo t-entrada">ENTRADA {urls.length ? `${i + 1}/${urls.length}` : ''}</span>{urls[i] ? <ImgZoom src={urls[i]} aoToque={() => setI((i + 1) % urls.length)} /> : <p>{erro || (caminhos.length ? 'Carregando…' : 'A entrada não tem foto deste item.')}</p>}</div>
-        <div><span className="selo t-saida">SAÍDA {saida.length ? `${j + 1}/${saida.length}` : ''}</span>{su ? <ImgZoom src={su} aoToque={() => setJ((j + 1) % saida.length)} /> : <p>Sem foto da saída ainda.</p>}</div>
+        <div><span className="selo t-entrada">{selE}</span>{urls[i] ? <ImgZoom src={urls[i]} aoToque={() => setI((i + 1) % urls.length)} /> : <p>{erro || (caminhos.length ? 'Carregando…' : 'A entrada não tem foto deste item.')}</p>}</div>
+        <div><span className="selo t-saida">{selS}</span>{su ? <ImgZoom src={su} aoToque={() => setJ((j + 1) % saida.length)} /> : <p>Sem foto da saída ainda.</p>}</div>
       </div>
-      <p className="cam-dica" style={{ padding: 12 }}>Toque na foto para ver a próxima. Abra os dedos ou use + e − para dar zoom; arraste a foto para ver outro canto.</p>
+      )}
+      <p className="cam-dica" style={{ padding: 12 }}>{cortina ? 'Arraste a linha para comparar. Toque no selo para ver outra foto.' : 'Toque na foto para ver a próxima. Abra os dedos ou use + e − para dar zoom; arraste a foto para ver outro canto.'}</p>
     </div>
   );
 }
@@ -196,6 +214,7 @@ export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: strin
   const conf = conferirFotos(registro ? '' : texto, fotos.map((f) => f.marcacao), !!it.cantos && !saida);
   const repetidas = gruposRepetidas(fotos.filter((f) => f.midia === 'foto'));
   const fotosEntrada = (it.entrada_item_id && r.entrada_fotos?.[it.entrada_item_id]) || [];
+  const datasEntrada = (it.entrada_item_id && r.entrada_fotos_em?.[it.entrada_item_id]) || [];
   const auto = !saida && !!vm && (it.descricao.trim() === '' || it.descricao === vm.frase);
   const cop = (() => { try { return JSON.parse(it.copiloto || '{}') as Record<string, unknown>; } catch { return {}; } })();
   const escritoNova = !!cop.escrito_nova && cop.escrito_nova === it.descricao;
@@ -462,7 +481,7 @@ export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: strin
           await aplicarFicha(novo, true); setFolha(null);
         }}><b>{r.ambientes.find((a) => a.id === o.ambiente_id)?.nome} › {o.nome}</b><span className="txt">{o.descricao}</span></button>)}
       </div></div>}
-      {folha === 'entrada' && <FotosEntrada caminhos={fotosEntrada} saida={fotos.filter((f) => f.midia === 'foto')} aoFechar={() => setFolha(null)} />}
+      {folha === 'entrada' && <FotosEntrada caminhos={fotosEntrada} datas={datasEntrada} saida={fotos.filter((f) => f.midia === 'foto')} aoFechar={() => setFolha(null)} />}
       {folha === 'repetidas' && <div className="folha-fundo" onClick={() => setFolha(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
         <span className="puxador" /><h3>Fotos iguais</h3><p className="pq apagado">Mesmo ângulo, quase a mesma imagem. Fica a mais nítida de cada grupo.</p>
         {repetidas.map((g, k) => { const melhor = representante(g); return <div key={k} className="tira">{g.map((f) => <span key={f.id} className={f.id === melhor.id ? 'melhor' : 'pior'}><Mini id={f.id} f={f} abrir={() => { setFolha(null); setVer(f.id); }} /></span>)}</div>; })}

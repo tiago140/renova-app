@@ -31,6 +31,8 @@ export interface Registro {
   equipe?: import('./equipe').Equipe | null;
   /** Saída/revistoria: fotos da vistoria de origem por item (caminho no servidor), para comparar. */
   entrada_fotos?: Record<string, string[]>;
+  /** Data (ISO) de cada foto de `entrada_fotos`, na mesma ordem; faltando, o selo fica sem data. */
+  entrada_fotos_em?: Record<string, string[]>;
   /** A estrutura veio do arquivo da entrada (ZIP + JSON + PDF) e está travada. */
   entrada_zip?: boolean;
   /** As fotos já saíram do aparelho depois do backup de 24 h, conferidas no servidor (não são fotos perdidas). */
