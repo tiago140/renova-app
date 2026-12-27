@@ -24,13 +24,22 @@ Rect _recorte(WidgetTester t) {
 void main() {
   testWidgets('1: selos com a data e alternar entre lado a lado e cortina', (t) async {
     await _abrir(t, [_f('e1', 2025), _f('e2', 2025)], [_f('s1', 2026), _f('s2', 2026)]);
-    expect(find.text('ENTRADA · 09/05/2025 · 1/2'), findsOneWidget);
-    expect(find.text('SAÍDA · 09/05/2026 · 1/2'), findsOneWidget);
+    expect(find.text('ENTRADA'), findsOneWidget);
+    expect(find.text('09/05/2025'), findsOneWidget);
+    expect(find.text('09/05/2026'), findsOneWidget);
+    expect(find.text('1/2'), findsNWidgets(2));
     await t.tap(find.byTooltip('Cortina'));
     await t.pump();
     expect(find.byTooltip('Lado a lado'), findsOneWidget);
-    expect(find.text('ENTRADA · 09/05/2025 · 1/2'), findsOneWidget);
-    expect(find.text('SAÍDA · 09/05/2026 · 1/2'), findsOneWidget);
+    expect(find.text('ENTRADA'), findsOneWidget);
+    expect(find.text('09/05/2025'), findsOneWidget);
+    expect(find.text('09/05/2026'), findsOneWidget);
+    // Os dois selos têm a mesma largura e começam no mesmo ponto (alinhados).
+    final e = t.getRect(find.ancestor(of: find.text('ENTRADA'), matching: find.byType(Container)).first);
+    final s = t.getRect(find.ancestor(of: find.text('SAÍDA'), matching: find.byType(Container)).first);
+    expect(e.left, s.left);
+    expect(e.width, s.width);
+    expect(s.top, greaterThan(e.bottom - 1));
     await t.tap(find.byTooltip('Lado a lado'));
     await t.pump();
     expect(find.byTooltip('Cortina'), findsOneWidget);
@@ -56,14 +65,15 @@ void main() {
     await _abrir(t, [_f('e1', 2025, marcacao: 'Canto 1'), _f('e2', 2025)], [_f('s1', 2026)]);
     await t.tap(find.byTooltip('Cortina'));
     await t.pump();
-    expect(find.text('ENTRADA · 09/05/2025 · 1/2 · Canto 1'), findsOneWidget);
-    await t.tap(find.text('ENTRADA · 09/05/2025 · 1/2 · Canto 1'));
+    expect(find.text('1/2'), findsOneWidget);
+    await t.tap(find.text('ENTRADA'));
     await t.pump();
-    expect(find.text('ENTRADA · 09/05/2025 · 2/2'), findsOneWidget);
-    expect(find.text('SAÍDA · 09/05/2026'), findsOneWidget); // uma foto: sem contador
-    await t.tap(find.text('SAÍDA · 09/05/2026'));
+    expect(find.text('2/2'), findsOneWidget);
+    expect(find.text('1/1'), findsNothing); // saída com uma foto só: sem contador
+    await t.tap(find.text('SAÍDA'));
     await t.pump();
-    expect(find.text('SAÍDA · 09/05/2026'), findsOneWidget); // não trocou, não quebrou
+    expect(find.text('2/2'), findsOneWidget); // não trocou, não quebrou
+    expect(find.text('09/05/2026'), findsOneWidget);
 
     await t.pumpWidget(const SizedBox()); // tela nova (a página sempre abre do zero no app)
     await _abrir(t, [_f('e1', 2025)], const []);

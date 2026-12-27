@@ -53,7 +53,7 @@ class _CompararFotosPageState extends State<CompararFotosPage> {
         body: _cortina && widget.entrada.isNotEmpty && widget.saida.isNotEmpty
             ? _cortinaView()
             : Column(children: [
-                Expanded(child: _metade('ENTRADA', widget.entrada, _e, (i) => setState(() => _e = i), CoresRenova.okForte)),
+                Expanded(child: _metade('ENTRADA', widget.entrada, _e, (i) => setState(() => _e = i), CoresRenova.azulForte)),
                 const Divider(height: 2, thickness: 2, color: Colors.white24),
                 Expanded(child: _metade('SAÍDA', widget.saida, _s, (i) => setState(() => _s = i), CoresRenova.pendenteForte)),
               ]),
@@ -75,39 +75,42 @@ class _CompararFotosPageState extends State<CompararFotosPage> {
               top: c.maxHeight / 2 - 22,
               child: const CircleAvatar(radius: 22, backgroundColor: Colors.white, child: Icon(Icons.code_rounded, color: Colors.black87)),
             ),
-            // Um selo embaixo do outro: com a data os dois não cabem lado a lado no celular, e um tapava o toque do outro.
+            // Os dois selos alinhados à esquerda, do mesmo tamanho (um embaixo do outro: lado a lado não cabem no celular).
             Positioned(
                 left: 12,
-                right: 12,
                 top: 10,
-                child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: _selo(_rotuloFoto('ENTRADA', widget.entrada, _e), CoresRenova.okForte,
-                        aoTocar: widget.entrada.length > 1 ? () => setState(() => _e = (_e + 1) % widget.entrada.length) : null))),
-            Positioned(
-                left: 12,
-                right: 12,
-                top: 46,
-                child: Align(
-                    alignment: Alignment.centerRight,
-                    child: _selo(_rotuloFoto('SAÍDA', widget.saida, _s), CoresRenova.pendenteForte,
-                        aoTocar: widget.saida.length > 1 ? () => setState(() => _s = (_s + 1) % widget.saida.length) : null))),
+                child: IntrinsicWidth(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+                  _selo('ENTRADA', widget.entrada, _e, CoresRenova.azulForte,
+                      aoTocar: widget.entrada.length > 1 ? () => setState(() => _e = (_e + 1) % widget.entrada.length) : null),
+                  const SizedBox(height: 6),
+                  _selo('SAÍDA', widget.saida, _s, CoresRenova.pendenteForte,
+                      aoTocar: widget.saida.length > 1 ? () => setState(() => _s = (_s + 1) % widget.saida.length) : null),
+                ]))),
           ]),
         );
       });
 
-  Widget _selo(String texto, Color cor, {VoidCallback? aoTocar}) => GestureDetector(
-        onTap: aoTocar,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(999)),
-          child: Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
-        ),
-      );
-
-  /// "ENTRADA · 09/05/2025 · 1/3 · Canto 1": a data da foto vem logo depois do nome.
-  String _rotuloFoto(String rotulo, List<FotoSalva> fotos, int atual) =>
-      '$rotulo · ${formatarData(fotos[atual].capturadaEm)}${fotos.length > 1 ? ' · ${atual + 1}/${fotos.length}' : ''}${_legenda(fotos[atual])}';
+  /// Selo da foto: nome em negrito, data e contador ("1/3") em colunas, para os selos ficarem alinhados. [legenda] = marcação (Canto 1).
+  Widget _selo(String nome, List<FotoSalva> fotos, int atual, Color cor, {VoidCallback? aoTocar, String? legenda}) {
+    const base = TextStyle(color: Colors.white, fontSize: 12);
+    return GestureDetector(
+      onTap: aoTocar,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(14)),
+        child: Row(children: [
+          SizedBox(width: 74, child: Text(nome, style: base.copyWith(fontWeight: FontWeight.w800, letterSpacing: 0.4))),
+          if (fotos.isNotEmpty) ...[
+            Text(formatarData(fotos[atual].capturadaEm), style: base.copyWith(fontWeight: FontWeight.w500)),
+            if (legenda != null) Flexible(child: Text('  ·  $legenda', maxLines: 1, overflow: TextOverflow.ellipsis, style: base)),
+            const Spacer(),
+            if (fotos.length > 1) Padding(padding: const EdgeInsets.only(left: 14), child: Text('${atual + 1}/${fotos.length}', style: base.copyWith(color: Colors.white70))),
+          ],
+        ]),
+      ),
+    );
+  }
 
   Widget _metade(String rotulo, List<FotoSalva> fotos, int atual, ValueChanged<int> aoMudar, Color cor) => Stack(children: [
         if (fotos.isEmpty)
@@ -130,10 +133,12 @@ class _CompararFotosPageState extends State<CompararFotosPage> {
               },
             ),
           ),
-        Positioned(left: 12, top: 10, child: _selo(fotos.isEmpty ? rotulo : _rotuloFoto(rotulo, fotos, atual), cor)),
+        Positioned(
+            left: 12,
+            top: 10,
+            child: IntrinsicWidth(child: _selo(rotulo, fotos, atual, cor, legenda: fotos.isEmpty ? null : fotos[atual].marcacao))),
       ]);
 
-  String _legenda(FotoSalva f) => f.marcacao == null ? '' : ' · ${f.marcacao}';
 }
 
 /// Foto com zoom por pinça E por botão (Tiago, 19/12/2026): cada toque no botão da lupa aproxima mais; no máximo volta a 1×.
