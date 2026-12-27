@@ -574,3 +574,13 @@ O modo claro não muda de cor. Falta: publicar o iPhone (v35) e testar o Android
 | Sem botões: um toque abre ou fecha; dois toques rápidos, ou tocar no texto aberto, entram no item | feito e publicado na v45 (25/12) | feito no código; falta testar em aparelho |
 | Fechar o app com a câmera do celular aberta: a bolha "Voltar ao Renova", a notificação e o microfone saem junto | não existe no iPhone | feito no código; falta testar em aparelho |
 | Perfil › Tema: do aparelho, claro ou escuro | já tinha | feito no código (antes só seguia o celular); falta testar em aparelho |
+
+
+## 27/12/2026: termo de privacidade na abertura
+
+| O que | iPhone | Android |
+|---|---|---|
+| Termo em vigor aparece na tela inicial, com internet; "Li e aceito" registra no servidor; "Ler depois" fecha até a próxima abertura | feito, v47 | feito no código; falta testar em aparelho |
+| Nunca aparece dentro de uma vistoria nem segura o envio de fotos | igual | igual |
+
+O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada aparece.

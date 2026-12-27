@@ -33,6 +33,12 @@ export async function entrar(usuario: string, senha: string) {
 export { lerEstado };
 export async function emailAtual() { return (await sb.auth.getSession()).data.session?.user.email ?? null; }
 export const sair = () => sb.auth.signOut({ scope: 'local' });
+/** Termo de privacidade em vigor que esta conta ainda não aceitou (null = nada, ou sem internet: nunca segura o trabalho). */
+export interface TermoPendente { versao: string; titulo: string; texto: string }
+export async function termoPendente(): Promise<TermoPendente | null> {
+  try { const r = await sb.rpc('rv_privacidade_pendente'); return r.data?.versao ? (r.data as TermoPendente) : null; } catch { return null; }
+}
+export async function aceitarTermo(versao: string) { const r = await sb.rpc('rv_privacidade_aceitar', { p_versao: versao }); if (r.error) throw r.error; }
 
 export interface AgendaItem {
   id: string; dia: string; inicio: string; tipo: string; imobiliaria: string; endereco: string; bairro: string; cidade: string; obs: string;

@@ -18,6 +18,8 @@ import '../dados/localizacao.dart';
 import '../dados/mapa.dart';
 import '../dados/rastreio.dart';
 import '../dados/sessao.dart';
+import '../dados/termo_privacidade.dart';
+import 'termo_privacidade_page.dart';
 import '../dados/sincronizacao.dart';
 import '../dominio/arrumar_inicio.dart';
 import '../dominio/coerencia.dart';
@@ -98,9 +100,22 @@ class _AgendaPageState extends State<AgendaPage> {
     NovidadesAgenda.paraAceitar.addListener(_aoChegarParaAceitar);
     _relogioAvisos = Timer.periodic(const Duration(minutes: 1), (_) {
       if (!Sessao.logado) return;
+      unawaited(_conferirTermo());
       unawaited(AvisosRenova.conferir());
       unawaited(NovidadesAgenda.conferir()); // vistoria nova com o app aberto (no máx. a cada 2 min)
     });
+  }
+
+  bool _termoVisto = false;
+
+  /// Termo de privacidade: uma vez por abertura do app e só com a agenda à frente, nunca por cima de uma vistoria.
+  Future<void> _conferirTermo() async {
+    bool livre() => mounted && !_termoVisto && (ModalRoute.of(context)?.isCurrent ?? false);
+    if (!livre()) return;
+    final termo = await TermoPrivacidade.pendente();
+    if (termo == null || !livre()) return;
+    _termoVisto = true;
+    await Navigator.push(context, MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => TermoPrivacidadePage(termo: termo)));
   }
 
   @override

@@ -31,7 +31,7 @@ import { apagarPdfsEnviados, prepararPdfs, usePdfDaEntrada } from './pdfEntrada'
 import { PdfDaVistoria, fecharPdf } from './VisorPdf';
 import { useNavegacao } from './navegacao';
 import { montarDoLaudo } from './estruturaEntrada';
-import { entradaPdf } from './servidor';
+import { aceitarTermo, entradaPdf, termoPendente, type TermoPendente } from './servidor';
 import { textoDePreenchimento } from './qualidade';
 import { AMBIENTES, CLASSIFICACOES, ESTADOS, PINTURA, REPAROS, itensDoAmbiente, nomeNumerado, usaPintura } from './modelos';
 
@@ -61,7 +61,26 @@ export default function App() {
       : tela.t === 'item' ? <TelaItem key={tela.item} id={tela.id} itemId={tela.item} ir={setTela} voltar={voltar} />
       : <Inicio email={email} abaInicial={tela.aba} aoTrocarAba={lembrarInicio} ir={setTela} sair={async () => { await sair(); setEmail(null); }} />}
     <PdfDaVistoria />
+    {tela.t === 'inicio' && <TermoPrivacidade />}
   </>);
+}
+
+/** Termo de privacidade (Tiago, 27/12/2026): só na tela inicial e com internet. "Ler depois" fecha até a próxima abertura do app. */
+let termoVisto = false;
+function TermoPrivacidade() {
+  const [t, setT] = useState<TermoPendente | null>(null); const [li, setLi] = useState(false); const [ok, setOk] = useState(false); const [erro, setErro] = useState('');
+  useEffect(() => { let vivo = true; if (!termoVisto && navigator.onLine) termoPendente().then((x) => { if (vivo) setT(x); }); return () => { vivo = false; }; }, []);
+  if (!t) return null;
+  const fechar = () => { termoVisto = true; setT(null); };
+  const aceitar = async () => { setOk(true); setErro(''); try { await aceitarTermo(t.versao); fechar(); } catch { setErro('Não consegui registrar agora. Confira a internet e tente de novo.'); setOk(false); } };
+  return <div className="folha-fundo"><div className="folha alta" role="dialog" aria-modal="true" aria-label={t.titulo}>
+    <h3>{t.titulo}</h3>
+    <p tabIndex={0} style={{ whiteSpace: 'pre-line', overflowY: 'auto', minHeight: 0, lineHeight: 1.45 }}>{t.texto}</p>
+    <label style={{ display: 'flex', alignItems: 'center', gap: 10 }}><input type="checkbox" checked={li} onChange={(e) => setLi(e.target.checked)} style={{ width: 22, height: 22, flex: 'none', margin: 0 }} />Li e aceito</label>
+    {erro && <p role="alert">{erro}</p>}
+    <button className="grande laranja" disabled={!li || ok} onClick={aceitar}>Continuar</button>
+    <button className="lnk" disabled={ok} onClick={fechar}>Ler depois</button>
+  </div></div>;
 }
 
 // ---------- aparência (Perfil): tema, alto contraste, letras ----------
