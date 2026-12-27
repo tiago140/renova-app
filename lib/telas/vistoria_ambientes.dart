@@ -491,6 +491,16 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                 title: const Text('Nova descreve os itens em branco'),
                 subtitle: const Text('Itens com foto e sem texto. Você confere cada um.'),
                 onTap: () => Navigator.pop(ctx, 'descrever')),
+          // Atalhos para o vistoriador que escolhe a ordem no local (Tiago, 27/12/2026). Sempre com confirmação.
+          if (_saida && !_soRegistro(a) && _vistoria?.tipo == TipoVistoria.saida &&
+              (_itens[a.id] ?? const <Item>[]).any((i) => i.situacao.isEmpty))
+            ListTile(leading: const Icon(Icons.done_all_rounded), title: const Text('Tudo sem alteração neste ambiente'),
+                subtitle: const Text('Só os itens ainda sem marcação. Você fotografa cada um.'),
+                onTap: () => Navigator.pop(ctx, 'tudo_igual')),
+          if (!_soRegistro(a) && (_itens[a.id] ?? const <Item>[]).any((i) => !i.temTexto && (_marcacoes[i.id]?.isEmpty ?? true)))
+            ListTile(leading: const Icon(Icons.playlist_remove_rounded), title: const Text('Excluir itens em branco'),
+                subtitle: const Text('Sem texto e sem foto. Item da entrada só se a entrada também veio em branco.'),
+                onTap: () => Navigator.pop(ctx, 'excluir_brancos')),
           if (!travado)
             ListTile(leading: const Icon(Icons.copy_all_rounded), title: const Text('Duplicar ambiente'),
                 subtitle: const Text('Para outro parecido (Dormitório 2…)'),
@@ -519,6 +529,10 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         _editarFaxina(a);
       case 'descrever':
         _descreverLote(so: a);
+      case 'tudo_igual':
+        _tudoSemAlteracao(a);
+      case 'excluir_brancos':
+        _excluirBrancos(a);
       case 'duplicar':
         _duplicarAmbiente(a);
       case 'reordenar':
@@ -530,6 +544,50 @@ extension _VistoriaAmbientes on _VistoriaPageState {
           _avisarDesfazer('${a.titulo} excluído.');
         }
     }
+  }
+
+  /// Marca "sem alteração" nos itens do ambiente que ainda não têm marcação (a foto de cada um continua por conta do vistoriador).
+  Future<void> _tudoSemAlteracao(Ambiente a) async {
+    final alvos = [for (final i in _itens[a.id] ?? const <Item>[]) if (i.situacao.isEmpty) i];
+    if (alvos.isEmpty) return;
+    if (!await _confirmar('Marcar ${alvos.length} ${alvos.length == 1 ? 'item' : 'itens'} de ${a.titulo} como sem alteração? '
+        'Os que já têm marcação não mudam.')) {
+      return;
+    }
+    for (final i in alvos) {
+      await widget.servicos.banco.salvarItem(i.copyWith(situacao: 'igual', reparo: '', classificacao: ''));
+    }
+    _carregar();
+    _avisar('${alvos.length} ${alvos.length == 1 ? 'item marcado' : 'itens marcados'} sem alteração. Falta fotografar.');
+  }
+
+  /// Exclui os itens do ambiente sem texto e sem foto. Item da entrada só sai se a entrada também veio em branco.
+  Future<void> _excluirBrancos(Ambiente a) async {
+    if (_soRegistro(a)) return; // Observação e termo ficam em branco de propósito
+    final banco = widget.servicos.banco;
+    final alvos = <Item>[];
+    for (final i in _itens[a.id] ?? const <Item>[]) {
+      if (i.temTexto || (_marcacoes[i.id]?.isNotEmpty ?? false)) continue;
+      if (await banco.itemDaEntrada(i.id)) {
+        final fotosEntrada = (await banco.fotosDaEntrada(i)).where((f) => !f.ehVideo);
+        if (i.entradaTexto.trim().isNotEmpty || fotosEntrada.isNotEmpty) continue;
+      }
+      alvos.add(i);
+    }
+    if (!mounted) return;
+    if (alvos.isEmpty) {
+      _avisar('Nenhum item em branco que possa sair.');
+      return;
+    }
+    if (!await _confirmar('Excluir ${alvos.length} ${alvos.length == 1 ? 'item em branco' : 'itens em branco'} de ${a.titulo}? '
+        '${alvos.map((i) => i.nome).take(6).join(', ')}${alvos.length > 6 ? '…' : ''}')) {
+      return;
+    }
+    for (final i in alvos) {
+      await Desfazer.excluirItem(banco, i.id, i.nome, entradaEmBranco: true);
+    }
+    _carregar();
+    _avisarDesfazer('${alvos.length} ${alvos.length == 1 ? 'item excluído' : 'itens excluídos'}.');
   }
 
   /// Saída e revistoria com a vistoria inicial em PDF: fica à mão, e abre sem internet depois de baixado.

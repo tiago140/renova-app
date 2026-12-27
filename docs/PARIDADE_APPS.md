@@ -616,3 +616,9 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Android: `item_widgets.dart` (`_entradaEmBranco`), `banco.excluirItem(entradaEmBranco:)`, `Desfazer.excluirItem`. iPhone: `Item.tsx` (`entradaEmBranco`, v54).
 - Painel (aviso enviado à conversa WEB + PORTAL): item que volta em branco da entrada não deve sair como linha vazia. O formato do snapshot não mudou.
 - Falta publicar: iPhone v54 no portal (com "pode publicar"); APK precisa de teste em aparelho.
+
+## Atalhos no menu do ambiente (27/12/2026, pedido do Tiago)
+- Os dois apps, no menu do ambiente (⋮): "Tudo sem alteração neste ambiente" (só na saída, só nos itens ainda sem marcação; a foto de cada um continua por conta do vistoriador) e "Excluir itens em branco" (sem texto e sem foto; item da entrada só sai se a entrada também veio em branco). Os dois pedem confirmação.
+- "Buscar item" já existia nos dois apps (menu da vistoria).
+- Android: `vistoria_ambientes.dart` (`_tudoSemAlteracao`, `_excluirBrancos`; o desfazer vale para as 3 últimas exclusões). iPhone: `Extras.tsx` (`MenuAmbiente`, desfaz tudo pela tela dos ambientes; v54).
+- Falta publicar: iPhone v54 no portal (com "pode publicar"); APK precisa de teste em aparelho.

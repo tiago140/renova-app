@@ -1,9 +1,9 @@
 // Telas de apoio: sugestão de reparos, assinatura desenhada, visita frustrada, pedidos de refazer, menu do ambiente.
 import { useEffect, useRef, useState } from 'react';
 import { type Ambiente, type Registro } from './banco';
-import { BotaoBaixo, useRegistro, type Tela } from './comum';
+import { BotaoBaixo, registroDe, useRegistro, type Tela } from './comum';
 import { dominio, type ReparoL } from './dominio';
-import { ambienteDaEntrada } from './estruturaEntrada';
+import { ambienteDaEntrada, itemDaEntrada } from './estruturaEntrada';
 import { cadastrarAssinatura, enviarAjustes, motivosFrustrada, registrarFrustrada, termoAssinatura } from './extras';
 import { Icone } from './Icone';
 import { REPAROS } from './modelos';
@@ -128,6 +128,13 @@ export function MenuAmbiente({ r, am, aoFechar, salvar }: { r: Registro; am: Amb
   const ord = [...r.ambientes].sort((a, b) => a.ordem - b.ordem); const k = ord.findIndex((a) => a.id === am.id);
   const mover = (d: number) => salvar((x) => { const l = [...x.ambientes].sort((a, b) => a.ordem - b.ordem); const i = l.findIndex((a) => a.id === am.id); const [y] = l.splice(i, 1); l.splice(i + d, 0, y); l.forEach((a, n) => { a.ordem = n; }); });
   const travado = ambienteDaEntrada(r, am);
+  // Atalhos para quem escolhe a ordem no local (Tiago, 27/12/2026). Os dois dão para desfazer na tela dos ambientes.
+  const aberta = r.vistoria.status === 'emAndamento'; const doAmb = r.itens.filter((i) => i.ambiente_id === am.id && !registroDe(r, i));
+  const semMarca = r.vistoria.tipo === 'saida' && aberta ? doAmb.filter((i) => !i.situacao) : [];
+  const temFoto = (i: { id: string }) => r.fotos.some((f) => f.item_id === i.id && !f.oculta);
+  const brancos = !aberta ? [] : doAmb.filter((i) => !i.descricao.trim() && !temFoto(i)
+    && (!itemDaEntrada(r, i) || (!(i.entrada_texto ?? '').trim() && !(i.entrada_item_id && r.entrada_fotos?.[i.entrada_item_id]?.length))));
+  const [fazer, setFazer] = useState<null | 'igual' | 'brancos'>(null);
   const nItens = r.itens.filter((i) => i.ambiente_id === am.id).length; const nFotos = r.fotos.filter((f) => !f.oculta && r.itens.some((i) => i.id === f.item_id && i.ambiente_id === am.id)).length;
   return (
     <div className="folha-fundo" onClick={aoFechar}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
@@ -137,6 +144,9 @@ export function MenuAmbiente({ r, am, aoFechar, salvar }: { r: Registro; am: Amb
       <h4 className="rot">COMPLEMENTO (OPCIONAL)</h4><input value={comp} placeholder="Ex.: suíte do casal, fundos" onChange={(e) => setComp(e.target.value)} />
       <h4 className="rot">OBSERVAÇÃO DO AMBIENTE (OPCIONAL)</h4><input value={obs} onChange={(e) => setObs(e.target.value)} />
       <button className="grande marinho" disabled={!nome.trim()} onClick={async () => { const n = await dominio<string>('nome', { nome: nome.trim() }).catch(() => nome.trim()); await salvar((x) => { const a = x.ambientes.find((y) => y.id === am.id)!; if (!travado) a.nome = n; a.complemento = comp.trim(); a.observacao = obs.trim(); if (!travado) x.fotos.forEach((f) => { if (x.itens.some((i) => i.id === f.item_id && i.ambiente_id === am.id)) f.ambiente = n; }); }, `Editar ${am.nome}`); aoFechar(); }}>Salvar</button>
+      {(semMarca.length > 0 || brancos.length > 0) && <div className="linha">
+        {semMarca.length > 0 && <button className="chip" onClick={() => setFazer('igual')}>Tudo sem alteração ({semMarca.length})</button>}
+        {brancos.length > 0 && <button className="chip c-ruim" onClick={() => setFazer('brancos')}>Excluir itens em branco ({brancos.length})</button>}</div>}
       {!travado && <div className="linha"><button className="chip" disabled={k <= 0} onClick={() => mover(-1)}>↑ Subir</button><button className="chip" disabled={k >= ord.length - 1} onClick={() => mover(1)}>↓ Descer</button>
         <button className="chip" onClick={async () => {
           await salvar((x) => { const nid = crypto.randomUUID(); let n = 2; const base = am.nome.replace(/\s+\d+$/, ''); while (x.ambientes.some((a) => a.nome === `${base} ${n}`)) n++;
@@ -145,6 +155,15 @@ export function MenuAmbiente({ r, am, aoFechar, salvar }: { r: Registro; am: Amb
             its.forEach((i) => x.itens.push({ ...i, id: mapa.get(i.id)!, ambiente_id: nid, pai_id: i.pai_id ? mapa.get(i.pai_id) ?? null : null, situacao: '', reparo: '', classificacao: '', entrada_item_id: null, entrada_texto: '' }));
             if (x.equipe) x.equipe.pendentes.push({ chave: nid, acao: 'pegar', em: new Date().toISOString() }); }, `Duplicar ${am.nome}`); aoFechar(); }}>Duplicar</button>
         <button className="chip c-ruim" onClick={() => setExcluir(true)}>Excluir</button></div>}
+      {fazer && <div className="folha-fundo centro" onClick={() => setFazer(null)}><div className="dialogo" onClick={(e) => e.stopPropagation()}>
+        {fazer === 'igual'
+          ? <><h2>Tudo sem alteração?</h2><p>{semMarca.length} {semMarca.length === 1 ? 'item de' : 'itens de'} {am.nome} ainda sem marcação ficam como sem alteração. Os que já têm marcação não mudam. Falta fotografar cada um.</p></>
+          : <><h2>Excluir {brancos.length} {brancos.length === 1 ? 'item em branco' : 'itens em branco'}?</h2><p>{brancos.slice(0, 6).map((i) => i.nome).join(', ')}{brancos.length > 6 ? '…' : ''}. Sem texto e sem foto. Item da entrada só sai se a entrada também veio em branco. Dá para desfazer.</p></>}
+        <div className="linha"><button className="bt-lar" onClick={() => setFazer(null)}>Cancelar</button><button className={`bt-lar ${fazer === 'brancos' ? 'c-ruim' : ''}`} onClick={async () => {
+          if (fazer === 'igual') { const ids = new Set(semMarca.map((i) => i.id)); await salvar((x) => { x.itens.forEach((i) => { if (ids.has(i.id)) { i.situacao = 'igual'; i.reparo = ''; i.classificacao = ''; } }); }, `Tudo sem alteração em ${am.nome}`); }
+          else { const ids = new Set(brancos.map((i) => i.id)); await salvar((x) => { const sai = new Set([...ids, ...x.itens.filter((i) => i.pai_id && ids.has(i.pai_id)).map((i) => i.id)]); x.itens = x.itens.filter((i) => !sai.has(i.id)); }, `Excluir itens em branco de ${am.nome}`); }
+          setFazer(null); aoFechar(); }}>{fazer === 'igual' ? 'Marcar' : 'Excluir'}</button></div>
+      </div></div>}
       {excluir && <div className="folha-fundo centro" onClick={() => setExcluir(false)}><div className="dialogo" onClick={(e) => e.stopPropagation()}>
         <h2>Excluir {am.nome}?</h2><p>Saem da vistoria {nItens} itens e {nFotos} fotos. Dá para desfazer.</p>
         <div className="linha"><button className="bt-lar" onClick={() => setExcluir(false)}>Cancelar</button><button className="bt-lar c-ruim" onClick={async () => { await salvar((x) => { const ids = new Set(x.itens.filter((i) => i.ambiente_id === am.id).map((i) => i.id)); x.ambientes = x.ambientes.filter((a) => a.id !== am.id); x.itens = x.itens.filter((i) => !ids.has(i.id)); x.fotos.forEach((f) => { if (ids.has(f.item_id)) f.oculta = 1; }); x.ambientes.sort((a, b) => a.ordem - b.ordem).forEach((a, n) => { a.ordem = n; }); }, `Excluir ${am.nome}`); aoFechar(); }}>Excluir</button></div>
