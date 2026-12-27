@@ -105,7 +105,7 @@ O celular do vistoriador mandou 154 fotos, mas o resumo da vistoria (itens, text
 
 | Mudança | Android | iPhone |
 | --- | --- | --- |
-| Selos da comparação com a data da foto ("ENTRADA · 09/05/2025 · 1/2"), em verde e vermelho | Feito (`comparar_fotos_page.dart`) | Feito (`Item.tsx`); a data da entrada vem do snapshot (`entrada_fotos_em`); registro antigo, sem data, mostra o selo sem ela |
+| Selos da comparação com a data da foto (nome, data e contador em colunas, os dois selos alinhados), ENTRADA em azul e SAÍDA em vermelho | Feito (`comparar_fotos_page.dart`) | Feito (`Item.tsx`); a data da entrada vem do snapshot (`entrada_fotos_em`); registro antigo, sem data, mostra o selo sem ela |
 | Modo cortina (linha arrastável; a saída à direita), com botão para alternar; a tela lado a lado continua como padrão | Feito | Feito |
 | Testes de uso | `test/comparar_cortina_test.dart` (3 cenários) | 3 cenários no app real, com e sem data (fora do repositório) |
 | Falta | APK novo e teste em aparelho | Publicar o portal, com o "pode publicar" |
