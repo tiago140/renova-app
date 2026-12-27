@@ -553,7 +553,7 @@ class FilaFotos {
       try {
         final grupo = await agrupar(foto);
         if (grupo > 1) {
-          aoAvisar?.call('Foto repetida: juntei com as iguais (grupo de $grupo). O laudo usa a mais nítida.');
+          aoAvisar?.call('Foto repetida: juntei com as iguais (grupo de $grupo). A vistoria usa a mais nítida.');
         }
       } catch (_) {
         // Sem agrupar, a foto continua guardada; o agrupamento não é essencial.

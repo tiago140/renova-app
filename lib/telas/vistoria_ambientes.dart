@@ -52,7 +52,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         builder: (ctx) => AlertDialog(
           icon: Icon(Icons.edit_note_rounded, color: CoresRenova.aviso, size: 40),
           title: const Text('Nome do ambiente muito curto'),
-          content: Text('"${novo.tipo}" tem menos de 3 letras. O nome sai assim no laudo. Está completo?'),
+          content: Text('"${novo.tipo}" tem menos de 3 letras. O nome sai assim na vistoria. Está completo?'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar e corrigir')),
             FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Usar assim mesmo')),
@@ -686,12 +686,12 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                 if (_entradaPdf != null)
                   (Icons.assignment_rounded, 'Saída enviada no agendamento', 'Montar pelo PDF ou abrir o PDF', _escolherEntradaPdf),
                 (Icons.cloud_download_rounded, 'Buscar no servidor', 'Saída feita em outro celular', _buscarEntradaRemota),
-                (Icons.picture_as_pdf_rounded, 'Ler laudo da saída em PDF', 'A Nova lê os apontamentos e as faxinas', _lerLaudoPdf),
+                (Icons.picture_as_pdf_rounded, 'Ler vistoria de saída em PDF', 'A Nova lê os apontamentos e as faxinas', _lerLaudoPdf),
               ] else ...[
                 if (_entradaPdf != null)
                   (Icons.assignment_rounded, 'Entrada enviada pela imobiliária', 'Montar pelo PDF ou abrir o PDF', _escolherEntradaPdf),
                 (Icons.cloud_download_rounded, 'Buscar no servidor', 'Entrada feita em outro celular', _buscarEntradaRemota),
-                (Icons.picture_as_pdf_rounded, 'Ler laudo em PDF', 'Guess ou outra empresa: a Nova monta a entrada', _lerLaudoPdf),
+                (Icons.picture_as_pdf_rounded, 'Ler vistoria em PDF', 'Guess ou outra empresa: a Nova monta a entrada', _lerLaudoPdf),
               ],
               (Icons.edit_note_rounded, rev ? 'Começar sem saída' : 'Começar sem entrada', 'Descrever tudo do zero', _semEntrada),
             ])
@@ -893,7 +893,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
   Future<bool> _usarLaudoDaRenova(List<int> bytes, String nome, bool rev) async {
     final ref = referenciaLaudoRenova(bytes, nome);
     if (ref.vazia) return false;
-    final aviso = _mostrarEspera('Laudo da Renova: buscando a vistoria original com as fotos…');
+    final aviso = _mostrarEspera('Vistoria da Renova: buscando a vistoria original com as fotos…');
     final o = await AgendaRemota.origemDoLaudo(tokens: ref.tokens, codigo: ref.codigo);
     if (!mounted) return true;
     Navigator.of(context, rootNavigator: true).pop();
@@ -901,8 +901,8 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     if (o == null) return false; // não achou (ou sem internet): lê o texto do PDF como antes
     final serve = rev ? o.tipo == 'saida' : (o.tipo == 'entrada' || o.tipo == 'constatacao');
     if (!serve) {
-      _avisar('Esse laudo é de ${o.tipo.isEmpty ? 'outro tipo' : o.tipo}. '
-          '${rev ? 'A revistoria precisa do laudo da saída.' : 'A saída precisa do laudo de entrada (ou constatação).'}');
+      _avisar('Essa vistoria é de ${o.tipo.isEmpty ? 'outro tipo' : o.tipo}. '
+          '${rev ? 'A revistoria precisa da vistoria de saída.' : 'A saída precisa da vistoria de entrada (ou constatação).'}');
       return true;
     }
     await (rev ? _montarComSaidaRemota(o.id) : _montarComEntradaRemota(o.id));
@@ -959,7 +959,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
             ListTile(
               leading: Icon(Icons.picture_as_pdf_rounded, color: CoresRenova.azul),
               title: const Text('Abrir o PDF'),
-              subtitle: Text('Ver o laudo de $nome aqui no app, junto com a vistoria'),
+              subtitle: Text('Ver a vistoria de $nome aqui no app, junto com a vistoria'),
               onTap: () => Navigator.pop(ctx, 'abrir'),
             ),
           ListTile(leading: const Icon(Icons.close_rounded), title: const Text('Agora não'), onTap: () => Navigator.pop(ctx)),
@@ -979,7 +979,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         final estrutura = estruturaRevistoriaDoLaudo(laudo);
         final n = estrutura.fold<int>(0, (t, a) => t + a.itens.length);
         if (n == 0) {
-          _avisar('O PDF não tem apontamentos nem faxinas para a revistoria. Confira se é o laudo da saída.');
+          _avisar('O PDF não tem apontamentos nem faxinas para a revistoria. Confira se é a vistoria de saída.');
         } else {
           await widget.servicos.banco.montarSaidaDeEstrutura(_vistoria!.id, estrutura, resumoRevistoriaDoLaudo(laudo));
           _avisar('Revistoria montada pelo PDF da saída: $n ${n == 1 ? 'item' : 'itens'} em ${estrutura.length} '
@@ -992,8 +992,8 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     } catch (err, pilha) {
       RelatorioErros.instancia.registrar(err, pilha, origem: rev ? 'saída pdf do agendamento' : 'entrada pdf da rescisão');
       _avisar(rev
-          ? 'Não foi possível montar pelo PDF. Use "Abrir o PDF" ou "Ler laudo da saída em PDF".'
-          : 'Não foi possível montar pelo PDF. Use "Abrir o PDF" ou "Ler laudo em PDF".');
+          ? 'Não foi possível montar pelo PDF. Use "Abrir o PDF" ou "Ler vistoria de saída em PDF".'
+          : 'Não foi possível montar pelo PDF. Use "Abrir o PDF" ou "Ler vistoria em PDF".');
     }
     await _carregar();
     // Montou agora: os itens passaram a existir, então as fotos da entrada do ZIP já podem ser ligadas.
@@ -1011,7 +1011,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     // ligadas a cada item) em vez de ler o texto do PDF. Tiago 05/11/2026.
     if (await _usarLaudoDaRenova(bytes, arquivo.name, rev)) return;
     if (!mounted) return;
-    final aviso = _mostrarEspera('A Nova está lendo o laudo… pode levar até 2 minutos.');
+    final aviso = _mostrarEspera('A Nova está lendo a vistoria… pode levar até 2 minutos.');
     try {
       final laudo = await LeitorLaudo.ler(pdf: bytes, nomeArquivo: arquivo.name);
       if (!mounted) return;
@@ -1029,10 +1029,10 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         final estrutura = estruturaRevistoriaDoLaudo(laudo);
         final n = estrutura.fold<int>(0, (t, a) => t + a.itens.length);
         if (n == 0) {
-          _avisar('O laudo não tem apontamentos nem faxinas para a revistoria. Confira se é o laudo da saída.');
+          _avisar('A vistoria não tem apontamentos nem faxinas para a revistoria. Confira se é a vistoria de saída.');
         } else {
           await widget.servicos.banco.montarSaidaDeEstrutura(_vistoria!.id, estrutura, resumoRevistoriaDoLaudo(laudo));
-          final outroTipo = laudo.tipo != 'saida' && laudo.tipo != 'outro' ? ' Atenção: o laudo parece ser de ${laudo.tipo}.' : '';
+          final outroTipo = laudo.tipo != 'saida' && laudo.tipo != 'outro' ? ' Atenção: a vistoria parece ser de ${laudo.tipo}.' : '';
           _avisar('Saída lida: $n ${n == 1 ? 'item' : 'itens'} para conferir em ${estrutura.length} '
               '${estrutura.length == 1 ? 'ambiente' : 'ambientes'}.$outroTipo$confira');
         }
@@ -1046,7 +1046,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
     } catch (e, pilha) {
       if (mounted) Navigator.of(context, rootNavigator: true).pop();
       RelatorioErros.instancia.registrar(e, pilha, origem: 'ler laudo');
-      _avisar('Não foi possível ler o laudo agora. Tente de novo.');
+      _avisar('Não foi possível ler a vistoria agora. Tente de novo.');
     }
     unawaited(aviso);
     _carregar();

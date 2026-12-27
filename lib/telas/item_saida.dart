@@ -384,7 +384,7 @@ extension _ItemSaida on _AmbienteItemPageState {
           icon: Icon(Icons.photo_library_outlined, color: CoresRenova.azul, size: 36),
           title: Text('${item.nome} · fotos da entrada'),
           content: const Text('As fotos da entrada deste item ainda não estão no app '
-              '(ex.: entrada lida de um laudo do Guess, sem acesso às fotos). '
+              '(ex.: entrada lida de uma vistoria do Guess, sem acesso às fotos). '
               'Assim que o acesso às fotos for liberado, elas aparecem aqui para comparar com a saída.'),
           actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Entendi'))],
         ),

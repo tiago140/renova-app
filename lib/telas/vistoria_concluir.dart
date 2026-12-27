@@ -423,7 +423,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
           icon: Icon(Icons.key_off_rounded, color: CoresRenova.aviso, size: 40),
           title: const Text('Chaves a menos'),
           content: Text('Entrada: $naEntrada chaves · Saída: $naSaida.\n\n'
-              'Fica registrado como pendência no laudo.'),
+              'Fica registrado como pendência na vistoria.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
             FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Concluir assim mesmo')),
@@ -454,7 +454,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
             builder: (ctx) => AlertDialog(
               icon: Icon(Icons.location_off_rounded, color: CoresRenova.aviso, size: 40),
               title: const Text('Fora do endereço'),
-              content: Text('${r.mensagem}\n\nPode concluir assim mesmo: a distância fica registrada no laudo e no painel.'),
+              content: Text('${r.mensagem}\n\nPode concluir assim mesmo: a distância fica registrada na vistoria e no painel.'),
               actions: [
                 TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
                 FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Concluir assim mesmo')),
@@ -513,7 +513,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
         icon: Icon(Icons.draw_rounded, color: CoresRenova.azul, size: 40),
         title: const Text('Assinar e concluir'),
         content: const Text('Ao assinar, você declara que vistoriou este imóvel e que as fotos e as descrições são '
-            'suas. A sua assinatura entra no laudo, com a data e a hora.'),
+            'suas. A sua assinatura entra na vistoria, com a data e a hora.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Assinar e concluir')),
@@ -540,7 +540,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
           icon: Icon(Icons.speed_rounded, color: CoresRenova.aviso, size: 40),
           title: const Text('Nenhum medidor no imóvel?'),
           content: const Text('Energia, água e gás estão marcados como "Não possui", cada um com a foto do local. '
-              'É raro um imóvel sem nenhum medidor, e o laudo vai sair dizendo que ele não tem.\n\n'
+              'É raro um imóvel sem nenhum medidor, e a vistoria vai sair dizendo que ele não tem.\n\n'
               'Se algum existe (mesmo trancado ou sem acesso), volte e preencha: fotos, nº e leitura, ou "Sem acesso".'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Voltar e preencher')),
@@ -580,7 +580,7 @@ extension _VistoriaConcluir on _VistoriaPageState {
           title: Text(lista.length == 1 ? 'Item aprovado sem foto' : '${lista.length} itens aprovados sem foto'),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('O laudo da revistoria mostra a foto do reparo feito. '
+              const Text('A revistoria mostra a foto do reparo feito. '
                   'Toque num item para fotografar agora:'),
               const SizedBox(height: 10),
               for (final par in lista)

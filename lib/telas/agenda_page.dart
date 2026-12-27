@@ -328,7 +328,7 @@ class _AgendaPageState extends State<AgendaPage> {
   Future<void> _avisarLiberada() => showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('Laudo liberado'),
+          title: const Text('Vistoria liberada'),
           content: const Text('Esta vistoria já foi liberada pelo escritório e não pode mais ser alterada no app. '
               'Se precisar de alguma correção, fale com o escritório: eles podem pedir para refazer.'),
           actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Entendi'))],
@@ -541,7 +541,7 @@ class _AgendaPageState extends State<AgendaPage> {
                 ListTile(
                   leading: const Icon(Icons.draw_rounded),
                   title: const Text('Minha assinatura'),
-                  subtitle: const Text('Cadastrar ou refazer a assinatura dos laudos'),
+                  subtitle: const Text('Cadastrar ou refazer a assinatura das vistorias'),
                   onTap: () {
                     Navigator.pop(ctx);
                     Navigator.push(context, MaterialPageRoute<bool>(builder: (_) => const AssinaturaPage()));

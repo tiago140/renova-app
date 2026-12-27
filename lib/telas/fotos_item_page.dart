@@ -656,7 +656,7 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
         .listen(
       (foto) {
         if (foto.oculta) {
-          // Preta ou com mão: guardada escondida (fora do laudo) só para sair da galeria.
+          // Preta ou com mão: guardada escondida (fora da vistoria) só para sair da galeria.
           escondidas++;
           if (mounted) setState(() => _aImportar--);
           return;
@@ -691,7 +691,7 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
                 'confira e, se precisar, tire de novo com o celular parado.';
         final recusadas = escondidas == 0
             ? ''
-            : ' ${escondidas == 1 ? '1 saiu preta ou com a mão na frente e ficou guardada fora do laudo' : '$escondidas saíram pretas ou com a mão na frente e ficaram guardadas fora do laudo'}.';
+            : ' ${escondidas == 1 ? '1 saiu preta ou com a mão na frente e ficou guardada fora da vistoria' : '$escondidas saíram pretas ou com a mão na frente e ficaram guardadas fora da vistoria'}.';
         final base = '$prontas ${prontas == 1 ? 'foto importada' : 'fotos importadas'}';
         _avisar(falhas > 0
             ? '$base; $falhas não deu para importar agora (o app tenta de novo).$recusadas$tremidas'
@@ -760,7 +760,7 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${membros.length} fotos iguais', style: Theme.of(ctx).textTheme.titleMedium),
-            Text('O laudo usa a mais nítida (marcada). As outras ficam guardadas.',
+            Text('A vistoria usa a mais nítida (marcada). As outras ficam guardadas.',
                 style: TextStyle(color: CoresRenova.apagado, fontSize: 13)),
             const SizedBox(height: 12),
             SizedBox(

@@ -63,7 +63,7 @@ class LeitorLaudo {
   /// locatário (vazio = os mais recentes). Precisa de login.
   static Future<List<LaudoResumo>> buscar(String busca) async {
     final cred = await _credencial();
-    if (!cred.logado) throw const ErroLeitor('Entre com seu usuário para ver os laudos já lidos.');
+    if (!cred.logado) throw const ErroLeitor('Entre com seu usuário para ver as vistorias já lidas.');
     final resp = await _enviar(
       (c) => c.post(
         Uri.parse('$_urlRest/rpc/app_buscar_laudos'),
@@ -81,7 +81,7 @@ class LeitorLaudo {
   /// Abre um laudo já lido pelo [id]. Precisa de login.
   static Future<LaudoLido> abrir(String id) async {
     final cred = await _credencial();
-    if (!cred.logado) throw const ErroLeitor('Entre com seu usuário para abrir laudos já lidos.');
+    if (!cred.logado) throw const ErroLeitor('Entre com seu usuário para abrir vistorias já lidas.');
     final uri = Uri.parse('$_urlRest/app_laudos_lidos').replace(queryParameters: {
       'id': 'eq.${id.trim()}',
       'select': 'id,dados',
@@ -89,10 +89,10 @@ class LeitorLaudo {
     final resp = await _enviar((c) => c.get(uri, headers: _cabecalhos(cred.token)), _timeoutBusca);
     if (resp.statusCode != 200) throw ErroLeitor(mensagemErroLeitor(resp.statusCode, _texto(resp)));
     final j = _decodificar(_texto(resp));
-    if (j is! List || j.isEmpty || j.first is! Map) throw const ErroLeitor('Laudo não encontrado.');
+    if (j is! List || j.isEmpty || j.first is! Map) throw const ErroLeitor('Vistoria não encontrada.');
     final linha = j.first as Map;
     final dados = linha['dados'];
-    if (dados is! Map) throw const ErroLeitor('Laudo salvo sem dados.');
+    if (dados is! Map) throw const ErroLeitor('Vistoria salva sem dados.');
     return LaudoLido.fromJson(dados, id: '${linha['id'] ?? id}', salvo: true);
   }
 
@@ -101,9 +101,9 @@ class LeitorLaudo {
     try {
       return await pedido(c).timeout(limite);
     } on TimeoutException {
-      throw const ErroLeitor('Tempo esgotado: a leitura do laudo demorou demais. Tente de novo.');
+      throw const ErroLeitor('Tempo esgotado: a leitura da vistoria demorou demais. Tente de novo.');
     } on SocketException {
-      throw const ErroLeitor('Sem internet. A leitura do laudo precisa de conexão.');
+      throw const ErroLeitor('Sem internet. A leitura da vistoria precisa de conexão.');
     } on HandshakeException {
       throw const ErroLeitor('Conexão segura com o servidor falhou. Confira a data e a hora do aparelho e a internet.');
     } on http.ClientException {
@@ -407,9 +407,9 @@ String mensagemErroLeitor(int status, String corpo) {
   return switch (status) {
     400 => 'O servidor recusou o pedido (erro 400).',
     401 || 403 => 'Acesso negado (erro $status). Entre de novo com seu usuário.',
-    404 => 'Serviço de leitura de laudos não encontrado (erro 404).',
+    404 => 'Serviço de leitura de vistorias não encontrado (erro 404).',
     413 => 'PDF grande demais (erro 413).',
-    408 || 504 => 'Tempo esgotado na leitura do laudo (erro $status). Tente de novo.',
+    408 || 504 => 'Tempo esgotado na leitura da vistoria (erro $status). Tente de novo.',
     429 || 503 => 'Servidor ocupado (erro $status). Aguarde alguns segundos e tente de novo.',
     _ when status >= 500 => 'Servidor com problema (erro $status). Tente de novo.',
     _ => 'Resposta inesperada do servidor (erro $status).',
