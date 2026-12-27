@@ -29,6 +29,9 @@ class _CompararFotosPageState extends State<CompararFotosPage> {
   int _s = 0;
   // Foto ampliada: o deslizar entre fotos para, e o dedo passa a arrastar a foto (Tiago, 19/12/2026).
   bool _zoomE = false, _zoomS = false;
+  // Cortina (como no antes e depois do site do Pleno): a saída aparece à direita da linha; arrastar a linha revela uma ou outra.
+  bool _cortina = false;
+  double _x = 0.5;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -38,13 +41,73 @@ class _CompararFotosPageState extends State<CompararFotosPage> {
           foregroundColor: Colors.white,
           // Cor explícita: o titleTextStyle do tema (tinta escura) vence o foregroundColor.
           title: Text(widget.titulo, style: const TextStyle(fontSize: 16, color: Colors.white)),
+          actions: [
+            if (widget.entrada.isNotEmpty && widget.saida.isNotEmpty)
+              IconButton(
+                tooltip: _cortina ? 'Lado a lado' : 'Cortina',
+                icon: Icon(_cortina ? Icons.view_agenda_rounded : Icons.compare_rounded),
+                onPressed: () => setState(() => _cortina = !_cortina),
+              ),
+          ],
         ),
-        body: Column(children: [
-          Expanded(child: _metade('ENTRADA', widget.entrada, _e, (i) => setState(() => _e = i), CoresRenova.apagado)),
-          const Divider(height: 2, thickness: 2, color: Colors.white24),
-          Expanded(child: _metade('SAÍDA', widget.saida, _s, (i) => setState(() => _s = i), CoresRenova.laranja)),
-        ]),
+        body: _cortina && widget.entrada.isNotEmpty && widget.saida.isNotEmpty
+            ? _cortinaView()
+            : Column(children: [
+                Expanded(child: _metade('ENTRADA', widget.entrada, _e, (i) => setState(() => _e = i), CoresRenova.okForte)),
+                const Divider(height: 2, thickness: 2, color: Colors.white24),
+                Expanded(child: _metade('SAÍDA', widget.saida, _s, (i) => setState(() => _s = i), CoresRenova.pendenteForte)),
+              ]),
       );
+
+  /// Uma foto da entrada e uma da saída, uma por cima da outra: a saída só aparece à direita da linha. Tocar no selo passa para a próxima foto.
+  Widget _cortinaView() => LayoutBuilder(builder: (_, c) {
+        final w = c.maxWidth;
+        final e = widget.entrada[_e], sa = widget.saida[_s];
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragUpdate: (d) => setState(() => _x = (_x + d.delta.dx / w).clamp(0.0, 1.0)),
+          child: Stack(children: [
+            Positioned.fill(child: ImagemFoto(e, fit: BoxFit.contain)),
+            Positioned.fill(child: ClipRect(clipper: _DireitaDe(_x), child: ImagemFoto(sa, fit: BoxFit.contain))),
+            Positioned(left: _x * w - 1, top: 0, bottom: 0, width: 2, child: const ColoredBox(color: Colors.white)),
+            Positioned(
+              left: _x * w - 22,
+              top: c.maxHeight / 2 - 22,
+              child: const CircleAvatar(radius: 22, backgroundColor: Colors.white, child: Icon(Icons.code_rounded, color: Colors.black87)),
+            ),
+            // Um selo embaixo do outro: com a data os dois não cabem lado a lado no celular, e um tapava o toque do outro.
+            Positioned(
+                left: 12,
+                right: 12,
+                top: 10,
+                child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _selo(_rotuloFoto('ENTRADA', widget.entrada, _e), CoresRenova.okForte,
+                        aoTocar: widget.entrada.length > 1 ? () => setState(() => _e = (_e + 1) % widget.entrada.length) : null))),
+            Positioned(
+                left: 12,
+                right: 12,
+                top: 46,
+                child: Align(
+                    alignment: Alignment.centerRight,
+                    child: _selo(_rotuloFoto('SAÍDA', widget.saida, _s), CoresRenova.pendenteForte,
+                        aoTocar: widget.saida.length > 1 ? () => setState(() => _s = (_s + 1) % widget.saida.length) : null))),
+          ]),
+        );
+      });
+
+  Widget _selo(String texto, Color cor, {VoidCallback? aoTocar}) => GestureDetector(
+        onTap: aoTocar,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(999)),
+          child: Text(texto, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+        ),
+      );
+
+  /// "ENTRADA · 09/05/2025 · 1/3 · Canto 1": a data da foto vem logo depois do nome.
+  String _rotuloFoto(String rotulo, List<FotoSalva> fotos, int atual) =>
+      '$rotulo · ${formatarData(fotos[atual].capturadaEm)}${fotos.length > 1 ? ' · ${atual + 1}/${fotos.length}' : ''}${_legenda(fotos[atual])}';
 
   Widget _metade(String rotulo, List<FotoSalva> fotos, int atual, ValueChanged<int> aoMudar, Color cor) => Stack(children: [
         if (fotos.isEmpty)
@@ -67,18 +130,7 @@ class _CompararFotosPageState extends State<CompararFotosPage> {
               },
             ),
           ),
-        Positioned(
-          left: 12,
-          top: 10,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: cor, borderRadius: BorderRadius.circular(999)),
-            child: Text(
-              fotos.isEmpty ? rotulo : '$rotulo · ${atual + 1}/${fotos.length}${_legenda(fotos[atual])}',
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
-            ),
-          ),
-        ),
+        Positioned(left: 12, top: 10, child: _selo(fotos.isEmpty ? rotulo : _rotuloFoto(rotulo, fotos, atual), cor)),
       ]);
 
   String _legenda(FotoSalva f) => f.marcacao == null ? '' : ' · ${f.marcacao}';
@@ -150,4 +202,16 @@ class _FotoComZoomState extends State<_FotoComZoom> {
           ),
         ),
       ]);
+}
+
+/// Recorte que deixa só o que está à direita da linha da cortina.
+class _DireitaDe extends CustomClipper<Rect> {
+  final double x;
+  const _DireitaDe(this.x);
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(size.width * x, 0, size.width, size.height);
+
+  @override
+  bool shouldReclip(_DireitaDe old) => old.x != x;
 }

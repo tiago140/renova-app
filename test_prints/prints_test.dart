@@ -534,6 +534,27 @@ void main() {
         '33_comparar_entrada_saida',
         CompararFotosPage(
             titulo: '${salaSaida.titulo} › Paredes', entrada: entradaParedes, saida: saidaParedes, inicialEntrada: 1));
+    await printar(
+        tester,
+        '33b_comparar_cortina',
+        CompararFotosPage(
+            titulo: '${salaSaida.titulo} › Paredes', entrada: entradaParedes, saida: saidaParedes, inicialEntrada: 1),
+        depois: () async {
+      await tester.tap(find.byTooltip('Cortina'));
+    });
+    // Quadros do GIF da cortina: a linha em posições diferentes (arrasto em pixels lógicos a partir do meio).
+    for (final (n, dx) in [(1, -150.0), (2, -100.0), (3, -50.0), (4, 0.0), (5, 50.0), (6, 100.0), (7, 150.0)]) {
+      await printar(
+          tester,
+          '33c_cortina_q$n',
+          CompararFotosPage(
+              titulo: '${salaSaida.titulo} › Paredes', entrada: entradaParedes, saida: saidaParedes, inicialEntrada: 1),
+          depois: () async {
+        await tester.tap(find.byTooltip('Cortina'));
+        await tester.pump();
+        if (dx != 0) await tester.dragFrom(const Offset(195, 400), Offset(dx, 0));
+      });
+    }
     await printar(tester, '34_saida_item_classificacao', item(saida, salaSaida, paredesSaida), depois: () async {
       await tester.dragFrom(const Offset(200, 650), const Offset(0, -700));
     });
