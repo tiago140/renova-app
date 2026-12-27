@@ -113,8 +113,11 @@ function ImgZoom({ src, aoToque }: { src: string; aoToque: () => void }) {
 
 /** "09/05/2025" (vazio se a data não veio). */
 const dataBr = (iso?: string) => (iso && !isNaN(Date.parse(iso)) ? new Date(iso).toLocaleDateString('pt-BR') : '');
-/** "ENTRADA · 09/05/2025 · 1/3": a data da foto vem logo depois do nome. */
-const rotuloFoto = (nome: string, data: string | undefined, k: number, n: number) => [nome, dataBr(data), n > 1 ? `${k + 1}/${n}` : ''].filter(Boolean).join(' · ');
+/** Selo da foto: nome em negrito, data e contador ("1/3") em colunas, para os selos ficarem alinhados. */
+function SeloFoto({ nome, data, k, n, cls, aoToque }: { nome: string; data?: string; k: number; n: number; cls: 'ent' | 'sai'; aoToque?: () => void }) {
+  const corpo = <><b>{nome}</b><span>{dataBr(data)}</span>{n > 1 && <i>{k + 1}/{n}</i>}</>;
+  return aoToque ? <button className={`selo-c ${cls}`} onPointerDown={(e) => e.stopPropagation()} onClick={aoToque}>{corpo}</button> : <span className={`selo-c ${cls}`}>{corpo}</span>;
+}
 
 function FotosEntrada({ caminhos, datas, saida, aoFechar }: { caminhos: string[]; datas: string[]; saida: Foto[]; aoFechar: () => void }) {
   const [urls, setUrls] = useState<string[]>([]); const [erro, setErro] = useState('');
@@ -126,7 +129,6 @@ function FotosEntrada({ caminhos, datas, saida, aoFechar }: { caminhos: string[]
     assinar(caminhos).then((u) => setUrls(u)).catch(() => setErro('Sem internet ou sem acesso às fotos da entrada agora.'));
   }, [caminhos]);
   useEffect(() => { let u = ''; const f = saida[j]; if (f) banco.arquivo(f.id).then((b) => { if (b) { u = URL.createObjectURL(b); setSu(u); } }); else setSu(''); return () => { if (u) URL.revokeObjectURL(u); }; }, [j, saida]);
-  const selE = rotuloFoto('ENTRADA', datas[i], i, urls.length); const selS = rotuloFoto('SAÍDA', saida[j]?.capturada_em, j, saida.length);
   const arrastar = (e: React.PointerEvent<HTMLDivElement>) => { if (e.type === 'pointerdown') e.currentTarget.setPointerCapture(e.pointerId); else if (!(e.buttons & 1)) return; const r = e.currentTarget.getBoundingClientRect(); setX(Math.max(0, Math.min(100, ((e.clientX - r.left) / r.width) * 100))); };
   return (
     <div className="visu">
@@ -135,13 +137,12 @@ function FotosEntrada({ caminhos, datas, saida, aoFechar }: { caminhos: string[]
         <div className="cortina" onPointerDown={arrastar} onPointerMove={arrastar}>
           <img src={urls[i]} alt="" draggable={false} /><img src={su} alt="" draggable={false} style={{ clipPath: `inset(0 0 0 ${x}%)` }} />
           <span className="linha-c" style={{ left: `${x}%` }} /><span className="puxa" style={{ left: `${x}%` }}>‹ ›</span>
-          <button className="selo t-entrada" onPointerDown={(e) => e.stopPropagation()} onClick={() => urls.length > 1 && setI((i + 1) % urls.length)}>{selE}</button>
-          <button className="selo t-saida" onPointerDown={(e) => e.stopPropagation()} onClick={() => saida.length > 1 && setJ((j + 1) % saida.length)}>{selS}</button>
+          <div className="selos-c"><SeloFoto nome="ENTRADA" data={datas[i]} k={i} n={urls.length} cls="ent" aoToque={urls.length > 1 ? () => setI((i + 1) % urls.length) : undefined} /><SeloFoto nome="SAÍDA" data={saida[j]?.capturada_em} k={j} n={saida.length} cls="sai" aoToque={saida.length > 1 ? () => setJ((j + 1) % saida.length) : undefined} /></div>
         </div>
       ) : (
       <div className="comparar">
-        <div><span className="selo t-entrada">{selE}</span>{urls[i] ? <ImgZoom src={urls[i]} aoToque={() => setI((i + 1) % urls.length)} /> : <p>{erro || (caminhos.length ? 'Carregando…' : 'A entrada não tem foto deste item.')}</p>}</div>
-        <div><span className="selo t-saida">{selS}</span>{su ? <ImgZoom src={su} aoToque={() => setJ((j + 1) % saida.length)} /> : <p>Sem foto da saída ainda.</p>}</div>
+        <div><SeloFoto nome="ENTRADA" data={datas[i]} k={i} n={urls.length} cls="ent" />{urls[i] ? <ImgZoom src={urls[i]} aoToque={() => setI((i + 1) % urls.length)} /> : <p>{erro || (caminhos.length ? 'Carregando…' : 'A entrada não tem foto deste item.')}</p>}</div>
+        <div><SeloFoto nome="SAÍDA" data={saida[j]?.capturada_em} k={j} n={saida.length} cls="sai" />{su ? <ImgZoom src={su} aoToque={() => setJ((j + 1) % saida.length)} /> : <p>Sem foto da saída ainda.</p>}</div>
       </div>
       )}
       <p className="cam-dica" style={{ padding: 12 }}>{cortina ? 'Arraste a linha para comparar. Toque no selo para ver outra foto.' : 'Toque na foto para ver a próxima. Abra os dedos ou use + e − para dar zoom; arraste a foto para ver outro canto.'}</p>

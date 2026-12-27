@@ -633,4 +633,9 @@ html { font-size: 15px; }
 .cortina img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .cortina .linha-c { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; }
 .cortina .puxa { position: absolute; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: #fff; color: #222; display: grid; place-items: center; font-weight: 700; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
-.cortina .selo { position: absolute; top: 8px; z-index: 2; border: 0; font: inherit; } .cortina .selo.t-entrada { left: 8px; } .cortina .selo.t-saida { right: 8px; top: 46px; } /* um embaixo do outro: com as duas datas não cabem lado a lado no celular */
+/* Selos da comparação: nome, data e contador em colunas; os dois do mesmo tamanho e alinhados à esquerda */
+.selos-c { position: absolute; top: 8px; left: 8px; z-index: 2; display: grid; gap: 6px; }
+.selo-c { display: grid; grid-template-columns: 5.6em auto 1fr; column-gap: 8px; align-items: center; padding: 6px 12px; border: 0; border-radius: 14px; color: #fff; font: inherit; font-size: calc(12px * var(--letra, 1)); text-align: left; }
+.selo-c b { font-weight: 800; letter-spacing: .03em; } .selo-c span { font-weight: 500; } .selo-c i { font-style: normal; opacity: .8; justify-self: end; margin-left: 10px; }
+.selo-c.ent { background: #255EC9; } .selo-c.sai { background: #B42318; }
+.comparar .selo-c { position: absolute; left: 8px; top: 8px; z-index: 1; }
