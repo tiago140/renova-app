@@ -7,7 +7,7 @@ export interface Vistoria {
   codigo_rv: string | null; tipo_imovel: string; metragem: number | null; garantia: string; observacoes: string;
   inicio: string; fim: string | null; latitude: number | null; longitude: number | null; raio_m: number; excecao_local: number;
   com_chaves: number | null; qtd_chaves: number; desc_chaves: string; motivo_sem_chaves: string; local_chaves: string;
-  faxinado: number | null; entrada_id: string | null; origem_remota: string | null; entrada_resumo: string; distancia_conclusao: number | null;
+  faxinado: number | null; /** Saída livre: entrada de terceiros, sem entrada nossa; o vistoriador faz do zero (Tiago, 27/12/2026). */ livre?: boolean; entrada_id: string | null; origem_remota: string | null; entrada_resumo: string; distancia_conclusao: number | null;
 }
 export interface Ambiente { id: string; vistoria_id: string; nome: string; ordem: number; observacao: string; complemento: string; faxina: number | null; faxina_texto: string; extra?: number }
 export interface Item {
@@ -181,6 +181,8 @@ export function snapshot(r: Registro) {
   if (v.codigo_rv == null) delete v.codigo_rv;
   if (!v.local_chaves) delete v.local_chaves;
   if (!v.garantia) delete v.garantia;
+  // `livre: true` só vai na saída livre de verdade; as demais vistorias mantêm o mesmo snapshot (e o mesmo hash).
+  if (!(v.livre && r.vistoria.tipo === 'saida' && !r.vistoria.entrada_id && !r.entrada_zip && !r.itens.some((i) => !!i.entrada_item_id))) delete v.livre;
   return {
     versao: 1,
     vistoria: v,

@@ -3,6 +3,7 @@ import { registroDoItem } from './dominio/informativo';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { banco, copia, hashBytes, uuid, type Foto, type Item, type Registro } from './banco';
 import { agendarEnvio } from './servidor';
+import { tipoEf } from './estruturaEntrada';
 import { anotar, vistoriaEmUso } from './medidor';
 import { type Capturada } from './Camera';
 import { Icone } from './Icone';
@@ -165,7 +166,7 @@ export function Entrada({ valor, aoGravar, ...resto }: { valor: string; aoGravar
 /** Observação do imóvel e termo de comparecimento: só registro, fora da comparação e das pendências. */
 export const registroDe = (r: Registro, i: Item) => registroDoItem(r.ambientes.find((a) => a.id === i.ambiente_id)?.nome ?? '', i.nome, i.situacao);
 /** Item pronto: na entrada, com texto e foto; na saída e na revistoria, com a situação marcada. Registro: com texto ou foto. */
-export const itemPronto = (r: Registro, i: Item) => (registroDe(r, i) ? !!i.descricao.trim() || r.fotos.some((f) => f.item_id === i.id && !f.oculta) : r.vistoria.tipo === 'entrada' || r.vistoria.tipo === 'constatacao'
+export const itemPronto = (r: Registro, i: Item) => (registroDe(r, i) ? !!i.descricao.trim() || r.fotos.some((f) => f.item_id === i.id && !f.oculta) : tipoEf(r) === 'entrada' || r.vistoria.tipo === 'constatacao'
   ? !!i.descricao.trim() && r.fotos.some((f) => f.item_id === i.id && !f.oculta) : !!i.situacao);
 export const contarProntos = (r: Registro) => { const l = r.itens.filter((i) => !registroDe(r, i)); return { prontos: l.filter((i) => itemPronto(r, i)).length, total: l.length }; };
 /** Último ambiente em que o vistoriador mexeu, por vistoria (só enquanto o app está aberto). */

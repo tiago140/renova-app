@@ -397,6 +397,7 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
           metragem: a.m2,
           tipoImovel: a.tipoImovel,
           origemRemota: a.origem?.paraTexto(),
+          livre: a.seloEntrada == SeloEntrada.terceiros,
           codigoRv: a.codigo,
           garantia: garantia,
           // Vistoria em equipe: o mesmo id nos celulares da equipe.

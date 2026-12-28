@@ -622,3 +622,11 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - "Buscar item" já existia nos dois apps (menu da vistoria).
 - Android: `vistoria_ambientes.dart` (`_tudoSemAlteracao`, `_excluirBrancos`; o desfazer vale para as 3 últimas exclusões). iPhone: `Extras.tsx` (`MenuAmbiente`, desfaz tudo pela tela dos ambientes; v54).
 - Falta publicar: iPhone v54 no portal (com "pode publicar"); APK precisa de teste em aparelho.
+
+## Saída livre: entrada de terceiros (28/12/2026, pedido do Tiago)
+- Regra: saída nossa segue a ordem e monta a entrada; saída de terceiros (PDF de outra empresa, sem entrada nossa) é feita livre, como se fosse do zero (sem "Sem/Com alteração", sem reparo obrigatório, sem cartão Entrada); revistoria segue a regra obrigatória, sem mudança.
+- Os dois apps: vistoria ganha `livre` (só quando o selo da agenda é "terceiros", sem origem e sem estrutura da entrada). PDF da entrada, faxina, termo e rótulo SAÍDA continuam.
+- Snapshot: `vistoria.livre = true`, só na saída livre (as demais não mudam). Lido pelo painel (ramo claude/saida-livre do Painel-Renova_2027, commit bbe7ba29, da conversa WEB + PORTAL).
+- ORDEM: o painel publica PRIMEIRO. Sem ele, a saída livre sairia como lista de reparos. Só então publicar iPhone v55 e gerar o APK.
+- Só vale para vistorias criadas depois da atualização; as já abertas continuam como estavam.
+- Falta: painel publicado, teste em aparelho (Android e iPhone), "pode publicar".

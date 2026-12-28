@@ -596,7 +596,7 @@ extension _VistoriaGeral on _VistoriaPageState {
                     ? '$fotos ${fotos == 1 ? 'foto' : 'fotos'}'
                     : t == TipoRegistro.observacao
                         ? 'só se precisar registrar algo do imóvel'
-                        : (_saida && _equipe == null
+                        : (_saidaRaw && _equipe == null
                             ? 'nome, CPF e assinatura na tela'
                             : 'quem compareceu à vistoria e a foto do termo'))),
         fim: editar || tem ? Icon(Icons.chevron_right_rounded, color: CoresRenova.apagado) : null,
@@ -608,7 +608,7 @@ extension _VistoriaGeral on _VistoriaPageState {
   /// o item de texto e foto.
   Future<void> _abrirRegistro(Vistoria v, TipoRegistro t, (Ambiente, Item)? achado) async {
     final editar = v.status == StatusVistoria.emAndamento && !_emAjuste;
-    if (t == TipoRegistro.termo && achado == null && (_termo != null || (_saida && _equipe == null))) {
+    if (t == TipoRegistro.termo && achado == null && (_termo != null || (_saidaRaw && _equipe == null))) {
       await Navigator.push(context,
           MaterialPageRoute<bool>(builder: (_) => TermoPage(banco: widget.servicos.banco, vistoria: v, editavel: editar)));
       return _carregar();

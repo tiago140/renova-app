@@ -19,7 +19,7 @@ import { inscreverPush, sairPush } from './extras';
 import { avisosRenova, notificacoes, novasNaAgenda, pedirNotificacoes, tirarSeloNovo, type AvisoRenova } from './extras';
 import { alertaFornecimento, pararRastreio, rastrear, rastreioLigado } from './extras';
 import { baixarTrocas, buscarRefazer, enviarAssinaturas, enviarFrustradas, frustradasPendentes, historicoImovel, limparAparelho, recusarAgenda, registrarAssinatura, situacoes, tenhoAssinatura, type Situacao } from './extras';
-import { adaptarEmAndamento, ambienteDaEntrada, estruturaTravada, montarDoIndice } from './estruturaEntrada';
+import { adaptarEmAndamento, ambienteDaEntrada, estruturaTravada, montarDoIndice, tipoEf } from './estruturaEntrada';
 import { aquecerDominio, dominio, type Pendencia, type ReparoL } from './dominio';
 import { espacoLivre } from './banco';
 import { AbaEnvio, useDadosEnvio } from './Envio';
@@ -475,6 +475,8 @@ async function criarVistoria(a: AgendaItem, email: string) {
   if (tipo === 'saida' && !r.ambientes.length && a.entrada?.montar) {
     const p = await entradaPdf(a.id); if (p?.laudo && p.selo !== 'terceiros') montarDoLaudo(r, p.laudo);
   }
+  // Entrada de terceiros (PDF de outra empresa) e nada montado: saída livre, como se fosse do zero.
+  if (tipo === 'saida' && a.entrada?.selo === 'terceiros' && !a.origem?.id && !r.ambientes.length && !r.entrada_zip) r.vistoria.livre = true;
   await banco.gravar(r);
   return id;
 }
@@ -607,7 +609,7 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
   // defeito que aconteceu — descrição de preenchimento ("Sistema."), já avisada na hora, no item. Item sem descrição ou
   // sem foto continua como aviso. Na saída, só os itens com alteração (os demais guardam o texto da entrada).
   function travas(): string[] {
-    const e: string[] = []; const saida = v.tipo !== 'entrada';
+    const e: string[] = []; const saida = tipoEf(r!) !== 'entrada';
     for (const am of r!.ambientes.filter((a) => !eq || donoDe(eq, a.id) === eq.eu)) for (const it of r!.itens.filter((i) => i.ambiente_id === am.id && !registroDe(r!, i))) {
       // Item sem texto também trava desde 22/12/2026 (igual ao Android).
       if (!itemDescrito(it, saida) && !textoDePreenchimento(it.descricao ?? '')) { e.push(`${am.nome} › ${it.nome}: ${!saida ? 'falta a descrição' : it.situacao ? 'falta escrever o que mudou' : 'falta marcar se mudou'}`); continue; }
@@ -621,10 +623,10 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
     const e: string[] = [];
     for (const t of medPend) e.push(`Medidor de ${MED[t].nome.toLowerCase()}: ${faltaMed(t)}`);
     for (const am of r!.ambientes.filter((a) => !eq || donoDe(eq, a.id) === eq.eu)) for (const it of r!.itens.filter((i) => i.ambiente_id === am.id && !registroDe(r!, i))) {
-      const igual = v.tipo !== 'entrada' && it.situacao === 'igual';
+      const igual = tipoEf(r!) !== 'entrada' && it.situacao === 'igual';
       if (!fotosDe(it.id).length && !it.descricao.trim() && !igual) e.push(`${am.nome} › ${it.nome}: sem foto e sem texto`);
       else if (!it.descricao.trim() && !igual) e.push(`${am.nome} › ${it.nome}: sem texto`);
-      if (v.tipo !== 'entrada' && !it.situacao) e.push(`${am.nome} › ${it.nome}: marque Sem alteração ou Com alteração`);
+      if (tipoEf(r!) !== 'entrada' && !it.situacao) e.push(`${am.nome} › ${it.nome}: marque Sem alteração ou Com alteração`);
       if (it.situacao === 'alterado' && !it.reparo && am.extra !== 1) e.push(`${am.nome} › ${it.nome}: com alteração e sem o reparo`);
       if (/\bteste\b/i.test(it.nome)) e.push(`${am.nome} › ${it.nome}: nome de teste no item`);
     }
@@ -650,7 +652,7 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
     if (v.tipo === 'revistoria' && !pula.has('aprovados')) { const l = r!.itens.filter((i) => i.situacao === 'aprovado' && !fotosDe(i.id).length); if (l.length) { setEtapa({ t: 'aprovados', lista: l }); return false; } }
     if (!pula.has('confira')) {
       let lista: Pendencia[] = [];
-      try { lista = await dominio<Pendencia[]>('pendencias', { ...estruturaDe(r!), saida: v.tipo !== 'entrada', garantia: v.garantia }); } catch { /* sem as regras: segue */ }
+      try { lista = await dominio<Pendencia[]>('pendencias', { ...estruturaDe(r!), saida: tipoEf(r!) !== 'entrada', garantia: v.garantia }); } catch { /* sem as regras: segue */ }
       for (const it of r!.itens) { const am = r!.ambientes.find((x) => x.id === it.ambiente_id); if (/\bteste\b/i.test(it.nome)) lista.push({ ambiente_id: it.ambiente_id, item_id: it.id, falta: 'livre', detalhe: '', descricao: `${am?.nome} › ${it.nome}: nome de teste no item`, importante: true });
         if ((it.situacao === 'alterado' || it.situacao === 'reprovado') && !it.reparo) lista.push({ ambiente_id: it.ambiente_id, item_id: it.id, falta: 'livre', detalhe: '', descricao: `${am?.nome} › ${it.nome}: com alteração e sem o reparo`, importante: true }); }
       const registros = new Set(r!.itens.filter((i) => registroDe(r!, i)).map((i) => i.id)); lista = lista.filter((p) => !p.item_id || !registros.has(p.item_id));
@@ -745,7 +747,7 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
       {emAjuste && <CartaoAjuste r={r} ir={ir} recarregar={recarregar} />}
       {toast && <div className="toast" onClick={() => setToast('')}>{toast}</div>}
       {abaEf === 'ambientes' && (<>
-        {(() => { if (!r || v.tipo !== 'entrada' || !aberta) return null; const alvos = r.itens.filter((i) => !i.descricao.trim() && r.fotos.some((f) => f.item_id === i.id && !f.oculta && f.midia === 'foto') && (!eq || donoDe(eq, i.ambiente_id) === eq.eu)); if (!alvos.length) return null;
+        {(() => { if (!r || tipoEf(r) !== 'entrada' || !aberta) return null; const alvos = r.itens.filter((i) => !i.descricao.trim() && r.fotos.some((f) => f.item_id === i.id && !f.oculta && f.midia === 'foto') && (!eq || donoDe(eq, i.ambiente_id) === eq.eu)); if (!alvos.length) return null;
           return <button className="cartao lote" onClick={() => setLote({ fase: 'perguntar', total: alvos.length, feitos: 0, escritos: 0, falhas: [] })}><Icone n="brilho" cor="var(--laranja)" /><b>Descrever com a Nova · {alvos.length} {alvos.length === 1 ? 'item' : 'itens'}</b><span className="pq apagado">A Nova escreve pelas fotos os itens em branco.</span></button>; })()}
         {cartaoFrustrada}
         {v.agenda_id && v.tipo !== 'entrada' && <CartaoPdfInicial agendaId={v.agenda_id} tipo={v.tipo} endereco={v.endereco} />}
@@ -793,8 +795,8 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
               return (<Fragment key={it.id}>
                 <button className={`linha-item ${it.subitem ? 'sub' : ''} ${abertoI ? 'aberta' : ''}`} aria-expanded={temTexto ? abertoI : undefined} onClick={(e) => { if (!temTexto) { entrar(); return; } if (e.detail) toqueItem.current = { id: it.id, t: e.timeStamp, x: e.clientX, y: e.clientY }; setItemAberto(abertoI ? null : it.id); }}>
                   <i className={`ponto ${itemPronto(r, it) ? 'ok' : nf || it.descricao ? 'meio-p' : ''}`} /><span className="mono">{ai + 1}.{numeroNaLista(its, ii)}</span><b>{it.nome}</b>
-                  {abertoI && (registroDe(r, it) || v.tipo === 'entrada' || !it.situacao) ? null : registroDe(r, it) ? <span className="txt">{it.descricao || (nf ? 'registrado' : 'em branco')}</span> : v.tipo !== 'entrada' && it.situacao ? <span className={it.situacao === 'alterado' ? 'c-ruim' : 'c-ok'}>{it.situacao === 'alterado' ? 'com alteração' : 'sem alteração'}</span>
-                    : it.descricao ? <span className="txt">{it.descricao}</span> : <i className="falta">{v.tipo !== 'entrada' ? 'a verificar' : 'falta descrever'}</i>}
+                  {abertoI && (registroDe(r, it) || tipoEf(r) === 'entrada' || !it.situacao) ? null : registroDe(r, it) ? <span className="txt">{it.descricao || (nf ? 'registrado' : 'em branco')}</span> : tipoEf(r) !== 'entrada' && it.situacao ? <span className={it.situacao === 'alterado' ? 'c-ruim' : 'c-ok'}>{it.situacao === 'alterado' ? 'com alteração' : 'sem alteração'}</span>
+                    : it.descricao ? <span className="txt">{it.descricao}</span> : <i className="falta">{tipoEf(r) !== 'entrada' ? 'a verificar' : 'falta descrever'}</i>}
                   {nf > 0 && <span className="nf"><Icone n="camera" t={13} />{nf}</span>}
                   {temTexto && <span className={`abre ${abertoI ? 'cima' : ''}`}><Icone n="dir" t={18} /></span>}
                 </button>
@@ -924,7 +926,7 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
       {buscaItem != null && <div className="folha-fundo" onClick={() => setBuscaItem(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
         <span className="puxador" /><label className="busca"><Icone n="busca" /><input autoFocus placeholder="Buscar item ou ambiente" value={buscaItem} onChange={(e) => setBuscaItem(e.target.value)} /></label>
         {r.itens.filter((i) => { const q = buscaItem.trim().toLowerCase(); const am = r.ambientes.find((a) => a.id === i.ambiente_id)?.nome ?? ''; return q && (`${am} ${i.nome} ${i.descricao}`).toLowerCase().includes(q); }).slice(0, 30).map((i) => <button key={i.id} className="comp-l" onClick={() => ir({ t: 'item', id, item: i.id })}><b>{r.ambientes.find((a) => a.id === i.ambiente_id)?.nome} › {i.nome}</b><span className="txt">{i.descricao}</span></button>)}
-        {(() => { const pend = r.itens.filter((i) => (v.tipo === 'entrada' ? !i.descricao.trim() || !fotosDe(i.id).length : !i.situacao)); return !buscaItem.trim() && pend.length ? <><h4 className="rot">PRÓXIMOS PENDENTES · {pend.length}</h4>{pend.slice(0, 15).map((i) => <button key={i.id} className="comp-l" onClick={() => ir({ t: 'item', id, item: i.id })}><b>{r.ambientes.find((a) => a.id === i.ambiente_id)?.nome} › {i.nome}</b></button>)}</> : null; })()}
+        {(() => { const pend = r.itens.filter((i) => (tipoEf(r) === 'entrada' ? !i.descricao.trim() || !fotosDe(i.id).length : !i.situacao)); return !buscaItem.trim() && pend.length ? <><h4 className="rot">PRÓXIMOS PENDENTES · {pend.length}</h4>{pend.slice(0, 15).map((i) => <button key={i.id} className="comp-l" onClick={() => ir({ t: 'item', id, item: i.id })}><b>{r.ambientes.find((a) => a.id === i.ambiente_id)?.nome} › {i.nome}</b></button>)}</> : null; })()}
       </div></div>}
       {etapa?.t === 'desenhar' && <AssinaturaDesenho aoFechar={() => setEtapa(null)} aoSalvar={() => setEtapa({ t: 'assinar' })} />}
       {etapa && etapa.t !== 'desenhar' && <div className="folha-fundo centro" onClick={() => setEtapa(null)}><div className="dialogo" onClick={(e) => e.stopPropagation()}>

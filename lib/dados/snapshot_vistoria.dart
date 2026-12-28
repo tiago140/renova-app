@@ -69,9 +69,13 @@ Future<Map<String, Object?>> exportarVistoria(Banco banco, String vistoriaId) as
   final fotos = await db.query('foto', where: 'vistoria_id = ?', whereArgs: [vistoriaId], orderBy: 'capturada_em, id');
   // Só quando existe: vistoria sem termo mantém o mesmo hash (não reenvia à toa).
   final termo = Termo.deTexto(v.first['termo'] as String?);
+  // Saída livre (entrada de terceiros): o painel trata como registro, sem comparar com a entrada. Só entra quando é
+  // verdade: as demais vistorias mantêm o mesmo snapshot e o mesmo hash.
+  final vistoriaMapa = vistoriaParaSnapshot(v.first);
+  if (await banco.saidaLivre(vistoriaId)) vistoriaMapa['livre'] = true;
   return {
     'versao': versaoSnapshot,
-    'vistoria': vistoriaParaSnapshot(v.first),
+    'vistoria': vistoriaMapa,
     'ambientes': [for (final l in ambientes) Map<String, Object?>.of(l)],
     'itens': [for (final l in itens) itemParaSnapshot(l)],
     'termo': ?termo?.paraMapa(),
@@ -85,6 +89,7 @@ Future<Map<String, Object?>> exportarVistoria(Banco banco, String vistoriaId) as
 /// chave fica de fora: vistorias antigas mantêm o mesmo hash (não reenviam à toa).
 Map<String, Object?> vistoriaParaSnapshot(Map<String, Object?> l) => Map<String, Object?>.of(l)
   ..removeWhere((k, v) =>
+      k == 'livre' || // `livre: true` entra abaixo, só quando é saída livre
       k == 'termo' || // vai na raiz do snapshot, como no iPhone
       (k == 'codigo_rv' && v == null) ||
       (k == 'local_chaves' && (v == null || v == '')) ||

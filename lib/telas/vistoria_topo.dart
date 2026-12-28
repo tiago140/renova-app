@@ -111,12 +111,12 @@ extension _VistoriaTopo on _VistoriaPageState {
   /// Três pontinhos: tudo o que não é a ação principal da tela.
   Future<void> _menuDaVistoria(Vistoria v) async {
     final id = v.agendaId;
-    final temPdf = id != null && _saida && (await situacaoDoPdf(id)).tem;
+    final temPdf = id != null && _saidaRaw && (await situacaoDoPdf(id)).tem;
     if (!mounted) return;
     final aberta = v.status == StatusVistoria.emAndamento && !_emAjuste;
     final rev = v.tipo == TipoVistoria.revistoria;
     final pendencias = aberta ? _linhasPendencias().length : 0;
-    final reparos = _saida || _ambientes.isEmpty
+    final reparos = _saidaRaw || _ambientes.isEmpty
         ? null
         : sugestaoDeReparos(_ambientesComItens, _itensConferir, _marcacoes, fichas: widget.servicos.fichas).length;
     final tempo = v.inicio == null ? '' : Cronometro.formatar(Cronometro(inicio: v.inicio!, fim: v.fim).decorrido());
@@ -151,7 +151,7 @@ extension _VistoriaTopo on _VistoriaPageState {
                 op(Icons.description_outlined, 'Termo de comparecimento', () => _abrirRegistro(v, TipoRegistro.termo, _registroJaFeito(TipoRegistro.termo))),
               ],
               if (reparos != null) op(Icons.build_rounded, 'Sugestão de reparos · $reparos', _abrirReparos),
-              if (aberta && _saida && _ambientes.isNotEmpty)
+              if (aberta && _saidaRaw && _ambientes.isNotEmpty)
                 op(Icons.cleaning_services_rounded, 'Faxina em todo o imóvel', _faxinaGeral),
               if (aberta && _ambientes.isNotEmpty && IaRemota.configurada && loteDescreverVale(v.tipo))
                 op(Icons.auto_awesome_rounded, 'Nova descreve os itens em branco', () => _descreverLote()),

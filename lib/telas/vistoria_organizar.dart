@@ -50,7 +50,7 @@ extension _VistoriaOrganizar on _VistoriaPageState {
                   : () => _abrirItem(a, i),
         ));
       }
-      if (_saida && a.faxina == null) {
+      if (_saidaRaw && a.faxina == null) {
         linhas.add(_LinhaPendencia(a.titulo, Icons.cleaning_services_rounded, CoresRenova.aviso,
             'Faxina: marcar se precisa', () async => _irParaAmbientes(() => _abertos.add(a.id))));
       }

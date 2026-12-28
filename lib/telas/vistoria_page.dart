@@ -132,8 +132,14 @@ class _VistoriaPageState extends State<VistoriaPage> {
   /// Termo de comparecimento assinado na tela.
   Termo? _termo;
 
-  /// Saída e revistoria: itens comparados com a vistoria anterior.
-  bool get _saida => _vistoria?.tipo == TipoVistoria.saida || _vistoria?.tipo == TipoVistoria.revistoria;
+  /// Saída livre (entrada de terceiros): o vistoriador faz do zero, sem marcar item nem comparar (Tiago, 27/12/2026).
+  bool _livre = false;
+
+  /// Saída ou revistoria, de qualquer tipo de entrada (PDF da entrada, faxina, termo, rótulo SAÍDA).
+  bool get _saidaRaw => _vistoria?.tipo == TipoVistoria.saida || _vistoria?.tipo == TipoVistoria.revistoria;
+
+  /// Saída e revistoria: itens comparados com a vistoria anterior. A saída livre não compara: age como entrada.
+  bool get _saida => _saidaRaw && !_livre;
 
   /// Três telas (Tiago, 24/12/2026, igual ao iPhone): Vistoria (ambientes, chaves e finalizar), Imóvel (medidores e
   /// dados) e Envio.
@@ -258,7 +264,7 @@ class _VistoriaPageState extends State<VistoriaPage> {
     }
     await _carregar();
     _ligarEntradaZip();
-    if (_saida) unawaited(_baixarPdfDaEntrada());
+    if (_saidaRaw) unawaited(_baixarPdfDaEntrada());
     // Equipe: traz a estrutura combinada e quem está com cada ambiente.
     if (_equipe != null) unawaited(_sincronizarEquipe(avisar: false));
   }
@@ -306,6 +312,7 @@ class _VistoriaPageState extends State<VistoriaPage> {
     unawaited(_lerFotosNoSistema());
     final b = widget.servicos.banco;
     final v = await b.vistoria(widget.vistoriaId);
+    final livre = await b.saidaLivre(v.id);
     final ambientes = await b.ambientes(v.id);
     final itens = {for (final a in ambientes) a.id: await b.itens(a.id)};
     final marcacoes = await b.marcacoesPorItem(v.id);
@@ -320,6 +327,7 @@ class _VistoriaPageState extends State<VistoriaPage> {
       _pedidosAjuste = ajuste;
       _liberados = itensLiberados(ajuste, itens);
       _vistoria = v;
+      _livre = livre;
       _ambientes = ambientes;
       _itens = itens;
       _registros = {

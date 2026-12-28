@@ -51,7 +51,7 @@ Future<({bool pode, String? abrir})> podeComecarProxima(BuildContext context, Se
       }
       if (v.agendaId != null && await PainelRemoto.proximaLiberada(v.agendaId!)) return livre;
       if (!context.mounted) return (pode: false, abrir: null);
-      final saida = falta.tipo == TipoVistoria.saida || falta.tipo == TipoVistoria.revistoria;
+      final saida = (falta.tipo == TipoVistoria.saida && !await banco.saidaLivre(falta.id)) || falta.tipo == TipoVistoria.revistoria;
       final sem = itensSemTexto(await banco.ambientes(falta.id), await banco.itensDaVistoria(falta.id), saida: saida).length;
       if (!context.mounted) return (pode: false, abrir: null);
       final endereco = falta.endereco;

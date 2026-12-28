@@ -20,7 +20,7 @@ import { ditadoApp } from './ditadoApp';
 import { gruposRepetidas, representante, palavraDePreenchimento } from './qualidade';
 import { sb } from './servidor';
 import { frasesDoTermo } from './dominio/informativo';
-import { ambienteDaEntrada, ambienteNovoSemReparo, itemDaEntrada } from './estruturaEntrada';
+import { ambienteDaEntrada, ambienteNovoSemReparo, itemDaEntrada, tipoEf } from './estruturaEntrada';
 
 /** Os três reparos que respondem por quase todos (87% em dezembro de 2026) ficam à mão; os outros, em "Outros". */
 const REPAROS_COMUNS = ['Fazer pintura', 'Fazer reparo', 'Fazer faxina'];
@@ -193,7 +193,7 @@ export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: strin
   useEffect(() => { if (it) ultimoAmbiente.set(id, it.ambiente_id); }, [id, it?.ambiente_id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Observação do imóvel e termo de comparecimento: só texto e foto, sem comparar com a entrada e sem reparo.
   const registro = r && it ? registroDe(r, it) : null;
-  const saida = !!r && r.vistoria.tipo !== 'entrada' && !registro;
+  const saida = !!r && tipoEf(r) !== 'entrada' && !registro;
   const estrutura = useMemo(() => (r ? JSON.stringify([r.ambientes.map((a) => [a.id, a.ordem]), r.itens.map((i) => [i.id, i.ordem, i.pai_id])]) : ''), [r]);
   // ficha do item pelas regras do Android
   useEffect(() => {
@@ -430,7 +430,7 @@ export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: strin
             <button key={x.id} className={`linha-item ${x.id === it.id ? 'at' : ''} ${x.pai_id ? 'sub' : ''}`} onClick={() => irPara(x)}>
               <i className={`ponto ${itemPronto(r, x) ? 'ok' : nf || x.descricao ? 'meio-p' : ''}`} /><span className="mono">{num(x, k)}</span><b>{x.nome}</b>
               {saida && x.situacao ? <span className={x.situacao === 'alterado' || x.situacao === 'reprovado' ? 'c-ruim' : 'c-ok'}>{{ alterado: 'com alteração', igual: 'sem alteração', aprovado: 'aprovado', reprovado: 'reprovado', novo: 'item novo' }[x.situacao] ?? x.situacao}</span>
-                : x.descricao ? <span className="txt">{x.descricao}</span> : <i className="falta">{registroDe(r, x) ? 'em branco' : v.tipo !== 'entrada' ? 'a verificar' : 'falta descrever'}</i>}
+                : x.descricao ? <span className="txt">{x.descricao}</span> : <i className="falta">{registroDe(r, x) ? 'em branco' : tipoEf(r) !== 'entrada' ? 'a verificar' : 'falta descrever'}</i>}
               {nf > 0 && <span className="nf"><Icone n="camera" t={13} />{nf}</span>}
             </button>
           );

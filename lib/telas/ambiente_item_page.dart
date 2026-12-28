@@ -239,6 +239,9 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   @override
   void initState() {
     super.initState();
+    widget.servicos.banco.saidaLivre(widget.vistoria.id).then((v) {
+      if (mounted && v != _livre) setState(() => _livre = v);
+    });
     // Deixa a câmera pronta (lista de câmeras e lentes) para o "Fotografar" abrir na hora.
     aquecerCamera();
     _descricao.addListener(() {
@@ -912,7 +915,10 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
   }
 
   /// Saída e revistoria usam a tela de comparação (antes × agora).
-  bool get _saida => (widget.vistoria.tipo == TipoVistoria.saida || _revistoria) && _registro == null;
+  bool get _saida => ((widget.vistoria.tipo == TipoVistoria.saida && !_livre) || _revistoria) && _registro == null;
+
+  /// Saída livre (entrada de terceiros): sem comparação nem marcação; age como entrada.
+  bool _livre = false;
 
   /// Item só de registro (Observação do imóvel ou Termo): sem comparação, sem reparo e sem cobrança.
   TipoRegistro? get _registro => registroDoItem(widget.ambiente.nome, _item?.nome ?? '', _item?.situacao);

@@ -30,7 +30,7 @@ class Banco implements RegistroFotos {
     caminho ??= p.join(await getDatabasesPath(), 'renova_vistoria.db');
     final db = await openDatabase(
       caminho,
-      version: 17,
+      version: 18,
       onCreate: (db, _) async {
         await _criarV1(db);
         await _migrarV2(db);
@@ -49,6 +49,7 @@ class Banco implements RegistroFotos {
         await _migrarV15(db);
         await _migrarV16(db);
         await _migrarV17(db);
+        await _migrarV18(db);
       },
       onUpgrade: (db, de, _) async {
         if (de < 2) await _migrarV2(db);
@@ -67,6 +68,7 @@ class Banco implements RegistroFotos {
         if (de < 15) await _migrarV15(db);
         if (de < 16) await _migrarV16(db);
         if (de < 17) await _migrarV17(db);
+        if (de < 18) await _migrarV18(db);
       },
     );
     return Banco._(db);
@@ -366,6 +368,14 @@ class Banco implements RegistroFotos {
       )''');
   }
 
+  /// v18: saída livre (entrada de terceiros, sem entrada nossa): o vistoriador faz do zero, sem marcar item. Só aditiva.
+  static Future<void> _migrarV18(Database db) async {
+    final vistoria = {for (final c in await db.rawQuery('PRAGMA table_info(vistoria)')) c['name']};
+    if (vistoria.isNotEmpty && !vistoria.contains('livre')) {
+      await db.execute('ALTER TABLE vistoria ADD COLUMN livre INTEGER NOT NULL DEFAULT 0');
+    }
+  }
+
   /// v17: item a mais na saída (não veio da entrada) e o termo de comparecimento assinado na tela. Só aditiva.
   static Future<void> _migrarV17(Database db) async {
     final item = {for (final c in await db.rawQuery('PRAGMA table_info(item)')) c['name']};
@@ -454,6 +464,8 @@ class Banco implements RegistroFotos {
     String garantia = '',
     // Vistoria em equipe: o id vem do servidor (o mesmo nos celulares da equipe).
     String? id,
+    // Saída de entrada de terceiros: livre, como se fosse do zero (Tiago, 27/12/2026).
+    bool livre = false,
   }) async {
     id ??= _uuid.v4();
     await db.insert('vistoria', {
@@ -474,6 +486,7 @@ class Banco implements RegistroFotos {
       'origem_remota': origemRemota,
       'codigo_rv': (codigoRv?.isEmpty ?? true) ? null : codigoRv,
       'garantia': garantia.trim(),
+      'livre': livre && tipo == TipoVistoria.saida && origemRemota == null ? 1 : 0,
     });
     return vistoria(id);
   }
@@ -707,6 +720,14 @@ class Banco implements RegistroFotos {
       PedidoRefazer.deJson({...(jsonDecode(l['dados'] as String) as Map).cast<String, Object?>(), 'estado': l['estado']});
 
   // ---------- Estrutura da entrada (Tiago, 16/12/2026) ----------
+
+  /// Saída livre: entrada de terceiros (PDF de outra empresa), sem entrada nossa. Nunca vale se a saída
+  /// já tem a estrutura da entrada, nem para revistoria. Revistoria e saída nossa seguem a regra de sempre.
+  Future<bool> saidaLivre(String vistoriaId) async {
+    final v = await db.query('vistoria', columns: ['tipo', 'livre'], where: 'id = ?', whereArgs: [vistoriaId]);
+    if (v.isEmpty || v.first['tipo'] != TipoVistoria.saida.name || ((v.first['livre'] as int?) ?? 0) != 1) return false;
+    return !await estruturaTravada(vistoriaId);
+  }
 
   /// A saída tem a estrutura da entrada (entrada do sistema ou arquivo): item e ambiente da entrada não mudam.
   Future<bool> estruturaTravada(String vistoriaId) async {

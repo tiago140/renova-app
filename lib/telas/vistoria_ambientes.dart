@@ -475,7 +475,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
           if (temEntrada)
             ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Fotos da entrada'),
                 onTap: () => Navigator.pop(ctx, 'entrada')),
-          if (_saida && !_soRegistro(a)) ...[
+          if (_saidaRaw && !_soRegistro(a)) ...[
             ListTile(
                 leading: Icon(a.faxina == true ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
                     color: a.faxina == true ? CoresRenova.laranjaEscuro : null),
@@ -594,7 +594,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
   List<Widget> _cartaoPdf() {
     final v = _vistoria;
     final id = v?.agendaId;
-    if (v == null || id == null || !_saida) return const [];
+    if (v == null || id == null || !_saidaRaw) return const [];
     return [CartaoPdfInicial(agendaId: id, revistoria: v.tipo == TipoVistoria.revistoria, endereco: v.endereco)];
   }
 
@@ -1216,7 +1216,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Row(children: [Expanded(child: _legendaDono(a) ?? const SizedBox.shrink()), _donoAmbiente(a)]),
               ),
-            if (_saida && a.faxina == true)
+            if (_saidaRaw && a.faxina == true)
               Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Faxina necessária', style: aviso)),
             // Vistoria antiga com ambiente "Chaves": o que vale agora é o cartão Chaves.
             if (ehAmbienteChaves(a.nome))
@@ -1259,7 +1259,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                 Text(i.entradaTexto, style: const TextStyle(fontSize: 14, height: 1.4)),
               ],
               const SizedBox(height: 10),
-              if (_saida) Text('SAÍDA', style: TextStyle(fontSize: 11, letterSpacing: 1, color: CoresRenova.pendente)),
+              if (_saidaRaw) Text('SAÍDA', style: TextStyle(fontSize: 11, letterSpacing: 1, color: CoresRenova.pendente)),
               Text(i.descricao, style: const TextStyle(fontSize: 15, height: 1.45)),
               const SizedBox(height: 14),
               SizedBox(

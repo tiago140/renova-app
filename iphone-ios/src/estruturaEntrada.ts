@@ -184,6 +184,11 @@ export function adaptarEmAndamento(r: Registro, indice: IndiceEntrada, agendaId:
 
 /** A saída tem estrutura vinda da entrada (do sistema ou do arquivo)? Então a estrutura é da entrada. */
 export const estruturaTravada = (r: Registro) => r.vistoria.tipo === 'saida' && (!!r.vistoria.entrada_id || !!r.entrada_zip);
+/** Saída livre: entrada de terceiros, sem entrada nossa. O vistoriador faz do zero, sem marcar item nem comparar.
+    Nunca vale se a saída já tem a estrutura da entrada. Revistoria e saída nossa seguem a regra de sempre. */
+export const saidaLivre = (r: Registro) => r.vistoria.tipo === 'saida' && !!r.vistoria.livre && !estruturaTravada(r) && !r.itens.some((i) => !!i.entrada_item_id);
+/** O tipo para as regras de marcação e comparação: a saída livre age como entrada. */
+export const tipoEf = (r: Registro) => (saidaLivre(r) ? 'entrada' : r.vistoria.tipo);
 /** Item que veio da entrada: não renomeia, não apaga, não se cria subitem dele. */
 export const itemDaEntrada = (r: Registro, it: Item) => estruturaTravada(r) && !!it.entrada_item_id;
 /** Ambiente que veio da entrada: não renomeia, não apaga, não duplica, não muda de ordem e não ganha item. */

@@ -2,6 +2,7 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import { banco, caminhoNoServidor, copia, hashBytes, hashTexto, pasta, snapshot, type Foto, type Registro } from './banco';
 import { ehLider, lerEstado, prepararParte, sincronizarEquipe } from './equipe';
+import { saidaLivre } from './estruturaEntrada';
 import { textoDePreenchimento } from './qualidade';
 import { ligarMedidor, anotar, VERSAO_APP, descricaoAparelho, resumoLocal } from './medidor';
 import { esperaDoRefresh, mensagemSemToken, motivoDoErroDeRefresh, motivoParaRegistro, precisaEntrarDeNovo, semTokenEhTemporario, TENTATIVAS_DO_REFRESH, vaiTentarDeNovo, type MotivoSemToken } from './dominio/sessaoMotivo';
@@ -721,7 +722,7 @@ export async function vistoriaSemFinalizar(agendaId: string | null, alvo?: strin
     try { const g = await sb.rpc('rv_app_situacoes', { p_ids: abertas.map((r) => r.vistoria.id) }); if (Array.isArray(g.data)) liberadas = new Set((g.data as { vistoria_id: string; situacao: string }[]).filter((s) => ['liberada', 'em_contestacao', 'encerrada'].includes(s.situacao)).map((s) => s.vistoria_id)); } catch { /* sem internet */ }
     const r = abertas.find((x) => !liberadas.has(x.vistoria.id)); if (!r) return null;
     if (agendaId) { try { if ((await sb.rpc('rv_app_proxima_liberada', { p_agenda: agendaId })).data === true) return null; } catch { /* sem internet: não liberada */ } }
-    const saida = r.vistoria.tipo === 'saida' || r.vistoria.tipo === 'revistoria';
+    const saida = (r.vistoria.tipo === 'saida' && !saidaLivre(r)) || r.vistoria.tipo === 'revistoria';
     return { id: r.vistoria.id, endereco: r.vistoria.endereco, sem: r.itens.filter((i) => !itemDescrito(i, saida)).length };
   } catch { return null; } // erro do app nunca segura o vistoriador
 }
