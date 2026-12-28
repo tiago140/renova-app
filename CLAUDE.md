@@ -9,6 +9,11 @@ Tudo o que for feito em um app precisa ser feito no outro.
 - Atualize `docs/PARIDADE_APPS.md` na mesma entrega e diga ao Tiago o que entrou em cada app e o que falta publicar.
 - Publicação separada e com aprovação dele: portal para o iPhone, APK novo para o Android.
 
+## Só publica a versão COMPLETA (regra criada em 28/12/2026, pedido do Tiago)
+- Nada vai para o portal (iPhone) nem para o Android (APK) enquanto a mudança estiver pela metade. Versão completa quer dizer: a mudança inteira feita nos DOIS apps (paridade), testes passando, prints antes e depois aprovados quando for visual, `docs/PARIDADE_APPS.md` atualizado e, quando mexer em formato do snapshot ou em regra do painel, o painel já pronto para ler.
+- Publicação parcial (um app só, ou metade de uma mudança) só com ordem expressa do Tiago dizendo que é parcial. Sem isso, a mudança fica na branch `main-telas-simples` e não é publicada.
+- Cada pedido do Tiago é entregue inteiro e de uma vez: o que depende de outra conversa (painel, banco) fica combinado e pronto antes de publicar.
+
 ## Teste em aparelho antes de liberar (regra criada em 20/12/2026, depois de travar o botão 0,6× na versão 331)
 - Nenhuma versão do Android vai para a equipe, nem vira versão mínima, sem alguém instalar pelo teste interno e rodar `docs/TESTE_APARELHO.md` num aparelho de verdade e dizer "funcionou".
 - Mudança em permissão, câmera, galeria, microfone ou envio: diga no relatório o que o Android e o plugin devolvem DE VERDADE (lido no código do plugin, na versão do `pubspec.lock`), nunca o que se supõe. Teste de computador não responde por permissão de aparelho.
