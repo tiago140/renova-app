@@ -9,6 +9,10 @@ Tudo o que for feito em um app precisa ser feito no outro.
 - Atualize `docs/PARIDADE_APPS.md` na mesma entrega e diga ao Tiago o que entrou em cada app e o que falta publicar.
 - Publicação separada e com aprovação dele: portal para o iPhone, APK novo para o Android.
 
+## Facilitar a vida do vistoriador, mas com controle (princípio do Tiago, 28/12/2026)
+- Toda mudança no app pensa nos dois lados: menos toques, menos travas e menos alarme para quem está em campo (sinal ruim, pressa, imprevisto), e o escritório continua enxergando e controlando o que foi feito.
+- Antes de tirar uma trava ou um aviso, diga ao Tiago o que o escritório deixa de ver ou de garantir, e onde o controle continua (painel, conferência na conclusão, registro, desfazer).
+
 ## Só publica a versão COMPLETA (regra criada em 28/12/2026, pedido do Tiago)
 - Nada vai para o portal (iPhone) nem para o Android (APK) enquanto a mudança estiver pela metade. Versão completa quer dizer: a mudança inteira feita nos DOIS apps (paridade), testes passando, prints antes e depois aprovados quando for visual, `docs/PARIDADE_APPS.md` atualizado e, quando mexer em formato do snapshot ou em regra do painel, o painel já pronto para ler.
 - Publicação parcial (um app só, ou metade de uma mudança) só com ordem expressa do Tiago dizendo que é parcial. Sem isso, a mudança fica na branch `main-telas-simples` e não é publicada.
