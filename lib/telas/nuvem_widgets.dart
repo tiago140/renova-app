@@ -104,9 +104,11 @@ class FaixaDeEnvioVisual extends StatelessWidget {
       TomFaixa.noSistema => (CoresRenova.okForte, Icons.cloud_done_rounded),
       TomFaixa.parado => (const Color(0xFF9A4A00), Icons.cloud_off_rounded),
       TomFaixa.semLogin => (CoresRenova.pendenteForte, Icons.no_accounts_rounded),
+      TomFaixa.semSinal => (CoresRenova.apagado, Icons.cloud_off_rounded),
     };
     // Terminou: uma linha discreta. Cor cheia só quando está subindo ou precisa do vistoriador (docs/VISUAL.md).
-    if (f.tom == TomFaixa.noSistema) {
+    if (f.tom == TomFaixa.noSistema || f.tom == TomFaixa.semSinal) {
+      final forte = f.tom == TomFaixa.noSistema ? CoresRenova.ok : CoresRenova.apagado;
       return Semantics(
         liveRegion: true,
         button: true,
@@ -115,12 +117,12 @@ class FaixaDeEnvioVisual extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 2, 20, 8),
             child: Row(children: [
-              Icon(icone, color: CoresRenova.ok, size: 18),
+              Icon(icone, color: forte, size: 18),
               const SizedBox(width: 8),
               Flexible(
                 child: Text.rich(
                   TextSpan(children: [
-                    TextSpan(text: f.titulo, style: TextStyle(color: CoresRenova.ok, fontWeight: FontWeight.w700)),
+                    TextSpan(text: f.titulo, style: TextStyle(color: forte, fontWeight: FontWeight.w700)),
                     TextSpan(text: ' · ${f.apoio}', style: TextStyle(color: CoresRenova.apagado)),
                   ]),
                   maxLines: 1,

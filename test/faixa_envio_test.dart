@@ -42,9 +42,11 @@ void main() {
     expect(f(registrada: false), isNull);
   });
   test('parado diz o motivo e nunca aparece como enviado', () {
-    expect(f(confirmadas: 0, semRede: true)!.titulo, 'SEM INTERNET: 40 fotos esperando');
-    expect(f(confirmadas: 39, semRede: true)!.titulo, 'SEM INTERNET: 1 foto esperando');
-    expect(f(confirmadas: 40, textos: false, semRede: true)!.titulo, 'SEM INTERNET: textos esperando');
+    expect(f(confirmadas: 0, semRede: true)!.titulo, 'Sem sinal');
+    expect(f(confirmadas: 39, semRede: true)!.titulo, 'Sem sinal');
+    expect(f(confirmadas: 40, textos: false, semRede: true)!.titulo, 'Sem sinal');
+    expect(f(confirmadas: 0, semRede: true)!.tom, TomFaixa.semSinal);
+    expect(f(confirmadas: 39, semRede: true)!.apoio, '1 foto no celular, sobe sozinho');
     expect(f(wifi: true)!.titulo, 'ESPERANDO WI-FI: 2 fotos');
     expect(f(falhou: true)!.acao, AcaoFaixa.tentar);
   });

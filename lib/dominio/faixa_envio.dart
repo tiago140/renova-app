@@ -1,7 +1,7 @@
 /// Faixa de envio (Tiago, 22/12/2026): o vistoriador vê o tempo todo se a vistoria está subindo, se já está
 /// toda no sistema ou se parou, e por quê. Regra pura (sem Flutter); o iPhone usa os mesmos textos em
 /// `iphone-ios/src/dominio/faixaEnvio.ts`.
-enum TomFaixa { subindo, noSistema, parado, semLogin }
+enum TomFaixa { subindo, noSistema, parado, semLogin, semSinal }
 
 /// O que tocar na faixa faz.
 enum AcaoFaixa { nenhuma, entrar, tentar }
@@ -45,9 +45,9 @@ FaixaEnvio? faixaEnvio({
   }
   final espera = faltam > 0 ? '${_fotos(faltam)} esperando' : 'textos esperando';
   if (semRede) {
-    return FaixaEnvio(TomFaixa.parado, 'SEM INTERNET: $espera',
-        'Guardado no celular. Sobe sozinho quando o sinal voltar. Toque para tentar já.',
-        acao: AcaoFaixa.tentar, fracao: fracao);
+    // Sem sinal é o normal em campo: uma linha discreta, sem alarme (Tiago, 28/12/2026).
+    return FaixaEnvio(TomFaixa.semSinal, 'Sem sinal', '${faltam > 0 ? _fotos(faltam) : 'textos'} no celular, sobe sozinho',
+        acao: AcaoFaixa.tentar);
   }
   if (esperandoWifi && faltam > 0) {
     return FaixaEnvio(TomFaixa.parado, 'ESPERANDO WI-FI: ${_fotos(faltam)}',

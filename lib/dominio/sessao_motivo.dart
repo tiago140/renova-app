@@ -42,6 +42,15 @@ bool vaiTentarDeNovo(MotivoSemToken motivo) => motivo == MotivoSemToken.rede;
 /// mandar o vistoriador entrar de novo, e a resposta fica na fila do aparelho.
 bool semTokenEhTemporario(MotivoSemToken motivo) => motivo == MotivoSemToken.rede;
 
+/// Só estas respostas derrubam o login: o servidor disse que o acesso salvo não vale mais. Qualquer outra
+/// (sinal fraco, página do roteador ou da operadora, 429, corpo vazio) é rede: a sessão continua no celular
+/// (Tiago, 28/12/2026: "logou uma vez, não pode cair toda hora").
+bool recusaDefinitiva(int status, String corpo) =>
+    (status == 400 || status == 401 || status == 403 || status == 404) &&
+    RegExp('refresh_token_not_found|refresh_token_already_used|session_not_found|session_expired|'
+            'user_not_found|user_banned|invalid_grant|Invalid Refresh Token')
+        .hasMatch(corpo);
+
 /// O que o vistoriador lê na tela em cada caso.
 String mensagemSemToken(MotivoSemToken motivo) => switch (motivo) {
       MotivoSemToken.rede => 'Sem internet para renovar o acesso. Tentando de novo.',

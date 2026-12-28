@@ -630,3 +630,10 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - ORDEM: o painel publica PRIMEIRO. Sem ele, a saída livre sairia como lista de reparos. Só então publicar iPhone v55 e gerar o APK.
 - Só vale para vistorias criadas depois da atualização; as já abertas continuam como estavam.
 - Falta: painel publicado, teste em aparelho (Android e iPhone), "pode publicar".
+
+## Login não cai com sinal ruim e aviso discreto sem sinal (28/12/2026, pedido do Tiago)
+- Os dois apps: só a recusa definitiva do servidor (refresh token inválido ou revogado, usuário banido) derruba o login. Sinal fraco, página de rede, 429 ou corpo vazio viram falta de rede e a sessão continua no aparelho. Android: `dados/cliente_sessao.dart`; iPhone: `fetchSessao` em `servidor.ts`; regra `recusaDefinitiva` nos dois.
+- Os dois apps: sem sinal, a faixa laranja virou uma linha discreta ("Sem sinal · N fotos no celular, sobe sozinho"). Falha de envio, sem login e espera de Wi-Fi continuam destacados.
+- Android: se o armazenamento demora na abertura, tenta recuperar a sessão antes de pedir a senha.
+- Quem já está deslogado entra uma vez depois de atualizar.
+- Falta: teste em aparelho; iPhone v56 no portal (com "pode publicar").

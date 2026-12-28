@@ -170,7 +170,9 @@ class RenovaApp extends StatelessWidget {
                 child: Abertura(
               aoPassar: (_) async {
                 final nav = navegadorRenova.currentState;
-                if (!Sessao.logado && nav != null) {
+                // Armazenamento demorou na abertura: recupera antes de pedir a senha de novo.
+                if (!Sessao.logado) await Sessao.recuperar();
+                if (Sessao.iniciada && !Sessao.logado && nav != null) {
                   await nav.push(MaterialPageRoute<bool>(builder: (_) => LoginPage(emailInicial: Sessao.email)));
                 }
               },

@@ -68,3 +68,7 @@ export function motivoDoErroDeRefresh(erro: unknown): MotivoSemToken {
   }
   return 'rede';
 }
+
+/** Só estas respostas derrubam o login: o servidor disse que o acesso salvo não vale mais. O resto é rede (igual a `recusaDefinitiva` do Android). */
+export const recusaDefinitiva = (status: number, corpo: string) => [400, 401, 403, 404].includes(status)
+  && /refresh_token_not_found|refresh_token_already_used|session_not_found|session_expired|user_not_found|user_banned|invalid_grant|Invalid Refresh Token/.test(corpo);

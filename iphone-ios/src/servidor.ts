@@ -5,11 +5,22 @@ import { ehLider, lerEstado, prepararParte, sincronizarEquipe } from './equipe';
 import { saidaLivre } from './estruturaEntrada';
 import { textoDePreenchimento } from './qualidade';
 import { ligarMedidor, anotar, VERSAO_APP, descricaoAparelho, resumoLocal } from './medidor';
-import { esperaDoRefresh, mensagemSemToken, motivoDoErroDeRefresh, motivoParaRegistro, precisaEntrarDeNovo, semTokenEhTemporario, TENTATIVAS_DO_REFRESH, vaiTentarDeNovo, type MotivoSemToken } from './dominio/sessaoMotivo';
+import { esperaDoRefresh, mensagemSemToken, motivoDoErroDeRefresh, motivoParaRegistro, precisaEntrarDeNovo, recusaDefinitiva, semTokenEhTemporario, TENTATIVAS_DO_REFRESH, vaiTentarDeNovo, type MotivoSemToken } from './dominio/sessaoMotivo';
 
 export const URL = (import.meta.env.VITE_SUPABASE_URL as string) || 'https://xzpgufkdhtsyfiljvosi.supabase.co';
 const ANON = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
-export const sb = createClient(URL, ANON, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'renova-campo-sessao' } });
+// O pacote de login apaga a sessão salva em resposta que não entende na renovação (sinal fraco, página do roteador,
+// 429). Só a recusa definitiva derruba o login; o resto vira falha de rede e tenta depois. Igual ao Android.
+const fetchSessao: typeof fetch = async (entrada, opcoes) => {
+  const r = await fetch(entrada, opcoes);
+  const url = entrada instanceof Request ? entrada.url : String(entrada);
+  if (!url.includes('/auth/v1/token') || !url.includes('grant_type=refresh_token') || r.status >= 500) return r;
+  const corpo = await r.clone().text();
+  if (r.ok && corpo.trimStart().startsWith('{')) return r;
+  if (!recusaDefinitiva(r.status, corpo)) throw new TypeError('Failed to fetch');
+  return r;
+};
+export const sb = createClient(URL, ANON, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'renova-campo-sessao' }, global: { fetch: fetchSessao } });
 
 // Medidor de desempenho: manda as medidas ao servidor (só com alguém logado).
 ligarMedidor(async (lote, aparelho, versao) => {

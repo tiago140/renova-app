@@ -131,7 +131,7 @@ function FaixaDeEnvio({ id, aoEntrar, soProblema, aoTocar }: { id?: string; aoEn
   if (!f || (soProblema && (f.tom === 'subindo' || f.tom === 'noSistema'))) return null;
   const tocar = () => { if (aoTocar && f.acao !== 'entrar') return aoTocar(); if (f.acao === 'entrar') { if (aoEntrar) aoEntrar(); else location.reload(); } else void enviarTudo({ dadosAgora: true }); };
   // Terminou: uma linha discreta. Cor cheia só quando está subindo ou precisa do vistoriador (docs/VISUAL.md).
-  if (f.tom === 'noSistema') return <button className="envio-ok" onClick={tocar} aria-live="polite"><Icone n="nuvem" t={17} cor="var(--ok)" /><span><b>{f.titulo}</b> · {f.apoio}</span></button>;
+  if (f.tom === 'noSistema' || f.tom === 'semSinal') return <button className={`envio-ok ${f.tom}`} onClick={tocar} aria-live="polite"><Icone n="nuvem" t={17} cor={f.tom === 'semSinal' ? 'var(--apagado)' : 'var(--ok)'} /><span><b>{f.titulo}</b> · {f.apoio}</span></button>;
   return <button className={`faixa-envio ${f.tom}`} onClick={tocar} aria-live="polite">
     <span className="fe-linha">{f.tom === 'subindo' ? <i className="fe-gira" /> : <Icone n="nuvem" t={22} cor="#fff" />}<span><b>{f.titulo}</b><small>{f.apoio}</small></span></span>
     {f.fracao != null && <span className="fe-barra"><i style={{ width: `${Math.round(f.fracao * 100)}%` }} /></span>}

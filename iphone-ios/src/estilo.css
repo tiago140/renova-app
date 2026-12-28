@@ -473,7 +473,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 /* ===== Visual único Android + iPhone (Tiago, 22/12/2026; regras em docs/VISUAL.md) ===== */
 .faixa-envio { width: 100%; margin: 0; }
 .envio-ok { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 4px; border: 0; background: none; text-align: left; font-size: calc(12.5px * var(--letra)); color: var(--apagado); }
-.envio-ok svg { flex: none; } .envio-ok span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .envio-ok b { color: var(--ok); font-weight: 700; }
+.envio-ok.semSinal b { color: var(--apagado); } .envio-ok svg { flex: none; } .envio-ok span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } .envio-ok b { color: var(--ok); font-weight: 700; }
 .t-entrada { background: #0E8A45; } .t-saida { background: #D92D20; } .topo-v .selo.t-revistoria { background: #C24E0E; }
 .hero, .texto-item { box-shadow: 0 4px 14px var(--sombra); }
 .baixo .grande.claro { background: var(--painel); color: var(--tinta); border: 1px solid var(--linha); box-shadow: 0 4px 14px var(--sombra); }

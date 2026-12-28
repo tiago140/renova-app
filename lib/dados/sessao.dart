@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../dominio/sessao_motivo.dart';
+import 'cliente_sessao.dart';
 import 'relatorio_erros.dart';
 
 export '../dominio/sessao_motivo.dart';
@@ -60,6 +61,7 @@ class Sessao {
       await Supabase.initialize(
         url: url,
         publishableKey: chaveAnon,
+        httpClient: ClienteSessao(),
         authOptions: const FlutterAuthClientOptions(autoRefreshToken: true),
       );
       _iniciada = true;
