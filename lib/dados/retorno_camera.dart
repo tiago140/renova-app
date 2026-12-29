@@ -130,6 +130,12 @@ class RetornoCamera {
 class Aparelho {
   Aparelho._();
 
+  /// Bateria, temperatura e processador agora (nulo fora do Android).
+  static Future<Map<String, Object?>?> consumo() async {
+    final m = await _invocar<Map<Object?, Object?>>('consumo');
+    return m?.map((k, v) => MapEntry('$k', v));
+  }
+
   /// Memória total (bytes), núcleos, fabricante, modelo… (nulo fora do Android).
   static Future<Map<String, Object?>?> info() async {
     final m = await _invocar<Map<Object?, Object?>>('infoAparelho');

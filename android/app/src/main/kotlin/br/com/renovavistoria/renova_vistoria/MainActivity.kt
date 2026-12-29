@@ -8,6 +8,8 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
@@ -189,6 +191,7 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         }
                         "infoAparelho" -> result.success(infoAparelho())
+                        "consumo" -> result.success(consumo())
                         "camerasTraseiras" -> result.success(camerasTraseiras())
                         "estadoLiberacoes" -> result.success(estadoLiberacoes())
                         "pedirLiberacao" -> pedirLiberacao(call.argument<String>("chave") ?: "", result)
@@ -459,6 +462,29 @@ class MainActivity : FlutterActivity() {
             emptyArray()
         }
         else -> emptyArray()
+    }
+
+    /** Bateria, temperatura e processador do Renova agora (medidor_consumo.dart). Só leitura, sem permissão. */
+    private fun consumo(): Map<String, Any> {
+        val b = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val energia = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val m = hashMapOf<String, Any>(
+            "cpu_ms" to android.os.Process.getElapsedCpuTime(),
+            "relogio_ms" to SystemClock.elapsedRealtime(),
+            "economia" to energia.isPowerSaveMode,
+            "tela_ligada" to energia.isInteractive
+        )
+        if (b != null) {
+            val nivel = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+            val escala = b.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+            if (nivel >= 0 && escala > 0) m["bateria"] = nivel * 100 / escala
+            val decimos = b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1)
+            if (decimos > 0) m["temp"] = decimos / 10.0
+            m["carregando"] = b.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        }
+        // 0 = normal … 6 = desligando por calor (Android 10+).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) m["termico"] = energia.currentThermalStatus
+        return m
     }
 
     private fun estadoLiberacoes(): Map<String, Any> = hashMapOf<String, Any>(

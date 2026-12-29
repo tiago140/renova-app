@@ -637,3 +637,8 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Android: se o armazenamento demora na abertura, tenta recuperar a sessão antes de pedir a senha.
 - Quem já está deslogado entra uma vez depois de atualizar.
 - Falta: teste em aparelho; iPhone v56 no portal (com "pode publicar").
+
+## Medidor de consumo: bateria e temperatura (29/12/2026, app esquentando no aparelho do Reginaldo)
+- Android: no expediente, a cada 5 min anota em `rv_app_desempenho` (tipo `consumo`) bateria, temperatura, estado térmico, processador usado pelo Renova, onde o vistoriador está (câmera do celular, câmera do app, tela, fora), microfone, GPS de fundo e envios pendentes. Só mede.
+- iPhone: não cabe. O navegador do iPhone não informa bateria, temperatura nem uso do processador.
+- Falta: compilar o APK (com "pode publicar"), teste em aparelho e um dia de uso para analisar.

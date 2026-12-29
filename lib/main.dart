@@ -14,6 +14,7 @@ import 'dados/galeria_camera.dart';
 import 'dados/limpeza_local.dart';
 import 'dados/preferencias.dart';
 import 'dados/reenvio_painel.dart';
+import 'dados/medidor_consumo.dart';
 import 'dados/rastreio.dart';
 import 'dados/relatorio_erros.dart';
 import 'dados/sessao.dart';
@@ -77,6 +78,8 @@ Future<void> main() async {
   ReenvioPainel.aoRemover = limpeza.removerVistoria;
   // Expediente: check-ins e posição para o escritório (só com vistoria em andamento ou entre as do dia).
   Rastreio.instancia.iniciar(banco);
+  // Bateria e temperatura no expediente, para investigar celular esquentando.
+  MedidorConsumo.iniciar(banco);
   // Trava com a digital/PIN do celular (e exige bloqueio de tela, que liga a criptografia do Android).
   await TravaApp.instancia.iniciar();
   final servicos = Servicos(banco, cofre, modelos, fichas);
