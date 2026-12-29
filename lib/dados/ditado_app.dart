@@ -163,18 +163,14 @@ class DitadoApp extends ChangeNotifier {
 
   // ---------- Câmera do celular ----------
 
-  /// O vistoriador já estava ditando quando foi para a câmera do celular (na volta, continua).
-  bool _ligadoAntesDaIda = false;
   bool _naCameraDoCelular = false;
 
-  /// Indo para a câmera do celular, com o serviço "Voltar ao Renova" já no ar e o Renova AINDA na tela: o
-  /// microfone abre SEMPRE (Tiago, 24/12/2026), mesmo que não tenha sido ligado antes. Antes, com ele desligado,
-  /// esta função não fazia nada. Aberto aqui, o Android mantém o microfone com a outra câmera na frente.
-  /// Para com 5 s de silêncio e volta em cada foto nova. Sem item para escrever (medidor, chaves), não abre.
+  /// Indo para a câmera do celular, com o serviço "Voltar ao Renova" já no ar e o Renova AINDA na tela. Só abre
+  /// se o vistoriador ligou o microfone no toque (Tiago, 29/12/2026; de 24 a 29/12 abria sempre). Aberto aqui, o
+  /// Android mantém o microfone com a outra câmera na frente. Para com 5 s de silêncio e volta em cada foto nova.
   Future<void> entrandoNaCameraDoCelular(String itemId) async {
     if (_destino?.chave != itemId) return;
-    final antes = controle.irParaCameraDoCelular(DateTime.now());
-    if (!_naCameraDoCelular) _ligadoAntesDaIda = antes;
+    if (!controle.irParaCameraDoCelular(DateTime.now())) return;
     _naCameraDoCelular = true;
     // O reconhecedor do Google segura o microfone: solta antes de o Renova gravar.
     await _pararMotor();
@@ -197,15 +193,13 @@ class DitadoApp extends ChangeNotifier {
     await _abrirGoogle();
   }
 
-  /// Voltou ao Renova. Aberto sozinho na ida: fecha (na tela do app só liga com o toque). Já estava ditando
-  /// antes: o reconhecedor do Google assume e continua.
+  /// Voltou ao Renova: ouvindo, o reconhecedor do Google assume e continua.
   Future<void> voltouDaCameraDoCelular() async {
     if (!_naCameraDoCelular) return;
     _naCameraDoCelular = false;
     final nativo = _nativo;
     _nativo = false;
     if (nativo) await PonteNativa.desarmarDitadoNativo();
-    controle.voltarDaCameraDoCelular(estavaLigado: _ligadoAntesDaIda);
     if (!controle.ouvindo) {
       await _pararMotor();
       notifyListeners();

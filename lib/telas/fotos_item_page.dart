@@ -321,8 +321,6 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
           _avisoFotos = null; // o aviso velho some: esta ida pode resolver
         });
       }
-      // O ditado abre sempre com a câmera do celular na frente: sem a permissão o Android não deixa, então pede antes.
-      await _liberarMicrofone();
       // Oferta da bolha "Voltar ao Renova". Nunca impede a câmera de abrir (ver [_oferecerBolha]).
       foiParaConfiguracoes = await _oferecerBolha(leitura);
     } catch (e, p) {
@@ -345,7 +343,7 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
         item: widget.alvo.itemNome));
     GaleriaCamera.telaImportando(widget.alvo.itemId, true);
     try {
-      // Microfone com a câmera do celular na frente (abre sempre): o Renova grava e transcreve no celular (Android 13+).
+      // Microfone com a câmera do celular na frente (se o vistoriador o ligou): o Renova grava e transcreve no celular (Android 13+).
       await _importador.abrirCameraDoCelular(
           antesDeAbrir: () => DitadoApp.instancia.entrandoNaCameraDoCelular(widget.alvo.itemId));
     } catch (_) {
@@ -358,22 +356,6 @@ class _FotosItemPageState extends State<FotosItemPage> with WidgetsBindingObserv
       EscolhaCamera.instancia.marcarIndisponivel();
       _avisar('A câmera do celular não abriu. Usando a do Renova.');
       if (mounted) unawaited(_abrirCamera(voltarAoItem: widget.voltarAoItem));
-    }
-  }
-
-  static bool _microfoneAvisado = false;
-
-  /// Pede o microfone se faltar. Recusado: a câmera abre do mesmo jeito, só sem ditado. Bloqueado nas
-  /// configurações: avisa uma vez por abertura do app (o Android não mostra mais a pergunta).
-  Future<void> _liberarMicrofone() async {
-    await DitadoApp.garantirDestino(widget.servicos.banco, widget.alvo.itemId);
-    if (DitadoApp.instancia.chaveAtual != widget.alvo.itemId) return; // medidor, chaves: não há o que ditar
-    if ((await Aparelho.estadoLiberacoes())['microfone'] != false) return;
-    final r = await Aparelho.pedirLiberacao('microfone');
-    Telemetria.instancia.anotar('microfone_pedido', extra: {'resposta': r});
-    if (r == 'bloqueada' && !_microfoneAvisado) {
-      _microfoneAvisado = true;
-      _avisar('Microfone bloqueado neste celular: o ditado não abre com a câmera. Libere em Preparar o celular.');
     }
   }
 

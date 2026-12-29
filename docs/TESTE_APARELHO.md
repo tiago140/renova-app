@@ -90,8 +90,9 @@ B. Samsung: troque 0,6 e 1 várias vezes. A imagem anterior fica na tela até a 
 C. VÍDEO: toque em VÍDEO e em gravar logo em seguida. Grava sozinho quando a câmera abre, para em 20 segundos e tem som.
 D. Baixe a barra de notificações com a câmera aberta e suba: a câmera não pode reiniciar.
 E. Microfone na câmera do app: só liga com o toque. Depois de 5 segundos calado, desliga, e tirar foto não liga de novo.
-F. Microfone com a câmera do celular, SEM ter ligado antes: toque em Celular, fale logo, fique calado 10 segundos, tire
-   uma foto e fale de novo. Volte: as duas falas têm de estar no item e o microfone, desligado.
+F. Microfone com a câmera do celular (regra de 29/12): SEM ter ligado, toque em Celular e fale: nada entra no item.
+   Depois ligue o microfone no toque, toque em Celular, fale, fique calado 10 segundos, tire uma foto e fale de novo.
+   Volte: as duas falas têm de estar no item.
 G. Galeria: na primeira volta aparece "Apagar da galeria sem perguntar". Ligue a chave, volte e confira na galeria. Repita
    mais duas idas: nada pode perguntar e nada pode sobrar. Em outro aparelho, toque em "Agora não": o Android pergunta a cada volta.
 H. Envio: finalize uma vistoria com mais de 30 fotos. O app vai para o Envio e a porcentagem sobe. Desligue a internet no

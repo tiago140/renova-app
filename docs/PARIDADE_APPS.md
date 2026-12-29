@@ -642,3 +642,8 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Android: no expediente, a cada 5 min anota em `rv_app_desempenho` (tipo `consumo`) bateria, temperatura, estado térmico, processador usado pelo Renova, onde o vistoriador está (câmera do celular, câmera do app, tela, fora), microfone, GPS de fundo e envios pendentes. Só mede.
 - iPhone: não cabe. O navegador do iPhone não informa bateria, temperatura nem uso do processador.
 - Falta: compilar o APK (com "pode publicar"), teste em aparelho e um dia de uso para analisar.
+
+## Microfone só liga no toque, também com a câmera do celular (29/12/2026, bateria e calor)
+- Android: desfaz a regra de 24/12 ("abre sempre"). Na câmera do celular o ditado só acompanha se o vistoriador o ligou no toque; religa a cada foto, como antes. O app deixa de pedir a permissão de microfone antes de abrir a câmera do celular.
+- iPhone: sem mudança. A câmera é dentro do app e o microfone já só liga no toque.
+- Falta: teste em aparelho (item F de TESTE_APARELHO.md) e APK (com "pode publicar").

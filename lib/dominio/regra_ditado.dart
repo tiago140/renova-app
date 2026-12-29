@@ -46,19 +46,12 @@ class ControleDitado {
     return AcaoDitado.ligar;
   }
 
-  /// Indo para a câmera do celular (Tiago, 24/12/2026): o microfone abre SEMPRE, com ou sem ter sido ligado antes.
-  /// Devolve se já estava ligado pelo vistoriador (na volta, só nesse caso continua).
+  /// Indo para a câmera do celular (Tiago, 29/12/2026: bateria e calor): o microfone só acompanha se o
+  /// vistoriador já o tinha ligado no toque. Devolve se é para abrir com a outra câmera na frente.
   bool irParaCameraDoCelular(DateTime agora) {
-    final antes = armado && ouvindo;
+    if (!armado) return false;
     armar(agora);
-    return antes;
-  }
-
-  /// Voltou da câmera do celular: aberto sozinho na ida, fecha na volta.
-  void voltarDaCameraDoCelular({required bool estavaLigado}) {
-    if (estavaLigado) return;
-    armado = false;
-    ouvindo = false;
+    return true;
   }
 
   /// Ligar sem toque.

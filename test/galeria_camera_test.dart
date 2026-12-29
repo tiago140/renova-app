@@ -269,24 +269,22 @@ void main() {
       expect(c.ouvindo, isFalse);
     });
 
-    test('câmera do celular: abre sempre, religa na foto e fecha na volta', () {
+    test('câmera do celular: microfone desligado continua desligado, mesmo com foto nova', () {
       final c = ControleDitado();
-      final estava = c.irParaCameraDoCelular(t0);
-      expect(estava, isFalse);
-      expect(c.ouvindo, isTrue);
-      c.conferir(t0.add(const Duration(seconds: 6)));
-      expect(c.fotoTirada(t0.add(const Duration(seconds: 30))), AcaoDitado.ligar);
-      c.voltarDaCameraDoCelular(estavaLigado: estava);
-      expect(c.ouvindo, isFalse);
+      expect(c.irParaCameraDoCelular(t0), isFalse);
+      expect(c.fotoTirada(t0.add(const Duration(seconds: 30))), AcaoDitado.nada);
       expect(c.armado, isFalse);
+      expect(c.ouvindo, isFalse);
     });
 
-    test('já estava ditando antes de ir: na volta continua', () {
+    test('ligado no toque: acompanha na câmera do celular, religa na foto e continua armado', () {
       final c = ControleDitado()..tocar(t0);
-      final estava = c.irParaCameraDoCelular(t0);
-      expect(estava, isTrue);
-      c.voltarDaCameraDoCelular(estavaLigado: estava);
+      c.conferir(t0.add(const Duration(seconds: 6)));
+      expect(c.irParaCameraDoCelular(t0.add(const Duration(seconds: 10))), isTrue);
       expect(c.ouvindo, isTrue);
+      c.conferir(t0.add(const Duration(seconds: 16)));
+      expect(c.fotoTirada(t0.add(const Duration(seconds: 30))), AcaoDitado.ligar);
+      expect(c.armado, isTrue);
     });
   });
 
