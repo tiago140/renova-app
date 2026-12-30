@@ -647,3 +647,8 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Android: desfaz a regra de 24/12 ("abre sempre"). Na câmera do celular o ditado só acompanha se o vistoriador o ligou no toque; religa a cada foto, como antes. O app deixa de pedir a permissão de microfone antes de abrir a câmera do celular.
 - iPhone: sem mudança. A câmera é dentro do app e o microfone já só liga no toque.
 - Falta: teste em aparelho (item F de TESTE_APARELHO.md) e APK (com "pode publicar").
+
+## Menos bateria e processador no envio (30/12/2026, celular do Reginaldo esquentando)
+- Android: (1) o retrato da vistoria só é montado e comparado quando ela já está enviada (antes, a cada rodada de 5 a 10 s enquanto esperava na fila); (2) a telemetria junta as medidas de um minuto num envio só; (3) o giro de "enviando" na faixa e no selo virou ícone parado. Foto, qualidade, regras e tempo de envio não mudam.
+- iPhone: sem mudança nesta rodada. O giro é CSS (custo baixo) e o envio do iPhone não foi revisto.
+- Falta: print aprovado, teste em aparelho e APK (com "pode publicar").

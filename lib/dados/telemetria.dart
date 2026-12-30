@@ -22,6 +22,10 @@ class Telemetria {
   bool _enviando = false;
   String? _aparelho;
 
+  /// Junta as medidas de um minuto num envio só: cada envio acorda o rádio do celular (bateria).
+  static const juntarPor = Duration(minutes: 1);
+  Timer? _depois;
+
   /// "Samsung SM-A175F" (fabricante + modelo, como o Android informa).
   Future<String> aparelho() async {
     final ja = _aparelho;
@@ -35,11 +39,15 @@ class Telemetria {
     }
   }
 
-  /// Registra uma medida e tenta enviar (sem esperar).
+  /// Registra uma medida; o envio sai junto com as do mesmo minuto.
   void anotar(String tipo, {int? ms, String? vistoria, Map<String, Object?>? extra}) {
     _pendentes.add(medida(tipo, ms: ms, vistoria: vistoria, extra: extra));
     if (_pendentes.length > maximoPendentes) _pendentes.removeRange(0, _pendentes.length - maximoPendentes);
-    unawaited(_enviar());
+    if (!Sessao.logado) return;
+    _depois ??= Timer(juntarPor, () {
+      _depois = null;
+      unawaited(_enviar());
+    });
   }
 
   Future<void> _enviar() async {

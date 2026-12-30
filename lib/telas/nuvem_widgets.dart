@@ -150,11 +150,8 @@ class FaixaDeEnvioVisual extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
                 child: Row(children: [
-                  if (f.tom == TomFaixa.subindo)
-                    const SizedBox(
-                        width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
-                  else
-                    Icon(icone, color: Colors.white, size: 24),
+                  // Ícone parado: um giro aqui redesenha a tela 60 a 120 vezes por segundo o envio inteiro (bateria).
+                  Icon(icone, color: Colors.white, size: 24),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -255,14 +252,7 @@ class SeloNuvem extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (e.logado && e.enviando > 0)
-                    SizedBox(
-                      width: 12,
-                      height: 12,
-                      child: CircularProgressIndicator(strokeWidth: 1.8, color: v.cor),
-                    )
-                  else
-                    Icon(v.icone, size: 14, color: v.cor),
+                  Icon(v.icone, size: 14, color: v.cor),
                   const SizedBox(width: 5),
                   Text(
                     _textoSelo(e),

@@ -563,8 +563,10 @@ class MotorEnvio {
       final status = v['status'];
       final finalizada =
           status == StatusVistoria.finalizadaAguardandoEnvio.name || status == StatusVistoria.enviada.name;
-      final hash = hashSnapshot(await exportarVistoria(banco, id));
       final atual = await fila.item(idFila(TipoFila.dados, id));
+      // Montar o retrato e a impressão digital pesa numa vistoria grande e só serve para comparar com o que já
+      // subiu: quem ainda está esperando na fila não precisa (o envio lê a versão atual na hora).
+      final hash = atual?.estado == EstadoFila.confirmado ? hashSnapshot(await exportarVistoria(banco, id)) : null;
       if (atual == null) {
         await fila.garantir(TipoFila.dados, id, id, agora: agora);
         _versaoConferida[id] = versao;
