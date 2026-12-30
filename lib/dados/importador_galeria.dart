@@ -257,8 +257,13 @@ class ImportadorGaleria {
       }
     }
 
-    final n = paralelismoImportacao(Desempenho.instancia.nivel);
-    Future.wait([for (var i = 0; i < n; i++) trabalhador()]).then((_) => agrupamento).whenComplete(saida.close);
+    Aparelho.consumo()
+        .then((leitura) {
+          final n = paralelismoComCalor(paralelismoImportacao(Desempenho.instancia.nivel), leitura);
+          return Future.wait([for (var i = 0; i < n; i++) trabalhador()]);
+        })
+        .then((_) => agrupamento)
+        .whenComplete(saida.close);
     return saida.stream;
   }
 }

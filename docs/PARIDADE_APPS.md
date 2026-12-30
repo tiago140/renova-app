@@ -652,3 +652,10 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Android: (1) o retrato da vistoria só é montado e comparado quando ela já está enviada (antes, a cada rodada de 5 a 10 s enquanto esperava na fila); (2) a telemetria junta as medidas de um minuto num envio só; (3) o giro de "enviando" na faixa e no selo virou ícone parado. Foto, qualidade, regras e tempo de envio não mudam.
 - iPhone: sem mudança nesta rodada. O giro é CSS (custo baixo) e o envio do iPhone não foi revisto.
 - Falta: print aprovado, teste em aparelho e APK (com "pode publicar").
+
+## Aquecimento: três ajustes no Android (30/12/2026)
+- Importação da câmera do celular: com o aparelho quente (estado térmico moderado ou bateria a 40 °C), prepara 2 fotos por vez em vez de 3.
+- Câmera do celular: os avisos repetidos da galeria são juntados (0,4 s) antes de recontar.
+- Câmera do app: os sensores de movimento desligam quando o app sai da tela e religam na volta.
+- iPhone: não cabe (não há importação da galeria, contagem na câmera do celular nem leitura de temperatura no navegador).
+- Falta: teste em aparelho e APK (com "pode publicar").

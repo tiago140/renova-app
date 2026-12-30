@@ -92,6 +92,12 @@ Nivel piorNivel(Nivel a, Nivel b) => a.index >= b.index ? a : b;
 ({int ladoMenor, int qualidade}) perfilFoto(Nivel n) => (ladoMenor: 1600, qualidade: 80);
 
 /// Quantas fotos importadas da galeria são preparadas ao mesmo tempo.
+/// Com o celular quente (estado térmico "moderado" ou bateria a 40 °C) prepara no máximo 2 fotos de cada vez.
+int paralelismoComCalor(int normal, Map<String, Object?>? leitura) {
+  final quente = ((leitura?['termico'] as num?) ?? 0) >= 2 || ((leitura?['temp'] as num?) ?? 0) >= 40;
+  return quente && normal > 2 ? 2 : normal;
+}
+
 int paralelismoImportacao(Nivel n) => switch (n) {
   Nivel.rapido => 3,
   Nivel.medio => 2,

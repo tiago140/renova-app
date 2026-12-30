@@ -284,14 +284,11 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    for (final s in _sensores) {
-      s.cancel();
-    }
+    _desligarSensores();
     _espera?.cancel();
     _fimClarao?.cancel();
     _fimFoco?.cancel();
     _fimZoom?.cancel();
-    _telaSensor?.cancel();
     // O ditado NÃO para ao fechar a câmera (regra do Tiago): segue no item e para só com 5 s de silêncio.
     DitadoApp.instancia.removeListener(_aoMudarDitado);
     DitadoApp.instancia.cancelarPausaDeVideo();
@@ -338,6 +335,9 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
+    // Fora da tela o celular não precisa ler movimento (o serviço do expediente manteria os sensores ligados).
+    if (estado == AppLifecycleState.hidden || estado == AppLifecycleState.paused) _desligarSensores();
+    if (estado == AppLifecycleState.resumed && _sensores.isEmpty) _ligarSensores();
     final c = _controle;
     // Só perdeu o foco (barra de notificações, janela do sistema): a câmera fica aberta. Antes ela fechava e
     // reabria a cada vez. Com vídeo gravando, termina e guarda.
@@ -371,6 +371,14 @@ class _CameraSequenciaPageState extends State<CameraSequenciaPage> with WidgetsB
     super.didChangeDependencies();
     _mensageiro = ScaffoldMessenger.maybeOf(context);
     _rota = ModalRoute.of(context);
+  }
+
+  void _desligarSensores() {
+    for (final s in _sensores) {
+      s.cancel();
+    }
+    _sensores.clear();
+    _telaSensor?.cancel();
   }
 
   void _ligarSensores() {

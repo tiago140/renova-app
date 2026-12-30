@@ -140,6 +140,7 @@ class RetornoCameraService : Service() {
         ditado = null
         if (instancia === this) instancia = null
         handler.removeCallbacks(dicaNotificacao)
+        handler.removeCallbacks(recontagem)
         observador?.let {
             try {
                 contentResolver.unregisterContentObserver(it)
@@ -398,12 +399,13 @@ class RetornoCameraService : Service() {
 
     private fun observarGaleria() {
         val obs = object : ContentObserver(handler) {
+            // A galeria avisa várias vezes por foto: conta uma vez, depois que os avisos param.
             override fun onChange(selfChange: Boolean) {
-                recontar()
+                recontarJaJa()
             }
 
             override fun onChange(selfChange: Boolean, uri: Uri?) {
-                recontar()
+                recontarJaJa()
             }
         }
         observador = obs
@@ -439,6 +441,13 @@ class RetornoCameraService : Service() {
             // Sem permissão de leitura das fotos: só não conta.
             0
         }
+    }
+
+    private val recontagem = Runnable { recontar() }
+
+    private fun recontarJaJa() {
+        handler.removeCallbacks(recontagem)
+        handler.postDelayed(recontagem, 400L)
     }
 
     private fun recontar() {
