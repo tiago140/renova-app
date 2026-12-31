@@ -1,6 +1,7 @@
 // Protótipo da fala livre: fala o ambiente, confere item por item e aplica. Ainda não ligado em nenhuma tela.
 import 'package:flutter/material.dart';
 
+import '../dados/ia_remota.dart';
 import '../dominio/fala_ambiente.dart';
 import '../tema.dart';
 
@@ -9,7 +10,12 @@ class FalaAmbienteSheet extends StatefulWidget {
   final String ambiente;
   final List<String> itens;
   final String inicial;
-  const FalaAmbienteSheet({super.key, required this.ambiente, required this.itens, this.inicial = ''});
+
+  /// Trocada nos testes.
+  final Future<({Map<int, String> porItem, String sobra})> Function(
+      {required String ambiente, required List<String> itens, required String fala}) separar;
+  const FalaAmbienteSheet(
+      {super.key, required this.ambiente, required this.itens, this.inicial = '', this.separar = IaRemota.separarFala});
 
   @override
   State<FalaAmbienteSheet> createState() => _FalaAmbienteSheetState();
@@ -19,6 +25,27 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
   late final _texto = TextEditingController(text: widget.inicial);
   final _fora = <int>{};
 
+  /// Separação da Nova (vale enquanto o texto não muda); nula = separação do celular.
+  ({Map<int, String> porItem, String sobra})? _nova;
+  bool _pensando = false;
+  String? _falha;
+
+  Future<void> _comANova() async {
+    final fala = _texto.text;
+    setState(() {
+      _pensando = true;
+      _falha = null;
+    });
+    try {
+      final r = await widget.separar(ambiente: widget.ambiente, itens: widget.itens, fala: fala);
+      if (mounted && _texto.text == fala) setState(() => _nova = r);
+    } on ErroIa catch (e) {
+      if (mounted) setState(() => _falha = '${e.mensagem} Valendo a separação do celular.');
+    } finally {
+      if (mounted) setState(() => _pensando = false);
+    }
+  }
+
   @override
   void dispose() {
     _texto.dispose();
@@ -27,7 +54,7 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final r = distribuirFala(_texto.text, widget.itens);
+    final r = _nova ?? distribuirFala(_texto.text, widget.itens);
     final marcados = [for (final i in r.porItem.keys) if (!_fora.contains(i)) i];
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.of(context).viewInsets.bottom),
@@ -41,8 +68,22 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
             controller: _texto,
             minLines: 3,
             maxLines: 6,
-            onChanged: (_) => setState(() {}),
+            onChanged: (_) => setState(() {
+                  _nova = null;
+                  _falha = null;
+                }),
             decoration: const InputDecoration(border: OutlineInputBorder())),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _pensando || _nova != null || _texto.text.trim().isEmpty ? null : _comANova,
+          icon: const Icon(Icons.auto_awesome_rounded),
+          label: Text(_pensando
+              ? 'A Nova está separando…'
+              : _nova != null
+                  ? 'Separado pela Nova'
+                  : 'Separar com a Nova'),
+        ),
+        if (_falha != null) Text(_falha!, style: const TextStyle(color: CoresRenova.laranja)),
         Flexible(
           child: ListView(shrinkWrap: true, children: [
             for (final i in r.porItem.keys.toList()..sort())

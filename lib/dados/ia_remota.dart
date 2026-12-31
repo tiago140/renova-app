@@ -74,6 +74,14 @@ class IaRemota {
 
   static String get _urlLer => _url.replaceFirst('descrever-item', 'ler-foto');
 
+  /// Fala livre: a Nova separa o que foi falado sobre o [ambiente] pelos [itens] (índices na resposta).
+  static Future<({Map<int, String> porItem, String sobra})> separarFala(
+      {required String ambiente, required List<String> itens, required String fala}) async {
+    if (!configurada) throw const ErroIa('Nova não configurada neste aparelho.');
+    return lerSeparado(await _postar({'ambiente': ambiente, 'itens': itens, 'fala': fala}, _timeout,
+        url: _url.replaceFirst('descrever-item', 'separar-fala')), itens.length);
+  }
+
   /// "Ler pela foto" (03/12/2026): a Nova lê o que o vistoriador teria de digitar. [modo]: 'medidor' (nº e
   /// leitura), 'chaves' (quantidade e descrição) ou 'estado' (uma opção de cada [campos]). Devolve o JSON da
   /// resposta; certeza ('confianca') baixa não deve ser usada. Sempre o modelo barato.
@@ -837,4 +845,19 @@ ItemIdentificado lerItemIdentificado(String corpo) {
     confianca: str(j['confianca']).isEmpty ? 'baixa' : str(j['confianca']),
     observacao: str(j['observacao']),
   );
+}
+
+/// Puro: resposta da separar-fala. Índice fora da lista ou texto vazio não entra.
+({Map<int, String> porItem, String sobra}) lerSeparado(String corpo, int quantos) {
+  Object? j;
+  try {
+    j = jsonDecode(corpo);
+  } catch (_) {}
+  if (j is! Map || j['itens'] is! List) throw const ErroIa('Resposta da Nova fora do formato.');
+  final porItem = <int, String>{};
+  for (final x in (j['itens'] as List).whereType<Map>()) {
+    final n = x['item'], t = '${x['texto'] ?? ''}'.trim();
+    if (n is int && n >= 0 && n < quantos && t.isNotEmpty) porItem[n] = t;
+  }
+  return (porItem: porItem, sobra: '${j['sobra'] ?? ''}'.trim());
 }
