@@ -150,7 +150,7 @@ export function MenuAmbiente({ r, am, aoFechar, salvar }: { r: Registro; am: Amb
       <h4 className="rot">OBSERVAÇÃO DO AMBIENTE (OPCIONAL)</h4><input value={obs} onChange={(e) => setObs(e.target.value)} />
       <button className="grande marinho" disabled={!nome.trim()} onClick={async () => { const n = await dominio<string>('nome', { nome: nome.trim() }).catch(() => nome.trim()); await salvar((x) => { const a = x.ambientes.find((y) => y.id === am.id)!; if (!travado) a.nome = n; a.complemento = comp.trim(); a.observacao = obs.trim(); if (!travado) x.fotos.forEach((f) => { if (x.itens.some((i) => i.id === f.item_id && i.ambiente_id === am.id)) f.ambiente = n; }); }, `Editar ${am.nome}`); aoFechar(); }}>Salvar</button>
       {podeFalar && <button className="grande" onClick={() => setFalar(true)}>Falar o ambiente</button>}
-      {falar && <FolhaFala ambiente={am.nome} tipo={tipo} itens={doAmb.map((i) => i.nome)} aoFechar={() => setFalar(false)} aplicar={async (textos) => {
+      {falar && <FolhaFala ambiente={am.nome} tipo={r.vistoria.tipo} itens={doAmb.map((i) => i.nome)} aoFechar={() => setFalar(false)} aplicar={async (textos) => {
         // O texto conferido SOMA ao que o item já tinha (nunca apaga).
         await salvar((x) => { for (const [k, t] of Object.entries(textos)) { const i = x.itens.find((y) => y.id === doAmb[Number(k)].id); if (i) i.descricao = i.descricao.trim() ? `${i.descricao.trim()} ${t}` : t; } }, `Fala em ${am.nome}`);
         setFalar(false); aoFechar(); }} />}
