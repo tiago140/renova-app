@@ -1,4 +1,4 @@
-// Protótipo da fala livre: fala o ambiente, confere item por item e aplica. Ainda não ligado em nenhuma tela.
+// Fala livre: fala o ambiente, confere item por item e aplica.
 import 'package:flutter/material.dart';
 
 import '../dados/ia_remota.dart';
@@ -68,7 +68,7 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
         TextField(
             controller: _texto,
             minLines: 3,
-            maxLines: 6,
+            maxLines: 5,
             onChanged: (_) => setState(() {
                   _nova = null;
                   _falha = null;

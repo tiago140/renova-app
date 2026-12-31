@@ -486,6 +486,12 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                   subtitle: Text(a.faxinaTexto.isEmpty ? textoFaxinaPadrao : a.faxinaTexto),
                   onTap: () => Navigator.pop(ctx, 'faxina_texto')),
           ],
+          // Fala livre (31/12/2026): só onde o item é descrito (na saída com entrada, vale a marcação).
+          if (!_saida && !_soRegistro(a) && (_itens[a.id]?.isNotEmpty ?? false))
+            ListTile(leading: Icon(Icons.record_voice_over_rounded, color: CoresRenova.azul),
+                title: const Text('Falar o ambiente'),
+                subtitle: const Text('Fale tudo de uma vez. Você confere item por item.'),
+                onTap: () => Navigator.pop(ctx, 'falar')),
           if (_vistoria != null && loteDescreverVale(_vistoria!.tipo) && IaRemota.configurada)
             ListTile(leading: Icon(Icons.auto_awesome_rounded, color: CoresRenova.azul),
                 title: const Text('Nova descreve os itens em branco'),
@@ -529,6 +535,8 @@ extension _VistoriaAmbientes on _VistoriaPageState {
         _editarFaxina(a);
       case 'descrever':
         _descreverLote(so: a);
+      case 'falar':
+        _falarAmbiente(a);
       case 'tudo_igual':
         _tudoSemAlteracao(a);
       case 'excluir_brancos':
@@ -544,6 +552,26 @@ extension _VistoriaAmbientes on _VistoriaPageState {
           _avisarDesfazer('${a.titulo} excluído.');
         }
     }
+  }
+
+  /// Fala o ambiente inteiro; o texto conferido SOMA ao que o item já tinha (nunca apaga).
+  Future<void> _falarAmbiente(Ambiente a) async {
+    final itens = _itens[a.id] ?? const <Item>[];
+    if (itens.isEmpty) return;
+    final r = await showModalBottomSheet<Map<int, String>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => FalaAmbienteSheet(
+          ambiente: a.titulo, itens: [for (final i in itens) i.nome], tipoVistoria: _vistoria?.tipo.name ?? 'entrada'),
+    );
+    if (r == null || r.isEmpty) return;
+    for (final e in r.entries) {
+      final ja = itens[e.key].descricao.trim();
+      await widget.servicos.banco.gravarDescricao(itens[e.key].id, ja.isEmpty ? e.value : '$ja ${e.value}');
+    }
+    _carregar();
+    _avisar('Texto colocado em ${r.length} ${r.length == 1 ? 'item' : 'itens'}. Falta fotografar o que não tem foto.');
   }
 
   /// Marca "sem alteração" nos itens do ambiente que ainda não têm marcação (a foto de cada um continua por conta do vistoriador).

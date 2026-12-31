@@ -143,3 +143,16 @@ export async function descreverLote(alvos: { id: string; nome: string }[], um: (
   for (const a of alvos) { if (cancelado()) break; let ok = false; try { ok = await um(a.id); } catch { ok = false; } feitos++; if (ok) escritos++; else falhas.push(a.nome); progresso(feitos, escritos, [...falhas]); }
   return { feitos, escritos, falhas };
 }
+
+/** Fala livre: a Nova separa o que foi falado sobre o ambiente pelos itens (índices na resposta). */
+export async function separarFala(tipoVistoria: string, ambiente: string, itens: string[], fala: string): Promise<{ porItem: Record<number, string>; sobra: string }> {
+  const s = (await sb.auth.getSession()).data.session;
+  if (!s) throw new Error('Entre com seu usuário para usar a Nova.');
+  const r = await fetch(`${URL}/functions/v1/separar-fala`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string }, body: JSON.stringify({ tipoVistoria, ambiente, itens, fala }), signal: AbortSignal.timeout(65000) })
+    .catch(() => { throw new Error('Sem internet. A Nova precisa de conexão.'); });
+  const j = await r.json().catch(() => null) as { erro?: string; itens?: { item: number; texto: string }[]; sobra?: string } | null;
+  if (!r.ok || !Array.isArray(j?.itens)) throw new Error(j?.erro ?? 'A Nova não respondeu.');
+  const porItem: Record<number, string> = {};
+  for (const x of j.itens) if (Number.isInteger(x.item) && x.item >= 0 && x.item < itens.length && x.texto?.trim()) porItem[x.item] = x.texto.trim();
+  return { porItem, sobra: String(j.sobra ?? '').trim() };
+}

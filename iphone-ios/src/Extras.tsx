@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { type Ambiente, type Registro } from './banco';
 import { BotaoBaixo, registroDe, useRegistro, type Tela } from './comum';
 import { dominio, type ReparoL } from './dominio';
-import { ambienteDaEntrada, itemDaEntrada } from './estruturaEntrada';
+import { distribuirFala } from './dominio/falaAmbiente';
+import { ambienteDaEntrada, itemDaEntrada, tipoEf } from './estruturaEntrada';
+import { separarFala } from './nova';
 import { cadastrarAssinatura, enviarAjustes, motivosFrustrada, registrarFrustrada, termoAssinatura } from './extras';
 import { Icone } from './Icone';
 import { REPAROS } from './modelos';
@@ -135,6 +137,9 @@ export function MenuAmbiente({ r, am, aoFechar, salvar }: { r: Registro; am: Amb
   const brancos = !aberta ? [] : doAmb.filter((i) => !i.descricao.trim() && !temFoto(i)
     && (!itemDaEntrada(r, i) || (!(i.entrada_texto ?? '').trim() && !(i.entrada_item_id && r.entrada_fotos?.[i.entrada_item_id]?.length))));
   const [fazer, setFazer] = useState<null | 'igual' | 'brancos'>(null);
+  // Fala livre (31/12/2026): só onde o item é descrito (na saída com entrada, vale a marcação).
+  const [falar, setFalar] = useState(false);
+  const tipo = tipoEf(r); const podeFalar = aberta && doAmb.length > 0 && tipo !== 'saida' && tipo !== 'revistoria';
   const nItens = r.itens.filter((i) => i.ambiente_id === am.id).length; const nFotos = r.fotos.filter((f) => !f.oculta && r.itens.some((i) => i.id === f.item_id && i.ambiente_id === am.id)).length;
   return (
     <div className="folha-fundo" onClick={aoFechar}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
@@ -144,6 +149,11 @@ export function MenuAmbiente({ r, am, aoFechar, salvar }: { r: Registro; am: Amb
       <h4 className="rot">COMPLEMENTO (OPCIONAL)</h4><input value={comp} placeholder="Ex.: suíte do casal, fundos" onChange={(e) => setComp(e.target.value)} />
       <h4 className="rot">OBSERVAÇÃO DO AMBIENTE (OPCIONAL)</h4><input value={obs} onChange={(e) => setObs(e.target.value)} />
       <button className="grande marinho" disabled={!nome.trim()} onClick={async () => { const n = await dominio<string>('nome', { nome: nome.trim() }).catch(() => nome.trim()); await salvar((x) => { const a = x.ambientes.find((y) => y.id === am.id)!; if (!travado) a.nome = n; a.complemento = comp.trim(); a.observacao = obs.trim(); if (!travado) x.fotos.forEach((f) => { if (x.itens.some((i) => i.id === f.item_id && i.ambiente_id === am.id)) f.ambiente = n; }); }, `Editar ${am.nome}`); aoFechar(); }}>Salvar</button>
+      {podeFalar && <button className="grande" onClick={() => setFalar(true)}>Falar o ambiente</button>}
+      {falar && <FolhaFala ambiente={am.nome} tipo={tipo} itens={doAmb.map((i) => i.nome)} aoFechar={() => setFalar(false)} aplicar={async (textos) => {
+        // O texto conferido SOMA ao que o item já tinha (nunca apaga).
+        await salvar((x) => { for (const [k, t] of Object.entries(textos)) { const i = x.itens.find((y) => y.id === doAmb[Number(k)].id); if (i) i.descricao = i.descricao.trim() ? `${i.descricao.trim()} ${t}` : t; } }, `Fala em ${am.nome}`);
+        setFalar(false); aoFechar(); }} />}
       {(semMarca.length > 0 || brancos.length > 0) && <div className="linha">
         {semMarca.length > 0 && <button className="chip" onClick={() => setFazer('igual')}>Tudo sem alteração ({semMarca.length})</button>}
         {brancos.length > 0 && <button className="chip c-ruim" onClick={() => setFazer('brancos')}>Excluir itens em branco ({brancos.length})</button>}</div>}
@@ -168,6 +178,33 @@ export function MenuAmbiente({ r, am, aoFechar, salvar }: { r: Registro; am: Amb
         <h2>Excluir {am.nome}?</h2><p>Saem da vistoria {nItens} itens e {nFotos} fotos. Dá para desfazer.</p>
         <div className="linha"><button className="bt-lar" onClick={() => setExcluir(false)}>Cancelar</button><button className="bt-lar c-ruim" onClick={async () => { await salvar((x) => { const ids = new Set(x.itens.filter((i) => i.ambiente_id === am.id).map((i) => i.id)); x.ambientes = x.ambientes.filter((a) => a.id !== am.id); x.itens = x.itens.filter((i) => !ids.has(i.id)); x.fotos.forEach((f) => { if (ids.has(f.item_id)) f.oculta = 1; }); x.ambientes.sort((a, b) => a.ordem - b.ordem).forEach((a, n) => { a.ordem = n; }); }, `Excluir ${am.nome}`); aoFechar(); }}>Excluir</button></div>
       </div></div>}
+    </div></div>
+  );
+}
+
+/** Fala o ambiente inteiro, confere item por item e aplica. */
+function FolhaFala({ ambiente, tipo, itens, aoFechar, aplicar }: { ambiente: string; tipo: string; itens: string[]; aoFechar: () => void; aplicar: (t: Record<number, string>) => void }) {
+  const [texto, setTexto] = useState(''); const [fora, setFora] = useState<Set<number>>(new Set());
+  const [nova, setNova] = useState<{ de: string; porItem: Record<number, string>; sobra: string } | null>(null);
+  const [pensando, setPensando] = useState(false); const [falha, setFalha] = useState('');
+  const daNova = nova && nova.de === texto ? nova : null; const res = daNova ?? distribuirFala(texto, itens);
+  const chaves = Object.keys(res.porItem).map(Number).sort((a, b) => a - b); const marcados = chaves.filter((i) => !fora.has(i));
+  async function comANova() {
+    setPensando(true); setFalha('');
+    try { setNova({ de: texto, ...await separarFala(tipo, ambiente, itens, texto) }); }
+    catch (e) { setFalha(`${(e as Error).message} Valendo a separação do celular.`); }
+    finally { setPensando(false); }
+  }
+  return (
+    <div className="folha-fundo" onClick={(e) => { e.stopPropagation(); aoFechar(); }}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
+      <span className="puxador" /><h3>Falar {ambiente}</h3>
+      <p className="pq apagado">Diga o nome do item e como ele está. Use o microfone do teclado.</p>
+      <textarea rows={5} value={texto} onChange={(e) => { setTexto(e.target.value); setFalha(''); }} />
+      <button className="grande" disabled={pensando || !!daNova || !texto.trim()} onClick={comANova}>{pensando ? 'A Nova está separando…' : daNova ? 'Separado pela Nova' : 'Separar com a Nova'}</button>
+      {falha && <p className="pq c-aviso">{falha}</p>}
+      {chaves.map((i) => <label key={i} className="fala-item"><input type="checkbox" checked={!fora.has(i)} onChange={() => setFora((f) => { const n = new Set(f); if (!n.delete(i)) n.add(i); return n; })} /><span><b>{itens[i]}</b><br />{res.porItem[i]}</span></label>)}
+      {res.sobra && <p className="pq c-aviso">Sem item (não será aplicado): {res.sobra}</p>}
+      <button className="grande marinho" disabled={!marcados.length} onClick={() => aplicar(Object.fromEntries(marcados.map((i) => [i, res.porItem[i]])))}>{marcados.length === 1 ? 'Aplicar em 1 item' : `Aplicar em ${marcados.length} itens`}</button>
     </div></div>
   );
 }

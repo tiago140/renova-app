@@ -34,7 +34,7 @@
 bool _dentroDeOutro(String antes) {
   if (RegExp(r'(?:^|\s)(?:de|da|do|das|dos|com)\s+$').hasMatch(antes)) return true;
   final em = RegExp(r'(?:^|\s)(?:na|no|nas|nos)\s+$').firstMatch(antes);
-  return em != null && !RegExp(r'(?:^|[.,;!?])\s*$').hasMatch(antes.substring(0, em.start));
+  return em != null && !RegExp(r'(?:^|[.,;!?]|(?:^|\s)e)\s*$').hasMatch(antes.substring(0, em.start));
 }
 
 /// O "a", "o", "na"… antes do nome vai junto com o item dele.

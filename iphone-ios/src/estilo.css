@@ -642,3 +642,8 @@ html { font-size: 15px; }
 .selo-c b { grid-area: n; font-weight: 800; letter-spacing: .03em; } .selo-c i { grid-area: c; font-style: normal; opacity: .8; justify-self: end; } .selo-c span { grid-area: d; font-weight: 500; }
 .selo-c.ent { background: #137A45; } .selo-c.sai { background: #B42318; }
 .comparar .selo-c { position: absolute; left: 8px; top: 8px; z-index: 1; }
+
+/* Fala livre: texto do ambiente e os itens para conferir. */
+.folha textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.fala-item { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; }
+.fala-item input { width: 22px; height: 22px; flex: none; margin: 2px 0 0; }

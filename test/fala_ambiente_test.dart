@@ -24,6 +24,12 @@ void main() {
     expect(r.porItem.length, 2);
   });
 
+  test('"e na porta" começa a porta (não fica no item anterior)', () {
+    final r = distribuirFala('o piso está lascado e na porta a fechadura está dura', itens);
+    expect(r.porItem[3], 'O piso está lascado.');
+    expect(r.porItem[0], 'Na porta a fechadura está dura.');
+  });
+
   test('o mesmo item duas vezes junta; sem item nenhum, tudo é sobra', () {
     expect(distribuirFala('piso riscado. porta boa. piso manchado', itens).porItem[3], 'Piso riscado. Piso manchado.');
     final nada = distribuirFala('tudo certo por aqui', itens);

@@ -665,3 +665,9 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Android: a folha de visita frustrada não quebra mais ao redesenhar. No iPhone o defeito não existe.
 - iPhone (v57): falha do banco do aparelho sem motivo agora vira mensagem (causa provável do erro "null is not an object").
 - Falta: teste em aparelho; APK e portal (com "pode publicar").
+
+## Falar o ambiente (31/12/2026), na branch `prototipo-fala-livre`
+- Os dois apps: no menu do ambiente, "Falar o ambiente". O texto é separado por item no celular ou pela Nova (função `separar-fala`, publicada), o vistoriador confere e aplica; o texto soma ao que já havia. Só entrada, constatação e saída livre.
+- Regra da separação: `lib/dominio/fala_ambiente.dart` e `iphone-ios/src/dominio/falaAmbiente.ts` (mudar os dois juntos).
+- iPhone v58 dá para desfazer; no Android a correção é no próprio item.
+- Falta: telas aprovadas pelo Tiago, teste em aparelho com voz real e publicação (APK e portal, com "pode publicar").
