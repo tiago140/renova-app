@@ -76,9 +76,9 @@ class IaRemota {
 
   /// Fala livre: a Nova separa o que foi falado sobre o [ambiente] pelos [itens] (índices na resposta).
   static Future<({Map<int, String> porItem, String sobra})> separarFala(
-      {required String ambiente, required List<String> itens, required String fala}) async {
+      {required String tipoVistoria, required String ambiente, required List<String> itens, required String fala}) async {
     if (!configurada) throw const ErroIa('Nova não configurada neste aparelho.');
-    return lerSeparado(await _postar({'ambiente': ambiente, 'itens': itens, 'fala': fala}, _timeout,
+    return lerSeparado(await _postar({'tipoVistoria': normalizarTipoVistoriaIa(tipoVistoria), 'ambiente': ambiente, 'itens': itens, 'fala': fala}, _timeout,
         url: _url.replaceFirst('descrever-item', 'separar-fala')), itens.length);
   }
 

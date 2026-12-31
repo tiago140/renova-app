@@ -20,7 +20,7 @@ void main() {
               ambiente: 'Sala',
               itens: const ['Porta', 'Piso'],
               inicial: 'a fechadura está dura',
-              separar: ({required ambiente, required itens, required fala}) async {
+              separar: ({required tipoVistoria, required ambiente, required itens, required fala}) async {
                 if (falhar) throw const ErroIa('Sem internet.');
                 return (porItem: {0: 'Fechadura dura.'}, sobra: '');
               },

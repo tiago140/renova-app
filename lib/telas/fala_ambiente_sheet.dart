@@ -8,14 +8,15 @@ import '../tema.dart';
 /// Devolve o texto de cada item (índice em [itens]) que o vistoriador confirmou.
 class FalaAmbienteSheet extends StatefulWidget {
   final String ambiente;
+  final String tipoVistoria;
   final List<String> itens;
   final String inicial;
 
   /// Trocada nos testes.
   final Future<({Map<int, String> porItem, String sobra})> Function(
-      {required String ambiente, required List<String> itens, required String fala}) separar;
+      {required String tipoVistoria, required String ambiente, required List<String> itens, required String fala}) separar;
   const FalaAmbienteSheet(
-      {super.key, required this.ambiente, required this.itens, this.inicial = '', this.separar = IaRemota.separarFala});
+      {super.key, required this.ambiente, required this.itens, this.tipoVistoria = 'entrada', this.inicial = '', this.separar = IaRemota.separarFala});
 
   @override
   State<FalaAmbienteSheet> createState() => _FalaAmbienteSheetState();
@@ -37,7 +38,7 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
       _falha = null;
     });
     try {
-      final r = await widget.separar(ambiente: widget.ambiente, itens: widget.itens, fala: fala);
+      final r = await widget.separar(tipoVistoria: widget.tipoVistoria, ambiente: widget.ambiente, itens: widget.itens, fala: fala);
       if (mounted && _texto.text == fala) setState(() => _nova = r);
     } on ErroIa catch (e) {
       if (mounted) setState(() => _falha = '${e.mensagem} Valendo a separação do celular.');
