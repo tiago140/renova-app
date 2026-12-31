@@ -71,8 +71,9 @@ Future<String?> registrarVisitaFrustrada(BuildContext context, AgendaItem a) {
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+    // O contexto da folha: o da tela de baixo pode já ter saído quando ela redesenha.
+    builder: (folha) => Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(folha).viewInsets.bottom),
       child: SafeArea(top: false, child: _FolhaFrustrada(a: a)),
     ),
   );

@@ -659,3 +659,9 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Câmera do app: os sensores de movimento desligam quando o app sai da tela e religam na volta.
 - iPhone: não cabe (não há importação da galeria, contagem na câmera do celular nem leitura de temperatura no navegador).
 - Falta: teste em aparelho e APK (com "pode publicar").
+
+## Defeitos da análise de erros (31/12/2026)
+- Os dois apps: vistoria travada pelo escritório (assumida ou liberada) deixava o celular reenviando sem parar. Agora o app percebe que o servidor manteve a linha antiga, avisa o vistoriador que o que mudou ficou no celular e só tenta de novo a cada 30 min (ou em "Sincronizar" / "Tentar agora"). Nada é apagado. Vistoria em equipe não mudou.
+- Android: a folha de visita frustrada não quebra mais ao redesenhar. No iPhone o defeito não existe.
+- iPhone (v57): falha do banco do aparelho sem motivo agora vira mensagem (causa provável do erro "null is not an object").
+- Falta: teste em aparelho; APK e portal (com "pode publicar").

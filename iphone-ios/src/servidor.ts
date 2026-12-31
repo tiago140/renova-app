@@ -458,17 +458,24 @@ async function conferirNoServidor(vid: string): Promise<number> {
  * (id, retrato e nº de fotos). Falso = o servidor não tem a vistoria, ou tem outra
  * coisa: nunca pode contar como enviada (21/12/2026). Mesma regra do Android.
  */
-async function vistoriaConfere(vid: string, hash: string, totalFotos: number) {
-  const { data, error } = await sb.from('app_vistorias').select('id,snapshot_hash,total_fotos').eq('id', vid).maybeSingle();
+async function vistoriaConfere(vid: string, hash: string, totalFotos: number, enviadoEm: string): Promise<'ok' | 'diferente' | 'travada'> {
+  const { data, error } = await sb.from('app_vistorias').select('id,snapshot_hash,total_fotos,atualizado_em').eq('id', vid).maybeSingle();
   if (error) throw error;
-  return !!data && data.id === vid && data.snapshot_hash === hash && data.total_fotos === totalFotos;
+  if (data && data.id === vid && data.snapshot_hash === hash && data.total_fotos === totalFotos) return 'ok';
+  // O servidor respondeu "gravado" mas manteve a linha antiga: trava do escritório. Mesma regra do Android.
+  return data && Math.abs(Date.parse(String(data.atualizado_em)) - Date.parse(enviadoEm)) > 60e3 ? 'travada' : 'diferente';
 }
 
-/** Envia os dados da vistoria (sem as fotos), se mudaram desde o último envio. */
-async function enviarDados(vid: string) {
+/** Vistorias travadas pelo escritório: até quando não vale subir de novo (30 min, como no Android). */
+const travadas = new Map<string, number>();
+export const AVISO_TRAVADA = 'O escritório travou esta vistoria no sistema. O que mudou depois está guardado no iPhone: fale com o escritório.';
+
+/** Envia os dados da vistoria (sem as fotos), se mudaram desde o último envio. 'travada' = o escritório travou. */
+async function enviarDados(vid: string, agora = false): Promise<'travada' | void> {
   const r = await banco.ler(vid); if (!r) return;
   const hash = await hashDe(r);
   if (r.enviado_hash === hash) return;
+  if (!agora && (travadas.get(vid) ?? 0) > Date.now()) return 'travada';
   if (r.equipe) {
     await sincronizarEquipe(vid);
     const r2 = (await banco.ler(vid)) ?? r; const e = r2.equipe!;
@@ -477,15 +484,17 @@ async function enviarDados(vid: string) {
     if (g.error) throw g.error;
   } else {
     const snap = snapshot(r);
+    const enviadoEm = new Date().toISOString();
     const g = await sb.from('app_vistorias').upsert({ id: vid, tipo: r.vistoria.tipo, status: r.vistoria.status, endereco: r.vistoria.endereco, agenda_id: r.vistoria.agenda_id,
-      entrada_id: r.vistoria.entrada_id, snapshot: snap, snapshot_hash: hash, total_fotos: snap.fotos.length, atualizado_em: new Date().toISOString() });
+      entrada_id: r.vistoria.entrada_id, snapshot: snap, snapshot_hash: hash, total_fotos: snap.fotos.length, atualizado_em: enviadoEm });
     if (g.error) throw g.error;
     // CONFERE no servidor antes de dar a vistoria por enviada (21/12/2026, REVIST-2026-00461:
     // as fotos subiram, a vistoria não, e o app mostrou "na nuvem"). O "sem erro" do upsert
     // não é prova: só a linha lida de volta é. Não bateu → erro, e o envio tenta de novo sozinho.
-    if (!(await vistoriaConfere(vid, hash, snap.fotos.length))) {
-      throw new Error('O servidor não confirmou a vistoria; enviando de novo.');
-    }
+    const c = await vistoriaConfere(vid, hash, snap.fotos.length, enviadoEm);
+    if (c === 'travada') { travadas.set(vid, Date.now() + 30 * 60e3); return 'travada'; }
+    if (c !== 'ok') throw new Error('O servidor não confirmou a vistoria; enviando de novo.');
+    travadas.delete(vid);
   }
   await banco.mudar(vid, (x) => { x.enviado_hash = hash; x.enviado_em = new Date().toISOString(); });
 }
@@ -539,7 +548,7 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
       const vid = r0.vistoria.id;
       // Os dados (textos, itens, lista de fotos) sobem antes das fotos quando faz mais de 15 s que não sobem, na hora ao
       // finalizar/concluir a vistoria e ao tocar em Sincronizar: com muita foto na fila, o escritório não fica sem ver a vistoria andar.
-      if (dadosAgora || r0.vistoria.status !== 'emAndamento' || !r0.enviado_em || Date.now() - Date.parse(r0.enviado_em) > 15000) { try { await enviarDados(vid); } catch { /* tenta de novo depois das fotos */ } }
+      if (dadosAgora || r0.vistoria.status !== 'emAndamento' || !r0.enviado_em || Date.now() - Date.parse(r0.enviado_em) > 15000) { try { await enviarDados(vid, dadosAgora); } catch { /* tenta de novo depois das fotos */ } }
       // fotos, 3 por vez
       const faltam = r0.fotos.filter((f) => !f.enviada_em).sort((a, b) => (a.oculta ?? 0) - (b.oculta ?? 0)); let falhas = 0; let ultimoErro = ''; const lote = criarLote(); const perdidas: string[] = []; const reduzidas: string[] = [];
       let i = 0; const comVideo = faltam.some((f) => f.midia === 'video');
@@ -596,7 +605,7 @@ export async function enviarTudo(opcoes?: { dadosAgora?: boolean }) {
       if (falhas) { rodadaFalhou = true; avisar({ erro: `${falhas} foto(s) não subiram agora (${ultimoErro}). Tento de novo sozinho.` }); tentarDeNovo(); }
       if (perdidas.length) avisos.push(`${perdidas.length} foto(s) ficaram vazias no aparelho e saíram da vistoria: ${[...new Set(perdidas)].join('; ')}. Tire de novo se precisar.`);
       if (reduzidas.length) avisos.push(`${reduzidas.length} foto(s) subiram em tamanho menor (o original se perdeu no aparelho): ${[...new Set(reduzidas)].join('; ')}.`);
-      await enviarDados(vid);
+      if (await enviarDados(vid) === 'travada') avisos.push(AVISO_TRAVADA);
       try { voltaram += await conferirNoServidor(vid); } catch { /* sem resposta: confere na próxima */ }
     }
     if (voltaram) { clearTimeout(timer); timer = setTimeout(() => { enviarTudo(); }, 1000); }

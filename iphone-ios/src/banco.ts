@@ -61,7 +61,7 @@ function abrir(): Promise<IDBDatabase> {
       db.onversionchange = () => { try { db.close(); } catch { /* */ } if (_db === p) _db = null; };
       ok(db);
     };
-    r.onerror = () => { if (_db === p) _db = null; erro(r.error); };
+    r.onerror = () => { if (_db === p) _db = null; erro(r.error ?? new Error('Não abriu a memória do aparelho.')); };
   });
   _db = p;
   return p;
@@ -104,7 +104,8 @@ function tx<T>(loja: string, modo: IDBTransactionMode, fn: (s: IDBObjectStore) =
     const s = t.objectStore(loja);
     const req = fn(s);
     t.oncomplete = () => ok(req ? (req as IDBRequest<T>).result : (undefined as T));
-    t.onerror = () => erro(t.error);
+    // Sem motivo informado, o iPhone manda nulo e quem lê a mensagem quebra.
+    t.onerror = () => erro(t.error ?? new Error('Não gravou na memória do aparelho.'));
     t.onabort = () => erro(t.error ?? new Error('Gravação cancelada (memória do aparelho cheia?)'));
   }), prazo);
 }
@@ -142,7 +143,7 @@ export const banco = {
     const t = db.transaction('vistorias', 'readwrite'); guardar(t); const st = t.objectStore('vistorias'); let fim: Registro | undefined;
     const g = st.get(id);
     g.onsuccess = () => { const r = g.result as Registro | undefined; if (!r) return; try { if (f(r) === false) { fim = r; return; } } catch (e) { t.abort(); erro(e); return; } r.atualizado_em = new Date().toISOString(); st.put(r); fim = r; };
-    t.oncomplete = () => ok(fim); t.onerror = () => erro(t.error); t.onabort = () => erro(t.error ?? new Error('Gravação cancelada (memória do aparelho cheia?)'));
+    t.oncomplete = () => ok(fim); t.onerror = () => erro(t.error ?? new Error('Não gravou na memória do aparelho.')); t.onabort = () => erro(t.error ?? new Error('Gravação cancelada (memória do aparelho cheia?)'));
   })),
   apagar: (id: string) => tx('vistorias', 'readwrite', (s) => s.delete(id)),
   arquivo: async (k: string): Promise<Blob | undefined> => comoBlob(await tx<Guardado | undefined>('arquivos', 'readonly', (s) => s.get(k))),

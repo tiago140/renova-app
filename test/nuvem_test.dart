@@ -387,6 +387,16 @@ void main() {
       expect(ok.mensagem, 'Tudo na nuvem');
     });
 
+    test('servidor manteve a linha antiga (trava do escritório): não repete sem parar', () {
+      final enviado = DateTime.utc(2026, 12, 31, 12);
+      ConferenciaVistoria c(DateTime? em) =>
+          ConferenciaVistoria(id: 'v1', snapshotHash: 'h', totalFotos: 1, atualizadoEm: em);
+      expect(servidorNaoGravou(c(DateTime.utc(2026, 12, 28, 19)), enviado), isTrue);
+      expect(servidorNaoGravou(c(enviado), enviado), isFalse);
+      expect(servidorNaoGravou(c(null), enviado), isFalse);
+      expect(servidorNaoGravou(null, enviado), isFalse);
+    });
+
     test('conferência da vistoria no servidor: só bate com id, hash e nº de fotos', () {
       const c = ConferenciaVistoria(id: 'v1', snapshotHash: 'h1', totalFotos: 83);
       expect(vistoriaConfere(c, id: 'v1', hash: 'h1', totalFotos: 83), isTrue);

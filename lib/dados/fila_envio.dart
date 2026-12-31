@@ -330,7 +330,11 @@ class ConferenciaVistoria {
   final String? snapshotHash;
   final int totalFotos;
 
-  const ConferenciaVistoria({required this.id, required this.snapshotHash, required this.totalFotos});
+  /// `atualizado_em` da linha no servidor (ver [servidorNaoGravou]).
+  final DateTime? atualizadoEm;
+
+  const ConferenciaVistoria(
+      {required this.id, required this.snapshotHash, required this.totalFotos, this.atualizadoEm});
 }
 
 /// Puro (testável): o que está no servidor bate com o que este celular mandou?
@@ -342,6 +346,16 @@ bool vistoriaConfere(ConferenciaVistoria? conferencia,
     conferencia.id == id &&
     conferencia.snapshotHash == hash &&
     conferencia.totalFotos == totalFotos;
+
+/// Puro: o servidor respondeu "gravado" mas manteve a linha antiga (o `atualizado_em` não é o que saiu daqui). É a
+/// trava do escritório (vistoria assumida ou liberada): repetir logo só gasta bateria e dados.
+bool servidorNaoGravou(ConferenciaVistoria? c, DateTime enviado) {
+  final la = c?.atualizadoEm;
+  return la != null && la.difference(enviado).abs() > const Duration(minutes: 1);
+}
+
+const avisoVistoriaTravada = 'O escritório travou esta vistoria no sistema. O que mudou depois está guardado no '
+    'celular: fale com o escritório.';
 
 /// Falha de envio já traduzida para o vistoriador.
 class ErroEnvio implements Exception {
@@ -481,7 +495,7 @@ class ServidorNuvem {
     final r = await cliente
         .get(
             Uri.parse('$url/rest/v1/app_vistorias?id=eq.$id'
-                '&select=id,snapshot_hash,total_fotos'),
+                '&select=id,snapshot_hash,total_fotos,atualizado_em'),
             headers: await cabecalhos({'Accept': 'application/json'}))
         .timeout(_curto);
     if (r.statusCode < 200 || r.statusCode >= 300) {
@@ -494,6 +508,7 @@ class ServidorNuvem {
       id: '${l['id'] ?? ''}',
       snapshotHash: l['snapshot_hash'] as String?,
       totalFotos: (l['total_fotos'] as num?)?.toInt() ?? 0,
+      atualizadoEm: DateTime.tryParse('${l['atualizado_em'] ?? ''}'),
     );
   }
 

@@ -361,6 +361,9 @@ class MotorEnvio {
   /// Versão (tabela vistoria_versao) de cada vistoria já conferida e em dia no servidor.
   final _versaoConferida = <String, int>{};
 
+  /// Vistorias travadas pelo escritório já avisadas nesta abertura.
+  final _travadasAvisadas = <String>{};
+
   /// Medição do envio (bytes, kbps, falhas). Em memória; quem usa decide quando guardar.
   final MedidaEnvio medida;
 
@@ -767,6 +770,7 @@ class MotorEnvio {
       return fila.falhar(it.id, DateTime.now(), 'Aguardando a Revisão padrão da Nova.', contar: false);
     }
     final totalFotos = (snap['fotos'] as List).length;
+    final enviadoEm = DateTime.now().toUtc();
     await servidor.gravar('app_vistorias', [
       {
         'id': it.refId,
@@ -778,7 +782,7 @@ class MotorEnvio {
         'snapshot': snap,
         'snapshot_hash': hash,
         'total_fotos': totalFotos,
-        'atualizado_em': DateTime.now().toUtc().toIso8601String(),
+        'atualizado_em': enviadoEm.toIso8601String(),
       }
     ]);
     // CONFERE no servidor antes de dar a vistoria por enviada (21/12/2026, vistoria
@@ -787,6 +791,16 @@ class MotorEnvio {
     // Não bateu → a fila tenta de novo sozinha, para sempre, e o cartão mostra a pendência.
     final conferencia = await servidor.conferirVistoria(it.refId);
     if (!vistoriaConfere(conferencia, id: it.refId, hash: hash, totalFotos: totalFotos)) {
+      if (servidorNaoGravou(conferencia, enviadoEm)) {
+        if (_travadasAvisadas.add(it.refId)) {
+          RelatorioErros.instancia.registrar(
+              StateError('Vistoria ${it.refId} travada no servidor: o que o celular mudou depois não entrou'),
+              StackTrace.current,
+              origem: 'nuvem');
+        }
+        // Permanente: fica na fila com o aviso e só tenta de vez em quando (30 min) ou no "Tentar agora".
+        throw const ErroEnvio(avisoVistoriaTravada, permanente: true);
+      }
       final noServidor = conferencia == null
           ? 'sem a vistoria'
           : 'hash ${conferencia.snapshotHash}, ${conferencia.totalFotos} fotos';
