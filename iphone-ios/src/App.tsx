@@ -13,7 +13,7 @@ import { donoDe, ehLider, iniciaisDe, lerEstado, pedir, podeEditar, podePegar, p
 import { comFatos, ditar, juntarDitado, pedirNova, temDitado, type Alteracao, type RespostaNova } from './nova';
 import { Visualizador } from './Fotos';
 import { conferir as conferirFotos, nomeCitado, proximaMarcacao } from './dominio/conferencia';
-import { AssinaturaDesenho, CartaoAjuste, FolhaFrustrada, MenuAmbiente, TelaReparos, estruturaDe } from './Extras';
+import { AssinaturaDesenho, CartaoAjuste, FalarAmbiente, FolhaFrustrada, MenuAmbiente, TelaReparos, estruturaDe } from './Extras';
 import { descreverLote, lerFoto } from './nova';
 import { inscreverPush, sairPush } from './extras';
 import { avisosRenova, notificacoes, novasNaAgenda, pedirNotificacoes, tirarSeloNovo, type AvisoRenova } from './extras';
@@ -491,6 +491,7 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
   const [lote, setLote] = useState<null | { fase: 'perguntar' | 'rodando' | 'fim'; total: number; feitos: number; escritos: number; falhas: string[] }>(null); const loteCancel = useRef(false);
   const [verG, setVerG] = useState<{ itemId: string; foto: string } | null>(null);
   const [menuAmb, setMenuAmb] = useState<Ambiente | null>(null);
+  const [falaAmb, setFalaAmb] = useState<Ambiente | null>(null);
   const [buscaItem, setBuscaItem] = useState<string | null>(null);
   const [toast, setToast] = useState('');
   const [medAberto, setMedAberto] = useState<string | null>(null);
@@ -806,6 +807,7 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
                 </div>}
               </Fragment>);
             })}
+            {abertoA && aberta && meu && !['saida', 'revistoria'].includes(tipoEf(r)) && its.some((x) => !registroDe(r, x)) && <button className="lnk mais-item" onClick={() => setFalaAmb(am)}><Icone n="mic" t={18} />Falar o ambiente</button>}
             {abertoA && aberta && meu && !its.some((x) => registroDe(r, x) === 'termo') && <button className="lnk mais-item" onClick={() => setNovoItemEm(am)}><Icone n="mais" t={18} />Adicionar item ou subitem</button>}
           </div>
         ); })}
@@ -923,6 +925,7 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
       {novoItemEm && <NovoItem r={r} am={novoItemEm} aoFechar={() => setNovoItemEm(null)} adicionar={(n, pai) => addItem(novoItemEm, n, pai)} />}
       {verTermo && <TermoFolha r={r} editavel={aberta} salvar={salvar} aoFechar={() => setVerTermo(false)} />}
       {menuAmb && <MenuAmbiente r={r} am={menuAmb} salvar={salvar} aoFechar={() => setMenuAmb(null)} />}
+      {falaAmb && <FalarAmbiente r={r} am={falaAmb} salvar={salvar} aoFechar={() => setFalaAmb(null)} />}
       {buscaItem != null && <div className="folha-fundo" onClick={() => setBuscaItem(null)}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
         <span className="puxador" /><label className="busca"><Icone n="busca" /><input autoFocus placeholder="Buscar item ou ambiente" value={buscaItem} onChange={(e) => setBuscaItem(e.target.value)} /></label>
         {r.itens.filter((i) => { const q = buscaItem.trim().toLowerCase(); const am = r.ambientes.find((a) => a.id === i.ambiente_id)?.nome ?? ''; return q && (`${am} ${i.nome} ${i.descricao}`).toLowerCase().includes(q); }).slice(0, 30).map((i) => <button key={i.id} className="comp-l" onClick={() => ir({ t: 'item', id, item: i.id })}><b>{r.ambientes.find((a) => a.id === i.ambiente_id)?.nome} › {i.nome}</b><span className="txt">{i.descricao}</span></button>)}

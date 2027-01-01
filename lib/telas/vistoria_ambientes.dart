@@ -1254,6 +1254,18 @@ extension _VistoriaAmbientes on _VistoriaPageState {
               ),
             if (aberto) ...[
               for (final i in itens) _comTravaEquipe(a, _linhaItem(a, i, numeros[i.id] ?? '')),
+              // Atalho da fala à vista (Tiago, 01/01/2027): soma ao menu ⋮, não substitui nada.
+              if (!_emAjuste && !travado && !_saida && !_soRegistro(a) && todos.isNotEmpty)
+                TextButton.icon(
+                  onPressed: () => _falarAmbiente(a),
+                  style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                  icon: const Icon(Icons.record_voice_over_rounded, size: 18),
+                  label: const Text('Falar o ambiente',
+                      maxLines: 1,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                ),
               if (!_emAjuste && !travado && !todos.any((i) => registroDoItem(a.nome, i.nome, i.situacao) == TipoRegistro.termo))
                 TextButton.icon(
                   onPressed: () => _adicionarItemOuSubitem(a),

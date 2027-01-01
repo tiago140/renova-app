@@ -150,10 +150,7 @@ export function MenuAmbiente({ r, am, aoFechar, salvar }: { r: Registro; am: Amb
       <h4 className="rot">OBSERVAÇÃO DO AMBIENTE (OPCIONAL)</h4><input value={obs} onChange={(e) => setObs(e.target.value)} />
       <button className="grande marinho" disabled={!nome.trim()} onClick={async () => { const n = await dominio<string>('nome', { nome: nome.trim() }).catch(() => nome.trim()); await salvar((x) => { const a = x.ambientes.find((y) => y.id === am.id)!; if (!travado) a.nome = n; a.complemento = comp.trim(); a.observacao = obs.trim(); if (!travado) x.fotos.forEach((f) => { if (x.itens.some((i) => i.id === f.item_id && i.ambiente_id === am.id)) f.ambiente = n; }); }, `Editar ${am.nome}`); aoFechar(); }}>Salvar</button>
       {podeFalar && <button className="grande" onClick={() => setFalar(true)}>Falar o ambiente</button>}
-      {falar && <FolhaFala ambiente={am.nome} tipo={r.vistoria.tipo} itens={doAmb.map((i) => i.nome)} aoFechar={() => setFalar(false)} aplicar={async (textos) => {
-        // O texto conferido SOMA ao que o item já tinha (nunca apaga).
-        await salvar((x) => { for (const [k, t] of Object.entries(textos)) { const i = x.itens.find((y) => y.id === doAmb[Number(k)].id); if (i) i.descricao = i.descricao.trim() ? `${i.descricao.trim()} ${t}` : t; } }, `Fala em ${am.nome}`);
-        setFalar(false); aoFechar(); }} />}
+      {falar && <FalarAmbiente r={r} am={am} salvar={salvar} aoFechar={() => setFalar(false)} aoAplicar={aoFechar} />}
       {(semMarca.length > 0 || brancos.length > 0) && <div className="linha">
         {semMarca.length > 0 && <button className="chip" onClick={() => setFazer('igual')}>Tudo sem alteração ({semMarca.length})</button>}
         {brancos.length > 0 && <button className="chip c-ruim" onClick={() => setFazer('brancos')}>Excluir itens em branco ({brancos.length})</button>}</div>}
@@ -180,6 +177,14 @@ export function MenuAmbiente({ r, am, aoFechar, salvar }: { r: Registro; am: Amb
       </div></div>}
     </div></div>
   );
+}
+
+/** A folha da fala de um ambiente: aberta pelo atalho do cartão ou pelo menu. O texto conferido SOMA ao que já havia. */
+export function FalarAmbiente({ r, am, salvar, aoFechar, aoAplicar }: { r: Registro; am: Ambiente; salvar: (f: (r: Registro) => void, desfazer?: string) => Promise<void>; aoFechar: () => void; aoAplicar?: () => void }) {
+  const doAmb = r.itens.filter((i) => i.ambiente_id === am.id && !registroDe(r, i));
+  return <FolhaFala ambiente={am.nome} tipo={r.vistoria.tipo} itens={doAmb.map((i) => i.nome)} aoFechar={aoFechar} aplicar={async (textos) => {
+    await salvar((x) => { for (const [k, t] of Object.entries(textos)) { const i = x.itens.find((y) => y.id === doAmb[Number(k)].id); if (i) i.descricao = i.descricao.trim() ? `${i.descricao.trim()} ${t}` : t; } }, `Fala em ${am.nome}`);
+    aoFechar(); aoAplicar?.(); }} />;
 }
 
 /** Fala o ambiente inteiro, confere item por item e aplica. */
