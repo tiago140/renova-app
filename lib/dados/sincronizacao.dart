@@ -1244,7 +1244,9 @@ class Sincronizacao with WidgetsBindingObserver {
     } else if (state == AppLifecycleState.resumed) {
       _noFundo = false;
       _agendarLaco();
-      unawaited(_rodada(forcarFila: true));
+      // Sem forçar a varredura completa: com a câmera do celular o app volta centenas de vezes por dia, as fotos novas
+      // já entram na fila ao serem guardadas e a varredura segue o intervalo dela (30 s a 1 min).
+      unawaited(_rodada());
     }
   }
 

@@ -679,3 +679,8 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Os dois apps (iPhone v59): o atalho aparece no ambiente aberto, acima de "Adicionar item ou subitem". Soma ao menu ⋮ e às outras formas de descrever; não substitui nem cobre nada.
 - Falta: telas aprovadas e publicação (com "pode publicar").
 - 01/01/2027: a tela da fala no Android passou a seguir a do iPhone (ícone de microfone, caixas à esquerda, mesmos botões e "desfazer"). A fonte continua a de cada sistema.
+
+## Menos processador por foto e por volta da câmera (01/01/2027)
+- Android: o reconhecedor de mão passa a olhar a foto já reduzida (antes abria de novo a original do sensor); voltar ao app não força mais a varredura completa do envio (ela segue a cada 30 s a 1 min).
+- iPhone: não cabe (não há reconhecedor de mão nem importação da câmera do celular).
+- Falta: teste em aparelho (tirar uma foto com o dedo na frente: continua sendo recusada) e APK (com "pode publicar").

@@ -82,8 +82,7 @@ class FotoProcessada {
 /// 2. a miniatura das grades sai da FOTO JÁ REDUZIDA (240 px a partir de 1600 px), não mais de uma segunda
 ///    abertura do arquivo cru. Some uma decodificação do sensor inteiro por foto e some o pico de dois
 ///    bitmaps grandes ao mesmo tempo;
-/// 3. o reconhecedor de mão (ML Kit, que também abre a foto) só roda em paralelo em celular rápido; nos
-///    outros ele espera a compressão terminar.
+/// 3. o reconhecedor de mão (ML Kit) olha a foto JÁ REDUZIDA: a original do sensor só é aberta uma vez.
 ///
 /// [medir] falso: não entra na medida de velocidade do celular (fotos da câmera do celular são maiores e
 /// fariam um celular bom parecer lento).
@@ -92,9 +91,6 @@ Future<FotoProcessada> processarFoto(String caminho, {int rotacao = 0, bool medi
   final nivel = Desempenho.instancia.nivel;
   final perfil = perfilFoto(nivel);
   final amostra = await amostragemDoArquivo(caminho, perfil.ladoMenor);
-  // Mão/joinha: em celular rápido o reconhecedor olha o arquivo original enquanto a foto é reduzida; em
-  // celular médio/lento ele espera, para não haver dois bitmaps grandes abertos ao mesmo tempo.
-  final maoEmParalelo = nivel == Nivel.rapido ? detectarMao(caminho) : null;
   final bytes = await FlutterImageCompress.compressWithFile(
     caminho,
     minWidth: perfil.ladoMenor,
@@ -122,8 +118,10 @@ Future<FotoProcessada> processarFoto(String caminho, {int rotacao = 0, bool medi
     mini = null;
   }
   if (mini != null && mini.isEmpty) mini = null;
+  // Mão/joinha: sobre a foto reduzida, junto com a análise.
+  final mao = detectarMaoNaReduzida(bytes);
   final a = await compute(analisarFoto, (mini: mini, foto: bytes));
-  final temMao = await (maoEmParalelo ?? detectarMao(caminho));
+  final temMao = await mao;
   if (medir) Desempenho.instancia.registrar(relogio.elapsed);
   return FotoProcessada(bytes, a.hash, a.nitidez,
       miniatura: mini, sha256: a.sha256, brilho: a.brilho, claro: a.claro, mao: temMao, semImagem: a.semImagem);

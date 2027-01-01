@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
 
 import '../dominio/mao_na_foto.dart';
@@ -14,5 +17,23 @@ Future<bool> detectarMao(String caminho) async {
     return maoNaFoto(rotulos.map((l) => (l.label, l.confidence)));
   } catch (_) {
     return false;
+  }
+}
+
+var _vez = 0;
+
+/// O mesmo, sobre a foto já REDUZIDA: abrir a original do sensor (12 a 50 MP) de novo só para isto pesava no
+/// processador, e o reconhecedor trabalha numa imagem pequena de qualquer jeito (Xiaomi esquentando, 01/01/2027).
+Future<bool> detectarMaoNaReduzida(Uint8List jpeg) async {
+  final arquivo = File('${Directory.systemTemp.path}/mao_${DateTime.now().microsecondsSinceEpoch}_${_vez++}.jpg');
+  try {
+    await arquivo.writeAsBytes(jpeg);
+    return await detectarMao(arquivo.path);
+  } catch (_) {
+    return false;
+  } finally {
+    try {
+      await arquivo.delete();
+    } catch (_) {}
   }
 }
