@@ -40,6 +40,7 @@ import 'conferir_pecas_sheet.dart';
 import 'descrever_lote.dart';
 import 'correcao_sheet.dart';
 import 'escolher_subitens.dart';
+import 'fala_ambiente_sheet.dart';
 import 'ficha_campos.dart';
 import 'fotos_item_page.dart';
 import 'nuvem_widgets.dart';
@@ -570,6 +571,41 @@ class _AmbienteItemPageState extends State<AmbienteItemPage> with WidgetsBinding
     _corrigirAoSair();
     setState(() => _indice = indice);
     _preencher();
+  }
+
+  /// A mesma fala do ambiente da tela Vistoria, sem sair do item.
+  Future<void> _falarAmbiente() async {
+    final id = _item?.id;
+    if (id == null) return;
+    _pararDitado();
+    await _salvar(); // o que está escrito agora entra antes: a fala soma, não sobrescreve
+    if (!mounted) return;
+    final banco = widget.servicos.banco;
+    final n = await falarAmbiente(context,
+        banco: banco,
+        vistoriaId: widget.vistoria.id,
+        ambiente: widget.ambiente.titulo,
+        itens: [
+          for (final i in _itensDoAmbiente)
+            if (registroDoItem(widget.ambiente.nome, i.nome, i.situacao) == null) i
+        ],
+        tipoVistoria: widget.vistoria.tipo.name);
+    if (n == 0 || !mounted) return;
+    await _carregar(_item?.id ?? id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Texto colocado em $n ${n == 1 ? 'item' : 'itens'}.'),
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(
+            label: 'DESFAZER',
+            onPressed: () async {
+              await _salvar();
+              await Desfazer.desfazer(banco, widget.vistoria.id, quantas: 1);
+              if (mounted) await _carregar(_item?.id ?? id);
+            }),
+      ));
   }
 
   /// Ao sair do item, o texto não termina em ";" ou "," solto ("rejunte novo;" → "rejunte novo.").

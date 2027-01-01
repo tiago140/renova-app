@@ -1,11 +1,38 @@
 // Fala livre: fala o ambiente, confere item por item e aplica. O desenho segue o do iPhone (Tiago, 01/01/2027).
 import 'package:flutter/material.dart';
 
+import '../dados/banco.dart';
+import '../dados/desfazer.dart';
 import '../dados/ia_remota.dart';
 import '../dominio/fala_ambiente.dart';
+import '../dominio/modelos.dart';
 import '../tema.dart';
 
 /// Devolve o texto de cada item (índice em [itens]) que o vistoriador confirmou.
+/// Abre a fala do ambiente e SOMA o texto conferido ao que cada item já tinha (nunca apaga), com desfazer.
+/// Devolve quantos itens receberam texto (0 = nada mudou).
+Future<int> falarAmbiente(BuildContext context,
+    {required Banco banco,
+    required String vistoriaId,
+    required String ambiente,
+    required List<Item> itens,
+    required String tipoVistoria}) async {
+  if (itens.isEmpty) return 0;
+  final r = await showModalBottomSheet<Map<int, String>>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => FalaAmbienteSheet(ambiente: ambiente, itens: [for (final i in itens) i.nome], tipoVistoria: tipoVistoria),
+  );
+  if (r == null || r.isEmpty) return 0;
+  await Desfazer.editarItens(banco, vistoriaId, [for (final k in r.keys) itens[k].id], 'Fala em $ambiente');
+  for (final e in r.entries) {
+    final ja = itens[e.key].descricao.trim();
+    await banco.gravarDescricao(itens[e.key].id, ja.isEmpty ? e.value : '$ja ${e.value}');
+  }
+  return r.length;
+}
+
 class FalaAmbienteSheet extends StatefulWidget {
   final String ambiente;
   final String tipoVistoria;

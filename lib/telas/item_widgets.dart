@@ -721,6 +721,21 @@ extension _ItemWidgets on _AmbienteItemPageState {
           for (var n = 0; n < _itensDoAmbiente.length; n++)
             _linhaResumo(_itensDoAmbiente[n], numeros[_itensDoAmbiente[n].id] ?? '${n + 1}',
                 atual: _itensDoAmbiente[n].id == atual.id, indice: navegaveis[_itensDoAmbiente[n].id], cor: cor),
+          // Fala o ambiente inteiro sem voltar à tela Vistoria (Tiago, 01/01/2027). Mesmas regras do atalho de lá.
+          if (widget.ajustes == null &&
+              (widget.vistoria.tipo == TipoVistoria.entrada || _livre) &&
+              _itensDoAmbiente.any((i) => registroDoItem(widget.ambiente.nome, i.nome, i.situacao) == null))
+            Center(
+              child: TextButton.icon(
+                onPressed: _falarAmbiente,
+                style: TextButton.styleFrom(minimumSize: const Size(0, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                icon: const Icon(Icons.mic_rounded, size: 18),
+                label: const Text('Falar o ambiente',
+                    maxLines: 1,
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+              ),
+            ),
         ]),
       ),
     );

@@ -555,24 +555,15 @@ extension _VistoriaAmbientes on _VistoriaPageState {
 
   /// Fala o ambiente inteiro; o texto conferido SOMA ao que o item já tinha (nunca apaga).
   Future<void> _falarAmbiente(Ambiente a) async {
-    final itens = _itens[a.id] ?? const <Item>[];
-    if (itens.isEmpty) return;
-    final r = await showModalBottomSheet<Map<int, String>>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (_) => FalaAmbienteSheet(
-          ambiente: a.titulo, itens: [for (final i in itens) i.nome], tipoVistoria: _vistoria?.tipo.name ?? 'entrada'),
-    );
-    if (r == null || r.isEmpty) return;
-    // Como no iPhone: dá para desfazer a fala inteira.
-    await Desfazer.editarItens(widget.servicos.banco, widget.vistoriaId, [for (final k in r.keys) itens[k].id], 'Fala em ${a.titulo}');
-    for (final e in r.entries) {
-      final ja = itens[e.key].descricao.trim();
-      await widget.servicos.banco.gravarDescricao(itens[e.key].id, ja.isEmpty ? e.value : '$ja ${e.value}');
-    }
+    final n = await falarAmbiente(context,
+        banco: widget.servicos.banco,
+        vistoriaId: widget.vistoriaId,
+        ambiente: a.titulo,
+        itens: _itens[a.id] ?? const <Item>[],
+        tipoVistoria: _vistoria?.tipo.name ?? 'entrada');
+    if (n == 0) return;
     _carregar();
-    _avisarDesfazer('Texto colocado em ${r.length} ${r.length == 1 ? 'item' : 'itens'}.');
+    _avisarDesfazer('Texto colocado em $n ${n == 1 ? 'item' : 'itens'}.');
   }
 
   /// Marca "sem alteração" nos itens do ambiente que ainda não têm marcação (a foto de cada um continua por conta do vistoriador).

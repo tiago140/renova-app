@@ -689,3 +689,8 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Android: "vistoria nova" e avisos da Renova são conferidos só pela tarefa da agenda; a tarefa dos 15 min não manda a posição se o app já mandou há menos de 3 minutos.
 - iPhone: não cabe (o webapp não tem tarefas em segundo plano).
 - Falta: teste em aparelho (avisar vistoria nova com o app fechado) e APK (com "pode publicar").
+
+## "Falar o ambiente" também na tela do item (01/01/2027, Tiago)
+- Android (`item_widgets.dart`, cartão do ambiente) e iPhone v60 (`Item.tsx`): mesmo botão, abaixo da lista de itens, sem voltar à tela Vistoria.
+- Mesmas regras do atalho da Vistoria: não aparece na saída/revistoria, no ajuste nem só com itens de registro. O texto soma; dá para desfazer (Android: aviso DESFAZER; iPhone: Desfazer na tela Vistoria).
+- Falta publicar: portal (iPhone) e APK.

@@ -5,6 +5,7 @@ import { banco, type Foto, type Item } from './banco';
 import { Camera } from './Camera';
 import { BotaoBaixo, Mini, itemPronto, registroDe, ultimoAmbiente, guardarFoto, novoItem, useRegistro, type Tela } from './comum';
 import { Campo, DetalhesSheet } from './Detalhes';
+import { FalarAmbiente } from './Extras';
 import { dominio, type Componente, type FichaVM } from './dominio';
 import { tipoSemReparoNoTexto, tirarReparoDaEntrada } from './dominio/semReparoEntrada';
 import { conferir as conferirFotos, nomeCitado, proximaMarcacao } from './dominio/conferencia';
@@ -161,6 +162,7 @@ function TextoQueAbre({ rotulo, texto }: { rotulo: string; texto: string }) {
 export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: string; ir: (t: Tela) => void; voltar: () => void }) {
   const { r, salvar } = useRegistro(id);
   const [cam, setCam] = useState(false);
+  const [falar, setFalar] = useState(false);
   const [subs, setSubs] = useState<string[]>([]);
   const [detalhes, setDetalhes] = useState<null | 'campos' | 'componentes' | 'dicas'>(null);
   const [txt, setTxt] = useState<string | null>(null);
@@ -435,7 +437,10 @@ export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: strin
             </button>
           );
         })}
+        {/* Fala o ambiente inteiro sem voltar à tela Vistoria (Tiago, 01/01/2027). */}
+        {aberta && !['saida', 'revistoria'].includes(tipoEf(r)) && doAmb.some((x) => !registroDe(r, x)) && <button className="lnk mais-item" onClick={async () => { ditadoApp.parar(); await salvarTexto(); setTxt(null); setFalar(true); }}><Icone n="mic" t={18} />Falar o ambiente</button>}
       </div>
+      {falar && <FalarAmbiente r={r} am={am} salvar={salvar} aoFechar={() => setFalar(false)} />}
       {aberta && <BotaoBaixo onClick={async () => { await salvarTexto(); setCam(true); }}><Icone n="camera" />Fotografar{fotos.length ? ` (${fotos.length})` : ''}</BotaoBaixo>}
 
       {menu && <div className="folha-fundo" onClick={() => setMenu(false)}><div className="menu-pop" onClick={(e) => e.stopPropagation()}>

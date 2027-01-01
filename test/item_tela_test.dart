@@ -90,6 +90,31 @@ Future<void> _esperarBanco(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('falar o ambiente no item: soma o texto sem apagar o que está escrito, e desfaz', (tester) async {
+    final m = await _montar(tester);
+    await tester.enterText(find.byType(TextField).first, 'Gesso.');
+    await tester.pump();
+    await tester.ensureVisible(find.text('Falar o ambiente'));
+    await tester.tap(find.text('Falar o ambiente'));
+    await _esperarBanco(tester);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'teto pintado de branco, piso de porcelanato');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.textContaining('Aplicar em'));
+    await tester.tap(find.textContaining('Aplicar em'));
+    await tester.pumpAndSettle();
+    await _esperarBanco(tester);
+    await tester.pumpAndSettle();
+    var salvos = (await tester.runAsync(() => m.servicos.banco.itens(m.ambiente.id)))!;
+    expect(salvos.first.descricao, startsWith('Gesso. '));
+    expect(salvos.last.descricao, isNotEmpty);
+    await tester.tap(find.text('DESFAZER'));
+    await _esperarBanco(tester);
+    salvos = (await tester.runAsync(() => m.servicos.banco.itens(m.ambiente.id)))!;
+    expect(salvos.first.descricao, 'Gesso.');
+    expect(salvos.last.descricao, isEmpty);
+  });
+
   testWidgets('troca de item é imediata e o item anterior é gravado por trás', (tester) async {
     final m = await _montar(tester);
     expect(find.text('Teto'), findsWidgets);
