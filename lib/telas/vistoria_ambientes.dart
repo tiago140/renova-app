@@ -488,9 +488,8 @@ extension _VistoriaAmbientes on _VistoriaPageState {
           ],
           // Fala livre (31/12/2026): só onde o item é descrito (na saída com entrada, vale a marcação).
           if (!_saida && !_soRegistro(a) && (_itens[a.id]?.isNotEmpty ?? false))
-            ListTile(leading: Icon(Icons.record_voice_over_rounded, color: CoresRenova.azul),
+            ListTile(leading: Icon(Icons.mic_rounded, color: CoresRenova.azul),
                 title: const Text('Falar o ambiente'),
-                subtitle: const Text('Fale tudo de uma vez. Você confere item por item.'),
                 onTap: () => Navigator.pop(ctx, 'falar')),
           if (_vistoria != null && loteDescreverVale(_vistoria!.tipo) && IaRemota.configurada)
             ListTile(leading: Icon(Icons.auto_awesome_rounded, color: CoresRenova.azul),
@@ -566,12 +565,14 @@ extension _VistoriaAmbientes on _VistoriaPageState {
           ambiente: a.titulo, itens: [for (final i in itens) i.nome], tipoVistoria: _vistoria?.tipo.name ?? 'entrada'),
     );
     if (r == null || r.isEmpty) return;
+    // Como no iPhone: dá para desfazer a fala inteira.
+    await Desfazer.editarItens(widget.servicos.banco, widget.vistoriaId, [for (final k in r.keys) itens[k].id], 'Fala em ${a.titulo}');
     for (final e in r.entries) {
       final ja = itens[e.key].descricao.trim();
       await widget.servicos.banco.gravarDescricao(itens[e.key].id, ja.isEmpty ? e.value : '$ja ${e.value}');
     }
     _carregar();
-    _avisar('Texto colocado em ${r.length} ${r.length == 1 ? 'item' : 'itens'}. Falta fotografar o que não tem foto.');
+    _avisarDesfazer('Texto colocado em ${r.length} ${r.length == 1 ? 'item' : 'itens'}.');
   }
 
   /// Marca "sem alteração" nos itens do ambiente que ainda não têm marcação (a foto de cada um continua por conta do vistoriador).
@@ -1260,7 +1261,7 @@ extension _VistoriaAmbientes on _VistoriaPageState {
                   onPressed: () => _falarAmbiente(a),
                   style: TextButton.styleFrom(
                       minimumSize: const Size(0, 44), tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                  icon: const Icon(Icons.record_voice_over_rounded, size: 18),
+                  icon: const Icon(Icons.mic_rounded, size: 18),
                   label: const Text('Falar o ambiente',
                       maxLines: 1,
                       textScaler: TextScaler.noScaling,

@@ -53,6 +53,19 @@ void main() {
     expect(await b.itens(copia.id), isEmpty);
   });
 
+  test('fala do ambiente: desfazer volta o texto de todos os itens', () async {
+    final b = await _bancoNovo();
+    final v = await b.criarVistoria(endereco: 'Rua C, 3', tipo: TipoVistoria.entrada, agendadaPara: DateTime(2026));
+    final sala = await b.adicionarAmbiente(vistoriaId: v.id, tipo: 'Sala', itens: const [ItemModelo('Teto'), ItemModelo('Piso')]);
+    final ids = [for (final i in await b.itens(sala.id)) i.id];
+    await Desfazer.editarItens(b, v.id, ids, 'Fala em Sala');
+    for (final id in ids) {
+      await b.gravarDescricao(id, 'Falado.');
+    }
+    await Desfazer.desfazer(b, v.id);
+    expect((await b.itens(sala.id)).map((i) => i.descricao), ['', '']);
+  });
+
   test('só as 3 últimas ficam', () async {
     final b = await _bancoNovo();
     final v = await b.criarVistoria(endereco: 'Rua B, 2', tipo: TipoVistoria.entrada, agendadaPara: DateTime(2026));

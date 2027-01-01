@@ -178,6 +178,15 @@ class Desfazer {
     await registrar(foto.vistoriaId, AcaoDesfazer(rotulo: rotulo, linhas: {'foto': linhas}, arquivos: [foto.caminho]));
   }
 
+  /// Chamar ANTES de mudar o texto dos itens: guarda como estavam.
+  static Future<void> editarItens(Banco banco, String vistoriaId, List<String> ids, String rotulo) async {
+    final antes = <Map<String, Object?>>[];
+    for (final id in ids) {
+      antes.addAll(await banco.db.query('item', where: 'id = ?', whereArgs: [id]));
+    }
+    await registrar(vistoriaId, AcaoDesfazer(rotulo: rotulo, linhas: {'item': antes}));
+  }
+
   static Future<void> editarAmbiente(Banco banco, Ambiente a, {required String nome, required String complemento,
       required String observacao}) async {
     final antes = await banco.db.query('ambiente', where: 'id = ?', whereArgs: [a.id]);

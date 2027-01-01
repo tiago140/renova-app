@@ -1,4 +1,4 @@
-// Fala livre: fala o ambiente, confere item por item e aplica.
+// Fala livre: fala o ambiente, confere item por item e aplica. O desenho segue o do iPhone (Tiago, 01/01/2027).
 import 'package:flutter/material.dart';
 
 import '../dados/ia_remota.dart';
@@ -75,10 +75,10 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
                 }),
             decoration: const InputDecoration(border: OutlineInputBorder())),
         const SizedBox(height: 8),
-        OutlinedButton.icon(
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: CoresRenova.linha, foregroundColor: CoresRenova.tinta),
           onPressed: _pensando || _nova != null || _texto.text.trim().isEmpty ? null : _comANova,
-          icon: const Icon(Icons.auto_awesome_rounded),
-          label: Text(_pensando
+          child: Text(_pensando
               ? 'A Nova está separando…'
               : _nova != null
                   ? 'Separado pela Nova'
@@ -90,6 +90,7 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
             for (final i in r.porItem.keys.toList()..sort())
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
                 value: !_fora.contains(i),
                 onChanged: (v) => setState(() => v == true ? _fora.remove(i) : _fora.add(i)),
                 title: Text(widget.itens[i], style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -104,6 +105,7 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
         ),
         const SizedBox(height: 10),
         FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: CoresRenova.marca, foregroundColor: Colors.white),
           onPressed: marcados.isEmpty
               ? null
               : () => Navigator.pop(context, {for (final i in marcados) i: r.porItem[i]!}),

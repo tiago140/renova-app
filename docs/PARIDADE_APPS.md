@@ -678,3 +678,4 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 ## Atalho "Falar o ambiente" no cartão (01/01/2027)
 - Os dois apps (iPhone v59): o atalho aparece no ambiente aberto, acima de "Adicionar item ou subitem". Soma ao menu ⋮ e às outras formas de descrever; não substitui nem cobre nada.
 - Falta: telas aprovadas e publicação (com "pode publicar").
+- 01/01/2027: a tela da fala no Android passou a seguir a do iPhone (ícone de microfone, caixas à esquerda, mesmos botões e "desfazer"). A fonte continua a de cada sistema.
