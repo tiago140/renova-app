@@ -671,3 +671,6 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Regra da separação: `lib/dominio/fala_ambiente.dart` e `iphone-ios/src/dominio/falaAmbiente.ts` (mudar os dois juntos).
 - iPhone v58 dá para desfazer; no Android a correção é no próprio item.
 - Falta: telas aprovadas pelo Tiago, teste em aparelho com voz real e publicação (APK e portal, com "pode publicar").
+
+## APK de teste ao lado do app (01/01/2027)
+- Android: o workflow "APK Android" com `teste=true` gera "Renova TESTE" (pacote `.teste`, release `teste-N`), que instala sem desinstalar o app da equipe. Não é produção. iPhone: não cabe (o webapp é um só no portal).

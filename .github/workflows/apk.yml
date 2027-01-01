@@ -9,10 +9,17 @@ on:
     branches: [main, 'main-*', entrada-estrutura-travada]
     paths: ['lib/**', 'android/**', 'pubspec.yaml', '.github/workflows/apk.yml']
   workflow_dispatch:
+    inputs:
+      teste:
+        description: APK de teste (instala ao lado do app, sem AAB)
+        type: boolean
+        default: false
 
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      RENOVA_TESTE: ${{ inputs.teste && '1' || '' }}
     permissions:
       contents: write
     steps:
@@ -71,7 +78,8 @@ jobs:
           --dart-define=VERSAO=apk-$NUMERO
           --dart-define=IA_CHAVE=${{ secrets.IA_CHAVE || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh6cGd1ZmtkaHRzeWZpbGp2b3NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyNTA4NTQsImV4cCI6MjEwNjgyNjg1NH0.2XpireIpjMj8CQONCgwsE_I0FNA7a7E6TvcvMOTZX7c' }}
       # Pacote para a Play Store (exige .aab). O número da versão sobe a cada execução (a Play recusa repetido).
-      - run: >-
+      - if: ${{ !inputs.teste }}
+        run: >-
           flutter build appbundle --release --build-number=$NUMERO
           --dart-define=IA_URL=${{ secrets.IA_URL || 'https://xzpgufkdhtsyfiljvosi.supabase.co/functions/v1/descrever-item' }}
           --dart-define=VERSAO=apk-$NUMERO
@@ -92,6 +100,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: renova-vistoria-aab
+          # no APK de teste não existe AAB
           path: build/app/outputs/bundle/release/app-release.aab
           retention-days: 30
       # Link direto do .apk para o Tiago baixar no celular (sem zip). Pré-lançamento: não é publicação na loja.
@@ -99,9 +108,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "renova-vistoria-$NUMERO.apk"
-          gh release create "apk-$NUMERO" "renova-vistoria-$NUMERO.apk" \
-            --title "Renova Vistoria $NUMERO (teste)" \
-            --notes "APK de teste assinado com a chave da loja: instala por cima do app da Play Store. Rode docs/TESTE_APARELHO.md antes de liberar para a equipe. Ramo: ${{ github.ref_name }} · commit ${{ github.sha }}" \
+          if [ "$RENOVA_TESTE" = "1" ]; then
+            TAG="teste-$NUMERO"; ARQ="renova-TESTE-$NUMERO.apk"; TITULO="Renova TESTE $NUMERO"
+            NOTAS="Instala AO LADO do app da equipe (nome Renova TESTE), sem desinstalar. Grava no servidor de verdade: use vistoria de treino."
+          else
+            TAG="apk-$NUMERO"; ARQ="renova-vistoria-$NUMERO.apk"; TITULO="Renova Vistoria $NUMERO (teste)"
+            NOTAS="APK de teste assinado com a chave da loja: instala por cima do app da Play Store. Rode docs/TESTE_APARELHO.md antes de liberar para a equipe."
+          fi
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$ARQ"
+          gh release create "$TAG" "$ARQ" --title "$TITULO" \
+            --notes "$NOTAS Ramo: ${{ github.ref_name }} · commit ${{ github.sha }}" \
             --prerelease --target "${{ github.sha }}"
-          echo "::notice::APK: $(gh release view "apk-$NUMERO" --json assets --jq '.assets[0].url')"
+          echo "::notice::APK: $(gh release view "$TAG" --json assets --jq '.assets[0].url')"

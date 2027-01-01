@@ -41,6 +41,11 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // APK de teste (01/01/2027): RENOVA_TESTE=1 sai com outro pacote e outro nome, instala AO LADO do app da
+        // equipe, sem desinstalar nada. Os dados de um não aparecem no outro.
+        val teste = System.getenv("RENOVA_TESTE") == "1"
+        if (teste) applicationIdSuffix = ".teste"
+        manifestPlaceholders["nomeApp"] = if (teste) "Renova TESTE" else "Renova Vistoria"
     }
 
     signingConfigs {
