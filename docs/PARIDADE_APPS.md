@@ -693,4 +693,4 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 ## "Falar o ambiente" também na tela do item (01/01/2027, Tiago)
 - Android (`item_widgets.dart`, cartão do ambiente) e iPhone v60 (`Item.tsx`): mesmo botão, abaixo da lista de itens, sem voltar à tela Vistoria.
 - Mesmas regras do atalho da Vistoria: não aparece na saída/revistoria, no ajuste nem só com itens de registro. O texto soma; dá para desfazer (Android: aviso DESFAZER; iPhone: Desfazer na tela Vistoria).
-- Falta publicar: portal (iPhone) e APK.
+- Publicado em 01/01/2027: portal (iPhone v60) e APK 400. Falta teste em aparelho.
