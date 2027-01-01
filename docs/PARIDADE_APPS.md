@@ -684,3 +684,8 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Android: o reconhecedor de mão passa a olhar a foto já reduzida (antes abria de novo a original do sensor); voltar ao app não força mais a varredura completa do envio (ela segue a cada 30 s a 1 min).
 - iPhone: não cabe (não há reconhecedor de mão nem importação da câmera do celular).
 - Falta: teste em aparelho (tirar uma foto com o dedo na frente: continua sendo recusada) e APK (com "pode publicar").
+
+## Duas repetições a menos em segundo plano (01/01/2027)
+- Android: "vistoria nova" e avisos da Renova são conferidos só pela tarefa da agenda; a tarefa dos 15 min não manda a posição se o app já mandou há menos de 3 minutos.
+- iPhone: não cabe (o webapp não tem tarefas em segundo plano).
+- Falta: teste em aparelho (avisar vistoria nova com o app fechado) e APK (com "pode publicar").

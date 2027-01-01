@@ -1643,10 +1643,8 @@ Future<void> processarEmSegundoPlano({bool soWifiAoAgendar = false, bool urgente
   try {
     // Expediente com o app fechado: manda a última posição conhecida (se recente).
     await posicaoEmSegundoPlano(banco, cliente: cliente, token: tokenSalvoNoAparelho);
-    // "Nova vistoria": o sistema mandou algo novo para este vistoriador → notificação local.
-    await NovidadesAgenda.conferir(cliente: cliente, token: tokenSalvoNoAparelho, forcar: true);
-    // Avisos da Renova (painel › Operação › "Enviar aviso") → notificação local, mesmo com o app fechado.
-    await AvisosRenova.conferir(cliente: cliente, token: tokenSalvoNoAparelho, forcar: true);
+    // "Vistoria nova" e avisos da Renova ficam só na tarefa da agenda (conferirAgendaEmSegundoPlano), que roda no
+    // mesmo intervalo: aqui era a mesma consulta pela segunda vez (01/01/2027).
     final fila = FilaEnvio(banco.db);
     final motor = MotorEnvio(
       banco: banco,

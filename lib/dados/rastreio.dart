@@ -274,10 +274,12 @@ class Rastreio extends ChangeNotifier with WidgetsBindingObserver {
     final fila = lerFila(Preferencias.instancia.lerLista(_chaveFila));
     if (fila.isEmpty) return;
     var enviados = 0;
+    var mandou = false; // posição descartada por erro do painel não conta como enviada
     try {
       for (final lote in lotes(fila)) {
         await PainelRemoto.posicoes([for (final p in lote) p.paraJson()]);
         enviados += lote.length;
+        mandou = true;
       }
     } on ErroPainel catch (e, pilha) {
       // Função ainda não instalada / sem permissão: descarta para não crescer à toa,
@@ -286,6 +288,8 @@ class Rastreio extends ChangeNotifier with WidgetsBindingObserver {
       if (e.indisponivel || e.mensagem.contains('Só vistoriadores')) enviados = fila.length;
     }
     if (enviados > 0) {
+      // A tarefa de segundo plano lê isto para não mandar a posição de novo (ver [posicaoRecente]).
+      if (mandou) Preferencias.instancia.gravarTexto(_chaveUltimoEnvio, DateTime.now().toUtc().toIso8601String());
       final resto = Preferencias.instancia.lerLista(_chaveFila);
       Preferencias.instancia.gravarLista(_chaveFila, resto.length > enviados ? resto.sublist(enviados) : const []);
       ultimoEnvio = DateTime.now();
@@ -358,6 +362,15 @@ Future<int?> nivelBateria() async {
   }
 }
 
+const _chaveUltimoEnvio = 'rastreio.ultimo_envio';
+
+/// Puro: o app mandou a posição há menos de 3 minutos? Aí o rastreio está vivo e a tarefa não precisa repetir. Sem
+/// registro, ou registro velho (o rastreio parou), a tarefa manda.
+bool posicaoRecente(String ultima, DateTime agora) {
+  final em = DateTime.tryParse(ultima);
+  return em != null && agora.difference(em).abs() < const Duration(minutes: 3);
+}
+
 /// Tarefa periódica do WorkManager (app fechado, a cada ~15 min): no expediente
 /// e com "Permitir o tempo todo", manda a última posição conhecida do Android se
 /// for recente. Não liga o GPS nem o serviço, não mexe na fila do app (outro
@@ -373,6 +386,7 @@ Future<void> posicaoEmSegundoPlano(
     final vistorias = await banco.vistorias();
     final agora = DateTime.now();
     if (!emExpediente(vistorias, agora)) return;
+    if (posicaoRecente(Preferencias.instancia.lerTexto(_chaveUltimoEnvio) ?? '', agora)) return;
     if (await Geolocator.checkPermission() != LocationPermission.always) return;
     final pos = await Geolocator.getLastKnownPosition();
     if (pos == null || !ultimaConhecidaServe(pos.timestamp, agora)) return;
