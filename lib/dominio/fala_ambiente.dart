@@ -162,7 +162,7 @@ bool _dentroDeOutro(String antes, [String depois = '']) {
 
 /// O "a", "o", "na"… antes do nome vai junto com o item dele.
 int _comArtigo(String plano, int ini) {
-  final m = RegExp(r'(?<![a-z0-9])(?:e\s+)?(?:(?:tem\s+)?(?:a|o|as|os|um|uma|na|no|nas|nos)|tem)\s+$').firstMatch(plano.substring(0, ini));
+  final m = RegExp(r'(?<![a-z0-9])(?:e\s+)?(?:(?:tem|a|o|as|os|um|uma|na|no|nas|nos|\d+|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)\s+)+$').firstMatch(plano.substring(0, ini));
   return m?.start ?? ini;
 }
 

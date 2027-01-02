@@ -203,11 +203,12 @@ export function FalarAmbiente({ r, am, salvar, aoFechar, aoAplicar }: { r: Regis
 
 /** Fala o ambiente inteiro, confere item por item e aplica. */
 function FolhaFala({ ambiente, tipo, itens, aoFechar, aplicar }: { ambiente: string; tipo: string; itens: string[]; aoFechar: () => void; aplicar: (t: Record<number, string>, novos: string[]) => void }) {
-  const [texto, setTexto] = useState(''); const [fora, setFora] = useState<Set<number>>(new Set());
+  const [texto, setTexto] = useState(''); const [fora, setFora] = useState<Set<number>>(new Set()); const [criar, setCriar] = useState<Set<string>>(new Set()); // item novo só se marcado
   const [nova, setNova] = useState<{ de: string; porItem: Record<number, string>; sobra: string; novos: string[] } | null>(null);
   const [pensando, setPensando] = useState(false); const [falha, setFalha] = useState('');
   const daNova = nova && nova.de === texto ? nova : null; const res = daNova ?? distribuirFala(texto, itens);
-  const chaves = Object.keys(res.porItem).map(Number).sort((a, b) => a - b); const marcados = chaves.filter((i) => !fora.has(i));
+  const chaves = Object.keys(res.porItem).map(Number).sort((a, b) => a - b); const marcado = (i: number) => (i < itens.length ? !fora.has(i) : criar.has(res.novos[i - itens.length])); const marcados = chaves.filter(marcado);
+  const alternar = <T,>(s: Set<T>, v: T) => { const n = new Set(s); if (!n.delete(v)) n.add(v); return n; };
   async function comANova() {
     setPensando(true); setFalha('');
     try { setNova({ de: texto, ...await separarFala(tipo, ambiente, itens, texto) }); }
@@ -221,7 +222,7 @@ function FolhaFala({ ambiente, tipo, itens, aoFechar, aplicar }: { ambiente: str
       <textarea rows={5} value={texto} onChange={(e) => { setTexto(e.target.value); setFalha(''); }} />
       <button className="grande" disabled={pensando || !!daNova || !texto.trim()} onClick={comANova}>{pensando ? 'A Nova está separando…' : daNova ? 'Separado pela Nova' : 'Separar com a Nova'}</button>
       {falha && <p className="pq c-aviso">{falha}</p>}
-      {chaves.map((i) => <label key={i} className="fala-item"><input type="checkbox" checked={!fora.has(i)} onChange={() => setFora((f) => { const n = new Set(f); if (!n.delete(i)) n.add(i); return n; })} /><span><b>{i < itens.length ? itens[i] : `${res.novos[i - itens.length]} (novo item)`}</b><br />{res.porItem[i]}</span></label>)}
+      {chaves.map((i) => <label key={i} className="fala-item"><input type="checkbox" checked={marcado(i)} onChange={() => (i < itens.length ? setFora((f) => alternar(f, i)) : setCriar((c) => alternar(c, res.novos[i - itens.length])))} /><span><b>{i < itens.length ? itens[i] : `${res.novos[i - itens.length]} (novo: marque para criar)`}</b><br />{res.porItem[i]}</span></label>)}
       {res.sobra && <p className="pq c-aviso">Sem item (não será aplicado): {res.sobra}</p>}
       <button className="grande marinho" disabled={!marcados.length} onClick={() => aplicar(Object.fromEntries(marcados.map((i) => [i, res.porItem[i]])), res.novos)}>{marcados.length === 1 ? 'Aplicar em 1 item' : `Aplicar em ${marcados.length} itens`}</button>
     </div></div>

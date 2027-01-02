@@ -717,3 +717,9 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Celular deitado: a rotação vai no cabeçalho do MP4, sem recomprimir. Testado no Chromium, falta aparelho. Falta publicar.
 - Android: o plugin já recebe a posição do aparelho antes de gravar (`lockCaptureOrientation`, camera_android_camerax 0.7.6 também gira o `videoCapture`); sem mudança.
 - Vídeos já enviados: botão de girar no portal (pedido à conversa geral).
+
+## Correções depois da vistoria em dupla (02/01/2027, Tiago) — iPhone v66 e APK
+- Fala: a quantidade fica com o item ("quatro mesas"). Item que o ambiente não tem vem desmarcado. Os dois apps.
+- Ambiente com nome digitado pede confirmação no iPhone; o Android já pede dois toques (escrever e "Adicionar").
+- iPhone: com a câmera aberta, a vistoria inteira sobe no máximo 1 vez por minuto, e travamento da câmera fica registrado (`travou`). Android envia por fila própria: não se aplica.
+- Falta publicar.

@@ -212,6 +212,13 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
     }
   }
   useEffect(() => { avisarCamera(true); return () => avisarCamera(false); }, []);
+  // Registro de travamento: o relógio de 1 s que atrasa mais de 2 s com o app na frente ficou preso.
+  useEffect(() => {
+    let antes = Date.now(); const volta = () => { antes = Date.now(); };
+    const t = setInterval(() => { const d = Date.now() - antes - 1000; antes = Date.now(); if (d > 2000 && !document.hidden) anotar('travou', d, { onde: 'camera' }); }, 1000);
+    document.addEventListener('visibilitychange', volta);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', volta); };
+  }, []);
   useEffect(() => { abrir(lente); return () => { gravador.current?.stop(); clearTimeout(soltar); soltar = setTimeout(soltarCamera, 5 * 60000); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // A última imagem fica na tela até a outra lente aparecer: sem tela preta no meio da troca.

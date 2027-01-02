@@ -62,7 +62,7 @@ function dentroDeOutro(antes: string, depois = '') {
   // Ditado sem pontuação: "na janela a persiana…" abre a frase da janela.
   return !!em && !comecaFrase(antes.slice(0, em.index)) && !/^\s+(?:a|o|as|os|um|uma)\s/.test(depois);
 }
-const comArtigo = (plano: string, ini: number) => /(?<![a-z0-9])(?:e\s+)?(?:(?:tem\s+)?(?:a|o|as|os|um|uma|na|no|nas|nos)|tem)\s+$/.exec(plano.slice(0, ini))?.index ?? ini;
+const comArtigo = (plano: string, ini: number) => /(?<![a-z0-9])(?:e\s+)?(?:(?:tem|a|o|as|os|um|uma|na|no|nas|nos|\d+|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)\s+)+$/.exec(plano.slice(0, ini))?.index ?? ini;
 function frase(t: string) {
   let s = t.trim().replace(/^(?:[.,;]\s*|e\s+)+/i, '').replace(/[\s,;]+(?:e)?$/, '').trim();
   if (!s) return '';

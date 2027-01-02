@@ -290,7 +290,7 @@ async function hashDe(r: Registro): Promise<string> {
 async function precisaDados(r: Registro) { return r.enviado_hash !== (await hashDe(r)); }
 /** Câmera aberta: o envio fica com duas fotos por vez, para não disputar o aparelho com quem está fotografando. */
 let fotografando = false;
-export function avisarCamera(aberta: boolean) { fotografando = aberta; }
+export function avisarCamera(aberta: boolean) { fotografando = aberta; if (!aberta) agendarEnvio(); }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let ultimoDisparo = 0;
@@ -473,6 +473,8 @@ export const AVISO_TRAVADA = 'O escritório travou esta vistoria no sistema. O q
 /** Envia os dados da vistoria (sem as fotos), se mudaram desde o último envio. 'travada' = o escritório travou. */
 async function enviarDados(vid: string, agora = false): Promise<'travada' | void> {
   const r = await banco.ler(vid); if (!r) return;
+  // Fotografando, a vistoria inteira sobe no máximo 1 vez por minuto (02/01/2027: com 2.000 fotos, refazer a cada rodada pesava na câmera).
+  if (!agora && fotografando && r.vistoria.status === 'emAndamento' && r.enviado_em && Date.now() - Date.parse(r.enviado_em) < 60000) return;
   const hash = await hashDe(r);
   if (r.enviado_hash === hash) return;
   if (!agora && (travadas.get(vid) ?? 0) > Date.now()) return 'travada';

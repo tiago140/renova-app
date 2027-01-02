@@ -67,6 +67,9 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
   late final _texto = TextEditingController(text: widget.inicial);
   final _fora = <int>{};
 
+  /// Item que o ambiente não tem só é criado se marcado (Tiago, 02/01/2027). Por nome: o índice muda com o texto.
+  final _criar = <String>{};
+
   /// Separação da Nova (vale enquanto o texto não muda); nula = separação do celular.
   FalaSeparada? _nova;
   bool _pensando = false;
@@ -97,8 +100,9 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
   @override
   Widget build(BuildContext context) {
     final r = _nova ?? distribuirFala(_texto.text, widget.itens);
-    final marcados = [for (final i in r.porItem.keys) if (!_fora.contains(i)) i];
     final nomes = [...widget.itens, ...r.novos];
+    bool marcado(int i) => i < widget.itens.length ? !_fora.contains(i) : _criar.contains(nomes[i]);
+    final marcados = [for (final i in r.porItem.keys) if (marcado(i)) i];
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.of(context).viewInsets.bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -133,9 +137,15 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
-                value: !_fora.contains(i),
-                onChanged: (v) => setState(() => v == true ? _fora.remove(i) : _fora.add(i)),
-                title: Text(i < widget.itens.length ? nomes[i] : '${nomes[i]} (novo item)', style: const TextStyle(fontWeight: FontWeight.w700)),
+                value: marcado(i),
+                onChanged: (v) => setState(() {
+                  if (i >= widget.itens.length) {
+                    v == true ? _criar.add(nomes[i]) : _criar.remove(nomes[i]);
+                  } else {
+                    v == true ? _fora.remove(i) : _fora.add(i);
+                  }
+                }),
+                title: Text(i < widget.itens.length ? nomes[i] : '${nomes[i]} (novo: marque para criar)', style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(r.porItem[i]!),
               ),
             if (r.sobra.isNotEmpty)

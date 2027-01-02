@@ -100,6 +100,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'teto pintado de branco, piso de porcelanato, armário embutido em bom estado');
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.textContaining('marque para criar'));
+    await tester.tap(find.textContaining('marque para criar'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.textContaining('Aplicar em'));
     await tester.tap(find.textContaining('Aplicar em'));
     await tester.pumpAndSettle();

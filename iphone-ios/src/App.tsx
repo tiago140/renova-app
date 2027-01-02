@@ -1023,7 +1023,7 @@ function EscolherAmbiente({ aoEscolher }: { aoEscolher: (nome: string, complemen
     {chaves && <p className="pq c-aviso">As chaves ficam num lugar só: no cartão Chaves (quantidade, foto e onde estão).</p>}
     <div className="grade-amb">
       {lista.map((n) => <button key={n} onClick={() => usar(n)}>{n}</button>)}
-      {livre && <button onClick={() => { const n = livre[0].toUpperCase() + livre.slice(1); if (n.length >= 3 || window.confirm(`"${n}" tem menos de 3 letras. Está completo?`)) usar(n); }}>Criar “{livre}”</button>}
+      {livre && <button onClick={() => { const n = livre[0].toUpperCase() + livre.slice(1); if (window.confirm(`Criar o ambiente "${n}"? Confira se o nome está completo.`)) usar(n); }}>Criar “{livre}”</button>}
     </div>
   </>);
 }
