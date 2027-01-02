@@ -723,3 +723,6 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Ambiente com nome digitado pede confirmação no iPhone; o Android já pede dois toques (escrever e "Adicionar").
 - iPhone: com a câmera aberta, a vistoria inteira sobe no máximo 1 vez por minuto, e travamento da câmera fica registrado (`travou`). Android envia por fila própria: não se aplica.
 - Falta publicar.
+
+## Texto sobre a câmera (02/01/2027, Tiago) — iPhone v67
+- O texto do item só aparece na câmera enquanto o microfone está ouvindo. No Android já era assim. Falta publicar.

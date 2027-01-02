@@ -484,7 +484,7 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
         <div className="cam-tit"><b>{titulo}</b><span>Fotos: {contagem}{res ? ` · ${res}` : ''}</span></div>
         {ditado ? <button className={`cam-circ ${ouvindo ? 'rec' : ''}`} onClick={() => alternarDitado()} aria-label={ouvindo ? 'Parar o ditado' : 'Ditar enquanto fotografa'}>🎙</button> : <span className="cam-esp" />}
       </div>
-      {ditado && (ouvindo || falado) && <div className="cam-ditado">{ouvindo && <b>● Ouvindo… </b>}{falado.slice(-160)}{parcial && <i> {parcial}…</i>}</div>}
+      {ditado && ouvindo && <div className="cam-ditado">{ouvindo && <b>● Ouvindo… </b>}{falado.slice(-160)}{parcial && <i> {parcial}…</i>}</div>}
       {flash && <div className="cam-flash" />}
       {erro && <div className="cam-erro">{erro}</div>}
       {aviso && <div className="cam-erro aviso">{aviso}</div>}
