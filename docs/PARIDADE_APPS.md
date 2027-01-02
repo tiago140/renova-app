@@ -699,4 +699,4 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Peça pequena fica no item a que pertence (teto, paredes, porta, janela, piso). Móvel, louça ou aparelho que o ambiente não tem é criado como subitem de Paredes (armário, pia e gabinete, tanque, chuveiro…) ou do Piso (vaso, box, mesa, cadeira, cama…), como a equipe já monta (contagem no banco).
 - A folha marca "(novo item)" antes de aplicar; Desfazer apaga o que foi criado.
 - Nova (`separar-fala`): mesma estrutura, em `renova-backend` (publicar a função à parte). Sem ela publicada, o botão da Nova não cria item; a separação do celular cria.
-- Falta publicar: função, portal (iPhone) e APK.
+- Publicado em 02/01/2027: função `separar-fala`, portal (iPhone v61) e APK 401. Falta teste em aparelho.
