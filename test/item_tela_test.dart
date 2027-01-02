@@ -98,7 +98,7 @@ void main() {
     await tester.tap(find.text('Falar o ambiente'));
     await _esperarBanco(tester);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'teto pintado de branco, piso de porcelanato');
+    await tester.enterText(find.byType(TextField).last, 'teto pintado de branco, piso de porcelanato, armário embutido em bom estado');
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.textContaining('Aplicar em'));
     await tester.tap(find.textContaining('Aplicar em'));
@@ -107,12 +107,16 @@ void main() {
     await tester.pumpAndSettle();
     var salvos = (await tester.runAsync(() => m.servicos.banco.itens(m.ambiente.id)))!;
     expect(salvos.first.descricao, startsWith('Gesso. '));
-    expect(salvos.last.descricao, isNotEmpty);
+    // O que o ambiente não tinha entra como subitem de Paredes.
+    final armario = salvos.firstWhere((i) => i.nome == 'Armário embutido');
+    expect(armario.paiId, salvos.firstWhere((i) => i.nome == 'Paredes').id);
+    expect(armario.descricao, 'Armário embutido em bom estado.');
     await tester.tap(find.text('DESFAZER'));
     await _esperarBanco(tester);
     salvos = (await tester.runAsync(() => m.servicos.banco.itens(m.ambiente.id)))!;
     expect(salvos.first.descricao, 'Gesso.');
     expect(salvos.last.descricao, isEmpty);
+    expect(salvos.length, 3);
   });
 
   testWidgets('troca de item é imediata e o item anterior é gravado por trás', (tester) async {

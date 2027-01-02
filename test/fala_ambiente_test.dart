@@ -59,6 +59,8 @@ void main() {
     expect(r.porItem[3], 'Na janela a persiana rasgada.');
     expect(r.porItem[4], 'Ralo entupido.');
     expect(r.novos, isEmpty);
+    final m = distribuirFala('mesa com quatro cadeiras', sala);
+    expect(m.novos, ['Mesa']);
     // A peça dentro da frase de um móvel é do móvel.
     expect(distribuirFala('o armário tem a dobradiça solta', sala).porItem.length, 1);
   });

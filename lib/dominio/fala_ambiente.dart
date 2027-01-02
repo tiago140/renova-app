@@ -154,7 +154,7 @@ bool _comecaFrase(String antes) => RegExp(r'(?:^|[.,;!?]|(?:^|\s)e)\s*$').hasMat
 /// "tomada da parede": a parede ali é parte da frase da tomada, não começa outro item. "Na parede, …" no começo
 /// de uma frase começa.
 bool _dentroDeOutro(String antes, [String depois = '']) {
-  if (RegExp(r'(?:^|\s)(?:de|da|do|das|dos|com)(?:\s+(?:o|a|os|as|um|uma))?\s+$').hasMatch(antes)) return true;
+  if (RegExp(r'(?:^|\s)(?:de|da|do|das|dos|com)(?:\s+(?:o|a|os|as|um|uma|\d+|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez))?\s+$').hasMatch(antes)) return true;
   final em = RegExp(r'(?:^|\s)(?:na|no|nas|nos)\s+$').firstMatch(antes);
   // Ditado sem pontuação: "na janela a persiana…" abre a frase da janela.
   return em != null && !_comecaFrase(antes.substring(0, em.start)) && !RegExp(r'^\s+(?:a|o|as|os|um|uma)\s').hasMatch(depois);

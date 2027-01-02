@@ -57,7 +57,7 @@ const comecaFrase = (antes: string) => /(?:^|[.,;!?]|(?:^|\s)e)\s*$/.test(antes)
 
 /** "tomada da parede": a parede ali é parte da frase da tomada. "Na parede, …" no começo de uma frase começa. */
 function dentroDeOutro(antes: string, depois = '') {
-  if (/(?:^|\s)(?:de|da|do|das|dos|com)(?:\s+(?:o|a|os|as|um|uma))?\s+$/.test(antes)) return true;
+  if (/(?:^|\s)(?:de|da|do|das|dos|com)(?:\s+(?:o|a|os|as|um|uma|\d+|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez))?\s+$/.test(antes)) return true;
   const em = /(?:^|\s)(?:na|no|nas|nos)\s+$/.exec(antes);
   // Ditado sem pontuação: "na janela a persiana…" abre a frase da janela.
   return !!em && !comecaFrase(antes.slice(0, em.index)) && !/^\s+(?:a|o|as|os|um|uma)\s/.test(depois);
