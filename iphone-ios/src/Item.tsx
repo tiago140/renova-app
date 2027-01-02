@@ -438,7 +438,7 @@ export function TelaItem({ id, itemId, ir, voltar }: { id: string; itemId: strin
           );
         })}
         {/* Fala o ambiente inteiro sem voltar à tela Vistoria (Tiago, 01/01/2027). */}
-        {aberta && !['saida', 'revistoria'].includes(tipoEf(r)) && doAmb.some((x) => !registroDe(r, x)) && <button className="lnk mais-item" onClick={async () => { ditadoApp.parar(); await salvarTexto(); setTxt(null); setFalar(true); }}><Icone n="mic" t={18} />Falar o ambiente</button>}
+        {aberta && !['saida', 'revistoria'].includes(tipoEf(r)) && doAmb.some((x) => !registroDe(r, x)) && <button className="lnk mais-item" onClick={() => { ditadoApp.parar(); setFalar(true); void salvarTexto().then(() => setTxt(null)); }}><Icone n="mic" t={18} />Falar o ambiente</button>}
       </div>
       {falar && <FalarAmbiente r={r} am={am} salvar={salvar} aoFechar={() => setFalar(false)} />}
       {aberta && <BotaoBaixo onClick={async () => { await salvarTexto(); setCam(true); }}><Icone n="camera" />Fotografar{fotos.length ? ` (${fotos.length})` : ''}</BotaoBaixo>}

@@ -1,4 +1,6 @@
 // Fala livre: fala o ambiente, confere item por item e aplica. O desenho segue o do iPhone (Tiago, 01/01/2027).
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../dados/banco.dart';
@@ -75,7 +77,15 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
   bool _pensando = false;
   String? _falha;
 
-  Future<void> _comANova() async {
+  /// 3 s sem mudar o texto: a Nova separa sozinha (Tiago, 02/01/2027). Sem internet, segue a separação do celular.
+  Timer? _espera;
+  void _agendarNova() {
+    _espera?.cancel();
+    if (_texto.text.trim().length >= 20) _espera = Timer(const Duration(seconds: 3), () => _comANova(sozinha: true));
+  }
+
+  Future<void> _comANova({bool sozinha = false}) async {
+    if (!mounted || _pensando) return;
     final fala = _texto.text;
     setState(() {
       _pensando = true;
@@ -85,7 +95,7 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
       final r = await widget.separar(tipoVistoria: widget.tipoVistoria, ambiente: widget.ambiente, itens: widget.itens, fala: fala);
       if (mounted && _texto.text == fala) setState(() => _nova = r);
     } on ErroIa catch (e) {
-      if (mounted) setState(() => _falha = '${e.mensagem} Valendo a separação do celular.');
+      if (mounted && !sozinha) setState(() => _falha = '${e.mensagem} Valendo a separação do celular.');
     } finally {
       if (mounted) setState(() => _pensando = false);
     }
@@ -93,9 +103,13 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
 
   @override
   void dispose() {
+    _espera?.cancel();
     _texto.dispose();
     super.dispose();
   }
+
+  void _aplicar(FalaSeparada r, List<int> marcados) => Navigator.pop<FalaSeparada>(
+      context, (porItem: {for (final i in marcados) i: r.porItem[i]!}, sobra: r.sobra, novos: r.novos));
 
   @override
   Widget build(BuildContext context) {
@@ -113,17 +127,26 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
         const SizedBox(height: 10),
         TextField(
             controller: _texto,
+            autofocus: true, // o teclado (com o microfone) já abre
+            textInputAction: TextInputAction.done,
+            // "OK" do teclado: tudo reconhecido em item que já existe = aplica direto (há DESFAZER).
+            onSubmitted: (_) {
+              if (!_pensando && r.sobra.isEmpty && r.porItem.keys.every((i) => i < widget.itens.length) && marcados.isNotEmpty) _aplicar(r, marcados);
+            },
             minLines: 3,
             maxLines: 5,
-            onChanged: (_) => setState(() {
-                  _nova = null;
-                  _falha = null;
-                }),
+            onChanged: (_) {
+              setState(() {
+                _nova = null;
+                _falha = null;
+              });
+              _agendarNova();
+            },
             decoration: const InputDecoration(border: OutlineInputBorder())),
         const SizedBox(height: 8),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: CoresRenova.linha, foregroundColor: CoresRenova.tinta),
-          onPressed: _pensando || _nova != null || _texto.text.trim().isEmpty ? null : _comANova,
+          onPressed: _pensando || _nova != null || _texto.text.trim().isEmpty ? null : () => _comANova(),
           child: Text(_pensando
               ? 'A Nova está separando…'
               : _nova != null
@@ -158,10 +181,7 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
         const SizedBox(height: 10),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: CoresRenova.marca, foregroundColor: Colors.white),
-          onPressed: marcados.isEmpty
-              ? null
-              : () => Navigator.pop<FalaSeparada>(
-                  context, (porItem: {for (final i in marcados) i: r.porItem[i]!}, sobra: r.sobra, novos: r.novos)),
+          onPressed: marcados.isEmpty ? null : () => _aplicar(r, marcados),
           child: Text(marcados.length == 1 ? 'Aplicar em 1 item' : 'Aplicar em ${marcados.length} itens'),
         ),
       ]),

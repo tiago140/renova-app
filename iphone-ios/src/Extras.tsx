@@ -209,22 +209,28 @@ function FolhaFala({ ambiente, tipo, itens, aoFechar, aplicar }: { ambiente: str
   const daNova = nova && nova.de === texto ? nova : null; const res = daNova ?? distribuirFala(texto, itens);
   const chaves = Object.keys(res.porItem).map(Number).sort((a, b) => a - b); const marcado = (i: number) => (i < itens.length ? !fora.has(i) : criar.has(res.novos[i - itens.length])); const marcados = chaves.filter(marcado);
   const alternar = <T,>(s: Set<T>, v: T) => { const n = new Set(s); if (!n.delete(v)) n.add(v); return n; };
-  async function comANova() {
+  async function comANova(sozinha = false) {
+    if (pensando) return;
     setPensando(true); setFalha('');
     try { setNova({ de: texto, ...await separarFala(tipo, ambiente, itens, texto) }); }
-    catch (e) { setFalha(`${(e as Error).message} Valendo a separação do celular.`); }
+    catch (e) { if (!sozinha) setFalha(`${(e as Error).message} Valendo a separação do celular.`); }
     finally { setPensando(false); }
   }
+  // 3 s sem mudar o texto: a Nova separa sozinha (Tiago, 02/01/2027). Sem internet, segue a separação do celular.
+  useEffect(() => { if (texto.trim().length < 20 || !navigator.onLine) return; const t = setTimeout(() => void comANova(true), 3000); return () => clearTimeout(t); }, [texto]); // eslint-disable-line react-hooks/exhaustive-deps
+  const aplicarMarcados = () => aplicar(Object.fromEntries(marcados.map((i) => [i, res.porItem[i]])), res.novos);
   return (
     <div className="folha-fundo" onClick={(e) => { e.stopPropagation(); aoFechar(); }}><div className="folha alta" onClick={(e) => e.stopPropagation()}>
       <span className="puxador" /><h3>Falar {ambiente}</h3>
       <p className="pq apagado">Diga o nome do item e como ele está. Use o microfone do teclado.</p>
-      <textarea rows={5} value={texto} onChange={(e) => { setTexto(e.target.value); setFalha(''); }} />
-      <button className="grande" disabled={pensando || !!daNova || !texto.trim()} onClick={comANova}>{pensando ? 'A Nova está separando…' : daNova ? 'Separado pela Nova' : 'Separar com a Nova'}</button>
+      <textarea rows={5} value={texto} autoFocus enterKeyHint="done" onChange={(e) => { setTexto(e.target.value); setFalha(''); }}
+        // "OK" do teclado: tudo reconhecido em item que já existe = aplica direto (há Desfazer).
+        onKeyDown={(e) => { if (e.key !== 'Enter') return; e.preventDefault(); if (!pensando && !res.sobra && chaves.every((i) => i < itens.length) && marcados.length) aplicarMarcados(); }} />
+      <button className="grande" disabled={pensando || !!daNova || !texto.trim()} onClick={() => comANova()}>{pensando ? 'A Nova está separando…' : daNova ? 'Separado pela Nova' : 'Separar com a Nova'}</button>
       {falha && <p className="pq c-aviso">{falha}</p>}
       {chaves.map((i) => <label key={i} className="fala-item"><input type="checkbox" checked={marcado(i)} onChange={() => (i < itens.length ? setFora((f) => alternar(f, i)) : setCriar((c) => alternar(c, res.novos[i - itens.length])))} /><span><b>{i < itens.length ? itens[i] : `${res.novos[i - itens.length]} (novo: marque para criar)`}</b><br />{res.porItem[i]}</span></label>)}
       {res.sobra && <p className="pq c-aviso">Sem item (não será aplicado): {res.sobra}</p>}
-      <button className="grande marinho" disabled={!marcados.length} onClick={() => aplicar(Object.fromEntries(marcados.map((i) => [i, res.porItem[i]])), res.novos)}>{marcados.length === 1 ? 'Aplicar em 1 item' : `Aplicar em ${marcados.length} itens`}</button>
+      <button className="grande marinho" disabled={!marcados.length} onClick={aplicarMarcados}>{marcados.length === 1 ? 'Aplicar em 1 item' : `Aplicar em ${marcados.length} itens`}</button>
     </div></div>
   );
 }

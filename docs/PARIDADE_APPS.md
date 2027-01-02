@@ -726,3 +726,8 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 
 ## Texto sobre a câmera (02/01/2027, Tiago) — iPhone v67
 - O texto do item só aparece na câmera enquanto o microfone está ouvindo. No Android já era assim. Falta publicar.
+
+## Falar o ambiente mais rápido (02/01/2027, Tiago) — Android e iPhone v68
+- O teclado abre sozinho. "OK" no teclado aplica direto quando tudo é de item que já existe (há Desfazer). Com item novo ou sobra, continua a conferência.
+- A Nova separa sozinha depois de 3 s sem mudar o texto, com internet (custo por uso; há limite diário). Falhou: vale a separação do celular, sem aviso.
+- Falta publicar.
