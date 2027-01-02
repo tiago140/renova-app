@@ -708,3 +708,7 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 ## Reabrir minha parte na vistoria em equipe (02/01/2027, Tiago) — Android e iPhone v63
 - Quem não é o líder e já concluiu a parte volta a editar, enquanto o líder não fechou a vistoria. A parte sobe de novo como aberta.
 - Falta publicar.
+
+## Buscar e complemento ao adicionar ambiente (02/01/2027, Tiago) — iPhone v64
+- O Android já tinha (lupa, "Outro" e complemento em "Complemento, observação e modelo"). O iPhone ganha lupa, complemento à vista e "Criar" com o nome digitado.
+- Publicado no portal em 02/01/2027, sem teste em aparelho.

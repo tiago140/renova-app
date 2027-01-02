@@ -596,10 +596,10 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
     }, `Adicionar ${n}`);
     setNovoItemEm(null); if (novo) ir({ t: 'item', id, item: novo });
   }
-  async function addAmbiente(tipo: string) {
+  async function addAmbiente(tipo: string, complemento = '') {
     const nome = nomeNumerado(tipo, r!.ambientes.map((a) => a.nome));
     const travada = estruturaTravada(r!);
-    const am: Ambiente = { id: uuid(), vistoria_id: id, nome, ordem: r!.ambientes.length, observacao: '', complemento: '', faxina: null, faxina_texto: '', ...(travada ? { extra: 1 } : {}) };
+    const am: Ambiente = { id: uuid(), vistoria_id: id, nome, ordem: r!.ambientes.length, observacao: '', complemento, faxina: null, faxina_texto: '', ...(travada ? { extra: 1 } : {}) };
     const { itens } = await itensDoAmbiente(nome);
     const novos = itens.map((it, k) => novoItem(am.id, it.nome, k, { cantos: it.cantos ? 1 : 0 }));
     await salvar((x) => { x.ambientes.push(am); x.itens.push(...novos); if (x.equipe) x.equipe.pendentes.push({ chave: am.id, acao: 'pegar', em: new Date().toISOString() }); });
@@ -881,10 +881,10 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
       {aberta && lider && abaEf === 'imovel' && medPend.length > 0 && <BotaoBaixo onClick={() => setCam({ itemId: `medidor:${id}:${medSel}`, titulo: `Medidor de ${MED[medSel].nome.toLowerCase()}` })}><Icone n="camera" />{mSel?.nao_possui ? 'Fotografar o local' : `Fotografar ${{ energia: 'a energia', agua: 'a água', gas: 'o gás' }[medSel as 'energia']}`}{nSel ? ` (${nSel})` : ''}</BotaoBaixo>}
       {novoAmb && (
         <div className="folha-fundo" onClick={() => setNovoAmb(false)}>
-          <div className="folha" onClick={(e) => e.stopPropagation()}>
+          <div className="folha alta" onClick={(e) => e.stopPropagation()}>
             <span className="puxador" /><h3>Adicionar ambiente</h3>
             <div className="grade-amb regs"><button onClick={() => abrirRegistro('observacao')}><Icone n="lapis" t={18} />Imóvel · Observação</button><button onClick={() => abrirRegistro('termo')}><Icone n="documento" t={18} />Termo de comparecimento</button></div>
-            <div className="grade-amb">{AMBIENTES.map((n) => <button key={n} onClick={() => addAmbiente(n)}>{n}</button>)}</div>
+            <EscolherAmbiente aoEscolher={addAmbiente} />
           </div>
         </div>
       )}
@@ -1005,3 +1005,25 @@ function AnelP({ n, de }: { n: number; de: number }) {
 }
 
 // ---------- Item (uma tela por item, como no Android) ----------
+
+const semAcentoAmb = (t: string) => t.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ');
+
+/** Buscar (lupa) e complemento na criação do ambiente, como no Android (Tiago, 02/01/2027). */
+function EscolherAmbiente({ aoEscolher }: { aoEscolher: (nome: string, complemento: string) => void }) {
+  const [busca, setBusca] = useState(''); const [comp, setComp] = useState('');
+  const q = semAcentoAmb(busca);
+  const lista = AMBIENTES.filter((n) => semAcentoAmb(n).includes(q));
+  // Nome que não está na lista: vale o que foi digitado. Chaves não viram ambiente (ficam no cartão Chaves).
+  const chaves = /^chaves?$|^chaves? |^chaves\//.test(q);
+  const livre = q && !chaves && !AMBIENTES.some((n) => semAcentoAmb(n) === q) ? busca.trim().replace(/\s+/g, ' ') : '';
+  const usar = (n: string) => aoEscolher(n, comp.trim());
+  return (<>
+    <label className="busca"><Icone n="busca" /><input placeholder="Buscar ambiente" value={busca} onChange={(e) => setBusca(e.target.value)} /></label>
+    <input placeholder="Complemento (ex.: com suíte, térreo)" value={comp} onChange={(e) => setComp(e.target.value)} style={{ margin: '8px 0' }} />
+    {chaves && <p className="pq c-aviso">As chaves ficam num lugar só: no cartão Chaves (quantidade, foto e onde estão).</p>}
+    <div className="grade-amb">
+      {lista.map((n) => <button key={n} onClick={() => usar(n)}>{n}</button>)}
+      {livre && <button onClick={() => { const n = livre[0].toUpperCase() + livre.slice(1); if (n.length >= 3 || window.confirm(`"${n}" tem menos de 3 letras. Está completo?`)) usar(n); }}>Criar “{livre}”</button>}
+    </div>
+  </>);
+}
