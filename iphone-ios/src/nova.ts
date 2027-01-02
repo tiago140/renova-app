@@ -145,14 +145,22 @@ export async function descreverLote(alvos: { id: string; nome: string }[], um: (
 }
 
 /** Fala livre: a Nova separa o que foi falado sobre o ambiente pelos itens (índices na resposta). */
-export async function separarFala(tipoVistoria: string, ambiente: string, itens: string[], fala: string): Promise<{ porItem: Record<number, string>; sobra: string }> {
+export async function separarFala(tipoVistoria: string, ambiente: string, itens: string[], fala: string): Promise<{ porItem: Record<number, string>; sobra: string; novos: string[] }> {
   const s = (await sb.auth.getSession()).data.session;
   if (!s) throw new Error('Entre com seu usuário para usar a Nova.');
   const r = await fetch(`${URL}/functions/v1/separar-fala`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY as string }, body: JSON.stringify({ tipoVistoria, ambiente, itens, fala }), signal: AbortSignal.timeout(65000) })
     .catch(() => { throw new Error('Sem internet. A Nova precisa de conexão.'); });
-  const j = await r.json().catch(() => null) as { erro?: string; itens?: { item: number; texto: string }[]; sobra?: string } | null;
+  const j = await r.json().catch(() => null) as { erro?: string; itens?: { item: number; texto: string }[]; sobra?: string; novos?: { nome: string; texto: string }[] } | null;
   if (!r.ok || !Array.isArray(j?.itens)) throw new Error(j?.erro ?? 'A Nova não respondeu.');
   const porItem: Record<number, string> = {};
   for (const x of j.itens) if (Number.isInteger(x.item) && x.item >= 0 && x.item < itens.length && x.texto?.trim()) porItem[x.item] = x.texto.trim();
-  return { porItem, sobra: String(j.sobra ?? '').trim() };
+  // Item que o ambiente não tem: nome igual a um que já existe soma nele.
+  const novos: string[] = [];
+  for (const x of j.novos ?? []) {
+    const nome = String(x.nome ?? '').trim(), t = String(x.texto ?? '').trim(); if (!nome || !t) continue;
+    let k = itens.findIndex((i) => i.toLowerCase() === nome.toLowerCase());
+    if (k < 0) k = itens.length + novos.push(nome) - 1;
+    porItem[k] = porItem[k] ? `${porItem[k]} ${t}` : t;
+  }
+  return { porItem, sobra: String(j.sobra ?? '').trim(), novos };
 }

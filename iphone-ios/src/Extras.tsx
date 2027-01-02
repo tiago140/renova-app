@@ -1,9 +1,9 @@
 // Telas de apoio: sugestão de reparos, assinatura desenhada, visita frustrada, pedidos de refazer, menu do ambiente.
 import { useEffect, useRef, useState } from 'react';
 import { type Ambiente, type Registro } from './banco';
-import { BotaoBaixo, registroDe, useRegistro, type Tela } from './comum';
+import { BotaoBaixo, registroDe, novoItem, useRegistro, type Tela } from './comum';
 import { dominio, type ReparoL } from './dominio';
-import { distribuirFala } from './dominio/falaAmbiente';
+import { distribuirFala, paiDoNovo } from './dominio/falaAmbiente';
 import { ambienteDaEntrada, itemDaEntrada, tipoEf } from './estruturaEntrada';
 import { separarFala } from './nova';
 import { cadastrarAssinatura, enviarAjustes, motivosFrustrada, registrarFrustrada, termoAssinatura } from './extras';
@@ -182,15 +182,29 @@ export function MenuAmbiente({ r, am, aoFechar, salvar }: { r: Registro; am: Amb
 /** A folha da fala de um ambiente: aberta pelo atalho do cartão ou pelo menu. O texto conferido SOMA ao que já havia. */
 export function FalarAmbiente({ r, am, salvar, aoFechar, aoAplicar }: { r: Registro; am: Ambiente; salvar: (f: (r: Registro) => void, desfazer?: string) => Promise<void>; aoFechar: () => void; aoAplicar?: () => void }) {
   const doAmb = r.itens.filter((i) => i.ambiente_id === am.id && !registroDe(r, i));
-  return <FolhaFala ambiente={am.nome} tipo={r.vistoria.tipo} itens={doAmb.map((i) => i.nome)} aoFechar={aoFechar} aplicar={async (textos) => {
-    await salvar((x) => { for (const [k, t] of Object.entries(textos)) { const i = x.itens.find((y) => y.id === doAmb[Number(k)].id); if (i) i.descricao = i.descricao.trim() ? `${i.descricao.trim()} ${t}` : t; } }, `Fala em ${am.nome}`);
+  return <FolhaFala ambiente={am.nome} tipo={r.vistoria.tipo} itens={doAmb.map((i) => i.nome)} aoFechar={aoFechar} aplicar={async (textos, novos) => {
+    await salvar((x) => {
+      const nomes = [...doAmb.map((i) => i.nome), ...novos]; const ids: string[] = doAmb.map((i) => i.id);
+      // Primeiro os principais (Paredes, Piso…), depois os subitens que entram neles.
+      const ordemK = Object.keys(textos).map(Number).sort((a, b) => Number(paiDoNovo(nomes[a], nomes) >= 0) - Number(paiDoNovo(nomes[b], nomes) >= 0) || a - b);
+      for (const n of ordemK) {
+        const t = textos[n];
+        if (n < doAmb.length) { const i = x.itens.find((y) => y.id === doAmb[n].id); if (i) i.descricao = i.descricao.trim() ? `${i.descricao.trim()} ${t}` : t; continue; }
+        // O item que o ambiente não tinha é criado; "Desfazer" volta o registro inteiro.
+        const l = x.itens.filter((y) => y.ambiente_id === am.id).sort((a, b) => a.ordem - b.ordem);
+        const p = paiDoNovo(nomes[n], nomes); const pai = p >= 0 ? l.find((y) => y.id === ids[p]) : undefined;
+        const ultimo = pai ? l.filter((y) => y.id === pai.id || y.pai_id === pai.id).pop() : undefined;
+        const it = novoItem(am.id, nomes[n], ultimo ? ultimo.ordem + 0.5 : l.length, { extra: 1, descricao: t, ...(pai ? { subitem: 1, pai_id: pai.id } : {}) });
+        ids[n] = it.id; [...l, it].sort((a, b) => a.ordem - b.ordem).forEach((y, k) => { y.ordem = k; }); x.itens.push(it);
+      }
+    }, `Fala em ${am.nome}`);
     aoFechar(); aoAplicar?.(); }} />;
 }
 
 /** Fala o ambiente inteiro, confere item por item e aplica. */
-function FolhaFala({ ambiente, tipo, itens, aoFechar, aplicar }: { ambiente: string; tipo: string; itens: string[]; aoFechar: () => void; aplicar: (t: Record<number, string>) => void }) {
+function FolhaFala({ ambiente, tipo, itens, aoFechar, aplicar }: { ambiente: string; tipo: string; itens: string[]; aoFechar: () => void; aplicar: (t: Record<number, string>, novos: string[]) => void }) {
   const [texto, setTexto] = useState(''); const [fora, setFora] = useState<Set<number>>(new Set());
-  const [nova, setNova] = useState<{ de: string; porItem: Record<number, string>; sobra: string } | null>(null);
+  const [nova, setNova] = useState<{ de: string; porItem: Record<number, string>; sobra: string; novos: string[] } | null>(null);
   const [pensando, setPensando] = useState(false); const [falha, setFalha] = useState('');
   const daNova = nova && nova.de === texto ? nova : null; const res = daNova ?? distribuirFala(texto, itens);
   const chaves = Object.keys(res.porItem).map(Number).sort((a, b) => a - b); const marcados = chaves.filter((i) => !fora.has(i));
@@ -207,9 +221,9 @@ function FolhaFala({ ambiente, tipo, itens, aoFechar, aplicar }: { ambiente: str
       <textarea rows={5} value={texto} onChange={(e) => { setTexto(e.target.value); setFalha(''); }} />
       <button className="grande" disabled={pensando || !!daNova || !texto.trim()} onClick={comANova}>{pensando ? 'A Nova está separando…' : daNova ? 'Separado pela Nova' : 'Separar com a Nova'}</button>
       {falha && <p className="pq c-aviso">{falha}</p>}
-      {chaves.map((i) => <label key={i} className="fala-item"><input type="checkbox" checked={!fora.has(i)} onChange={() => setFora((f) => { const n = new Set(f); if (!n.delete(i)) n.add(i); return n; })} /><span><b>{itens[i]}</b><br />{res.porItem[i]}</span></label>)}
+      {chaves.map((i) => <label key={i} className="fala-item"><input type="checkbox" checked={!fora.has(i)} onChange={() => setFora((f) => { const n = new Set(f); if (!n.delete(i)) n.add(i); return n; })} /><span><b>{i < itens.length ? itens[i] : `${res.novos[i - itens.length]} (novo item)`}</b><br />{res.porItem[i]}</span></label>)}
       {res.sobra && <p className="pq c-aviso">Sem item (não será aplicado): {res.sobra}</p>}
-      <button className="grande marinho" disabled={!marcados.length} onClick={() => aplicar(Object.fromEntries(marcados.map((i) => [i, res.porItem[i]])))}>{marcados.length === 1 ? 'Aplicar em 1 item' : `Aplicar em ${marcados.length} itens`}</button>
+      <button className="grande marinho" disabled={!marcados.length} onClick={() => aplicar(Object.fromEntries(marcados.map((i) => [i, res.porItem[i]])), res.novos)}>{marcados.length === 1 ? 'Aplicar em 1 item' : `Aplicar em ${marcados.length} itens`}</button>
     </div></div>
   );
 }

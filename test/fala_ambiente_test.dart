@@ -36,4 +36,30 @@ void main() {
     expect(nada.porItem, isEmpty);
     expect(nada.sobra, 'Tudo certo por aqui.');
   });
+
+  test('o que o ambiente não tem vira item novo, em subitem de Paredes ou Piso', () {
+    const sala = ['Teto', 'Paredes', 'Porta', 'Janela', 'Piso'];
+    final r = distribuirFala('armário embutido de madeira em bom estado', sala);
+    expect(r.novos, ['Armário embutido']);
+    expect(r.porItem[5], 'Armário embutido de madeira em bom estado.');
+    expect(paiDoNovo('Armário embutido', [...sala, ...r.novos]), 1);
+    expect(paiDoNovo('Vaso sanitário', sala), 4);
+    expect(paiDoNovo('Pia/gabinete', sala), 1);
+    final b = distribuirFala('pia gabinete vaso sanitário mesa fogão mesa cadeira', sala);
+    expect(b.novos, ['Pia e gabinete', 'Vaso sanitário', 'Mesa', 'Fogão', 'Cadeira']);
+    expect(b.sobra, '');
+  });
+
+  test('peça pequena fica no item a que pertence', () {
+    const sala = ['Teto', 'Paredes', 'Porta', 'Janela', 'Piso'];
+    final r = distribuirFala('teto branco com plafon e ventilador tomada quebrada porta boa com trinco na janela a persiana rasgada ralo entupido', sala);
+    expect(r.porItem[0], 'Teto branco com plafon e ventilador.');
+    expect(r.porItem[1], 'Tomada quebrada.');
+    expect(r.porItem[2], 'Porta boa com trinco.');
+    expect(r.porItem[3], 'Na janela a persiana rasgada.');
+    expect(r.porItem[4], 'Ralo entupido.');
+    expect(r.novos, isEmpty);
+    // A peça dentro da frase de um móvel é do móvel.
+    expect(distribuirFala('o armário tem a dobradiça solta', sala).porItem.length, 1);
+  });
 }

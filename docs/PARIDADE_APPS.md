@@ -694,3 +694,9 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Android (`item_widgets.dart`, cartão do ambiente) e iPhone v60 (`Item.tsx`): mesmo botão, abaixo da lista de itens, sem voltar à tela Vistoria.
 - Mesmas regras do atalho da Vistoria: não aparece na saída/revistoria, no ajuste nem só com itens de registro. O texto soma; dá para desfazer (Android: aviso DESFAZER; iPhone: Desfazer na tela Vistoria).
 - Publicado em 01/01/2027: portal (iPhone v60) e APK 400. Falta teste em aparelho.
+
+## "Falar o ambiente" cria o que falta (02/01/2027, Tiago) — Android e iPhone v61
+- Peça pequena fica no item a que pertence (teto, paredes, porta, janela, piso). Móvel, louça ou aparelho que o ambiente não tem é criado como subitem de Paredes (armário, pia e gabinete, tanque, chuveiro…) ou do Piso (vaso, box, mesa, cadeira, cama…), como a equipe já monta (contagem no banco).
+- A folha marca "(novo item)" antes de aplicar; Desfazer apaga o que foi criado.
+- Nova (`separar-fala`): mesma estrutura, em `renova-backend` (publicar a função à parte). Sem ela publicada, o botão da Nova não cria item; a separação do celular cria.
+- Falta publicar: função, portal (iPhone) e APK.

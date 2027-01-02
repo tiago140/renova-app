@@ -5,10 +5,11 @@ import 'package:renova_vistoria/telas/fala_ambiente_sheet.dart';
 
 void main() {
   test('resposta da Nova: índice de fora e texto vazio não entram', () {
-    final r = lerSeparado('{"itens":[{"item":1,"texto":"Riscada."},{"item":7,"texto":"x"},{"item":0,"texto":" "}],"sobra":"oi"}', 2);
-    expect(r.porItem, {1: 'Riscada.'});
+    final r = lerSeparado('{"itens":[{"item":1,"texto":"Riscada."},{"item":7,"texto":"x"},{"item":0,"texto":" "}],"novos":[{"nome":"Mesa","texto":"Boa."},{"nome":"piso","texto":"Novo."}],"sobra":"oi"}', ['Porta', 'Piso']);
+    expect(r.porItem, {1: 'Riscada. Novo.', 2: 'Boa.'});
+    expect(r.novos, ['Mesa']);
     expect(r.sobra, 'oi');
-    expect(() => lerSeparado('<html>', 2), throwsA(isA<ErroIa>()));
+    expect(() => lerSeparado('<html>', ['Porta']), throwsA(isA<ErroIa>()));
   });
 
   testWidgets('a Nova separa; se falhar, vale a do celular', (t) async {
@@ -19,10 +20,10 @@ void main() {
               key: k,
               ambiente: 'Sala',
               itens: const ['Porta', 'Piso'],
-              inicial: 'a fechadura está dura',
+              inicial: 'está tudo duro',
               separar: ({required tipoVistoria, required ambiente, required itens, required fala}) async {
                 if (falhar) throw const ErroIa('Sem internet.');
-                return (porItem: {0: 'Fechadura dura.'}, sobra: '');
+                return (porItem: {0: 'Fechadura dura.'}, sobra: '', novos: <String>[]);
               },
             ),
           ),

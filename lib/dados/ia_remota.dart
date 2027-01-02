@@ -75,11 +75,11 @@ class IaRemota {
   static String get _urlLer => _url.replaceFirst('descrever-item', 'ler-foto');
 
   /// Fala livre: a Nova separa o que foi falado sobre o [ambiente] pelos [itens] (índices na resposta).
-  static Future<({Map<int, String> porItem, String sobra})> separarFala(
+  static Future<({Map<int, String> porItem, String sobra, List<String> novos})> separarFala(
       {required String tipoVistoria, required String ambiente, required List<String> itens, required String fala}) async {
     if (!configurada) throw const ErroIa('Nova não configurada neste aparelho.');
     return lerSeparado(await _postar({'tipoVistoria': normalizarTipoVistoriaIa(tipoVistoria), 'ambiente': ambiente, 'itens': itens, 'fala': fala}, _timeout,
-        url: _url.replaceFirst('descrever-item', 'separar-fala')), itens.length);
+        url: _url.replaceFirst('descrever-item', 'separar-fala')), itens);
   }
 
   /// "Ler pela foto" (03/12/2026): a Nova lê o que o vistoriador teria de digitar. [modo]: 'medidor' (nº e
@@ -848,7 +848,7 @@ ItemIdentificado lerItemIdentificado(String corpo) {
 }
 
 /// Puro: resposta da separar-fala. Índice fora da lista ou texto vazio não entra.
-({Map<int, String> porItem, String sobra}) lerSeparado(String corpo, int quantos) {
+({Map<int, String> porItem, String sobra, List<String> novos}) lerSeparado(String corpo, List<String> itens) {
   Object? j;
   try {
     j = jsonDecode(corpo);
@@ -857,7 +857,19 @@ ItemIdentificado lerItemIdentificado(String corpo) {
   final porItem = <int, String>{};
   for (final x in (j['itens'] as List).whereType<Map>()) {
     final n = x['item'], t = '${x['texto'] ?? ''}'.trim();
-    if (n is int && n >= 0 && n < quantos && t.isNotEmpty) porItem[n] = t;
+    if (n is int && n >= 0 && n < itens.length && t.isNotEmpty) porItem[n] = t;
   }
-  return (porItem: porItem, sobra: '${j['sobra'] ?? ''}'.trim());
+  // Item que o ambiente não tem: nome igual a um que já existe soma nele.
+  final novos = <String>[];
+  for (final x in (j['novos'] as List? ?? const []).whereType<Map>()) {
+    final nome = '${x['nome'] ?? ''}'.trim(), t = '${x['texto'] ?? ''}'.trim();
+    if (nome.isEmpty || t.isEmpty) continue;
+    var k = itens.indexWhere((i) => i.toLowerCase() == nome.toLowerCase());
+    if (k < 0) {
+      k = itens.length + novos.length;
+      novos.add(nome);
+    }
+    porItem[k] = porItem[k] == null ? t : '${porItem[k]} $t';
+  }
+  return (porItem: porItem, sobra: '${j['sobra'] ?? ''}'.trim(), novos: novos);
 }

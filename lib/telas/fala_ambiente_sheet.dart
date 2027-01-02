@@ -8,7 +8,9 @@ import '../dominio/fala_ambiente.dart';
 import '../dominio/modelos.dart';
 import '../tema.dart';
 
-/// Devolve o texto de cada item (índice em [itens]) que o vistoriador confirmou.
+/// Índice a partir de `itens.length` = item novo, com o nome em `novos`.
+typedef FalaSeparada = ({Map<int, String> porItem, String sobra, List<String> novos});
+
 /// Abre a fala do ambiente e SOMA o texto conferido ao que cada item já tinha (nunca apaga), com desfazer.
 /// Devolve quantos itens receberam texto (0 = nada mudou).
 Future<int> falarAmbiente(BuildContext context,
@@ -18,19 +20,31 @@ Future<int> falarAmbiente(BuildContext context,
     required List<Item> itens,
     required String tipoVistoria}) async {
   if (itens.isEmpty) return 0;
-  final r = await showModalBottomSheet<Map<int, String>>(
+  final r = await showModalBottomSheet<FalaSeparada>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (_) => FalaAmbienteSheet(ambiente: ambiente, itens: [for (final i in itens) i.nome], tipoVistoria: tipoVistoria),
   );
-  if (r == null || r.isEmpty) return 0;
-  await Desfazer.editarItens(banco, vistoriaId, [for (final k in r.keys) itens[k].id], 'Fala em $ambiente');
-  for (final e in r.entries) {
-    final ja = itens[e.key].descricao.trim();
-    await banco.gravarDescricao(itens[e.key].id, ja.isEmpty ? e.value : '$ja ${e.value}');
+  if (r == null || r.porItem.isEmpty) return 0;
+  final antes = [for (final k in r.porItem.keys) if (k < itens.length) itens[k].id];
+  // O item que o ambiente não tinha é criado agora; desfazer apaga.
+  final ids = <int, String>{};
+  final nomes = [...itens.map((i) => i.nome), ...r.novos];
+  final novas = r.porItem.keys.where((k) => k >= itens.length).toList()..sort();
+  // Primeiro os principais (Paredes, Piso…), depois os subitens que entram neles.
+  novas.sort((a, b) => (paiDoNovo(nomes[a], nomes) == null ? 0 : 1) - (paiDoNovo(nomes[b], nomes) == null ? 0 : 1));
+  for (final k in novas) {
+    final p = paiDoNovo(nomes[k], nomes);
+    final paiId = p == null ? null : (p < itens.length ? itens[p].id : ids[p]);
+    ids[k] = (await banco.adicionarItem(itens.first.ambienteId, nomes[k], paiId: paiId)).id;
   }
-  return r.length;
+  await Desfazer.editarItens(banco, vistoriaId, antes, 'Fala em $ambiente', criados: ids.values.toList());
+  for (final e in r.porItem.entries) {
+    final ja = e.key < itens.length ? itens[e.key].descricao.trim() : '';
+    await banco.gravarDescricao(ids[e.key] ?? itens[e.key].id, ja.isEmpty ? e.value : '$ja ${e.value}');
+  }
+  return r.porItem.length;
 }
 
 class FalaAmbienteSheet extends StatefulWidget {
@@ -40,7 +54,7 @@ class FalaAmbienteSheet extends StatefulWidget {
   final String inicial;
 
   /// Trocada nos testes.
-  final Future<({Map<int, String> porItem, String sobra})> Function(
+  final Future<FalaSeparada> Function(
       {required String tipoVistoria, required String ambiente, required List<String> itens, required String fala}) separar;
   const FalaAmbienteSheet(
       {super.key, required this.ambiente, required this.itens, this.tipoVistoria = 'entrada', this.inicial = '', this.separar = IaRemota.separarFala});
@@ -54,7 +68,7 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
   final _fora = <int>{};
 
   /// Separação da Nova (vale enquanto o texto não muda); nula = separação do celular.
-  ({Map<int, String> porItem, String sobra})? _nova;
+  FalaSeparada? _nova;
   bool _pensando = false;
   String? _falha;
 
@@ -84,6 +98,7 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
   Widget build(BuildContext context) {
     final r = _nova ?? distribuirFala(_texto.text, widget.itens);
     final marcados = [for (final i in r.porItem.keys) if (!_fora.contains(i)) i];
+    final nomes = [...widget.itens, ...r.novos];
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + MediaQuery.of(context).viewInsets.bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -120,7 +135,7 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
                 controlAffinity: ListTileControlAffinity.leading,
                 value: !_fora.contains(i),
                 onChanged: (v) => setState(() => v == true ? _fora.remove(i) : _fora.add(i)),
-                title: Text(widget.itens[i], style: const TextStyle(fontWeight: FontWeight.w700)),
+                title: Text(i < widget.itens.length ? nomes[i] : '${nomes[i]} (novo item)', style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(r.porItem[i]!),
               ),
             if (r.sobra.isNotEmpty)
@@ -135,7 +150,8 @@ class _FalaAmbienteSheetState extends State<FalaAmbienteSheet> {
           style: FilledButton.styleFrom(backgroundColor: CoresRenova.marca, foregroundColor: Colors.white),
           onPressed: marcados.isEmpty
               ? null
-              : () => Navigator.pop(context, {for (final i in marcados) i: r.porItem[i]!}),
+              : () => Navigator.pop<FalaSeparada>(
+                  context, (porItem: {for (final i in marcados) i: r.porItem[i]!}, sobra: r.sobra, novos: r.novos)),
           child: Text(marcados.length == 1 ? 'Aplicar em 1 item' : 'Aplicar em ${marcados.length} itens'),
         ),
       ]),
