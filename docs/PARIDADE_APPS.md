@@ -700,3 +700,7 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - A folha marca "(novo item)" antes de aplicar; Desfazer apaga o que foi criado.
 - Nova (`separar-fala`): mesma estrutura, em `renova-backend` (publicar a função à parte). Sem ela publicada, o botão da Nova não cria item; a separação do celular cria.
 - Publicado em 02/01/2027: função `separar-fala`, portal (iPhone v61) e APK 401. Falta teste em aparelho.
+
+## Vídeo não tocava na galeria (02/01/2027) — só iPhone v62
+- O vídeo grava e sobe; o visualizador é que não tocava. O tipo do arquivo passa a ir sem o "codecs=…". Vale para os já gravados. Android usa o tocador do sistema: não se aplica.
+- Causa provável, falta confirmar no aparelho. Falta publicar.

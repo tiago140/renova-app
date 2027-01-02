@@ -10,7 +10,11 @@ function useArquivo(id: string | null) {
   const [u, setU] = useState('');
   useEffect(() => {
     let url = ''; setU('');
-    if (id) banco.arquivo(id).then((b) => { if (b) { url = URL.createObjectURL(b); setU(url); } });
+    if (id) banco.arquivo(id).then((b) => {
+      if (!b) return;
+      // Vídeo: o iPhone recusa tocar com o "codecs=…" que a gravação põe no tipo; fica só "video/mp4" (02/01/2027).
+      url = URL.createObjectURL(b.type.startsWith('video/') ? b.slice(0, b.size, b.type.split(';')[0]) : b); setU(url);
+    });
     return () => { if (url) URL.revokeObjectURL(url); };
   }, [id]);
   return u;
