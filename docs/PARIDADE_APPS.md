@@ -712,3 +712,8 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 ## Buscar e complemento ao adicionar ambiente (02/01/2027, Tiago) — iPhone v64
 - O Android já tinha (lupa, "Outro" e complemento em "Complemento, observação e modelo"). O iPhone ganha lupa, complemento à vista e "Criar" com o nome digitado.
 - Publicado no portal em 02/01/2027, sem teste em aparelho.
+
+## Vídeo deitado (02/01/2027) — iPhone v65
+- Celular deitado: a rotação vai no cabeçalho do MP4, sem recomprimir. Testado no Chromium, falta aparelho. Falta publicar.
+- Android: o plugin já recebe a posição do aparelho antes de gravar (`lockCaptureOrientation`, camera_android_camerax 0.7.6 também gira o `videoCapture`); sem mudança.
+- Vídeos já enviados: botão de girar no portal (pedido à conversa geral).

@@ -7,6 +7,7 @@ import { ditadoApp } from './ditadoApp';
 import { avisarCamera } from './servidor';
 import { anotar } from './medidor';
 import { giroDaFoto, nitidezMaximaFotoVazia } from './qualidade';
+import { girarMp4 } from './giroVideo';
 import { decidirTremida, ligarSensores, medir } from './qualidade';
 import { cabeMaisUmDisparo, fotosEmPreparo } from './dominio/rajada';
 
@@ -291,17 +292,23 @@ export function Camera({ titulo, aoTirar, aoFechar, contagem, proximo, ditado }:
     const s = new MediaStream([stream.current!.getVideoTracks()[0], ...(mic ? [mic] : [])]);
     const tipo = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8', 'video/webm'].find((t) => MediaRecorder.isTypeSupported?.(t));
     const capaJa = quadro(); // em paralelo: não atrasa o começo da gravação
+    // Como na foto: celular deitado com a tela travada em pé precisa girar. Vale a posição do começo da gravação.
+    if (!sensores.current) { sensores.current = true; await comPrazo(ligarSensores(), 1500); if (giroDaFoto() == null) await new Promise((ok) => setTimeout(ok, 150)); }
+    const pose = giroDaFoto(); const giro = pose && window.innerHeight >= window.innerWidth ? pose : 0;
     const partes: Blob[] = [];
     const g = new MediaRecorder(s, { ...(tipo ? { mimeType: tipo } : {}), videoBitsPerSecond: 2_500_000 });
     g.ondataavailable = (e) => { if (e.data.size) partes.push(e.data); };
     g.onstop = async () => {
       clearInterval(relogio.current); setGravando(0); setPausado(false); gravador.current = null;
       if (descartar.current) { descartar.current = false; avisar('Vídeo descartado.'); aoFim.current?.(); aoFim.current = null; return; }
-      const blob = new Blob(partes, { type: g.mimeType || 'video/mp4' });
+      let blob = new Blob(partes, { type: g.mimeType || 'video/mp4' });
       if (!blob.size) { anotar('video_erro', null, { erro: 'vazio', fase: 'fim' }); setErro('O vídeo não gravou. Grave de novo.'); aoFim.current?.(); aoFim.current = null; return; }
       setOcupado(true);
       try {
-        const mini = await miniatura((await capaJa) ?? (await quadro()) ?? (await capaLisa())).catch(() => capaLisa());
+        // Deitado: grava a rotação no arquivo e gira a capa. Falhou: o vídeo fica como gravou (nunca se perde).
+        if (giro && blob.size <= 40 * 1024 * 1024) { try { const b = await blob.arrayBuffer(); if (girarMp4(b, giro)) blob = new Blob([b], { type: blob.type }); } catch { /* segue sem girar */ } }
+        const capa = (await capaJa) ?? (await quadro()) ?? (await capaLisa());
+        const mini = await miniatura(giro ? await girar(capa, giro).catch(() => capa) : capa).catch(() => capaLisa());
         const rot = lentes.find((x) => x.id === s.getVideoTracks()[0]?.getSettings().deviceId)?.rotulo ?? '1x';
         await aoTirar({ blob, mini, lente: rot, largura: video.current?.videoWidth ?? 0, altura: video.current?.videoHeight ?? 0, midia: 'video' });
         setUltima((u) => { if (u) URL.revokeObjectURL(u); return URL.createObjectURL(mini); });
