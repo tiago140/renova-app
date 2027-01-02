@@ -703,4 +703,4 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 
 ## Vídeo não tocava na galeria (02/01/2027) — só iPhone v62
 - O vídeo grava e sobe; o visualizador é que não tocava. O tipo do arquivo passa a ir sem o "codecs=…". Vale para os já gravados. Android usa o tocador do sistema: não se aplica.
-- Causa provável, falta confirmar no aparelho. Falta publicar.
+- Publicado em 02/01/2027 (portal). Causa provável, falta confirmar no aparelho.
