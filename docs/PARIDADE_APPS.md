@@ -722,7 +722,7 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - Fala: a quantidade fica com o item ("quatro mesas"). Item que o ambiente não tem vem desmarcado. Os dois apps.
 - Ambiente com nome digitado pede confirmação no iPhone; o Android já pede dois toques (escrever e "Adicionar").
 - iPhone: com a câmera aberta, a vistoria inteira sobe no máximo 1 vez por minuto, e travamento da câmera fica registrado (`travou`). Android envia por fila própria: não se aplica.
-- Falta publicar.
+- Publicado em 02/01/2027 (iPhone até v68; APK 404). Falta teste em aparelho.
 
 ## Texto sobre a câmera (02/01/2027, Tiago) — iPhone v67
 - O texto do item só aparece na câmera enquanto o microfone está ouvindo. No Android já era assim. Falta publicar.
@@ -730,4 +730,4 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 ## Falar o ambiente mais rápido (02/01/2027, Tiago) — Android e iPhone v68
 - O teclado abre sozinho. "OK" no teclado aplica direto quando tudo é de item que já existe (há Desfazer). Com item novo ou sobra, continua a conferência.
 - A Nova separa sozinha depois de 3 s sem mudar o texto, com internet (custo por uso; há limite diário). Falhou: vale a separação do celular, sem aviso.
-- Falta publicar.
+- Publicado em 02/01/2027 (iPhone até v68; APK 404). Falta teste em aparelho.
