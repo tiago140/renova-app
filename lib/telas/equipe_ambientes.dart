@@ -104,6 +104,7 @@ class FaixaEquipe extends StatelessWidget {
   final bool parteConcluida;
   final VoidCallback? aoJuntar;
   final VoidCallback? aoConcluirParte;
+  final VoidCallback? aoReabrirParte;
   final VoidCallback? aoAtualizar;
 
   const FaixaEquipe({
@@ -116,6 +117,7 @@ class FaixaEquipe extends StatelessWidget {
     this.parteConcluida = false,
     this.aoJuntar,
     this.aoConcluirParte,
+    this.aoReabrirParte,
     this.aoAtualizar,
   });
 
@@ -174,7 +176,11 @@ class FaixaEquipe extends StatelessWidget {
                   label: const Text('Juntar agora'),
                 )
               : parteConcluida
-                  ? Selo('MINHA PARTE CONCLUÍDA', cor: CoresRenova.ok, icone: Icons.check_rounded)
+                  ? Wrap(alignment: WrapAlignment.end, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+                      Selo('MINHA PARTE CONCLUÍDA', cor: CoresRenova.ok, icone: Icons.check_rounded),
+                      // Só enquanto o líder não fechou a vistoria.
+                      if (estado.juntadaEm == null) TextButton(onPressed: aoReabrirParte, child: const Text('Reabrir minha parte')),
+                    ])
                   : FilledButton.icon(
                       onPressed: aoConcluirParte,
                       icon: const Icon(Icons.task_alt_rounded, size: 18),

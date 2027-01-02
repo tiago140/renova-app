@@ -175,14 +175,15 @@ class EquipeVistoria {
     return sincronizar(banco, modelos, vistoriaId);
   }
 
-  /// Membro (não líder) terminou os ambientes dele: a parte sobe marcada como concluída.
-  static Future<void> concluirMinhaParte(Banco banco, String vistoriaId) async {
+  /// Membro (não líder) terminou os ambientes dele: a parte sobe marcada como concluída. [concluida] falso reabre
+  /// (Tiago, 02/01/2027): volta a editar e a parte sobe de novo como aberta.
+  static Future<void> concluirMinhaParte(Banco banco, String vistoriaId, {bool concluida = true}) async {
     final e = await daVistoria(banco, vistoriaId);
     if (e == null) return;
     await _gravar(
         banco,
         EquipeLocal(
-            vistoriaId: e.vistoriaId, meuEmail: e.meuEmail, estado: e.estado, pendentes: e.pendentes, parteConcluida: true));
+            vistoriaId: e.vistoriaId, meuEmail: e.meuEmail, estado: e.estado, pendentes: e.pendentes, parteConcluida: concluida));
     // Força o reenvio dos dados (o snapshot pode não ter mudado).
     await FilaEnvio.preparar(banco.db);
     final fila = FilaEnvio(banco.db);
@@ -246,7 +247,7 @@ class EquipeVistoria {
           meuEmail: e.meuEmail,
           estado: estado,
           pendentes: novos,
-          parteConcluida: e.parteConcluida || (fresca?.parteConcluida ?? false));
+          parteConcluida: fresca?.parteConcluida ?? e.parteConcluida); // o banco manda: concluir ou reabrir no meio do envio vale
       await _gravar(banco, e);
       // 4) Ambientes que os outros criaram e este celular ainda não tem.
       await _criarFaltando(banco, modelos, vistoriaId, ambientesFaltando(estado, [for (final a in ambientes) a['id'] as String]));

@@ -815,7 +815,9 @@ function TelaVistoria({ id, aba, ir, voltar }: { id: string; aba: 'ambientes' | 
         {cartaoChaves}
         <div className="cartao finalizar" id="finalizar">
           <h3><Icone n="bandeira" />{lider ? 'Finalizar vistoria' : 'Concluir minha parte'}</h3>
-          {!lider ? (eq!.parte_concluida ? <p className="c-ok">Sua parte foi concluída. O líder fecha a vistoria.</p> : <>
+          {!lider ? (eq!.parte_concluida ? <>
+            <p className="c-ok">Sua parte foi concluída. O líder fecha a vistoria.</p>
+            {!eq!.juntada_em && <button className="grande claro" onClick={async () => { await salvar((x) => { if (x.equipe) x.equipe.parte_concluida = false; x.enviado_hash = null; }); enviarTudo({ dadosAgora: true }); }}>Reabrir minha parte</button>}</> : <>
             <p>Quando terminar os seus ambientes, conclua a sua parte. O líder conclui a vistoria inteira.</p>
             <button className="grande laranja" onClick={() => concluir()}>Concluir minha parte</button></>)
           : aberta ? <>

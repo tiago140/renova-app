@@ -287,6 +287,8 @@ void main() {
 
       await EquipeVistoria.concluirMinhaParte(banco, vid);
       expect((await EquipeVistoria.daVistoria(banco, vid))!.parteConcluida, isTrue);
+      await EquipeVistoria.concluirMinhaParte(banco, vid, concluida: false);
+      expect((await EquipeVistoria.daVistoria(banco, vid))!.parteConcluida, isFalse);
 
       // Reabrir o app: a pasta do membro volta do banco.
       pastasEquipe.clear();

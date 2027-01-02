@@ -66,6 +66,7 @@ extension _VistoriaEquipe on _VistoriaPageState {
         parteConcluida: e.parteConcluida,
         aoJuntar: _juntarAgora,
         aoConcluirParte: _concluirMinhaParte,
+        aoReabrirParte: _reabrirMinhaParte,
         aoAtualizar: () => _sincronizarEquipe(),
       ),
     );
@@ -231,6 +232,20 @@ extension _VistoriaEquipe on _VistoriaPageState {
     await EquipeVistoria.concluirMinhaParte(widget.servicos.banco, widget.vistoriaId);
     unawaited(Sincronizacao.instancia.enfileirarTudo());
     _avisar('Sua parte foi entregue. Ela sobe sozinha e entra na vistoria do líder.');
+    await _carregar();
+  }
+
+  Future<void> _reabrirMinhaParte() async {
+    final e = _equipe;
+    if (e == null) return;
+    for (final a in _ambientesComItens.where((a) => e.donoDe(a.id) == _eu)) {
+      unawaited(Supabase.instance.client
+          .rpc('rv_equipe_situacao_ambiente', params: {'p_vistoria': widget.vistoriaId, 'p_chave': a.id, 'p_situacao': 'em_andamento'})
+          .then((_) {}, onError: (_) {}));
+    }
+    await EquipeVistoria.concluirMinhaParte(widget.servicos.banco, widget.vistoriaId, concluida: false);
+    unawaited(Sincronizacao.instancia.enfileirarTudo());
+    _avisar('Parte reaberta. Quando terminar, conclua de novo.');
     await _carregar();
   }
 
