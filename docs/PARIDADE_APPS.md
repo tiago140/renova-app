@@ -731,3 +731,8 @@ O texto fica no servidor (`rv_privacidade_termos`). Sem termo em vigor, nada apa
 - O teclado abre sozinho. "OK" no teclado aplica direto quando tudo é de item que já existe (há Desfazer). Com item novo ou sobra, continua a conferência.
 - A Nova separa sozinha depois de 3 s sem mudar o texto, com internet (custo por uso; há limite diário). Falhou: vale a separação do celular, sem aviso.
 - Publicado em 02/01/2027 (iPhone até v68; APK 404). Falta teste em aparelho.
+
+## Agenda mostra "Já feita" (02/01/2027, Tiago) — Android e iPhone v69
+- Vistoria concluída no sistema não oferece "Iniciar vistoria", mesmo sem registro no celular (ajudante de equipe, app reinstalado, vistoria assumida). A função `agenda-app` passa a mandar `feita` (renova-backend).
+- O escritório continua reabrindo por pedido de ajuste ou novo agendamento.
+- Falta publicar: função, portal e APK.

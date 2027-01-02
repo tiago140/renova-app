@@ -78,6 +78,9 @@ class AgendaItem {
   /// Do próprio vistoriador (ou da equipe dele). false = vem da agenda geral do gestor: só consulta.
   final bool minha;
 
+  /// Já concluída no sistema, mesmo sem registro neste celular (o cartão mostra "Já feita").
+  final bool feita;
+
   /// Vistoria inicial (entrada, ou saída na revistoria) anexada ao agendamento: há PDF, de quem é e se o servidor já leu
   /// e a saída abre montada (aí o PDF só baixa quando for aberto).
   final bool temPdfEntrada;
@@ -106,6 +109,7 @@ class AgendaItem {
     this.aceite = 'aceita',
     this.garantia = '',
     this.minha = true,
+    this.feita = false,
     this.temPdfEntrada = false,
     this.seloEntrada,
     this.entradaMontar = false,
@@ -162,6 +166,7 @@ class AgendaItem {
     aceite: _txt(j['aceite']).toLowerCase() == 'pendente' ? 'pendente' : 'aceita',
     garantia: _txt(j['garantia']).toLowerCase(),
     minha: j['minha'] != false,
+    feita: j['feita'] == true,
     temPdfEntrada: j['entrada'] is Map && j['entrada']['pdf'] == true,
     seloEntrada: j['entrada'] is Map ? SeloEntrada.values.asNameMap()[_txt(j['entrada']['selo'])] : null,
     entradaMontar: j['entrada'] is Map && j['entrada']['montar'] == true,
@@ -189,6 +194,7 @@ class AgendaItem {
     if (aceite != 'aceita') 'aceite': aceite,
     if (garantia.isNotEmpty) 'garantia': garantia,
     if (!minha) 'minha': false,
+    if (feita) 'feita': true,
     if (temPdfEntrada || seloEntrada != null)
       'entrada': {'pdf': temPdfEntrada, 'selo': seloEntrada?.name, 'montar': entradaMontar},
   };

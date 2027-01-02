@@ -225,6 +225,7 @@ function Inicio({ email, abaInicial, aoTrocarAba, ir, sair: sairApp }: { email: 
     const existe = locais.find((r) => r.vistoria.agenda_id === a.id);
     if (existe && todaNoSistema(existe)) return;
     if (existe) return ir({ t: 'vistoria', id: existe.vistoria.id });
+    if (a.feita) return;
     const antes = await vistoriaSemFinalizar(a.id); if (antes) { setTravaAnt({ a, x: antes }); return; }
     // Trava de GPS (Tiago, 17/12/2026): quem a equipe marcou só inicia a até 150 m do endereço da vistoria.
     const rg = await regrasInicio();
@@ -238,8 +239,8 @@ function Inicio({ email, abaInicial, aoTrocarAba, ir, sair: sairApp }: { email: 
   const localDe = (a: AgendaItem) => locais.find((r) => r.vistoria.agenda_id === a.id);
   const feita = (a: AgendaItem) => { const l = localDe(a); return !!l && l.vistoria.status !== 'emAndamento'; };
   const hojeTodas = dias.find(([d]) => d === hojeIso())?.[1] ?? [];
-  const nHoje = hojeTodas.length; const feitasHoje = hojeTodas.filter(feita).length;
-  const deHoje = hojeTodas.filter((a) => !abertos.has(a.id) && !feita(a) && filtra(a.endereco));
+  const nHoje = hojeTodas.length; const feitasHoje = hojeTodas.filter((a) => feita(a) || (!localDe(a) && a.feita)).length;
+  const deHoje = hojeTodas.filter((a) => !abertos.has(a.id) && !feita(a) && filtra(a.endereco)).sort((a, b) => Number(!localDe(a) && !!a.feita) - Number(!localDe(b) && !!b.feita)); // já feita vai para o fim
   const proximos = dias.filter(([d]) => d !== hojeIso()).map(([d, l]): [string, AgendaItem[]] => [d, l.filter((a) => !abertos.has(a.id) && filtra(a.endereco))]).filter(([, l]) => l.length);
   const ajustes = concluidas.filter((r) => (sit[r.vistoria.id]?.refazer_pendentes ?? 0) > 0 || Object.keys(r.refazer?.liberados ?? {}).length > 0);
   const cartao = (a: AgendaItem, lista: AgendaItem[]) => <CartaoAgenda key={a.id} a={a} local={localDe(a)} iniciar={async () => { await tirarSeloNovo(a.id); await iniciar(a); }} aceitou={carregar} frustrada={frust.has(a.id)} outras={lista} novo={novos.has(a.id)} />;
@@ -403,6 +404,7 @@ export function CartaoAgenda({ a, local, iniciar, aceitou, frustrada, outras, no
         {pendente
           ? <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); setErro(''); try { await aceitar(a.id); aceitou(); } catch (e) { setErro((e as Error).message); } finally { setOcupado(false); } }}><Icone n="ok" />Aceitar</button>
           : local && todaNoSistema(local) ? <span className="selo verde no-sistema"><Icone n="nuvem" t={16} />No sistema</span>
+          : !local && a.feita ? <span className="selo verde no-sistema"><Icone n="ok" t={16} />Já feita</span>
           : <button className="bt-lar" disabled={ocupado} onClick={async () => { setOcupado(true); try { await iniciar(); } finally { setOcupado(false); } }}><Icone n="play" />{local ? 'Continuar' : ocupado ? 'Preparando…' : 'Iniciar vistoria'}</button>}
       </div>
       {pendente && <button className="pilula-pq ruim" onClick={() => setFolha('recusar')}>Recusar</button>}

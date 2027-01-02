@@ -69,7 +69,7 @@ class BotoesDoCartao extends StatelessWidget {
   final VoidCallback aoMapa;
   final VoidCallback? aoPdf;
   final String principal;
-  final VoidCallback aoPrincipal;
+  final VoidCallback? aoPrincipal; // nulo = botão apagado (vistoria já feita)
 
   const BotoesDoCartao(
       {super.key, required this.aoMapa, required this.principal, required this.aoPrincipal, this.aoPdf});
@@ -93,7 +93,7 @@ class BotoesDoCartao extends StatelessWidget {
           backgroundColor: CoresRenova.laranja,
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-      icon: const Icon(Icons.play_arrow_rounded),
+      icon: Icon(aoPrincipal == null ? Icons.check_rounded : Icons.play_arrow_rounded),
       label: FittedBox(
           fit: BoxFit.scaleDown, child: Text(principal, maxLines: 1, softWrap: false, textScaler: TextScaler.noScaling)),
     );

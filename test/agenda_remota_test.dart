@@ -25,6 +25,13 @@ const _resposta = '''
 ''';
 
 void main() {
+  test('vistoria já concluída no sistema chega marcada e fica no cache', () {
+    final a = AgendaItem.fromJson({'id': 'x', 'dia': '2027-01-02', 'feita': true});
+    expect(a.feita, isTrue);
+    expect(AgendaItem.fromJson(a.toJson()).feita, isTrue);
+    expect(AgendaItem.fromJson({'id': 'y', 'dia': '2027-01-02'}).feita, isFalse);
+  });
+
   group('TipoAgenda', () {
     test('lê os códigos do painel e variações com acento', () {
       expect(TipoAgenda.ler('ENTRADA'), TipoAgenda.entrada);

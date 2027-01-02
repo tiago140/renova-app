@@ -668,8 +668,8 @@ class _AgendaPainelViewState extends State<AgendaPainelView> {
               ? () => abrirPdfInicial(
                   agendaId: a.id, revistoria: a.tipo == TipoAgenda.revistoria, endereco: a.endereco, cheia: true)
               : null,
-          principal: 'Iniciar vistoria',
-          aoPrincipal: () => _iniciar(a),
+          principal: a.feita ? 'Já feita' : 'Iniciar vistoria',
+          aoPrincipal: a.feita ? null : () => _iniciar(a),
         ),
         VerMaisCartao(
           aberto: aberto,

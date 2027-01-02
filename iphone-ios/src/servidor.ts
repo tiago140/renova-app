@@ -57,6 +57,8 @@ export interface AgendaItem {
   m2: number | null; tipo_imovel: string; mobiliado: boolean; vistoriador: string; lat: number | null; lng: number | null; codigo: string;
   origem: { id: string; tipo: string; data?: string; endereco?: string } | null; aceite: string; garantia: string; minha: boolean;
   equipe: { vistoria_id: string; lider: string; membros: unknown[] } | null;
+  /** Já concluída no sistema, mesmo sem registro neste celular. */
+  feita?: boolean;
   /** Vistoria inicial (só saída e revistoria; opcional): quem fez e o que há para abrir. Sem o campo, o cartão fica como antes. */
   entrada?: EntradaDaAgenda | null;
 }
@@ -161,6 +163,7 @@ export async function buscarAgenda(): Promise<{ itens: AgendaItem[]; doCache: bo
       aceite: String(x.aceite ?? '').toLowerCase() === 'pendente' ? 'pendente' : 'aceita', garantia: String(x.garantia ?? '').toLowerCase(), minha: x.minha !== false,
       equipe: x.equipe && typeof x.equipe === 'object' && (x.equipe as { vistoria_id?: string }).vistoria_id ? (x.equipe as AgendaItem['equipe']) : null,
       entrada: lerEntrada(x.entrada),
+      feita: x.feita === true,
     })).filter((x) => x.id && x.dia);
     const em = new Date().toISOString();
     await banco.guardarChave('agenda', { itens, em });
